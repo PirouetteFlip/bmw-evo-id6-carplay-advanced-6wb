@@ -26,3 +26,11 @@ Not included, not affiliated
   the knob tilt patch for each supported HMI build; build.sh links against empty stand-ins that only carry library names.
 * "Noncommercial" means what the license says: personal study, research, hobby and education are fine; selling the plugin or using it
   in a commercial product or service is not allowed without a separate license from the licensor.
+
+Modifications in this repository (bmw-evo-id6-carplay-advanced-6wb)
+-------------------------------------------------------------------
+* This repository is a modified copy of nbtevo-carplay-advanced 1.5.0. The changes are by PirouetteFlip (2026), under the same
+  PolyForm Noncommercial License 1.0.0. Changed source files: src/hud.h, src/hudshapes.h, src/rghook.c; the files in plugin/ are
+  built from them. CHANGELOG.md lists the changes by version; the first commit is unchanged upstream 1.5.0.
+  Required Notice: Copyright 2026 PirouetteFlip (the modifications)
+* docs/upstream/ holds the upstream README and changelog of 1.5.0, unchanged.

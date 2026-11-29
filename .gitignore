@@ -1,5 +1,6 @@
-out/
-__pycache__/
 .DS_Store
-BACKUP/
-.idea/
+__pycache__/
+.pytest_cache/
+out/
+tools/out/
+*.log

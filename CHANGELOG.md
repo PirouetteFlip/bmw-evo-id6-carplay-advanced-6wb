@@ -18,6 +18,9 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 - 로그는 남은 공간의 절반까지 ("rghook: v1.3: log limited to ... KB"). 공간이 넉넉하면 전과 같음
 - 새 스위치 hud_art 0: 예전 그림 (비교용)
 
+**메뉴**
+- HUD effects 메뉴 이름을 Debug logs로 바꿈 (안에는 CarPlay debug log, HUD debug log)
+
 **HUD 복사본이 없는 차의 카메라 경고**
 - 그림을 한 곳에만 그리는 차(6WA, MINI, HUD 없는 6WB)는 경고 중 CarPlay 그림 전체를 멈추고 경고가 끝나면 다시 그림 (v1.0 방식). 6WB + HUD는 전과 같이 HUD 복사본만 멈춤
 - 6WA에서는 확인 안 함. 그 차의 순정 내비가 거리 막대(227)를 보낼 때만 동작 (MINI F54에는 막대 없음). 로그: "v1.3: no HUD copies here: the whole CarPlay drawing waits ..."

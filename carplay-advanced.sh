@@ -1806,7 +1806,7 @@ if [ "$ACTION" = install ]; then
         say '  Drawn on MOST from mm-ipod (without the full plugin): seen working on 6WA clusters (BMW F25 X3, F31) and a 6WB with HUD (F11).'
         say '  The HUD-only menu learns the BMW navigation'"'"'s HUD set-up when the HMI starts (1.4.9): after this install, restart the'
         say '  head unit once (or wait for the next start of the car) before judging the cluster and the HUD.'
-        say '  If nothing shows: /var/iap/rghook.log after a CarPlay route (menu HUD effects > HUD debug log on), or the hud-probe action.'
+        say '  If nothing shows: /var/iap/rghook.log after a CarPlay route (menu Debug logs > HUD debug log on), or the hud-probe action.'
     fi
     say "  Shown in the cluster, and in the HUD if one is fitted. Recorded in $SETTINGS/cluster."
 fi
@@ -2168,7 +2168,7 @@ fi
 say "SUCCESS: $ACTION completed. Previous files: $BACKUP ; system originals: $ORIG"
 if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then
     say 'Turn-by-turn HUD route guidance installed. It loads into mm-ipod, which is started per CarPlay session: reconnect the phone'
-    say '(or restart the head unit) to apply. The HUD-only menu (directions, HUD effects, colour) appears in Media/Radio after a restart'
+    say '(or restart the head unit) to apply. The HUD-only menu (directions, Debug logs, Car and HUD type) appears in Media/Radio after a restart'
     if [ "$KIND" = id6 ]; then
         say 'where the car is coded for apps (A4A). Fullscreen, knob tilts and the touchpad are native on iDrive 6.'
     else

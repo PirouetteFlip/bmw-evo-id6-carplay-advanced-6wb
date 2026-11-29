@@ -13,7 +13,7 @@
 //                                           (BMW: the HMI's common layout, the whole screen; brandMini)
 //     8 / 19   CarPlay directions in HUD    CarPlay maneuver (librghook) drawn on the cluster's HUDTerminal over MOST (hud.h)
 //                                           (on an Ethernet KOMBI, G-series / J29: sent by librghook-kombi.so itself, src/rgkombi.cpp)
-//     HUD effects
+//     Debug logs (v1.3; "HUD effects" until v1.2)
 //       84 / 85  Fill toward the turn       hud_fill (hud.h): the maneuver fills with the effect colour over the last 300 m
 //       88 / 89  Blink near the turn        hud_blink: it blinks route colour <-> effect colour in the last fifth
 //       Effect colour                       96-98 / 99-101: Orange / Grey / White = hud_colour 5 / 3 / 4 (F54 palette at night)
@@ -212,7 +212,7 @@ enum {
   OPT_FILL,
   OPT_BLINK,
   OPT_HUDDBG,
-  OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects
+  OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
   OPT_N
 };
 Option g_options[OPT_N] = {

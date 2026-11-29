@@ -18,6 +18,9 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - The log keeps to half the free space ("rghook: v1.3: log limited to ... KB"); with room enough, as before
 - New switch hud_art 0: the old pictures (for comparing)
 
+**Menu**
+- HUD effects renamed Debug logs (it holds CarPlay debug log and HUD debug log)
+
 **The camera warning on a car without HUD copies**
 - A car drawing on one terminal only (a 6WA, a MINI, a 6WB without its HUD) holds the whole CarPlay drawing during the warning and draws it again after it (as up to v1.0). A 6WB with its HUD holds only the HUD copies, as before
 - Untried on a 6WA: only where its navigation answers the distance bar (227) (the MINI F54 has none). Log: "v1.3: no HUD copies here: the whole CarPlay drawing waits ..."

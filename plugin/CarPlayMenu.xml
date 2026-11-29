@@ -3,9 +3,9 @@
      (focus ID 8195 of ST_Ent_Selection, state 20) with the HMI's "entry button everywhere": applicationType Custom + insertStateID
      + insertAfterFocusID. Options are checkboxes (raAction + raBoolModel), submenus are buttons with an hmiAction, the sensitivity
      levels radio buttons (raBoolModel, set by the plugin). Texts in CarPlayMenu_ALL_Texts.zip (src/texts.py).
-       20 CarPlay Advanced Settings: Full-screen CarPlay, CarPlay directions in HUD, HUD effects >, Car and HUD type >,
+       20 CarPlay Advanced Settings: Full-screen CarPlay, CarPlay directions in HUD, Debug logs >, Car and HUD type >,
           Restart CarPlay, iDrive control >, Restart to apply
-       81   HUD effects: CarPlay debug log, HUD debug log (v1.1; the Effect colour page is gone, its actions and models stay defined, unused)
+       81   Debug logs (v1.3; "HUD effects" until v1.2): CarPlay debug log, HUD debug log (v1.1; the Effect colour page is gone, its actions and models stay defined, unused)
       121   Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
@@ -134,7 +134,7 @@
           <checkbox action="30" id="26" model="32" text="" textModel="34"/>
         </components>
       </hmiState>
-      <hmiState id="81" text="HUD effects" textModel="82">
+      <hmiState id="81" text="Debug logs" textModel="82">
         <components>
           <checkbox action="147" id="150" model="148" text="" textModel="149"/>
           <checkbox action="108" id="111" model="109" text="" textModel="110"/>

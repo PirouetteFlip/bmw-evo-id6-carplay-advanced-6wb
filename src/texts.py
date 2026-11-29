@@ -9,7 +9,7 @@ TEXTS = {
     # rows, in menu order (submenus indented)
     2: 'Full-screen CarPlay',
     5: 'CarPlay directions in HUD',
-    18: 'HUD effects',
+    18: 'Debug logs',  # v1.3: was 'HUD effects' (only the two debug logs left since v1.1)
     19: 'Fill toward the turn',
     20: 'Blink near the turn',
     21: 'Effect colour',

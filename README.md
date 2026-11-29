@@ -36,7 +36,7 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 ## 설치
 
-릴리즈의 zip을 풀어 USB에 넣고, 헤드유닛에 SSH로 접속해 설치 명령을 실행합니다. 순서는 [docs/install/install-v1.0-ko.txt](docs/install/install-v1.0-ko.txt)에 있습니다. 설치 스크립트 자체의 설명(백업, 제거, 점검)은 [원본 README](docs/upstream/README-1.5.0.md)를 보십시오.
+릴리즈의 zip을 받아 풀고 설치 스크립트를 실행합니다. 컴퓨터(Mac, Linux)를 차에 연결해서 하는 방법과, USB와 휴대폰 SSH 앱으로 하는 방법 두 가지가 [docs/install/INSTALL.md](docs/install/INSTALL.md)에 있습니다. 설치 스크립트 자체의 설명(백업, 제거, 점검)은 [원본 README](docs/upstream/README-1.5.0.md)를 보십시오.
 
 이상하면 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치하면 됩니다.
 
@@ -95,7 +95,7 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Not working yet.** Lanes do not show on the HUD (they do in the cluster). CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
 
-**Install.** Unzip a release onto a USB stick and run the installer over SSH; the steps (in Korean) are in [docs/install/install-v1.0-ko.txt](docs/install/install-v1.0-ko.txt). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
+**Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 
 **History.** One commit and one tag per version (`v0.4` … `v1.0`), starting from unchanged upstream 1.5.0. Details (in Korean) are in [CHANGELOG.md](CHANGELOG.md).
 

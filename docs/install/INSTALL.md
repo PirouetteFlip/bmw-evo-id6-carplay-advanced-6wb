@@ -1,0 +1,140 @@
+# 설치 방법 (Install)
+
+**English is [below](#english).**
+
+릴리즈의 zip 하나(예: `CPA_own_v1.0.zip`)를 받아 풉니다. 풀면 `CPA_own_v1.0` 폴더가 나오고, 그 안에 설치 스크립트 `carplay-advanced.sh`와 설치 파일 폴더 `plugin/`이 있습니다. 아래에서 `v1.0`은 받은 버전으로 바꿔 읽으십시오.
+
+## 준비
+
+- 헤드유닛의 **SSH가 켜져 있어야** 합니다 (ENET으로 root 접속, 주소 `169.254.199.99`). 대부분의 차는 기본으로 꺼져 있습니다.
+- CarPlay가 활성화되어 정상 동작해야 합니다.
+- **ENET 케이블**(OBD ↔ 이더넷)과 시동 ON(헤드유닛이 켜진 상태).
+- 주차한 상태에서 하십시오. 운전 중에는 하지 마십시오.
+
+설치 스크립트는 바꾸는 파일을 먼저 백업합니다. 이 수정판은 **iDrive 6, 길 안내 전용(HUD) 방식**으로 설치합니다. 길 안내는 재시작 없이 다음 CarPlay 연결부터 적용됩니다.
+
+## 방법 1: 컴퓨터를 차에 연결해서 (Mac 또는 Linux)
+
+ENET 케이블로 컴퓨터와 차를 연결합니다. macOS는 케이블에 `169.254.x.x` 주소를 알아서 잡습니다. Linux는 그 유선 연결의 IPv4 방식을 "Link-Local Only"로 둡니다.
+
+푼 폴더 안에서 실행합니다.
+
+```bash
+cd CPA_own_v1.0
+sh carplay-advanced.sh install --hud --dry-run    # 점검과 계획만 보여 주고 아무것도 바꾸지 않음
+sh carplay-advanced.sh install --hud              # 설치
+```
+
+스크립트가 SSH로 접속해 헤드유닛을 확인하고, 할 일을 보여 준 뒤 **Proceed?** 하고 묻습니다. 바꾸는 파일은 컴퓨터의 `BACKUP/` 폴더에도 복사됩니다.
+
+그 밖의 명령:
+
+```bash
+sh carplay-advanced.sh status       # 지금 설치된 것, 백업
+sh carplay-advanced.sh uninstall    # 원래 상태로 되돌림
+sh carplay-advanced.sh restart      # 헤드유닛 재시작
+```
+
+## 방법 2: USB와 휴대폰 SSH 앱으로 (컴퓨터 없이)
+
+1. 푼 `CPA_own_v1.0` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
+2. 휴대폰을 ENET 케이블(이더넷 어댑터)로 차에 연결하고, SSH 앱으로 `root@169.254.199.99`에 접속합니다.
+3. USB가 잡힌 경로를 확인합니다. 차마다 이름이 다를 수 있습니다.
+
+   ```sh
+   ls /mnt
+   ```
+
+   `umass`로 시작하는 폴더가 USB입니다. 아래 명령의 `/mnt/umass01200t12`를 그 이름으로 바꾸십시오.
+4. 헤드유닛 안으로 복사하고 설치합니다. 한 줄씩 실행합니다.
+
+   ```sh
+   mkdir -p /fs/sda1/opt/cpa-own
+   cp -r /mnt/umass01200t12/CPA_own_v1.0 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v1.0
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud --dry-run
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud
+   ```
+
+   `--dry-run`이 붙은 줄은 점검만 합니다. 문제가 없다고 나오면 마지막 줄을 실행합니다.
+5. 아이폰을 다시 연결합니다.
+
+## 설치 확인
+
+CarPlay로 길 안내를 한 번 시작한 뒤, SSH에서:
+
+```sh
+grep -e "personal build" /var/iap/rghook.log
+```
+
+`personal build v1.0`처럼 받은 버전이 찍힌 줄이 나오면 됩니다.
+
+## 되돌리기
+
+- 방법 1로 설치했으면 `sh carplay-advanced.sh uninstall`.
+- 또는 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치합니다. 설치할 때마다 이전 파일은 헤드유닛의 `/var/opt/carplay-advanced-backups`에 백업됩니다.
+
+설치 스크립트의 자세한 설명은 [원본 README](../upstream/README-1.5.0.md)의 Prerequisites와 Install 절에 있습니다.
+
+---
+
+<a id="english"></a>
+
+## English
+
+Download one release zip (for example `CPA_own_v1.0.zip`) and unzip it. The `CPA_own_v1.0` folder holds the installer `carplay-advanced.sh` and the payload folder `plugin/`. Read `v1.0` below as the version you downloaded.
+
+### Before you start
+
+- **SSH must be enabled on the head unit** (root over ENET, `169.254.199.99`). On most cars it is off by default.
+- CarPlay activated and working.
+- An **ENET cable** (OBD to Ethernet), ignition on.
+- Do this parked, never while driving.
+
+The installer backs up every file before it replaces it. This build installs as **iDrive 6, turn-by-turn only (HUD mode)**; directions work from the next CarPlay connection, without a restart.
+
+### Way 1: from a computer (Mac or Linux)
+
+Connect the computer to the car with the ENET cable. macOS picks a `169.254.x.x` address by itself; on Linux set the wired connection's IPv4 method to "Link-Local Only".
+
+```bash
+cd CPA_own_v1.0
+sh carplay-advanced.sh install --hud --dry-run    # every check and the plan, nothing changed
+sh carplay-advanced.sh install --hud              # install
+```
+
+The installer logs in over SSH, checks the head unit, shows what it will do and asks **Proceed?**. Replaced files are also copied to `BACKUP/` on the computer. `status`, `uninstall` and `restart` are run the same way.
+
+### Way 2: USB stick and an SSH app on a phone (no computer)
+
+1. Copy the unzipped `CPA_own_v1.0` folder to the top of a USB stick and plug it into the car.
+2. Connect the phone to the car with the ENET cable (through an Ethernet adapter) and open an SSH session to `root@169.254.199.99`.
+3. Find where the stick is mounted (`ls /mnt`, a folder starting with `umass`) and use that name instead of `/mnt/umass01200t12` below.
+4. Copy the folder onto the head unit and install, one line at a time:
+
+   ```sh
+   mkdir -p /fs/sda1/opt/cpa-own
+   cp -r /mnt/umass01200t12/CPA_own_v1.0 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v1.0
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud --dry-run
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud
+   ```
+
+   The `--dry-run` line only checks. Run the last line when it reports no problem.
+5. Reconnect the iPhone.
+
+### Check
+
+Start CarPlay directions once, then over SSH:
+
+```sh
+grep -e "personal build" /var/iap/rghook.log
+```
+
+A line with `personal build` and your version means it is running.
+
+### Going back
+
+Run `sh carplay-advanced.sh uninstall` (way 1), or install upstream 1.5.0 or an earlier release the same way. Each install keeps a backup in `/var/opt/carplay-advanced-backups` on the head unit.
+
+The installer itself is described in the [upstream README](../upstream/README-1.5.0.md), sections Prerequisites and Install.

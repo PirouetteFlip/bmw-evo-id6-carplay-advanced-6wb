@@ -300,7 +300,7 @@ bool isOurs(u16 fkt, const u8 *d, u32 n) {
 // Without it only the cluster's errors to our calls (always) and, for 10 s after a test channel batch (g_probeMs), everything.
 volatile u32 g_dbg, g_probeMs;
 void dbgLine(const char *head, u16 fkt, u8 op, const u8 *d, u32 n, bool always = false) {
-  if (g_dbg >= 600 || !g_log)
+  if (g_dbg >= 3000 || !g_log)
     return;
   if (!always && !(g_probeMs && nowMs() - g_probeMs < 10000) && !verbose())
     return;
@@ -338,6 +338,17 @@ volatile u32 g_burstMs, g_burstN, g_foreignLogged;
 // senders 1.3.2 met) is ignored for the rest of the session, as before 1.4.5.
 const u32 kCoverMs = 4000, kCoverMaxMs = 15000;
 volatile u32 g_coverMs;  // the last such call (0: none)
+// Personal build v0.3: the BMW navigation's speed camera warning counts the distance down on its distance bar (fkt 0x227 answers
+// to another client, 500 m down in 50 m steps, 0 at the end) and writes its own distance and unit into the same two text handles as
+// ours. While such answers keep coming (kBarHoldMs after the last, or until the bar says 0) our distance and unit texts wait, so the
+// two do not take turns on the HUD; afterwards both are written again (g_barWas, g_lastNum / g_lastUnit forgotten by the worker).
+const u32 kBarHoldMs = 10000;
+volatile u32 g_barMs;  // the last such answer with a value (0: none, or the bar said 0)
+volatile bool g_barWas;
+inline bool barHold() {
+  u32 b = g_barMs;
+  return b && nowMs() - b < kBarHoldMs;
+}
 bool pictureCall(u16 fkt) {
   return fkt == 0x21D || fkt == 0x21E || fkt == 0x20E || fkt == 0x220 || fkt == 0xC05 || fkt == 0xC09;
 }
@@ -495,6 +506,20 @@ void onData(void *, void *is) {
     const u8 *dd = p + 32;
     if (32 + dn > len)
       dn = 0;
+    // the speed camera warning's distance bar (answers to the BMW navigation; we never send fkt 0x227): the value is metres to go
+    if (fkt == 0x227 && op == kOpResultAck && src != g_self && dst != g_self && normal && dn >= 6) {
+      u32 val = (u32)(dd[4] << 8 | dd[5]);
+      static u32 said;
+      if (val) {
+        if (!barHold() && said < 20 && g_log) {
+          said++;
+          g_log("CarPlayMenu: HUD: speed camera warning on the distance bar: CarPlay distance waits until it is over");
+        }
+        g_barWas = true;  // whatever the warning left in the texts is replaced afterwards
+        g_barMs = nowMs() ? nowMs() : 1;
+      } else
+        g_barMs = 0;
+    }
     // the navigation's set-up answers (the cluster's ResultAck to another client: we create nothing), per terminal
     int slot = slotOf(inst);
     if (op == kOpResultAck && src != g_self && dst != g_self && normal && slot >= 0 && (fkt == 0x200 || fkt == 0x22B)) {
@@ -1366,6 +1391,10 @@ u32 textChar(u32 c, bool dist) {
 bool setText(u16 h, const char *s) {
   if (!h)
     return true;
+  if ((h == hDist || h == hUnit) && barHold()) {  // the camera warning's distance is on the display: not ours now
+    g_barWas = true;
+    return true;
+  }
   // the code points first (at most 32), then the coding: UTF-16BE (6WA, MINI); on a 6WB ISO-8859-15 when they all fit, else the
   // coding hud_text_enc / the fallback gives (1.3.9, issue #26)
   u32 cp[32], k = 0;
@@ -2457,6 +2486,8 @@ void *worker(void *) {
             g_size5, g_night);
         if (g_log)
           g_log(m);
+        if (g_log)
+          g_log("CarPlayMenu: HUD: personal build v0.3 (1.5.0 + speed camera warning hold, debug log 3000 lines)");
         hudh::Map cur = { hFrame, hStreet, hDist, hUnit, hBufA, hBufB, hBar };
         logMap("handles", cur, g_mapKnown ? "from a set-up" : "the profile's");
         if (g_mmapKnown)
@@ -2490,6 +2521,19 @@ void *worker(void *) {
     navLogged = false;
     if (coverStep(nowMs()))  // another client's drawing over our picture (a speed camera warning): ours waits (1.4.5)
       continue;
+    // v0.3: during the camera warning (distance bar answers) nothing of ours is drawn, the picture included (the navigation's
+    // camera picture stays); when it is over the whole CarPlay picture is drawn again
+    static bool barHeld;
+    if (barHold()) {
+      barHeld = true;
+      continue;
+    }
+    if (barHeld) {
+      barHeld = false;
+      redrawSoon();
+      if (g_log)
+        g_log("CarPlayMenu: HUD: speed camera warning over: CarPlay picture drawn again");
+    }
     Guide g;
     bool got = g_enabled && readGuide(g);
     bool have = got && g.active;
@@ -2510,6 +2554,11 @@ void *worker(void *) {
     }
     char dn[9], du[8];
     splitDist(g, dn, du);
+    if (g_barWas && !barHold()) {  // the camera warning is over: distance and unit are written again
+      g_barWas = false;
+      memset(g_lastNum, 0xff, sizeof g_lastNum);
+      memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+    }
     int jsum = (int)g.jtype * 7919 + (int)g.nang;
     for (u32 i = 0; i < g.nang; i++)
       jsum = jsum * 31 + g.ang[i];

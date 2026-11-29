@@ -30,11 +30,43 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 버전별 내용은 [CHANGELOG.md](CHANGELOG.md) (영어: [CHANGELOG.en.md](CHANGELOG.en.md))에 있습니다.
 
+## 예전 그림과 새 그림
+
+왼쪽 묶음이 v1.0, 오른쪽 묶음이 v1.1입니다.
+
+![길 안내 그림 비교](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
+
+![차선 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
+
 ## 아직 안 되는 것
 
-- HUD에는 차선이 나오지 않습니다 (계기판에는 나옵니다).
-- 네이버지도가 회전교차로·터널·톨게이트를 어떤 신호로 보내는지 아직 확인하지 못했습니다.
+- HUD에는 차선이 나오지 않습니다 (아래 [HUD 차선](#hud-차선-확인한-것과-남은-것)).
 - CarPlay는 단속카메라 정보를 차로 보내지 않습니다. 카메라 경고는 순정 내비의 것을 그대로 씁니다.
+
+## HUD 차선: 확인한 것과 남은 것
+
+해결 방법을 아시는 분은 이슈나 PR로 알려 주십시오.
+
+**지금 상태**
+
+- 계기판: 차선을 6WB의 차선 줄 칸(35, 36번, 283×40)에 그리면 화면 맨 아래에 나옵니다. 다만 이 줄의 위쪽이 계기판 배경의 그라데이션으로 흐려져, 화살표 머리와 회색(가지 않는 차선) 화살표가 잘 보이지 않습니다 (Comfort 야간에서 특히).
+- HUD: 같은 차선 칸(35, 36번)에 그려도 아무것도 보이지 않습니다.
+- 그래서 다음 버전(v1.2)에서는 계기판과 HUD 모두 차선을 길 안내 그림 칸(31, 32번) 안에 길 안내 화살표와 함께 그릴 예정입니다. 화살표는 위쪽, 차선은 아래쪽입니다.
+
+**확인한 것** (칸 번호는 10진수, 82/00 = 계기판, 82/02 = HUD)
+
+- HUD(82/02)는 크기 질문(C04)에 42칸이 답합니다. 차선 칸 35, 36번은 184×17이고, 가로 띠 모양 칸도 있습니다 (9, 10: 184×17 / 2, 24, 25: 250×27 / 39, 40: 250×31).
+- v0.9–v1.1은 HUD의 35, 36번에 차선을 그렸습니다. 거절 응답은 없었지만 화면에는 나오지 않았습니다.
+- 크기를 답한 HUD 42칸 전부에 테두리와 네모를 그리고 보이게(204) 켜 보았습니다. 보인 것은 그림 칸(31–34번, 120×72)과 세로 막대(14×54)뿐이었습니다.
+- 순정 내비는 카메라 경고 때 HUD 그림 칸 바로 아래에 원근감 있는 차선 띠를 띄웁니다. 그러니 HUD에 차선 자리 자체는 있습니다.
+- 우리 로그에는 순정 내비가 보낸 호출에 대한 HUD의 답장만 잡힙니다. 순정이 35, 36번에 그린 흔적은 없었습니다. 순정이 경고 시작 때 HUD로 보내는 것은 C07 `00 26 00 17 02`(38번 판, 23번 패널, 값 2) 정도입니다.
+- 순정이 계기판에 그릴 때도 답장으로 잡힌 것은 글자(26–28, 41–43번)와 거리 막대(53번)뿐이었습니다. 순정의 화살표와 차선 그림이 어떤 호출로 그려지는지는 모릅니다.
+
+**아직 해 보지 않은 것**
+
+- HUD에서 큰 판(1, 16, 19, 20, 38, 44, 45번)을 보이게 켠 뒤 차선 칸이 나타나는지
+- C07로 38번 판 위의 다른 패널을 앞으로 꺼내 보기
+- 순정 내비가 쓰는 칸을 지워 보아 순정 차선 띠가 어느 칸인지 가리기
 
 ## 설치
 
@@ -92,7 +124,9 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
 
-**Not working yet.** Lanes do not show on the HUD (they do in the cluster). CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
+**Pictures.** Old (v1.0, left) and new (v1.1, right): [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
+
+**Not working yet.** Lanes do not show on the HUD. In the cluster they show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 is planned to draw the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike. What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. If you know how to put lanes on this HUD, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
 
 **Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 

@@ -350,6 +350,12 @@ volatile u32 g_coverMs;  // the last such call (0: none)
 // at a light the bar says nothing for as long as the car stands, and the camera picture the navigation draws only once was then
 // painted over). The default hold is now 300 s (hud_bar_hold 3..1800 s); a warning still ends at once on the bar's 0, a new CarPlay
 // maneuver, or the end of the route (g_barEnd 3).
+// Personal build v0.6 (on v0.5): the camera warning comes first. A new CarPlay maneuver during the warning (a turn just before
+// the camera: commute log, bar 225, 200, turn, 150 .. 0 for the same camera) no longer ends the hold at once: the hold waits up to
+// g_barTurnMs (60 s, switch hud_bar_turn 5..600 s) for the bar's next answer. If one comes it is the same camera and the hold stays;
+// if none comes (the camera was left aside) the new maneuver is drawn. The wait for the bar is logged.
+volatile u32 g_barTurnMs = 60000;
+volatile u32 g_barTurnAt;  // when a new CarPlay maneuver was seen during the warning (0: none pending)
 volatile u32 g_barHoldMs = 300000;
 volatile u32 g_barMs;  // the last such answer with a value (0: none, or the bar said 0)
 volatile bool g_barWas;
@@ -522,6 +528,7 @@ void onData(void *, void *is) {
       u32 now = nowMs() ? nowMs() : 1;
       if (val) {
         if (!barHold()) {  // a new warning: its numbers start again
+          g_barTurnAt = 0;
           g_barCnt = 0;
           g_barGap = 0;
           g_barEnd = 0;
@@ -530,8 +537,21 @@ void onData(void *, void *is) {
             said++;
             g_log("CarPlayMenu: HUD: speed camera warning on the distance bar: CarPlay distance waits until it is over");
           }
-        } else if (now - g_barMs > g_barGap)
-          g_barGap = now - g_barMs;
+        } else {
+          if (now - g_barMs > g_barGap)
+            g_barGap = now - g_barMs;
+          u32 ta = g_barTurnAt;
+          if (ta) {  // v0.6: the bar went on after a new CarPlay maneuver: the same camera, the hold stays
+            g_barTurnAt = 0;
+            static u32 saidT;
+            if (saidT < 40 && g_log) {
+              saidT++;
+              char m[160];
+              snprintf(m, sizeof m, "CarPlayMenu: HUD: speed camera bar went on %u ms after a new CarPlay maneuver (%u m): the camera warning stays", now - ta, val);
+              g_log(m);
+            }
+          }
+        }
         g_barCnt = g_barCnt + 1;
         g_barLast = val;
         g_barWas = true;  // whatever the warning left in the texts is replaced afterwards
@@ -881,8 +901,11 @@ void chooseBox() {
     u32 bh = 0;
     if (readNums("hud_bar_hold", &bh, 1) == 1 && bh >= 3 && bh <= 1800)
       g_barHoldMs = bh * 1000;
-    logf1("CarPlayMenu: HUD: personal build v0.5 (1.5.0 + speed camera warning hold up to %u s, ends on bar 0, a new maneuver or the route's end, end reason in the log)",
-          g_barHoldMs / 1000);
+    u32 bt = 0;
+    if (readNums("hud_bar_turn", &bt, 1) == 1 && bt >= 5 && bt <= 600)
+      g_barTurnMs = bt * 1000;
+    logf1("CarPlayMenu: HUD: personal build v0.6 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+          g_barHoldMs / 1000, g_barTurnMs / 1000);
   }
   // MINI or not: the coded brand first, as the menu decides its layout (brandMini in cpm.cpp; 02 = MINI, 00 BMW .. 05). Many BMW
   // units carry the MINI package too (a BMW F20 with HMI 1607 got the MINI box from it, cluster 6WA, 1.2.12); only without the
@@ -2559,9 +2582,29 @@ void *worker(void *) {
       bool gotH = g_shown && g_enabled && readGuide(hg);
       if (gotH && (hg.active || hg.hold))
         lastLive = nowMs();
-      if (gotH && hg.active && (hg.index != g_lastIndex || hg.type != g_lastType)) {
+      static u32 since, tIdx, tType;
+      if (since != g_barSince) {  // a new warning: the maneuver on show is the one it began with
+        since = g_barSince;
+        tIdx = g_lastIndex;
+        tType = g_lastType;
+      }
+      u32 nowT = nowMs() ? nowMs() : 1;
+      if (gotH && hg.active && (hg.index != tIdx || hg.type != tType)) {  // v0.6: a new maneuver: wait for the bar, do not end
+        tIdx = hg.index;
+        tType = hg.type;
+        g_barTurnAt = nowT;
+        if (g_log) {
+          char m[160];
+          snprintf(m, sizeof m, "CarPlayMenu: HUD: new CarPlay maneuver %u during the speed camera warning: waiting up to %u s for the bar", hg.index,
+                   g_barTurnMs / 1000);
+          g_log(m);
+        }
+      }
+      u32 ta = g_barTurnAt;
+      if (ta && nowT - ta >= g_barTurnMs) {
         g_barEnd = 2;
         g_barMs = 0;
+        g_barTurnAt = 0;
       } else if (gotH && !hg.active && (hg.arrived || (!hg.hold && nowMs() - lastLive >= kGuideGapMs))) {
         g_barEnd = 3;  // v0.5: the route is over: the picture is cleared as without a warning
         g_barMs = 0;
@@ -2576,7 +2619,7 @@ void *worker(void *) {
         u32 end = g_barEnd;
         snprintf(m, sizeof m,
                  "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; CarPlay picture drawn again",
-                 end == 1 ? "the bar said 0" : end == 2 ? "a new CarPlay maneuver" : end == 3 ? "the route is over" : "no bar answer for the hold time", g_barLast, g_barCnt,
+                 end == 1 ? "the bar said 0" : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : "no bar answer for the hold time", g_barLast, g_barCnt,
                  g_barGap, nowMs() - g_barSince);
         g_log(m);
       }

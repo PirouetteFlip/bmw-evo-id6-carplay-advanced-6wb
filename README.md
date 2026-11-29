@@ -53,6 +53,14 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 해결 방법을 아시는 분은 이슈나 PR로 알려 주십시오.
 
+**목표**
+
+순정 내비는 카메라 경고 때 HUD 그림 칸 바로 아래에 차선 정보 띠를 띄웁니다 (위 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표입니다 (아래, 합성 이미지).
+
+![순정 내비가 HUD에 띄운 차선 정보](docs/design/hud-lanes-stock.jpg)
+
+![목표: 같은 자리에 CarPlay 차선 정보 (합성 이미지)](docs/design/hud-lanes-goal.jpg)
+
 **지금 상태**
 
 - 계기판: 차선 정보를 6WB의 차선 정보 줄 칸(35, 36번, 283×40)에 그리면 화면 맨 아래에 나옵니다. 다만 이 줄의 위쪽이 계기판 배경의 그라데이션으로 흐려져, 화살표 머리와 회색(가지 않는 차선) 화살표가 잘 보이지 않습니다 (Comfort 야간에서 특히).
@@ -127,7 +135,7 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
 
-**Not working yet.** The HUD's own lane row never shows. In the cluster the lanes show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 therefore draws the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike (small on the HUD's 120 x 72). What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. If you know how to put lanes on this HUD, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
+**Not working yet.** The HUD's own lane row never shows. In the cluster the lanes show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 therefore draws the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike (small on the HUD's 120 x 72). What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. The goal: CarPlay's lanes where the built-in navigation puts its own lane band on the HUD ([the built-in band](docs/design/hud-lanes-stock.jpg), [the goal, a composite](docs/design/hud-lanes-goal.jpg)). If you know how to put lanes there, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
 
 **Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 

@@ -195,7 +195,14 @@ static void log_text(const char *s) {
       usleep(1000);
     if (logfd == -2) {
       const char *p = getenv("RGHOOK_LOG");
-      logfd = r_open(p ? p : "/var/iap/rghook.log", 0x301, 0644);
+      const char *lp = p ? p : "/var/iap/rghook.log";
+      /* personal v0.9: the last session's log is kept as rghook.log.1 (a new CarPlay session starts a new mm-ipod, which used to
+         wipe the log of the drive before it) */
+      int (*rn)(const char *, const char *) = (int (*)(const char *, const char *))libc("rename");
+      char old[160];
+      if (rn && snprintf(old, sizeof old, "%s.1", lp) < (int)sizeof old)
+        rn(lp, old);
+      logfd = r_open(lp, 0x301, 0644);
     }
     __atomic_store_n(&log_opening, 0, __ATOMIC_RELEASE);
   }

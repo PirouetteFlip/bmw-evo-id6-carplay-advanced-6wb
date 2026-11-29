@@ -729,12 +729,16 @@ inline LaneLook laneLook(const Lane &L, bool lht) {
 // the way not to take dim), the lanes to take in the route tone, the others in the context tone. At most 8 lanes, 2 ways out each
 // (the highlighted one first). One scale for the whole strip: as tall as it fits, as wide as the widest drawing allows in its lane.
 // Car, 2026-11-13: the lanes are right; the first strip (bands and triangles) looked poor at this size.
-inline void addLanes(Shape &s, const Lane *lanes, u32 n, bool lht = false) {
+// v0.9 (personal): the same strip in a box of its own (the 6WB lane row): left, right, top, bottom, the widest lane; the picture
+// is not shrunk. addLanes = the strip under the arrow, as before.
+inline void addLanesIn(Shape &s, const Lane *lanes, u32 n, bool lht, int bl, int br, int bt, int bb, int maxW, bool shrink) {
   if (!n)
     return;
   if (n > 8)
     n = 8;
-  shrinkPicture(s);
+  if (shrink)
+    shrinkPicture(s);
+  const int kLaneLeft = bl, kLaneRight = br, kLaneTop = bt, kLaneBottom = bb, kLaneMaxW = maxW;
   int span = kLaneRight - kLaneLeft, w = udiv(span, (int)n);
   if (w > kLaneMaxW)
     w = kLaneMaxW;
@@ -760,6 +764,11 @@ inline void addLanes(Shape &s, const Lane *lanes, u32 n, bool lht = false) {
     }
   s.tone = 0;
 }
+inline void addLanes(Shape &s, const Lane *lanes, u32 n, bool lht = false) {
+  addLanesIn(s, lanes, n, lht, kLaneLeft, kLaneRight, kLaneTop, kLaneBottom, kLaneMaxW, true);
+}
+// the lane row's design box (v0.9): 276 x 38, a lane at most 34 wide (as the F35 6WB patch laid them out on 283 x 40)
+const int kRowW = 276, kRowH = 38, kRowMaxW = 34;
 
 // ---- test switches (hud.h): progress fill, blink colour, whole polygons -----------------------------------------------------------------
 // tone 2 = the effect colour (hud.h: hud_fill / hud_blink). Effects touch only the maneuver (tone 0 pieces of shapeOf), never the lanes:

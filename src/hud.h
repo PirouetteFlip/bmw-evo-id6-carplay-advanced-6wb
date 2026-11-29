@@ -314,12 +314,23 @@ bool isOurs(u16 fkt, const u8 *d, u32 n) {
 volatile u32 g_dbg, g_probeMs;
 // v0.7: with debug_log the detailed lines only around a speed camera warning: from its start until g_logAfterMs (switch
 // hud_log_after 10..600 s, default 120 s) after it is over, and the first 300 at the start (the set-up). The 3000 lines last longer.
-volatile u32 g_logAfterAt, g_logAfterMs = 120000, g_dbgStart, g_dbgMax = 3000;  // g_dbgMax: switch hud_log_lines 1000..100000
+volatile u32 g_logAll = 1, g_otherN, g_logOther = 1;  // v0.9: hud_log_all 0 = only around camera warnings; hud_log_other 0 = no other FBlocks
+volatile u32 g_logAfterAt, g_logAfterMs = 120000, g_dbgStart, g_dbgMax = 100000;  // g_dbgMax: switch hud_log_lines 1000..100000 (default 100000 since v0.9)
+struct Box2 {
+  int x0, y0, x1, y1;
+};
+// v0.9: the lanes in the 6WB's own lane row (Lane_Guiding, handles 0x23/0x24: 283 x 40 on the cluster, JayJay3071 car 2026-11-08;
+// the HUD's size is asked, C04) instead of under the arrow. Switch hud_lane_row 0 = as before; hud_lane_box_1 / hud_lane_box_2
+// "x0 y0 x1 y1" = where in the row (cluster / copies). Without a switch: fitted to the size the terminal answers, else these.
+const u16 hLaneA = 0x23, hLaneB = 0x24;
+volatile u32 g_laneRow = 1;
+Box2 g_lane1 = { 4, 1, 280, 39 }, g_lane2 = { 37, 1, 146, 16 };  // 283 x 40 (measured, F35 6WB); the HUD: a guess for 184 x 17
+bool g_lane1Set, g_lane2Set, g_laneAsked, g_laneShown;
 bool camWindow();
 void dbgLine(const char *head, u16 fkt, u8 op, const u8 *d, u32 n, bool always = false) {
   if (g_dbg >= g_dbgMax || !g_log)
     return;
-  if (!always && !(g_probeMs && nowMs() - g_probeMs < 10000) && !(verbose() && (camWindow() || g_dbgStart < 300)))
+  if (!always && !(g_probeMs && nowMs() - g_probeMs < 10000) && !(verbose() && (g_logAll || camWindow() || g_dbgStart < 300)))
     return;
   g_dbg++;
   g_dbgStart++;
@@ -388,6 +399,7 @@ inline bool barHold() {
 // showed nothing of what we drew right after the 0. Once its texts have been quiet for g_quietMs (switch hud_bar_quiet 1..30 s,
 // default 3 s; at most g_quietMaxMs after the 0, hud_bar_quiet_max 5..120 s, default 20 s) the whole picture is drawn once more.
 // Its texts: answers to 0x210 that come to us on a terminal without a call of ours waiting (g_txtPend: our 0x210 calls per terminal).
+volatile u32 g_panelFix = 1, g_panelFixAt;  // v0.9: hud_panel_fix 0 off, 1 panel hidden and shown again, 2 the navigation's C07
 volatile u32 g_quietMs = 3000, g_quietMaxMs = 20000, g_navTextMs, g_quietFrom;
 volatile int g_txtPend[2];
 bool camWindow() {
@@ -425,6 +437,7 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
 }
 
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
+void laneSized(u8 inst, const u8 *p, u32 len);  // v0.9, below
 void onData(void *, void *is) {
   if (!is)
     return;
@@ -454,6 +467,8 @@ void onData(void *, void *is) {
       u16 key = rd16(p + 4 + i * 4 + 2);
       if (key >> 8 == kFBlock)
         logf1("CarPlayMenu: HUD: registry: HUDTerminal 82/%02x at device %04x", key & 0xff, rd16(p + 4 + i * 4));
+      else  // v0.9: every other function block too (what this car has, and where)
+        logf1("CarPlayMenu: HUD: registry: FBlock %02x/%02x at device %04x", key >> 8, key & 0xff, rd16(p + 4 + i * 4));
     }
     listed = listed || cnt > 0;
     u16 t0 = 0, t2 = 0;
@@ -504,8 +519,16 @@ void onData(void *, void *is) {
       }
       return;
     }
-    if (fb != kFBlock)
+    if (fb != kFBlock) {
+      // v0.9: the other function blocks' messages that pass by (up to 30000 lines; hud_log_other 0: none)
+      if (g_logOther && g_otherN < 30000 && verbose() && g_dbg < g_dbgMax && g_log) {
+        g_otherN++;
+        char h[48];
+        snprintf(h, sizeof h, "other %02x/%02x %04x>%04x", fb, inst, src, dst);
+        dbgLine(h, fkt, op, p + 32, an);
+      }
       return;
+    }
     if (op == kOpResultAck && dst == g_self)
       g_answers++;
     u32 varTag = rd32(p + 4), varVal = rd32(p + 8);
@@ -537,6 +560,8 @@ void onData(void *, void *is) {
       const u8 *a = p + 32 + (an == 7 ? 3 : 2);
       mirrorAnswer((u16)(p[32] << 8 | p[33]), (u16)(a[0] << 8 | a[1]), (u16)(a[2] << 8 | a[3]));
     }
+    if (dst == g_self && fkt == 0xC04 && op == kOpResultAck)
+      laneSized(inst, p, len);  // v0.9
     if (dst == g_self && src != g_self && inst == g_inst && fkt == 0x210 && (op == 0xF || op == 9))
       textRefused(nowMs());
     if (dst == g_self && src != g_self && fkt == 0x210 && slotOf(inst) >= 0 && (op == kOpResultAck || op == 0xF || op == 9)) {
@@ -954,6 +979,31 @@ void chooseBox() {
     u32 ll = 0;
     if (readNums("hud_log_lines", &ll, 1) == 1 && ll >= 1000 && ll <= 100000)
       g_dbgMax = ll;
+    u32 lr = 1;
+    if (readNums("hud_lane_row", &lr, 1) == 1)
+      g_laneRow = lr ? 1 : 0;
+    u32 lb[4];
+    if (readNums("hud_lane_box_1", lb, 4) == 4 && lb[2] > lb[0] && lb[3] > lb[1] && lb[2] < 1024 && lb[3] < 1024) {
+      g_lane1 = {(int)lb[0], (int)lb[1], (int)lb[2], (int)lb[3]};
+      g_lane1Set = true;
+    }
+    if (readNums("hud_lane_box_2", lb, 4) == 4 && lb[2] > lb[0] && lb[3] > lb[1] && lb[2] < 1024 && lb[3] < 1024) {
+      g_lane2 = {(int)lb[0], (int)lb[1], (int)lb[2], (int)lb[3]};
+      g_lane2Set = true;
+    }
+    logf1("CarPlayMenu: HUD: v0.9 lanes in the lane row %u (hud_lane_row; boxes hud_lane_box_1 / hud_lane_box_2, else fitted to the row's size)", g_laneRow);
+    u32 la2 = 1;
+    if (readNums("hud_log_all", &la2, 1) == 1)
+      g_logAll = la2 ? 1 : 0;
+    u32 lo = 1;
+    if (readNums("hud_log_other", &lo, 1) == 1)
+      g_logOther = lo ? 1 : 0;
+    u32 pfx = 1;
+    if (readNums("hud_panel_fix", &pfx, 1) == 1 && pfx <= 2)
+      g_panelFix = pfx;
+    logf1("CarPlayMenu: HUD: v0.9: street kept for the camera warning's text; panel fix %u after the warning (hud_panel_fix 0 off, 1 hide/show, 2 C07); log all %u (hud_log_all)",
+          g_panelFix, g_logAll);
+    logf1("CarPlayMenu: HUD: v0.9: other function blocks logged %u (hud_log_other), the registry in full", g_logOther);
     u32 bq = 0;
     if (readNums("hud_bar_quiet", &bq, 1) == 1 && bq >= 1 && bq <= 30)
       g_quietMs = bq * 1000;
@@ -962,7 +1012,7 @@ void chooseBox() {
       g_quietMaxMs = bqm * 1000;
     logf1("CarPlayMenu: HUD: v0.8: after the bar's 0 the picture is drawn at once and again when the BMW texts are quiet %u s (hud_bar_quiet), at most %u s after (hud_bar_quiet_max)",
           g_quietMs / 1000, g_quietMaxMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v0.8 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v0.9 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines from a camera warning until %u s after it (hud_log_after), up to %u lines (hud_log_lines)",
           g_logAfterMs / 1000, g_dbgMax);
@@ -1049,9 +1099,6 @@ bool g_mmapKnown;
 //     arrow at 56 % of the cluster's size with the same 4:5 proportions, above the line where the photo cut it (about y 90).
 // Only on a 6WB, only the copies, only the picture buffers; the cluster's own picture is not touched.
 const int kSrcX0 = 66, kSrcY0 = 18;  // the 6WB picture's box (66,18)-(166,143): 100 x 125
-struct Box2 {
-  int x0, y0, x1, y1;
-};
 Box2 g_box2 = { 88, 12, 144, 82 };
 // 1.4.7 (ghackt issue #9: F33 LCI, F32 and a Korean F32 LCI, 6WB with windscreen HUD: "copied arrows look coarse"; their log: the
 // copies' box (35,4)-(85,67), half the cluster picture's 100 px): the outlines were 6 px on both, so on the HUD twice as thick next to
@@ -1338,9 +1385,82 @@ u16 mirrorHost() {
 }
 // Every drawing call goes to the terminal drawn on and, while g_mirror, to the other one with its handles: all of them start with a
 // handle, SwitchVisibility (20E) with two. Not the size question (C04): its answer steers this terminal only. primary: only here.
+// v0.9: the lane row's size on a terminal (the answer to our C04): the lanes' box fitted into it (276 : 38, 1 free around), unless a switch set it
+void laneSized(u8 inst, const u8 *p, u32 len) {
+  if (len < 32 || slotOf(inst) < 0)
+    return;
+  u32 dn = rd32(p + 28);
+  const u8 *dd = p + 32;
+  if (dn < 6 || 32 + dn > len || (u16)(dd[0] << 8 | dd[1]) != hLaneA)
+    return;
+  const u8 *z = dd + (dn >= 7 ? 3 : 2);
+  int w = z[0] << 8 | z[1], h = z[2] << 8 | z[3];
+  bool own = inst == g_inst;
+  char m[200];
+  if (w < 20 || h < 8 || w > 1023 || h > 1023 || (own ? g_lane1Set : g_lane2Set)) {
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v0.9 lane row %u on 82/%02x answers %d x %d: box left as it is", hLaneA, inst, w, h);
+    logT(m);
+    return;
+  }
+  int bh = h - 2, bw = bh * kRowW / kRowH;  // the row's design box (276 x 38) whole, as large as fits, centred
+  if (bw > w - 2) {
+    bw = w - 2;
+    bh = bw * kRowH / kRowW;
+  }
+  Box2 &b = own ? g_lane1 : g_lane2;
+  b.x0 = (w - bw) / 2;
+  b.x1 = b.x0 + bw;
+  b.y0 = (h - bh) / 2;
+  b.y1 = b.y0 + bh;
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v0.9 lane row %u on 82/%02x is %d x %d: lanes in (%d,%d)-(%d,%d)", hLaneA, inst, w, h, b.x0, b.y0, b.x1, b.y1);
+  logT(m);
+}
+// v0.9: one lane polygon (points in the lanes' design box, hudshapes.h kLaneLeft..kLaneBottom) to each terminal's lane row box
+void mapLane(u8 *m, u32 n, const Box2 &b) {
+  u32 k = m[5];
+  if (6 + 4 * k > n)
+    return;
+  for (u32 i = 0; i < k; i++) {
+    u8 *p = m + 6 + 4 * i;
+    int x = (s16)(p[0] << 8 | p[1]), y = (s16)(p[2] << 8 | p[3]);
+    x = b.x0 + x * (b.x1 - b.x0) / kRowW;
+    y = b.y0 + y * (b.y1 - b.y0) / kRowH;
+    x = x < 0 ? 0 : x > 1023 ? 1023 : x;
+    y = y < 0 ? 0 : y > 1023 ? 1023 : y;
+    p[0] = (u8)(x >> 8);
+    p[1] = (u8)x;
+    p[2] = (u8)(y >> 8);
+    p[3] = (u8)y;
+  }
+}
+bool laneCall(const u8 *d, u32 n) {
+  static u8 a[kPolyMsg], m[kPolyMsg];
+  memcpy(a, d, n);
+  mapLane(a, n, g_lane1);
+  dbgOut(kAddPolygonFkt, a, n, g_inst);
+  noteSent(kAddPolygonFkt, a, n);
+  bool ok = send(g_host, kFBlock, g_inst, kAddPolygonFkt, kOpStartResultAck, a, n);
+  if (u16 mh = mirrorHost()) {
+    memcpy(m, d, n);
+    mapLane(m, n, g_lane2);
+    noteSent(kAddPolygonFkt, m, n);
+    dbgOut(kAddPolygonFkt, m, n, instOf(1 - slotOf(g_inst)));
+    usleep(5000);
+    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), kAddPolygonFkt, kOpStartResultAck, m, n);
+  }
+  usleep(20000);
+  return ok;
+}
 bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
   if (!g_registered || !g_host)
     return false;
+  if (fkt == 0x210 && n >= 2 && barHold()) {  // v0.9: a text begun before the warning: not over the navigation's
+    u16 th = (u16)(d[0] << 8 | d[1]);
+    if (th == hStreet || th == hDist || th == hUnit)
+      return true;
+  }
+  if (fkt == kAddPolygonFkt && n >= 6 && n <= kPolyMsg && (u16)(d[0] << 8 | d[1]) == hLaneA && g_laneRow && g_6wb)
+    return laneCall(d, n);
   const u8 *pd = d;  // what this terminal gets: the cluster's own box (hud_box_1, 6WB) moves its picture's points (1.4.7)
   u32 pn = n;
   if (fkt == kAddPolygonFkt && g_6wb && g_box1.x1 && n >= 6 && n <= kPolyMsg) {  // 1.5.0: up to the largest (was 300: 73 points)
@@ -1548,7 +1668,7 @@ u32 textChar(u32 c, bool dist) {
 bool setText(u16 h, const char *s) {
   if (!h)
     return true;
-  if ((h == hDist || h == hUnit) && barHold()) {  // the camera warning's distance is on the display: not ours now
+  if ((h == hDist || h == hUnit || h == hStreet) && barHold()) {  // v0.9: the street too: the navigation writes "30 km/h ..." there  // the camera warning's distance is on the display: not ours now
     g_barWas = true;
     return true;
   }
@@ -1939,7 +2059,8 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
     allTone(s, 0, 2);
   else
     applyFill(s, level);
-  addLanes(s, g.lanes, g.nl, g.side == 1);  // the iPhone's lanes under the arrow, while it shows them
+  if (!(g_6wb && g_laneRow))
+    addLanes(s, g.lanes, g.nl, g.side == 1);  // the iPhone's lanes under the arrow, while it shows them
   callH(kRemoveAll, buf);
   callHB(kSetLineWidth, buf, g_6wb ? (u8)g_lw : 0);  // 6WB: the outlines (polygon); JayJay: 6 looks right, 0x16 far too thick
   callHB(kSetFillColor, buf, kFill);          // as the BMW navigation does
@@ -1964,6 +2085,69 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
     }
   }
 }
+// v0.9: the lanes in the cluster's lane row (handle 0x23), drawn whole with every picture; no lanes = the row emptied and hidden
+Shape g_laneShape;
+Polys g_lanePolys;
+void laneRowOff() {
+  if (!g_laneShown)
+    return;
+  callH(kRemoveAll, hLaneA);
+  callHB(kSetVisibility, hLaneA, 0);
+  g_laneShown = false;
+}
+void drawLaneRow(const Guide &g) {
+  if (!(g_6wb && g_laneRow))
+    return;
+  if (!g_laneAsked) {  // the row's size, both terminals (C04 only reads); the answers set the boxes
+    g_laneAsked = true;
+    u8 q[3] = {(u8)(hLaneA >> 8), (u8)hLaneA, 1};
+    call(0xC04, q, 3);
+    if (u16 mh = mirrorHost()) {
+      dbgOut(0xC04, q, 3, instOf(1 - slotOf(g_inst)));
+      send(mh, kFBlock, instOf(1 - slotOf(g_inst)), 0xC04, kOpStartResultAck, q, 3);
+    }
+  }
+  if (!g.nl) {
+    laneRowOff();
+    return;
+  }
+  Shape &s = g_laneShape;
+  s.n = 0;
+  s.tone = 0;
+  addLanesIn(s, g.lanes, g.nl, g.side == 1, 0, kRowW, 0, kRowH, kRowMaxW, false);
+  mergePieces(s, g_lanePolys);
+  callH(kRemoveAll, hLaneA);
+  callHB(kSetLineWidth, hLaneA, 1);
+  u32 tone = 99;
+  static u8 d[kPolyMsg];
+  for (u32 i = 0; i < g_lanePolys.n; i++) {
+    const Poly &q = g_lanePolys.q[i];
+    u32 k = q.n;
+    if (k < 3 || k + 1 > kPolyPts)
+      continue;
+    if (q.t != tone) {
+      tone = q.t;
+      callHB(kSetFillColor, hLaneA, toneColour(tone));
+    }
+    be16(d, hLaneA);
+    be16(d + 2, (u16)i);
+    d[4] = 3;
+    d[5] = (u8)k;
+    for (u32 j = 0; j <= k; j++) {
+      const Pt &p = q.p[j < k ? j : 0];
+      be16(d + 6 + 4 * j, (u16)p.x);
+      be16(d + 8 + 4 * j, (u16)p.y);
+    }
+    call(kAddPolygon, d, 6 + 4 * k);
+    be16(d + 2, (u16)(i + 0x100));
+    d[4] = 2;
+    d[5] = (u8)(k + 1);
+    call(kAddPolygon, d, 6 + 4 * (k + 1));
+  }
+  callHB(kSetVisibility, hLaneB, 0);
+  callHB(kSetVisibility, hLaneA, 1);
+  g_laneShown = true;
+}
 // The buffer now shown: SwitchVisibility, as the navigation does; on a 6WB also SetVisibility of both planes (1.3.2), as
 // nbt-android-auto's car-verified 6WB sender does (it shows 0x1F with 204 and hides 0x20 itself, and never relies on the swap).
 void showBuf(u16 old, u16 now) {
@@ -1981,6 +2165,7 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
   showBuf(g_visible, hidden);
   callH(kRemoveAll, g_visible);
   g_visible = hidden;
+  drawLaneRow(g);
   if (!g_firstDone && !g_firstMs) {
     u32 t = nowMs();
     g_firstMs = t ? t : 1;
@@ -2005,6 +2190,7 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
 }
 void drawClear() {  // the state the BMW navigation leaves the terminal in at the end of a route
   callHB(kSetVisibility, hFrame, 0);
+  laneRowOff();
   callH(kRemoveAll, hBufA);
   callH(kRemoveAll, hBufB);
   if (g_visible != hBufB) {
@@ -2525,6 +2711,29 @@ void initTerminal() {
   detectLayout();
 }
 
+// v0.9: after a speed camera warning the HUD (82/02) showed nothing of ours, whatever we drew, until the navigation's next C07
+// (00 26 00 17 02, seen only when a warning begins). On the copies' terminal only: 1 = Visibility of the panel off and on again,
+// 2 = the same C07 as the navigation's. Logged with what is sent; the answers follow in the log.
+void panelFix() {
+  u16 mh = mirrorHost();
+  if (!mh || !g_registered)
+    return;
+  u8 mi = instOf(1 - slotOf(g_inst));
+  u16 fr = mirrorHandle(hFrame);
+  if (g_panelFix == 2) {
+    u8 d[5] = {0x00, 0x26, (u8)(fr >> 8), (u8)fr, 0x02};
+    dbgOut(0xC07, d, 5, mi);
+    send(mh, kFBlock, mi, 0xC07, kOpStartResultAck, d, 5);
+  } else {
+    u8 a[3] = {(u8)(fr >> 8), (u8)fr, 0}, b[3] = {(u8)(fr >> 8), (u8)fr, 1};
+    dbgOut(0x204, a, 3, mi);
+    send(mh, kFBlock, mi, 0x204, kOpStartResultAck, a, 3);
+    usleep(100000);
+    dbgOut(0x204, b, 3, mi);
+    send(mh, kFBlock, mi, 0x204, kOpStartResultAck, b, 3);
+  }
+  logf1(g_panelFix == 2 ? "CarPlayMenu: HUD: v0.9 panel fix: C07 (00 26, panel %u, 02) sent to 82/%02x" : "CarPlayMenu: HUD: v0.9 panel fix: panel %u hidden and shown again on 82/%02x", fr, mi);
+}
 // a new picture at the next step (the layout changed under it)
 void redrawSoon() {
   g_shown = false;
@@ -2732,6 +2941,12 @@ void *worker(void *) {
         logT(m);
       }
     }
+    if (u32 pf = g_panelFixAt) {  // v0.9: after that drawing, the HUD's panel shown again
+      if (nowMs() - pf >= 800) {
+        g_panelFixAt = 0;
+        panelFix();
+      }
+    }
     if (u32 qf = g_quietFrom) {  // v0.8: the second drawing after the warning
       u32 nq = nowMs(), lt = g_navTextMs;
       u32 since = lt && lt - qf < 0x80000000u ? nq - lt : nq - qf;  // quiet since the later of the 0 and the last text
@@ -2739,6 +2954,9 @@ void *worker(void *) {
       if (quiet || late) {
         g_quietFrom = 0;
         redrawSoon();
+        u32 pa = nowMs();
+        if (g_panelFix)
+          g_panelFixAt = pa ? pa : 1;
         if (g_log) {
           char m[200];
           snprintf(m, sizeof m, "CarPlayMenu: HUD: %s %u ms after the bar's 0 (last BMW text %d ms after the 0): whole CarPlay picture drawn once more",

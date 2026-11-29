@@ -595,7 +595,7 @@ struct Lane {
   u32 na;
 };
 // The strip got taller and its arrows bolder after the first look in the car (2026-11-13: lanes right, but small on the MINI's 50 px box).
-const int kLaneTop = 84, kLaneBottom = 119, kLaneLeft = 74, kLaneRight = 166, kLaneMaxW = 26;
+const int kLaneTop = 84, kLaneBottom = 119, kLaneLeft = 74, kLaneRight = 166, kLaneMaxW = 30;  // v1.3: ghackt 1.5.1 (was 26)
 const int kLaneScale = 10;  // the maneuver picture at 10/16, in the box above the strip (y 20..82)
 
 // the picture made smaller towards the top of the box, so the strip fits under it (pieces folded flat by the rounding go)

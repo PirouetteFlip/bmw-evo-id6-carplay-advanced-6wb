@@ -2,9 +2,36 @@
 
 Korean: [CHANGELOG.md](CHANGELOG.md)
 
-Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**. Earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
+Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with **1.5.1** in since v1.3 (README: [upstream versions](README.md#english)). Earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
 
 Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map.
+
+## v1.3 (2026-11-30)
+
+**The new pictures by default on other 6WB cars too**
+- The cluster's box by itself: without hud_box_1, the largest square of the plane the cluster answered (else 221 x 158), centred ((31,0)-(189,158) on 221 x 158). A hud_box_1 past the plane is kept inside it. The old pictures are still moved only by a real hud_box_1
+- hud_box_2 "full" gets the new pictures too (the HUD copies at the cluster's coordinates)
+- Left-hand traffic: the U-turns (4, 18, 26), the on-ramp (9) and the roundabouts mirrored; a roundabout's exit number is not mirrored, only moved; lanes keep their order, each lane's drawing mirrored. The off-ramp (8) by its angle (a left off-ramp in right-hand traffic is now on the left too)
+- A cluster or HUD refusing more than 3 new-picture calls, more than it took: the old pictures for that session
+- A lane kind with no drawing: that lane a plain grey straight one (before, no lanes at all)
+- One log line: "v1.3: new pictures" or "v1.3: old pictures: <why>", and the box with how it was chosen
+- The log keeps to half the free space ("rghook: v1.3: log limited to ... KB"); with room enough, as before
+- New switch hud_art 0: the old pictures (for comparing)
+
+**The camera warning on a car without HUD copies**
+- A car drawing on one terminal only (a 6WA, a MINI, a 6WB without its HUD) holds the whole CarPlay drawing during the warning and draws it again after it (as up to v1.0). A 6WB with its HUD holds only the HUD copies, as before
+- Untried on a 6WA: only where its navigation answers the distance bar (227) (the MINI F54 has none). Log: "v1.3: no HUD copies here: the whole CarPlay drawing waits ..."
+
+**Removed switches** (a file left is ignored, with a log line)
+- hud_fill, hud_blink: effects removed from the menu, which kept the new pictures off; hud_colour, their colour, is not used
+- hud_convex: the new pictures have concave shapes, so it kept them off
+
+**ghackt 1.5.1**
+- Outline width default 6 -> 3, the old lane strip's arrows at most 26 -> 30 wide; on a 6WB the new pictures have no outlines, so only the old pictures change
+- Installer version 1.5.1
+
+**Docs**
+- README: the upstream versions table, clusters without the new pictures (6WA, MINI, a 6WB drawn the 6WA way, more than 8 lanes) and the command to check, the removed switches
 
 ## v1.2 (2026-11-29)
 

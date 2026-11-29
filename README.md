@@ -5,6 +5,17 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 **English summary is [below](#english).**
 
+## 원본 반영 버전
+
+ghackt가 새 버전을 낼 때마다 이 수정판에 들어갔는지 여기에 적습니다. 표에 없는 버전은 아직 들어오지 않은 것입니다.
+
+| ghackt 버전 | 날짜 | 이 수정판 | 내용 |
+| --- | --- | --- | --- |
+| 1.5.0 | 2026-11-25 | 처음부터 | 출발점 |
+| 1.5.1 | 2026-11-29 | v1.3부터 | 테두리 두께 기본값 6 → 3, 예전 그림의 차선 화살표 최대 폭 26 → 30. 6WB의 새 그림은 테두리가 없고 차선 정보 크기를 따로 정하므로, 예전 그림을 쓸 때만 달라집니다 |
+
+ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 이 수정판은 아래 [설치](#설치) 방법으로만 설치됩니다.
+
 > **주의.** 개인이 자기 차 한 대에서 쓰려고 만든 것입니다. 본인 소유 차량에서, 본인 책임으로만 쓰십시오. 헤드유닛·차량·보증에 생기는 일은 전부 설치한 사람의 책임이며, 어떤 보증도 없습니다 ([LICENSE](LICENSE)). 운전 중에는 조작하지 마십시오.
 
 ## 시험한 환경
@@ -16,13 +27,23 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 | 계기판 / HUD | 6WB + 앞유리 HUD |
 | 지역 / 내비 앱 | 한국 / 네이버지도 (CarPlay) |
 
-이 조합 한 대에서만 확인했습니다. 다른 차, 다른 계기판, 다른 나라에서는 확인한 적이 없습니다.
+이 조합 한 대에서만 확인했습니다. 다른 차, 다른 계기판, 다른 나라에서는 확인한 적이 없습니다. v1.3부터는 다른 6WB 차에서도 설정 없이 새 그림이 나오도록 만들었지만, 실제로 확인한 것은 이 차뿐입니다.
 
 ## 원본 1.5.0과 다른 점
 
 - **단속카메라 경고 우선.** 순정 내비가 HUD에 카메라 경고(거리 막대, "○○ km/h 과속주의")를 띄우는 동안 HUD에는 CarPlay 쪽 글자와 그림을 쓰지 않습니다. 계기판은 경고 중에도 CarPlay 안내를 계속 갱신합니다 (v1.1).
 - **경고가 풀리는 조건.** 막대가 0이 된 뒤 순정 내비 글자가 3초 조용하거나 CarPlay 거리로 100 m를 감(v1.1), 경로가 끝남, 또는 막대 신호 없이 150 m를 더 감(카메라 도로에서 벗어난 경우). 복귀 5초 뒤 한 번 더 전체를 그립니다.
-- **새 그림 (v1.1).** 길 안내 54종과 차선 화살표 35종을 네이버지도 비율에 맞춰 새로 그렸고, 계기판 158 px 상자에 픽셀 단위로 맞춰 보냅니다. 새 그림은 6WB 계기판, 오른쪽 통행일 때만 쓰고, 좌측 통행이거나 6WB가 아닌 계기판에서는 길 안내와 차선 정보 모양이 예전 그림으로 나옵니다.
+- **새 그림 (v1.1).** 길 안내 54종과 차선 화살표 35종을 네이버지도 비율에 맞춰 새로 그렸고, 계기판 그림 상자에 픽셀 단위로 맞춰 보냅니다. v1.3부터 모든 6WB 계기판에서 기본으로 새 그림이 나옵니다 (6WA·MINI는 [새 그림이 나오지 않는 계기판](#새-그림이-나오지-않는-계기판)).
+- **다른 차에서도 기본으로 새 그림 (v1.3).**
+  - 그림 상자를 자동으로 정합니다. `hud_box_1`이 없으면 계기판 그림판 안의 가장 큰 정사각형을 가운데에 씁니다 (221×158이면 (31,0)-(189,158)). 그림판보다 큰 `hud_box_1`은 그림판 안으로 줄입니다.
+  - `hud_box_2`가 `full`이어도 새 그림이 나옵니다.
+  - 좌측통행(일본·영국·호주 등): 유턴, 회전교차로, 진입로, 출구 방향 진출로를 좌우로 뒤집어 그립니다. 회전교차로 출구 번호는 뒤집지 않고, 차선 순서는 실제 도로 그대로입니다.
+  - 1.5.0의 효과 스위치(`hud_fill`, `hud_blink`, `hud_convex`) 파일이 남아 있어도 무시합니다 ([없앤 스위치](#없앤-스위치)).
+  - 계기판이나 HUD가 새 그림을 거부하면(한 세션에 3번 넘게, 받은 것보다 많이) 그 세션은 예전 그림으로 바꿉니다. 빈 화면보다 예전 그림이 낫기 때문입니다.
+  - 그림이 없는 차선 조합이 오면 그 차선만 회색 직진으로 그립니다 (전에는 차선 정보 전체를 안 그렸음).
+  - 로그에 새 그림인지, 예전 그림이면 그 이유가 한 줄로 남습니다 ("v1.3: new pictures" / "v1.3: old pictures: ...").
+  - 로그는 남은 공간의 절반을 넘지 않습니다 (저장 공간이 작은 차를 위해).
+- **HUD 복사본이 없는 차의 카메라 경고 (v1.3).** 6WB + HUD는 경고 중에 HUD로 가는 복사본만 멈추고 계기판은 계속 갱신합니다. 그림을 한 곳에만 그리는 차(6WA, MINI, HUD 없는 6WB)는 멈출 복사본이 없으므로, 경고 중에는 CarPlay 그림 전체를 멈추고 경고가 끝나면 다시 그립니다 (v1.0 방식). 6WA에서는 확인하지 않았습니다. 그 차의 순정 내비가 6WB처럼 거리 막대 신호(227)를 보낼 때만 동작합니다 (MINI F54에는 거리 막대가 없음).
 - **차선 정보 (v1.2).** 계기판과 HUD 모두 길 안내 그림 칸 안에 화살표(위)와 차선 정보(아래)를 함께 그립니다. 화살표는 차선 정보가 있든 없든 같은 크기, 같은 자리입니다. `hud_lane_row` 1이면 계기판만 예전처럼 차선 정보 줄 칸에 그립니다.
 
   ![v1.2 차선 수별 계기판과 HUD](docs/design/v1.2-lanes-in-picture.png)
@@ -43,6 +64,22 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 ### 차선 정보 화살표
 
 ![차선 정보 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
+
+## 새 그림이 나오지 않는 계기판
+
+- **6WA 계기판, MINI 계기판.** 6WB는 221×158 그림판(31, 32번)에 계기판 화소 그대로 그리는 방식이라, 새 그림을 그 화소에 맞춰 1/16 단위로 보낼 수 있습니다. 6WA와 MINI는 이보다 작은 그림 칸(5, 6번, 예: 120×72, 126×77)에 원본의 그림 좌표를 줄여서 그리는 다른 경로를 씁니다. 이 경로에는 새 그림을 연결하지 않았습니다. 시험할 차가 없어서, 잘못 그려져도 확인할 방법이 없기 때문입니다. 이 계기판에서는 원본 1.5.1과 같은 예전 그림이 나옵니다.
+- **6WB인데 6WA 방식으로 그리는 계기판.** F30 일부 6WB처럼 221×158 그림판이 없는 계기판은 원본이 6WA 방식으로 바꿔 그립니다 (ghackt 이슈 #13). 이 경우도 위와 같이 예전 그림입니다. 로그에 `cluster layout 6WA after all`이 찍힙니다.
+- **9차선 이상.** 차선 정보는 8개까지만 그립니다.
+
+6WA·MINI에서도 단속카메라 경고 우선은 위의 v1.3 방식으로 적용됩니다 (확인하지 않음).
+
+로그에서 어느 쪽인지 확인하는 명령 (헤드유닛 SSH, CarPlay로 길 안내를 한 번 시작한 뒤):
+
+```sh
+grep -e "personal build" -e "v1.3:" -e "cluster layout" /var/iap/rghook.log
+```
+
+문제를 알려 주실 때는 이 결과와 `/var/iap/rghook.log` 파일을 함께 보내 주십시오.
 
 ## 아직 안 되는 것
 
@@ -101,19 +138,41 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 | `hud_bar_move` | 150 | 막대 신호 없이 이만큼 가면 경고 끝(m). 0이면 끔 |
 | `hud_tail_move` | 100 | 막대 0 뒤 이만큼 가면 바로 다시 그림(m). 0이면 끔 |
 | `hud_bar_again` | 5 | 복귀 뒤 한 번 더 전체를 그리기까지(초). 0이면 끔 |
-| `hud_log_mb` | 20 | 세션당 로그 최대 크기(MB) |
+| `hud_log_mb` | 20 | 세션당 로그 최대 크기(MB). v1.3부터 남은 공간의 절반을 넘지 않음 |
 | `hud_lane_row` | 0 | 1이면 계기판 차선 정보를 그림 칸이 아니라 차선 정보 줄 칸에 그림 (HUD는 그대로 그림 칸) |
 | `hud_art_big` | 0 | 1이면 차선 정보가 없을 때 화살표를 그림 칸 가득 그림 |
+| `hud_art` | 1 | 0이면 예전 그림 (새 그림이 이상할 때 비교용, v1.3) |
+| `hud_box_1` | 자동 | 계기판 그림 상자 "x0 y0 x1 y1". 없으면 그림판 안의 가장 큰 정사각형, 그림판보다 크면 안으로 줄임 (v1.3) |
+| `hud_box_2` | 자동 | HUD 그림 상자 "x0 y0 x1 y1". 없으면 HUD가 답한 크기에 맞춤. `full`이면 계기판과 같은 좌표 |
+| `hud_linewidth` | 3 | 예전 그림의 테두리 두께 (1.5.1부터 3). 6WB의 새 그림은 테두리가 없어서 효과 없음 |
 | `hud_log_other` | 1 | 82번 외 기록. 0 안 함, 2 전부 |
 | `debug_log` | 없음 | 파일이 있으면 아이폰 신호를 전부 기록 |
+
+### 없앤 스위치
+
+파일이 남아 있어도 읽지 않거나, 읽어도 무시합니다. 지우지 않아도 됩니다.
+
+| 파일 | 없앤 버전 | 이유 |
+| --- | --- | --- |
+| `hud_fill` | v1.3 (메뉴는 v1.1) | 진행 채우기 효과. 켜져 있으면 새 그림이 꺼졌음. 메뉴에서 뺀 기능이라 무시 |
+| `hud_blink` | v1.3 (메뉴는 v1.1) | 깜빡임 효과. 이유는 `hud_fill`과 같음 |
+| `hud_colour` | v1.3 (메뉴는 v1.1) | 위 두 효과의 색. 효과가 없어서 쓰이지 않음 |
+| `hud_convex` | v1.3 | 그림을 볼록한 조각으로 나눠 보냄. 새 그림은 오목한 모양이 있어서, 켜져 있으면 새 그림이 꺼졌음 |
+| `hud_lane_swap` | v1.2 | `hud_lane_row`가 대신함 |
+| `hud_lane_box_1`, `hud_lane_box_2` | v1.2 | 차선 정보를 그림 칸 안에 그리면서 필요 없어짐 |
+| `hud_outline` | v1.2 | 테두리 없이 채우기만으로 확정 |
+| `hud_log_all` | v1.2 | 로그를 항상 자세히 남김 |
+| `hud_log_after`, `hud_log_lines` | v1.2 | `hud_log_mb`가 대신함 |
+| `hud_panel_fix` | v1.2 | 동작은 항상 켜짐으로 고정 (경고 뒤 HUD 패널 되살리기) |
+| `hud_hide_marker` | v1.2 | 동작은 항상 켜짐으로 고정 (순정 차 위치 표시 숨김) |
 
 
 ## 저장소 구성
 
-- `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 1.5.0의 소스에 이 수정판의 변경을 더한 것. 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `build.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`가 `tools/art`의 그림 코드로 만듦)입니다.
+- `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 1.5.0의 소스에 이 수정판의 변경을 더한 것. 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `build.sh`, `carplay-advanced.sh`(버전 표시만)이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`가 `tools/art`의 그림 코드로 만듦)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.2`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
+- 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.3`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
 
 ## 라이선스
 
@@ -127,11 +186,17 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the **6WB cluster and the windscreen HUD**, based on [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) 1.5.0 as released by ghackt.
 
+**Upstream versions in this build.** ghackt 1.5.0 (the base, since v0.1) and 1.5.1 (since v1.3: outline width 6 -> 3 and the old lane strip's arrows 26 -> 30 wide; on a 6WB the new pictures have no outlines and size their lanes themselves, so this only changes the old pictures). A ghackt version not listed is not in yet. ghackt's installer app installs ghackt's build, not this one.
+
 **Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win on the HUD: while the warning is up, the CarPlay texts and pictures are held back there (the cluster keeps showing CarPlay since v1.1), and they are drawn again once the warning is over and the built-in navigation has stopped writing or the car has gone 100 m.
 
-**Also changed.** Since v1.2 the lane guidance goes into the picture box under the turn arrow, on the cluster and the HUD alike (the arrow keeps its size and place; `hud_lane_row` 1 puts the cluster's lanes in its lane row as before); shapes are filled without outlines; v1.1 redraws the 54 turn pictures and 35 lane arrows after Naver Map's proportions, sent at the cluster's own pixels (only on a 6WB with right-hand traffic: with left-hand traffic or another cluster the turn pictures and lane arrows are the old ones); the log has timestamps, the screen each call went to, every byte and the reason a warning ended, and the two previous logs are kept; the HUD effects menu holds the two debug logs only, and Restart CarPlay is back in the menu (v1.2).
+**Also changed.** Since v1.2 the lane guidance goes into the picture box under the turn arrow, on the cluster and the HUD alike (the arrow keeps its size and place; `hud_lane_row` 1 puts the cluster's lanes in its lane row as before); shapes are filled without outlines; v1.1 redraws the 54 turn pictures and 35 lane arrows after Naver Map's proportions, sent at the cluster's own pixels (since v1.3 on every 6WB by default: the box is found by itself without `hud_box_1` and kept inside the plane, `hud_box_2` "full" and left-hand traffic (mirrored U-turns, roundabouts and ramps; exit numbers and lane order not mirrored) get them too, the removed `hud_fill`, `hud_blink` and `hud_convex` files are ignored, a cluster or HUD refusing them gets the old pictures for the session, an unknown lane kind is drawn as a plain grey lane, and the log says which pictures are used and why; the log keeps to half the free space); the log has timestamps, the screen each call went to, every byte and the reason a warning ended, and the two previous logs are kept; the HUD effects menu holds the two debug logs only, and Restart CarPlay is back in the menu (v1.2).
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
+
+**Clusters without the new pictures.** A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on, and a wrong picture could not be checked. They keep the old pictures, as upstream 1.5.1; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). Up to 8 lanes are drawn. On a car with one terminal only (a 6WA, a MINI, a 6WB without its HUD) the camera warning holds the whole CarPlay drawing until it is over (as up to v1.0), since there are no HUD copies to hold; untried on a 6WA, and only where its navigation answers the distance bar (227) as the 6WB's does (the MINI F54 has no bar). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "cluster layout" /var/iap/rghook.log`; please send that and the log with a report.
+
+**Removed switches** (ignored when the file is still there): `hud_fill`, `hud_blink`, `hud_colour`, `hud_convex` (v1.3: they kept the new pictures off), `hud_lane_swap`, `hud_lane_box_1/2`, `hud_outline`, `hud_log_all`, `hud_log_after`, `hud_log_lines`, `hud_panel_fix`, `hud_hide_marker` (v1.2). New: `hud_art` 0 (the old pictures, for comparing).
 
 **Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
 
@@ -139,7 +204,7 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 
-**History.** One commit and one tag per version (`v0.4` … `v1.2`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
+**History.** One commit and one tag per version (`v0.4` … `v1.3`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 

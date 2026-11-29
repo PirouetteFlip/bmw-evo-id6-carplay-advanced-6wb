@@ -362,15 +362,15 @@ class Hud6wbPath(unittest.TestCase):
     def test_copies_outline_scaled_with_their_box(self):
         out = self.run_h('model 3', 'two', 'detect', 'hud2 120 72', 'askm', 'draw')
         self.assertTrue([l for l in out if 'box (35,4)-(85,67)' in l])                     # as in the report's log
-        self.assertEqual(self.widths(out, 0), {6})                                          # the cluster as before
-        self.assertEqual(self.widths(out, 2), {3})                                          # the copies: 6 x 50 / 100
-        self.assertTrue([l for l in out if 'outlines 6 px on the cluster, 3 px on the copies' in l])
+        self.assertEqual(self.widths(out, 0), {3})                                          # the cluster: 3 since 1.5.1 (v1.3)
+        self.assertEqual(self.widths(out, 2), {2})                                          # the copies: 3 x 50 / 100, rounded
+        self.assertTrue([l for l in out if 'outlines 3 px on the cluster, 2 px on the copies' in l])
         out = self.run_h('model 3', 'two', 'detect', 'draw')                                # the default box, 56 wide
-        self.assertEqual(self.widths(out, 2), {3})
+        self.assertEqual(self.widths(out, 2), {2})
 
     def test_switches_hud_linewidth(self):
-        for name, word, cluster, copies in (('hud_linewidth', '4\n', 4, 2), ('hud_linewidth_2', '1\n', 6, 1),
-                                            ('hud_linewidth', '30\n', 6, 3)):              # out of range: ignored
+        for name, word, cluster, copies in (('hud_linewidth', '4\n', 4, 2), ('hud_linewidth_2', '1\n', 3, 1),
+                                            ('hud_linewidth', '30\n', 3, 2)):              # out of range: ignored
             Path(self.tmp.name, name).write_text(word)
             try:
                 out = self.run_h('model 3', 'two', 'readlw', 'detect', 'hud2 120 72', 'askm', 'draw')

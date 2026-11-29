@@ -189,6 +189,30 @@ static void init(void) {
   rg_clear();
 }
 static volatile int log_opening;
+/* v1.3: the free space where the log is, in bytes (0: not known). QNX's statvfs: f_bsize, f_frsize, then f_blocks, f_bfree and
+   f_bavail as 32-bit low and high words. RGHOOK_FREE_KB gives it in tests. A value that does not look right counts as not known. */
+static unsigned long log_free(const char *path) {
+  const char *t = getenv("RGHOOK_FREE_KB");
+  if (t) {
+    unsigned long v = 0;
+    while (*t >= '0' && *t <= '9')
+      v = v * 10 + (unsigned long)(*t++ - '0');
+    return v << 10;
+  }
+  int (*sv)(const char *, void *) = (int (*)(const char *, void *))libc("statvfs");
+  static unsigned int w[64];
+  if (!sv || sv(path, w))
+    return 0;
+  unsigned long fr = w[1] ? w[1] : w[0];
+  unsigned int sh = 9;  /* no division (the car's libc has no __aeabi_uidiv): the block size as a power of two */
+  while (sh < 16 && (1ul << sh) < fr)
+    sh++;
+  if ((1ul << sh) != fr || w[7] || w[6] > w[2])
+    return 0;
+  if (w[6] > (0x7fffffffu >> sh))
+    return 0x7fffffffu;
+  return (unsigned long)w[6] << sh;
+}
 static void log_text(const char *s) {
   if (logfd == -2) { /* opened (and truncated) once: the KOMBI / MOST worker may log first, with the route guidance thread */
     while (__atomic_exchange_n(&log_opening, 1, __ATOMIC_ACQUIRE))
@@ -226,6 +250,17 @@ static void log_text(const char *s) {
         v = v * 10 + (unsigned long)(nb[i] - '0');
       if (v >= 1 && v <= 200)
         log_max = v << 20;
+    }
+    /* v1.3: and at most half the free space there (other cars may have less room in /var/iap): the rest stays free */
+    const char *lp = getenv("RGHOOK_LOG");
+    unsigned long fr = logfd >= 0 ? log_free(lp ? lp : "/var/iap/rghook.log") : 0;
+    if (fr && log_max > fr / 2) {
+      log_max = fr / 2 > 4096 ? fr / 2 : 4096;
+      char m[140];
+      int k = snprintf(m, sizeof m, "rghook: v1.3: log limited to %lu KB this session (half the %lu KB free)\n", log_max >> 10,
+                       fr >> 10);
+      if (k > 0 && k < (int)sizeof m)
+        r_write(logfd, m, (unsigned long)k);
     }
   }
   if (logfd >= 0 && log_bytes < log_max) {

@@ -197,17 +197,46 @@ static void log_text(const char *s) {
       const char *p = getenv("RGHOOK_LOG");
       const char *lp = p ? p : "/var/iap/rghook.log";
       /* personal v0.9: the last session's log is kept as rghook.log.1 (a new CarPlay session starts a new mm-ipod, which used to
-         wipe the log of the drive before it) */
+         wipe the log of the drive before it); v1.1: the one before as rghook.log.2 */
       int (*rn)(const char *, const char *) = (int (*)(const char *, const char *))libc("rename");
-      char old[160];
-      if (rn && snprintf(old, sizeof old, "%s.1", lp) < (int)sizeof old)
+      char old[160], older[160];
+      if (rn && snprintf(old, sizeof old, "%s.1", lp) < (int)sizeof old && snprintf(older, sizeof older, "%s.2", lp) < (int)sizeof older) {
+        rn(old, older);
         rn(lp, old);
+      }
       logfd = r_open(lp, 0x301, 0644);
     }
     __atomic_store_n(&log_opening, 0, __ATOMIC_RELEASE);
   }
-  if (logfd >= 0)
-    r_write(logfd, s, strlen(s));
+  /* v1.1: at most log_max bytes a session (switch hud_log_mb, 1..200 MB, default 20): three logs are kept now, and the lines carry
+     every byte, so a long drive must not fill /var/iap */
+  static unsigned long log_bytes, log_max;
+  if (!log_max) {
+    log_max = 20ul << 20;
+    const char *cfg = getenv("RGHOOK_CFG");
+    char fp[200];
+    snprintf(fp, sizeof fp, "%s/hud_log_mb", cfg ? cfg : "/var/opt/hmi/data/rw/carplaymenu");
+    int fd = r_open(fp, 0, 0);
+    if (fd >= 0) {
+      char nb[12] = {0};
+      long k = r_read(fd, nb, sizeof nb - 1);
+      r_close(fd);
+      unsigned long v = 0;
+      for (long i = 0; i < k && nb[i] >= '0' && nb[i] <= '9'; i++)
+        v = v * 10 + (unsigned long)(nb[i] - '0');
+      if (v >= 1 && v <= 200)
+        log_max = v << 20;
+    }
+  }
+  if (logfd >= 0 && log_bytes < log_max) {
+    unsigned long n = strlen(s);
+    log_bytes += n;
+    if (log_bytes >= log_max) {
+      static const char full[] = "rghook: log full (hud_log_mb): nothing more this session\n";
+      r_write(logfd, full, sizeof full - 1);
+    } else
+      r_write(logfd, s, n);
+  }
 }
 /* A switch file in the plugin's settings folder ($RGHOOK_CFG in tests; /var may not be linked yet when mm-ipod starts): 1 = present. */
 static int cfg_switch(const char *name) {
@@ -1391,7 +1420,7 @@ int rg_lower_priority(int max) {
   return p;
 }
 void rg_log_line(const char *s) {
-  char b[300];
+  char b[1400]; /* v1.1: the HUD's detailed lines carry all their bytes */
   snprintf(b, sizeof b, "%s\n", s);
   log_text(b);
 }

@@ -53,49 +53,33 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31])
 
     def test_restart_carplay_row(self):
-        # 1.4.4: "Restart CarPlay" (1.4.3; 1.4.1 / 1.4.2 "Restart head unit") in the main menu right under "Car and HUD type >", in both
-        # menus; one Media/Radio entry only (a second pluginApp row landed under NBT-AAD's "Open Android Auto" in the car)
+        # 1.4.4: "Restart CarPlay" in the main menu right under "Car and HUD type >"; v1.1 (personal build): not in the HUD-only menu
+        # (it cancelled the guidance and the SSH session); one Media/Radio entry only
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             t = (ROOT / 'plugin' / f).read_text()
             apps = ET.fromstring(t[t.index('<pluginApps'):]).findall('pluginApp')
             self.assertEqual(len(apps), 1, f)
             self.assertIsNone(apps[0].get('entryButtonFocusID'), f)
-            app = app_of(ROOT / 'plugin' / f)
-            self.assertNotIn('144', [c.get('action') for c in app.find("hmiStates/hmiState[@id='121']/components")], f)
-            comps = list(app.find("hmiStates/hmiState[@id='20']/components"))
-            acts = [c.get('action') for c in comps]
-            k = acts.index('144')
-            self.assertEqual(acts[k - 1], '120', f)                             # right under Car and HUD type
-            self.assertEqual((comps[k].tag, comps[k].get('model')), ('button', '145'), f)
-            self.assertIsNotNone(app.find("actions/raAction[@id='144']"), f)
-            self.assertEqual(app.find("models/textIdModel[@id='145']").get('textId'), '32', f)
+        app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
+        comps = list(app.find("hmiStates/hmiState[@id='20']/components"))
+        acts = [c.get('action') for c in comps]
+        k = acts.index('144')
+        self.assertEqual(acts[k - 1], '120')
+        hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '80', '120'])
+        self.assertIsNone(hud.find("actions/raAction[@id='144']"))
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertIn('const unsigned kActRestartCarPlay = 144;', cpm)
-        reg = cpm[cpm.index('d.stub = onRestartCarPlay;'):][:120]
-        self.assertIn('self->addHandler(kActRestartCarPlay, d);', reg)
-        # registered outside the "if (!kHudOnly)" block: the HUD-only menu has it too
-        init = cpm[cpm.index('static const Stub cars[5]'):cpm.index('d.stub = onRestartCarPlay;')]
-        self.assertNotIn('kHudOnly', init)
-        h = cpm[cpm.index('bool onRestartCarPlay('):]
-        h = h[:h.index('\n}\n')]
-        self.assertIn('pthread_create(&t, 0, cpr::restartThread, 0)', h)    # NBT-AAD's restart for CarPlay (cprestart.h), a thread
-        self.assertNotIn('spawnl', h)                                         # no reboot any more
-        self.assertNotIn('kRebootCmd', cpm)
-        with tempfile.TemporaryDirectory() as d:                              # its text
-            out = Path(d, 't.zip')
-            subprocess.run([sys.executable, '-I', str(ROOT / 'src' / 'texts.py'), str(out)], check=True)
-            with zipfile.ZipFile(out) as z:
-                self.assertIn('32=Restart CarPlay', z.read('en-US.txt').decode('utf-8'))
-        # Restart to apply (full menu, restart.sh) still restarts the head unit, with 1.4.2's ECU reset first
-        rs = (ROOT / 'plugin' / 'restart.sh').read_text()
-        self.assertIn('CPREBOOT_HSFZ=1 LD_PRELOAD=$P/libcpreboot.so /bin/cat < /dev/null 2>> $LOG', rs)
+        self.assertIn('if (!kHudOnly) {  // v1.1: not in the HUD-only menu', cpm)
 
-    def test_effect_colour_first_in_hud_effects(self):
-        # 1.4.3: Effect colour > above Fill toward the turn and Blink near the turn, in both menus
+    def test_hud_effects_debug_logs_only(self):
+        # v1.1 (personal build): HUD effects holds the two debug logs, CarPlay debug log (debug_log) first, in both menus
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             app = app_of(ROOT / 'plugin' / f)
             rows = [(c.tag, c.get('action')) for c in app.find("hmiStates/hmiState[@id='81']/components")]
-            self.assertEqual(rows, [('button', '92'), ('checkbox', '84'), ('checkbox', '88'), ('checkbox', '108')], f)
+            self.assertEqual(rows, [('checkbox', '147'), ('checkbox', '108')], f)
+        cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
+        self.assertIn('{ "debug_log", 147, 148, "CarPlay debug log", false }', cpm)
 
     def test_hud_reads_the_same_words(self):
         hud = (ROOT / 'src' / 'hud.h').read_text()

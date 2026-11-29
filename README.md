@@ -20,13 +20,15 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 ## 원본 1.5.0과 다른 점
 
-- **단속카메라 경고 우선.** 순정 내비가 HUD에 카메라 경고(거리 막대, "○○ km/h 과속주의")를 띄우는 동안 CarPlay 쪽 글자와 그림 쓰기를 멈춥니다. 경고가 끝나고 순정 내비의 글자가 조용해지면 길 안내를 다시 그립니다.
-- **경고가 풀리는 조건.** 막대가 0이 됨, 경로가 끝남, 또는 막대 신호 없이 CarPlay 거리로 150 m를 더 감(카메라 도로에서 벗어난 경우).
+- **단속카메라 경고 우선.** 순정 내비가 HUD에 카메라 경고(거리 막대, "○○ km/h 과속주의")를 띄우는 동안 HUD에는 CarPlay 쪽 글자와 그림을 쓰지 않습니다. 계기판은 경고 중에도 CarPlay 안내를 계속 갱신합니다 (v1.1).
+- **경고가 풀리는 조건.** 막대가 0이 된 뒤 순정 내비 글자가 3초 조용하거나 CarPlay 거리로 100 m를 감(v1.1), 경로가 끝남, 또는 막대 신호 없이 150 m를 더 감(카메라 도로에서 벗어난 경우). 복귀 5초 뒤 한 번 더 전체를 그립니다.
+- **새 그림 (v1.1).** 길 안내 54종과 차선 화살표 35종을 네이버지도 비율에 맞춰 새로 그렸고, 계기판 158 px 상자에 픽셀 단위로 맞춰 보냅니다.
 - **차선 표시.** 화살표 밑이 아니라 6WB의 차선 줄 칸에 그려서, 화살표를 줄이지 않습니다.
 - **테두리 없이 채우기만.** 화살표와 차선을 선 없이 면으로만 그립니다.
-- **로그.** 줄마다 시각, 어느 화면(계기판/HUD)으로 갔는지, 경고가 끝난 이유를 남기고, 직전 로그를 `rghook.log.1`로 보관합니다.
+- **로그.** 줄마다 시각, 어느 화면(계기판/HUD)으로 갔는지, 경고가 끝난 이유, 보낸 값 전부를 남기고, 직전 로그 2개를 `rghook.log.1`, `.2`로 보관합니다 (세션당 최대 20 MB).
+- **메뉴 (v1.1).** HUD effects에는 CarPlay debug log와 HUD debug log만 남겼습니다.
 
-버전별 내용은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
+버전별 내용은 [CHANGELOG.md](CHANGELOG.md) (영어: [CHANGELOG.en.md](CHANGELOG.en.md))에 있습니다.
 
 ## 아직 안 되는 것
 
@@ -51,6 +53,9 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 | `hud_bar_quiet` | 3 | 막대 0 뒤, 순정 내비 글자가 이만큼 조용하면 다시 그림(초) |
 | `hud_bar_quiet_max` | 20 | 막대 0 뒤 다시 그리기까지 최대 대기(초) |
 | `hud_bar_move` | 150 | 막대 신호 없이 이만큼 가면 경고 끝(m). 0이면 끔 |
+| `hud_tail_move` | 100 | 막대 0 뒤 이만큼 가면 바로 다시 그림(m). 0이면 끔 |
+| `hud_bar_again` | 5 | 복귀 뒤 한 번 더 전체를 그리기까지(초). 0이면 끔 |
+| `hud_log_mb` | 20 | 세션당 로그 최대 크기(MB) |
 | `hud_panel_fix` | 1 | 경고 뒤 HUD 패널 되살리기. 0이면 안 함 |
 | `hud_outline` | 0 | 1이면 예전처럼 테두리 선 |
 | `hud_hide_marker` | 1 | 순정 내비의 차 위치 표시 숨김. 0이면 안 함 |
@@ -61,19 +66,13 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 | `hud_log_other` | 1 | 82번 외 기록. 0 안 함, 2 전부 |
 | `debug_log` | 없음 | 파일이 있으면 아이폰 신호를 전부 기록 |
 
-## 다음 버전(v1.1) 계획
-
-- 카메라 경고 뒤 길 안내 복귀를 더 빠르고 안전하게
-- 카메라 경고 중에도 계기판은 계속 갱신
-- 길 안내 그림과 차선 화살표 새로 그리기 (시안: [길 안내](docs/design/turn-by-turn-v1.1-draft.png), [차선](docs/design/lanes-v1.1-draft.png))
-- 로그 보강, 메뉴 정리
 
 ## 저장소 구성
 
-- `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 1.5.0의 소스에 이 수정판의 변경을 더한 것. 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`입니다.
+- `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 1.5.0의 소스에 이 수정판의 변경을 더한 것. 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `build.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`가 `tools/art`의 그림 코드로 만듦)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.0`)가 있습니다.
+- 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.1`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
 
 ## 라이선스
 
@@ -87,9 +86,9 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the **6WB cluster and the windscreen HUD**, based on [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) 1.5.0 as released by ghackt.
 
-**Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win: while the warning is up, the CarPlay texts and pictures are held back, and they are drawn again once the warning is over and the built-in navigation has stopped writing.
+**Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win on the HUD: while the warning is up, the CarPlay texts and pictures are held back there (the cluster keeps showing CarPlay since v1.1), and they are drawn again once the warning is over and the built-in navigation has stopped writing or the car has gone 100 m.
 
-**Also changed.** Lanes go to the 6WB's own lane row instead of under the arrow; shapes are filled without outlines; the log has timestamps, the screen each call went to and the reason a warning ended, and the previous log is kept.
+**Also changed.** Lanes go to the 6WB's own lane row instead of under the arrow; shapes are filled without outlines; v1.1 redraws the 54 turn pictures and 35 lane arrows after Naver Map's proportions, sent at the cluster's own pixels; the log has timestamps, the screen each call went to, every byte and the reason a warning ended, and the two previous logs are kept; the HUD effects menu holds the two debug logs only.
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
 
@@ -97,7 +96,7 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 
-**History.** One commit and one tag per version (`v0.4` … `v1.0`), starting from unchanged upstream 1.5.0. Details (in Korean) are in [CHANGELOG.md](CHANGELOG.md).
+**History.** One commit and one tag per version (`v0.4` … `v1.1`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 

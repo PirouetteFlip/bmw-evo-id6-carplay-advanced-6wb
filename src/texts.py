@@ -17,6 +17,7 @@ TEXTS = {
     23: 'Grey',
     24: 'White',
     25: 'HUD debug log',
+    33: 'CarPlay debug log',
     26: 'Car and HUD type',
     27: 'Automatic',
     28: 'BMW 6WA cluster',

@@ -212,6 +212,7 @@ enum {
   OPT_FILL,
   OPT_BLINK,
   OPT_HUDDBG,
+  OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -225,6 +226,7 @@ Option g_options[OPT_N] = {
   { "hud_fill", 84, 85, "Fill toward the turn", false },
   { "hud_blink", 88, 89, "Blink near the turn", false },
   { "hud_debug", 108, 109, "HUD debug log", false },  // hud.h checks the file every 5 s: in the HMI and in mm-ipod (HUD-only)
+  { "debug_log", 147, 148, "CarPlay debug log", false },  // v1.1: read when the CarPlay session starts (rghook) / the HMI starts
 };
 const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -1668,7 +1670,7 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_FILL || i == OPT_BLINK || i == OPT_HUDDBG;
+  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG;  // v1.1: fill, blink and their colour left the HUD-only menu
 }
 
 void applyAtStart() {
@@ -1751,6 +1753,13 @@ bool toggle(int i) {
     char b[200];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (HUDTerminal calls and answers go to %s)", g_options[i].label, on ? "ON" : "OFF",
              kHudOnly ? "/var/iap/rghook.log" : "this log");
+    logLine(b);
+    return true;
+  }
+  if (i == OPT_DBG) {  // v1.1: mm-ipod reads debug_log when a CarPlay session starts; this menu's own lines after a restart
+    char b[200];
+    snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies at the next CarPlay connection; the per-event lines go to /var/iap/rghook.log)",
+             g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
     return true;
   }
@@ -1920,6 +1929,9 @@ bool onHudDbg(void *, const bmw::Parcel &) {
 bool onBlink(void *, const bmw::Parcel &) {
   return toggle(OPT_BLINK);
 }
+bool onDbg(void *, const bmw::Parcel &) {
+  return toggle(OPT_DBG);
+}
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
 }
@@ -1980,7 +1992,7 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg };
+  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onDbg };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     if (kHudOnly && !inHudMenu(i))
@@ -1997,7 +2009,7 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(kSens[k].action, d);
   }
   static const Stub cols[3] = { onColOrange, onColGrey, onColWhite };
-  for (int k = 0; k < 3; k++) {
+  for (int k = 0; k < 3 && !kHudOnly; k++) {  // v1.1: the HUD-only menu has no Effect colour page
     bmw::ActionDelegate d;
     d.object = self;
     d.stub = cols[k];
@@ -2010,7 +2022,7 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cars[k];
     self->addHandler(kCars[k].action, d);
   }
-  {
+  if (!kHudOnly) {  // v1.1: not in the HUD-only menu (it cancelled the guidance and the SSH session)
     bmw::ActionDelegate d;
     d.object = self;
     d.stub = onRestartCarPlay;
@@ -2030,7 +2042,7 @@ bool appOnInit(bmw::PluginApp *self) {
   for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kSens[k].model, k == lv);
   int cl = colourLevel();
-  for (int k = 0; k < 3; k++)
+  for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kColours[k].model, k == cl);
   int ct = carLevel();
   for (int k = 0; k < 5; k++)

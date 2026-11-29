@@ -22,11 +22,13 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 - **단속카메라 경고 우선.** 순정 내비가 HUD에 카메라 경고(거리 막대, "○○ km/h 과속주의")를 띄우는 동안 HUD에는 CarPlay 쪽 글자와 그림을 쓰지 않습니다. 계기판은 경고 중에도 CarPlay 안내를 계속 갱신합니다 (v1.1).
 - **경고가 풀리는 조건.** 막대가 0이 된 뒤 순정 내비 글자가 3초 조용하거나 CarPlay 거리로 100 m를 감(v1.1), 경로가 끝남, 또는 막대 신호 없이 150 m를 더 감(카메라 도로에서 벗어난 경우). 복귀 5초 뒤 한 번 더 전체를 그립니다.
-- **새 그림 (v1.1).** 길 안내 54종과 차선 화살표 35종을 네이버지도 비율에 맞춰 새로 그렸고, 계기판 158 px 상자에 픽셀 단위로 맞춰 보냅니다. 새 그림은 6WB 계기판, 오른쪽 통행, 테두리 꺼짐(`hud_outline` 0)일 때만 쓰고, 테두리를 켜거나 좌측 통행이거나 6WB가 아닌 계기판에서는 길 안내와 차선 모양이 예전 그림으로 나옵니다.
-- **차선 표시.** 화살표 밑이 아니라 6WB의 차선 줄 칸에 그려서, 화살표를 줄이지 않습니다.
+- **새 그림 (v1.1).** 길 안내 54종과 차선 화살표 35종을 네이버지도 비율에 맞춰 새로 그렸고, 계기판 158 px 상자에 픽셀 단위로 맞춰 보냅니다. 새 그림은 6WB 계기판, 오른쪽 통행일 때만 쓰고, 좌측 통행이거나 6WB가 아닌 계기판에서는 길 안내와 차선 정보 모양이 예전 그림으로 나옵니다.
+- **차선 정보 (v1.2).** 계기판과 HUD 모두 길 안내 그림 칸 안에 화살표(위)와 차선 정보(아래)를 함께 그립니다. 화살표는 차선 정보가 있든 없든 같은 크기, 같은 자리입니다. `hud_lane_row` 1이면 계기판만 예전처럼 차선 정보 줄 칸에 그립니다.
+
+  ![v1.2 차선 수별 계기판과 HUD](docs/design/v1.2-lanes-in-picture.png)
 - **테두리 없이 채우기만.** 화살표와 차선을 선 없이 면으로만 그립니다.
 - **로그.** 줄마다 시각, 어느 화면(계기판/HUD)으로 갔는지, 경고가 끝난 이유, 보낸 값 전부를 남기고, 직전 로그 2개를 `rghook.log.1`, `.2`로 보관합니다 (세션당 최대 20 MB).
-- **메뉴 (v1.1).** HUD effects에는 CarPlay debug log와 HUD debug log만 남겼습니다.
+- **메뉴.** HUD effects에는 CarPlay debug log와 HUD debug log만 남겼습니다 (v1.1). Restart CarPlay는 v1.2에서 다시 넣었습니다.
 
 버전별 내용은 [CHANGELOG.md](CHANGELOG.md) (영어: [CHANGELOG.en.md](CHANGELOG.en.md))에 있습니다.
 
@@ -44,7 +46,7 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 ## 아직 안 되는 것
 
-- HUD에는 차선 정보가 나오지 않습니다 (아래 [HUD 차선 정보](#hud-차선-정보-확인한-것과-남은-것)).
+- HUD의 차선 정보 줄 칸은 화면에 나오지 않습니다. v1.2부터 차선 정보를 그림 칸 안에 함께 그립니다 (아래 [HUD 차선 정보](#hud-차선-정보-확인한-것과-남은-것)).
 - CarPlay는 단속카메라 정보를 차로 보내지 않습니다. 카메라 경고는 순정 내비의 것을 그대로 씁니다.
 
 ## HUD 차선 정보: 확인한 것과 남은 것
@@ -55,7 +57,7 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 - 계기판: 차선 정보를 6WB의 차선 정보 줄 칸(35, 36번, 283×40)에 그리면 화면 맨 아래에 나옵니다. 다만 이 줄의 위쪽이 계기판 배경의 그라데이션으로 흐려져, 화살표 머리와 회색(가지 않는 차선) 화살표가 잘 보이지 않습니다 (Comfort 야간에서 특히).
 - HUD: 같은 차선 정보 칸(35, 36번)에 그려도 아무것도 보이지 않습니다.
-- 그래서 다음 버전(v1.2)에서는 계기판과 HUD 모두 차선 정보를 길 안내 그림 칸(31, 32번) 안에 길 안내 화살표와 함께 그릴 예정입니다. 화살표는 위쪽, 차선 정보는 아래쪽입니다.
+- 그래서 v1.2부터 계기판과 HUD 모두 차선 정보를 길 안내 그림 칸(31, 32번) 안에 길 안내 화살표와 함께 그립니다. 화살표는 위쪽, 차선 정보는 아래쪽입니다. HUD 그림 칸이 120×72로 작아서 차선 정보가 작게 나옵니다(5차선까지 한 칸 22, 8차선이면 15).
 
 **확인한 것** (칸 번호는 10진수, 82/00 = 계기판, 82/02 = HUD)
 
@@ -92,13 +94,8 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 | `hud_tail_move` | 100 | 막대 0 뒤 이만큼 가면 바로 다시 그림(m). 0이면 끔 |
 | `hud_bar_again` | 5 | 복귀 뒤 한 번 더 전체를 그리기까지(초). 0이면 끔 |
 | `hud_log_mb` | 20 | 세션당 로그 최대 크기(MB) |
-| `hud_panel_fix` | 1 | 경고 뒤 HUD 패널 되살리기. 0이면 안 함 |
-| `hud_outline` | 0 | 1이면 예전처럼 테두리 선 |
-| `hud_hide_marker` | 1 | 순정 내비의 차 위치 표시 숨김. 0이면 안 함 |
-| `hud_lane_row` | 1 | 차선을 6WB 차선 줄에 그림. 0이면 예전처럼 화살표 밑 |
-| `hud_lane_swap` | 0 | HUD 차선 시험용 |
-| `hud_log_all` | 1 | 로그 항상 자세히. 0이면 카메라 구간만 |
-| `hud_log_lines` | 100000 | 자세한 로그 줄 수 한도 |
+| `hud_lane_row` | 0 | 1이면 계기판 차선 정보를 그림 칸이 아니라 차선 정보 줄 칸에 그림 (HUD는 그대로 그림 칸) |
+| `hud_art_big` | 0 | 1이면 차선 정보가 없을 때 화살표를 그림 칸 가득 그림 |
 | `hud_log_other` | 1 | 82번 외 기록. 0 안 함, 2 전부 |
 | `debug_log` | 없음 | 파일이 있으면 아이폰 신호를 전부 기록 |
 
@@ -108,7 +105,7 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 - `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 1.5.0의 소스에 이 수정판의 변경을 더한 것. 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `build.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`가 `tools/art`의 그림 코드로 만듦)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.1`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
+- 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.2`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
 
 ## 라이선스
 
@@ -124,17 +121,17 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win on the HUD: while the warning is up, the CarPlay texts and pictures are held back there (the cluster keeps showing CarPlay since v1.1), and they are drawn again once the warning is over and the built-in navigation has stopped writing or the car has gone 100 m.
 
-**Also changed.** Lanes go to the 6WB's own lane row instead of under the arrow; shapes are filled without outlines; v1.1 redraws the 54 turn pictures and 35 lane arrows after Naver Map's proportions, sent at the cluster's own pixels (only on a 6WB, right-hand traffic, outlines off: with outlines on, left-hand traffic or another cluster the turn pictures and lane arrows are the old ones); the log has timestamps, the screen each call went to, every byte and the reason a warning ended, and the two previous logs are kept; the HUD effects menu holds the two debug logs only.
+**Also changed.** Since v1.2 the lane guidance goes into the picture box under the turn arrow, on the cluster and the HUD alike (the arrow keeps its size and place; `hud_lane_row` 1 puts the cluster's lanes in its lane row as before); shapes are filled without outlines; v1.1 redraws the 54 turn pictures and 35 lane arrows after Naver Map's proportions, sent at the cluster's own pixels (only on a 6WB with right-hand traffic: with left-hand traffic or another cluster the turn pictures and lane arrows are the old ones); the log has timestamps, the screen each call went to, every byte and the reason a warning ended, and the two previous logs are kept; the HUD effects menu holds the two debug logs only, and Restart CarPlay is back in the menu (v1.2).
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
 
 **Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
 
-**Not working yet.** Lane guidance does not show on the HUD. In the cluster they show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 is planned to draw the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike. What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. If you know how to put lanes on this HUD, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
+**Not working yet.** The HUD's own lane row never shows. In the cluster the lanes show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 therefore draws the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike (small on the HUD's 120 x 72). What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. If you know how to put lanes on this HUD, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
 
 **Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 
-**History.** One commit and one tag per version (`v0.4` … `v1.1`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
+**History.** One commit and one tag per version (`v0.4` … `v1.2`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 

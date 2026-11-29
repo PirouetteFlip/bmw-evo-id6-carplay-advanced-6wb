@@ -6,6 +6,29 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 
 시험 환경: BMW F33 LCI, EVO iDrive 6, 6WB 계기판 + 앞유리 HUD, 한국, 네이버지도.
 
+## v1.2 (2026-11-29)
+
+**차선 정보를 그림 칸 안에**
+- 계기판과 HUD 모두 길 안내 그림 칸(31, 32번) 안에 화살표(위)와 차선 정보(아래)를 함께 그림. 계기판의 차선 정보 줄(35, 36번)은 위쪽이 배경 그라데이션에 흐려지고, HUD의 차선 정보 줄은 화면에 나오지 않음
+- 화살표는 차선 정보가 있든 없든 같은 크기, 같은 자리 (그림 상자 높이의 2/3, 계기판 105, HUD 48). 스위치 hud_art_big 1이면 차선 정보가 없을 때 상자 가득
+- 차선 정보는 칸 바닥, 칸 가로 전체에 펼침. 한 칸 크기는 5차선까지 계기판 44, HUD 22로 같고, 6차선부터 작아짐 (8차선 계기판 27, HUD 15)
+- 스위치 hud_lane_row 1이면 계기판 차선 정보만 예전처럼 차선 정보 줄에 (HUD는 그림 칸). 어느 쪽이든 v1.1 새 그림을 씀 (v1.1은 0이면 v1.0 그림으로 돌아갔음)
+- 새 그림은 6WB 계기판, 오른쪽 통행일 때 (테두리 조건 없어짐)
+
+  ![v1.2 차선 수별 계기판과 HUD](docs/design/v1.2-lanes-in-picture.png)
+
+**메뉴**
+- Restart CarPlay를 HUD 전용 메뉴에 다시 넣음 (Car and HUD type 아래)
+
+**시험 명령** (/dev/shmem/carplaymenu-hudcmd, 앞에 "@2" 줄을 두면 HUD)
+- clear: 크기를 답한 칸 전부 비움 (map1을 안 했으면 1-63번 전부). 시험 그림 정리용
+- clear 35 36: 적은 칸만 비움 (10진수). 순정 내비가 어느 칸을 쓰는지 확인용
+
+**스위치 정리**
+- 없앰: hud_lane_swap, hud_lane_box_1, hud_lane_box_2, hud_outline (테두리 없이 확정), hud_log_all (항상 자세히), hud_log_after, hud_log_lines (hud_log_mb가 대신함)
+- 스위치만 없애고 동작은 고정: hud_panel_fix (경고 뒤 HUD 패널 숨김→보이기), hud_hide_marker (순정 차 위치 표시 숨김)
+- hud_lane_row 기본값 1 → 0, hud_art_big 새로 추가
+
 ## v1.1 (2026-11-29)
 
 **카메라 경고**

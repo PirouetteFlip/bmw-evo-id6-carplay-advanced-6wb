@@ -52,8 +52,9 @@ import xml.etree.ElementTree as ET
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
 app = ET.fromstring(text[text.index('<pluginApps'):]).find('pluginApp')
-keep_states, keep_rows = {20, 81, 121}, {8, 80, 120}  # state 20: "CarPlay directions in HUD" (8), "HUD effects >" (80),
-                                                     # "Car and HUD type >" (120); v1.1: no "Restart CarPlay", no "Effect colour" page
+keep_states, keep_rows = {20, 81, 121}, {8, 80, 120, 144}  # state 20: "CarPlay directions in HUD" (8), "HUD effects >" (80),
+                                                          # "Car and HUD type >" (120), "Restart CarPlay" (144, back in v1.2);
+                                                          # no "Effect colour" page (v1.1)
 states = app.find('hmiStates')
 for st in list(states):
     if int(st.get('id')) not in keep_states:

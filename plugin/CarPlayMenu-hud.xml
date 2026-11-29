@@ -22,6 +22,7 @@
     <raAction id="126" />
     <raAction id="127" />
     <raAction id="128" />
+    <raAction id="144" />
     <raAction id="147" />
   </actions>
   <models>
@@ -66,6 +67,9 @@
     <raBoolModel id="131" />
     <raBoolModel id="132" />
     <raBoolModel id="133" />
+    <textIdModel id="145" textId="32">
+      <synonyms />
+    </textIdModel>
   </models>
   <events />
   <hmiStates>
@@ -74,6 +78,7 @@
         <checkbox action="8" id="24" model="19" text="" textModel="15" />
         <button action="80" id="83" model="82" text="" />
         <button action="120" id="123" model="122" text="" />
+        <button action="144" id="146" model="145" text="" />
       </components>
     </hmiState>
     <hmiState id="81" text="HUD effects" textModel="82">

@@ -53,8 +53,8 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31])
 
     def test_restart_carplay_row(self):
-        # 1.4.4: "Restart CarPlay" in the main menu right under "Car and HUD type >"; v1.1 (personal build): not in the HUD-only menu
-        # (it cancelled the guidance and the SSH session); one Media/Radio entry only
+        # 1.4.4: "Restart CarPlay" in the main menu right under "Car and HUD type >"; v1.1 (personal build) took it out of the HUD-only
+        # menu, v1.2 put it back (both menus again); one Media/Radio entry only
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             t = (ROOT / 'plugin' / f).read_text()
             apps = ET.fromstring(t[t.index('<pluginApps'):]).findall('pluginApp')
@@ -66,11 +66,11 @@ class MenuCarType(unittest.TestCase):
         k = acts.index('144')
         self.assertEqual(acts[k - 1], '120')
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
-        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '80', '120'])
-        self.assertIsNone(hud.find("actions/raAction[@id='144']"))
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '80', '120', '144'])
+        self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertIn('const unsigned kActRestartCarPlay = 144;', cpm)
-        self.assertIn('if (!kHudOnly) {  // v1.1: not in the HUD-only menu', cpm)
+        self.assertIn('v1.2: back, by the owner\'s choice', cpm)
 
     def test_hud_effects_debug_logs_only(self):
         # v1.1 (personal build): HUD effects holds the two debug logs, CarPlay debug log (debug_log) first, in both menus

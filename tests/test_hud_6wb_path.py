@@ -304,10 +304,10 @@ class Hud6wbPath(unittest.TestCase):
 
     # 1.3.9, issue #26: the HUD (82/02) cut the copied arrow off at about y 90 of the plane; the cluster showed it whole
     @staticmethod
-    def points(out, inst):
+    def points(out, inst, item=None):  # item: that polygon only (v1.2: 0 = the arrow, the lanes come after it in the picture)
         pts = []
         for _, i, f, d in Hud6wbPath.calls(out):
-            if f == 0x21D and i == inst and d[:2] in (bytes([0, 0x1f]), bytes([0, 0x20])):
+            if f == 0x21D and i == inst and d[:2] in (bytes([0, 0x1f]), bytes([0, 0x20])) and (item is None or d[3] == item):
                 k = d[5]
                 pts += [(int.from_bytes(d[6 + 4 * j:8 + 4 * j], 'big'), int.from_bytes(d[8 + 4 * j:10 + 4 * j], 'big')) for j in range(k)]
         return pts
@@ -385,9 +385,9 @@ class Hud6wbPath(unittest.TestCase):
         finally:
             Path(self.tmp.name, 'hud_box_1').unlink()
         self.assertTrue([l for l in out if 'cluster picture box (76,28)-(156,128)' in l])
-        bx = self.box(self.points(out, 0))
+        bx = self.box(self.points(out, 0, 0))                                               # the arrow (v1.2: lanes under it)
         self.assertTrue(76 <= bx[0] and 28 <= bx[1] and bx[2] <= 156 and bx[3] <= 128, bx)
-        cx = self.box(self.points(out, 2))                                                  # the copies: their own box still
+        cx = self.box(self.points(out, 2, 0))                                               # the copies: their own box still
         self.assertTrue(35 <= cx[0] and 4 <= cx[1] and cx[2] <= 85 and cx[3] <= 67, cx)
         out = self.run_h('model 3', 'two', 'detect', 'draw')                                # without it: the cluster box as before
         self.assertGreater(self.box(self.points(out, 0))[3], 128)

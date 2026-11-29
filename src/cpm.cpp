@@ -2022,7 +2022,7 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cars[k];
     self->addHandler(kCars[k].action, d);
   }
-  if (!kHudOnly) {  // v1.1: not in the HUD-only menu (it cancelled the guidance and the SSH session)
+  {  // v1.1 took it out of the HUD-only menu (it ended the guidance and the SSH session); v1.2: back, by the owner's choice
     bmw::ActionDelegate d;
     d.object = self;
     d.stub = onRestartCarPlay;

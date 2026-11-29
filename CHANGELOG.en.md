@@ -6,6 +6,29 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**. Earlier history: [docs/u
 
 Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map.
 
+## v1.2 (2026-11-29)
+
+**Lane guidance inside the picture**
+- On the cluster and the HUD the lanes are drawn inside the turn picture box (cells 31/32), under the arrow. The cluster's lane row (cells 35/36) fades into the background gradient at its top, and the HUD's lane row never shows
+- The arrow keeps its size and place with or without lanes (2/3 of the box height: 105 on the cluster, 48 on the HUD). Switch hud_art_big 1: the whole box when there are no lanes
+- The lanes at the bottom of the cell, across its whole width. One lane is 44 on the cluster and 22 on the HUD up to 5 lanes, smaller from 6 (8 lanes: 27 and 15)
+- Switch hud_lane_row 1: the cluster's lanes in its lane row as before (the HUD's stay in its picture). The v1.1 pictures either way (v1.1 fell back to the v1.0 pictures with 0)
+- The new pictures need a 6WB cluster and right-hand traffic (no outline condition any more)
+
+  ![v1.2 cluster and HUD by number of lanes](docs/design/v1.2-lanes-in-picture.png)
+
+**Menu**
+- Restart CarPlay back in the HUD-only menu (under Car and HUD type)
+
+**Test commands** (/dev/shmem/carplaymenu-hudcmd; a line "@2" before them: the HUD)
+- clear: empties every cell that answered a size (cells 1..63 if map1 was not run): to remove test drawings
+- clear 35 36: those cells only (decimal): to find which cells the stock navigation uses
+
+**Switches**
+- Removed: hud_lane_swap, hud_lane_box_1, hud_lane_box_2, hud_outline (filled only for good), hud_log_all (always detailed), hud_log_after, hud_log_lines (hud_log_mb does it)
+- Switch removed, behaviour kept: hud_panel_fix (the HUD panel hidden and shown again after a warning), hud_hide_marker (the stock position marker hidden)
+- hud_lane_row default 1 -> 0; new hud_art_big
+
 ## v1.1 (2026-11-29)
 
 **Speed camera warning**

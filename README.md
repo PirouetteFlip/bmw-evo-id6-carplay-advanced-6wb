@@ -65,7 +65,7 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 - 카메라 경고 뒤 길 안내 복귀를 더 빠르고 안전하게
 - 카메라 경고 중에도 계기판은 계속 갱신
-- 길 안내 그림과 차선 화살표 새로 그리기
+- 길 안내 그림과 차선 화살표 새로 그리기 (시안: [길 안내](docs/design/turn-by-turn-v1.1-draft.png), [차선](docs/design/lanes-v1.1-draft.png))
 - 로그 보강, 메뉴 정리
 
 ## 저장소 구성

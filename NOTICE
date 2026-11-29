@@ -34,3 +34,4 @@ Modifications in this repository (bmw-evo-id6-carplay-advanced-6wb)
   built from them. CHANGELOG.md lists the changes by version; the first commit is unchanged upstream 1.5.0.
   Required Notice: Copyright 2026 PirouetteFlip (the modifications)
 * docs/upstream/ holds the upstream README and changelog of 1.5.0, unchanged.
+* docs/design/ holds drafts of the pictures planned for the next version, drawn for this repository.

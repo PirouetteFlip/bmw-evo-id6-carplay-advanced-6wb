@@ -346,10 +346,14 @@ volatile u32 g_coverMs;  // the last such call (0: none)
 // otherwise; (2) when the warning ends the log says how: the bar said 0, a new CarPlay maneuver came (the hold is then dropped at
 // once, g_barEnd 2: a turn off the road with the camera does not leave the new maneuver waiting), or no answer came for the hold
 // time; with the last value, the answers and the longest gap between two of them (what the hold time has to beat).
-volatile u32 g_barHoldMs = 10000;
+// Personal build v0.5 (on v0.4): the 10 s hold ended too early (home drive: 4 of 11 warnings ended by "no bar answer", while waiting
+// at a light the bar says nothing for as long as the car stands, and the camera picture the navigation draws only once was then
+// painted over). The default hold is now 300 s (hud_bar_hold 3..1800 s); a warning still ends at once on the bar's 0, a new CarPlay
+// maneuver, or the end of the route (g_barEnd 3).
+volatile u32 g_barHoldMs = 300000;
 volatile u32 g_barMs;  // the last such answer with a value (0: none, or the bar said 0)
 volatile bool g_barWas;
-volatile u32 g_barLast, g_barCnt, g_barGap, g_barSince, g_barEnd;  // the warning's last value, answers, longest gap, start; end: 1 bar 0, 2 maneuver
+volatile u32 g_barLast, g_barCnt, g_barGap, g_barSince, g_barEnd;  // the warning's last value, answers, longest gap, start; end: 1 bar 0, 2 maneuver, 3 route over
 inline bool barHold() {
   u32 b = g_barMs;
   return b && nowMs() - b < g_barHoldMs;
@@ -873,11 +877,11 @@ void chooseBox() {
     logf1("CarPlayMenu: HUD: hud_union 0: overlapping pieces drawn apart (1.4.7)", 0);
   if (g_fillOn || g_blinkOn)
     logf1("CarPlayMenu: HUD: effect cap %u m, colour %u, by day %d", g_fxCap, g_fxColour, (u32)g_fxDay);
-  {  // personal build v0.4: how long the camera warning's hold lasts after its last distance bar answer (seconds, 3..60; else 10)
+  {  // personal build v0.4: how long the camera warning's hold lasts after its last distance bar answer (seconds, 3..1800; else 300)
     u32 bh = 0;
-    if (readNums("hud_bar_hold", &bh, 1) == 1 && bh >= 3 && bh <= 60)
+    if (readNums("hud_bar_hold", &bh, 1) == 1 && bh >= 3 && bh <= 1800)
       g_barHoldMs = bh * 1000;
-    logf1("CarPlayMenu: HUD: personal build v0.4 (1.5.0 + speed camera warning hold %u s, ends on a new maneuver, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v0.5 (1.5.0 + speed camera warning hold up to %u s, ends on bar 0, a new maneuver or the route's end, end reason in the log)",
           g_barHoldMs / 1000);
   }
   // MINI or not: the coded brand first, as the menu decides its layout (brandMini in cpm.cpp; 02 = MINI, 00 BMW .. 05). Many BMW
@@ -2552,8 +2556,14 @@ void *worker(void *) {
     if (barHold()) {
       barHeld = true;
       Guide hg;
-      if (g_shown && g_enabled && readGuide(hg) && hg.active && (hg.index != g_lastIndex || hg.type != g_lastType)) {
+      bool gotH = g_shown && g_enabled && readGuide(hg);
+      if (gotH && (hg.active || hg.hold))
+        lastLive = nowMs();
+      if (gotH && hg.active && (hg.index != g_lastIndex || hg.type != g_lastType)) {
         g_barEnd = 2;
+        g_barMs = 0;
+      } else if (gotH && !hg.active && (hg.arrived || (!hg.hold && nowMs() - lastLive >= kGuideGapMs))) {
+        g_barEnd = 3;  // v0.5: the route is over: the picture is cleared as without a warning
         g_barMs = 0;
       } else
         continue;
@@ -2566,7 +2576,7 @@ void *worker(void *) {
         u32 end = g_barEnd;
         snprintf(m, sizeof m,
                  "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; CarPlay picture drawn again",
-                 end == 1 ? "the bar said 0" : end == 2 ? "a new CarPlay maneuver" : "no bar answer for the hold time", g_barLast, g_barCnt,
+                 end == 1 ? "the bar said 0" : end == 2 ? "a new CarPlay maneuver" : end == 3 ? "the route is over" : "no bar answer for the hold time", g_barLast, g_barCnt,
                  g_barGap, nowMs() - g_barSince);
         g_log(m);
       }

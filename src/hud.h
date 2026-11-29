@@ -384,6 +384,12 @@ inline bool barHold() {
   u32 b = g_barMs;
   return b && nowMs() - b < g_barHoldMs;
 }
+// v0.8: after the bar's 0 the BMW navigation goes on writing the HUD's texts for a few seconds (v0.7 log: 4-6 s), and the HUD
+// showed nothing of what we drew right after the 0. Once its texts have been quiet for g_quietMs (switch hud_bar_quiet 1..30 s,
+// default 3 s; at most g_quietMaxMs after the 0, hud_bar_quiet_max 5..120 s, default 20 s) the whole picture is drawn once more.
+// Its texts: answers to 0x210 that come to us on a terminal without a call of ours waiting (g_txtPend: our 0x210 calls per terminal).
+volatile u32 g_quietMs = 3000, g_quietMaxMs = 20000, g_navTextMs, g_quietFrom;
+volatile int g_txtPend[2];
 bool camWindow() {
   u32 a = g_logAfterAt;
   return barHold() || (a && nowMs() - a < g_logAfterMs);
@@ -533,6 +539,15 @@ void onData(void *, void *is) {
     }
     if (dst == g_self && src != g_self && inst == g_inst && fkt == 0x210 && (op == 0xF || op == 9))
       textRefused(nowMs());
+    if (dst == g_self && src != g_self && fkt == 0x210 && slotOf(inst) >= 0 && (op == kOpResultAck || op == 0xF || op == 9)) {
+      int ts = slotOf(inst);
+      if (g_txtPend[ts] > 0)
+        g_txtPend[ts]--;  // the answer to a text of ours
+      else {
+        u32 tn = nowMs();
+        g_navTextMs = tn ? tn : 1;  // v0.8: another client's text (the BMW navigation's)
+      }
+    }
     if (dst == g_self && src != g_self && inst == g_inst && (fkt == 0x21D || fkt == 0x220 || fkt == 0x20E)) {
       if (op == kOpResultAck)
         g_picTaken++;
@@ -554,6 +569,7 @@ void onData(void *, void *is) {
       u32 now = nowMs() ? nowMs() : 1;
       if (val) {
         if (!barHold()) {  // a new warning: its numbers start again
+          g_quietFrom = 0;  // v0.8: no second drawing of the last one
           g_barTurnAt = 0;
           g_barCnt = 0;
           g_barGap = 0;
@@ -938,9 +954,17 @@ void chooseBox() {
     u32 ll = 0;
     if (readNums("hud_log_lines", &ll, 1) == 1 && ll >= 1000 && ll <= 100000)
       g_dbgMax = ll;
-    logf1("CarPlayMenu: HUD: personal build v0.7 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    u32 bq = 0;
+    if (readNums("hud_bar_quiet", &bq, 1) == 1 && bq >= 1 && bq <= 30)
+      g_quietMs = bq * 1000;
+    u32 bqm = 0;
+    if (readNums("hud_bar_quiet_max", &bqm, 1) == 1 && bqm >= 5 && bqm <= 120)
+      g_quietMaxMs = bqm * 1000;
+    logf1("CarPlayMenu: HUD: v0.8: after the bar's 0 the picture is drawn at once and again when the BMW texts are quiet %u s (hud_bar_quiet), at most %u s after (hud_bar_quiet_max)",
+          g_quietMs / 1000, g_quietMaxMs / 1000);
+    logf1("CarPlayMenu: HUD: personal build v0.8 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
-    logf1("CarPlayMenu: HUD: v0.7 log: time in front, terminal on each call and answer, copies logged; detailed lines from a camera warning until %u s after it (hud_log_after), up to %u lines (hud_log_lines)",
+    logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines from a camera warning until %u s after it (hud_log_after), up to %u lines (hud_log_lines)",
           g_logAfterMs / 1000, g_dbgMax);
   }
   // MINI or not: the coded brand first, as the menu decides its layout (brandMini in cpm.cpp; 02 = MINI, 00 BMW .. 05). Many BMW
@@ -1330,6 +1354,8 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
     }
   }
   dbgOut(fkt, pd, pn, g_inst);
+  if (fkt == 0x210 && slotOf(g_inst) >= 0)
+    g_txtPend[slotOf(g_inst)]++;
   noteSent(fkt, pd, pn);
   bool ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, pd, pn, tx);
   u16 mh = primary || fkt == 0xC04 ? 0 : mirrorHost();
@@ -1354,6 +1380,8 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
       m[2] = (u8)lineWidth2();  // the copies' outlines scaled with their box (1.4.7, issue #9)
     noteSent(fkt, m, mn);
     dbgOut(fkt, m, mn, instOf(1 - slotOf(g_inst)));  // v0.7: the copies are logged too
+    if (fkt == 0x210)
+      g_txtPend[1 - slotOf(g_inst)]++;
     usleep(5000);
     send(mh, kFBlock, instOf(1 - slotOf(g_inst)), fkt, kOpStartResultAck, m, mn);
   }
@@ -2692,6 +2720,7 @@ void *worker(void *) {
       barHeld = false;
       u32 la = nowMs();
       g_logAfterAt = la ? la : 1;  // v0.7: the detailed log goes on for g_logAfterMs
+      g_quietFrom = la ? la : 1;   // v0.8: and once more when the navigation's texts are quiet
       redrawSoon();
       if (g_log) {
         char m[200];
@@ -2701,6 +2730,22 @@ void *worker(void *) {
                  end == 1 ? "the bar said 0" : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : "no bar answer for the hold time", g_barLast, g_barCnt,
                  g_barGap, nowMs() - g_barSince, g_logAfterMs / 1000);
         logT(m);
+      }
+    }
+    if (u32 qf = g_quietFrom) {  // v0.8: the second drawing after the warning
+      u32 nq = nowMs(), lt = g_navTextMs;
+      u32 since = lt && lt - qf < 0x80000000u ? nq - lt : nq - qf;  // quiet since the later of the 0 and the last text
+      bool quiet = since >= g_quietMs, late = nq - qf >= g_quietMaxMs;
+      if (quiet || late) {
+        g_quietFrom = 0;
+        redrawSoon();
+        if (g_log) {
+          char m[200];
+          snprintf(m, sizeof m, "CarPlayMenu: HUD: %s %u ms after the bar's 0 (last BMW text %d ms after the 0): whole CarPlay picture drawn once more",
+                   quiet ? "BMW texts quiet" : "BMW texts still going, the longest wait over", nq - qf,
+                   lt && lt - qf < 0x80000000u ? (int)(lt - qf) : -1);
+          logT(m);
+        }
       }
     }
     Guide g;

@@ -326,6 +326,8 @@ const u16 hLaneA = 0x23, hLaneB = 0x24;
 volatile u32 g_laneRow = 1;
 Box2 g_lane1 = { 4, 1, 280, 39 }, g_lane2 = { 37, 1, 146, 16 };  // 283 x 40 (measured, F35 6WB); the HUD: a guess for 184 x 17
 bool g_lane1Set, g_lane2Set, g_laneAsked, g_laneShown;
+volatile u32 g_laneSwap;  // v1.0: hud_lane_swap 1: the lanes drawn in 0x23 and 0x24 in turn and shown with SwitchVisibility, as the pictures
+u16 g_laneBuf = 0x23;
 bool camWindow();
 void dbgLine(const char *head, u16 fkt, u8 op, const u8 *d, u32 n, bool always = false) {
   if (g_dbg >= g_dbgMax || !g_log)
@@ -402,9 +404,28 @@ inline bool barHold() {
 volatile u32 g_panelFix = 1, g_panelFixAt;  // v0.9: hud_panel_fix 0 off, 1 panel hidden and shown again, 2 the navigation's C07
 volatile u32 g_quietMs = 3000, g_quietMaxMs = 20000, g_navTextMs, g_quietFrom;
 volatile int g_txtPend[2];
+// v1.0: (1) after the bar's 0 nothing of ours is drawn until the navigation's texts have been quiet for g_quietMs (at most
+// g_quietMaxMs): the "tail" (g_tailFrom: when the 0 came). v0.8/v0.9 drew at once and the HUD mixed both. During the hold and the
+// tail every 0x210 answer is the navigation's (we send no texts then), and a text of ours unanswered for 2 s is no longer waited for.
+// (2) g_barMoveM (hud_bar_move, 0 off, default 150 m): the car went that far by CarPlay's distance without a bar answer: the
+// navigation dropped the warning without a 0 (the car left the camera's road); standing still keeps the hold. (3) g_outline
+// (hud_outline 1): the 6WB polygons' outlines as before; default 0, filled only. (4) g_hideMarker (hud_hide_marker 0: off): the
+// navigation's position marker 0x25 hidden when our picture is drawn (NBT-AAD PR 179, F31 6WB).
+volatile u32 g_tailFrom, g_txtSentMs[2], g_barMoveM = 150, g_outline, g_hideMarker = 1;
+inline bool tailHold() {
+  u32 f = g_tailFrom;
+  if (!f)
+    return false;
+  u32 n = nowMs(), lt = g_navTextMs;
+  u32 since = lt && lt - f < 0x80000000u ? n - lt : n - f;
+  return since < g_quietMs && n - f < g_quietMaxMs;
+}
+inline bool held() {
+  return barHold() || tailHold();
+}
 bool camWindow() {
   u32 a = g_logAfterAt;
-  return barHold() || (a && nowMs() - a < g_logAfterMs);
+  return held() || (a && nowMs() - a < g_logAfterMs);
 }
 bool pictureCall(u16 fkt) {
   return fkt == 0x21D || fkt == 0x21E || fkt == 0x20E || fkt == 0x220 || fkt == 0xC05 || fkt == 0xC09;
@@ -521,7 +542,7 @@ void onData(void *, void *is) {
     }
     if (fb != kFBlock) {
       // v0.9: the other function blocks' messages that pass by (up to 30000 lines; hud_log_other 0: none)
-      if (g_logOther && g_otherN < 30000 && verbose() && g_dbg < g_dbgMax && g_log) {
+      if (g_logOther && (g_logOther == 2 || fb == 0x52 || fb == 0xe0 || fb == 0xab) && g_otherN < 30000 && verbose() && g_dbg < g_dbgMax && g_log) {
         g_otherN++;
         char h[48];
         snprintf(h, sizeof h, "other %02x/%02x %04x>%04x", fb, inst, src, dst);
@@ -566,12 +587,17 @@ void onData(void *, void *is) {
       textRefused(nowMs());
     if (dst == g_self && src != g_self && fkt == 0x210 && slotOf(inst) >= 0 && (op == kOpResultAck || op == 0xF || op == 9)) {
       int ts = slotOf(inst);
+      u32 tn = nowMs();
+      if (g_txtPend[ts] > 0 && (held() || tn - g_txtSentMs[ts] > 2000))
+        g_txtPend[ts] = 0;  // v1.0: none of ours is waited for
       if (g_txtPend[ts] > 0)
         g_txtPend[ts]--;  // the answer to a text of ours
-      else {
-        u32 tn = nowMs();
+      else
         g_navTextMs = tn ? tn : 1;  // v0.8: another client's text (the BMW navigation's)
-      }
+    }
+    if (dst != g_self && src != g_self && fkt == 0x210 && slotOf(inst) >= 0 && op == kOpResultAck && held()) {
+      u32 tn = nowMs();
+      g_navTextMs = tn ? tn : 1;  // v1.0: the answer as the navigation got it
     }
     if (dst == g_self && src != g_self && inst == g_inst && (fkt == 0x21D || fkt == 0x220 || fkt == 0x20E)) {
       if (op == kOpResultAck)
@@ -593,6 +619,7 @@ void onData(void *, void *is) {
       static u32 said;
       u32 now = nowMs() ? nowMs() : 1;
       if (val) {
+        g_tailFrom = 0;  // v1.0: the warning goes on (or a new one)
         if (!barHold()) {  // a new warning: its numbers start again
           g_quietFrom = 0;  // v0.8: no second drawing of the last one
           g_barTurnAt = 0;
@@ -626,8 +653,10 @@ void onData(void *, void *is) {
         g_barWas = true;  // whatever the warning left in the texts is replaced afterwards
         g_barMs = now;
       } else {
-        if (barHold())
+        if (barHold()) {
           g_barEnd = 1;  // set before the hold is dropped: the worker reads it then
+          g_tailFrom = now;  // v1.0: ours waits until the navigation's texts are quiet
+        }
         g_barMs = 0;
       }
     }
@@ -996,8 +1025,21 @@ void chooseBox() {
     if (readNums("hud_log_all", &la2, 1) == 1)
       g_logAll = la2 ? 1 : 0;
     u32 lo = 1;
-    if (readNums("hud_log_other", &lo, 1) == 1)
-      g_logOther = lo ? 1 : 0;
+    if (readNums("hud_log_other", &lo, 1) == 1 && lo <= 2)
+      g_logOther = lo;  // v1.0: 1 the function blocks 52, e0 and ab only, 2 all
+    u32 ol = 0, bmv = 150, hmk = 1;
+    if (readNums("hud_outline", &ol, 1) == 1)
+      g_outline = ol ? 1 : 0;
+    if (readNums("hud_bar_move", &bmv, 1) == 1 && bmv <= 2000)
+      g_barMoveM = bmv;
+    u32 lsw = 0;
+    if (readNums("hud_lane_swap", &lsw, 1) == 1)
+      g_laneSwap = lsw ? 1 : 0;
+    logf1("CarPlayMenu: HUD: v1.0: hud_lane_swap %u (lanes in 0x23/0x24 in turn, shown with 20E)", g_laneSwap);
+    if (readNums("hud_hide_marker", &hmk, 1) == 1)
+      g_hideMarker = hmk ? 1 : 0;
+    logf1("CarPlayMenu: HUD: v1.0: hud_outline %u, hud_bar_move %u m, hud_hide_marker %u",
+          g_outline, g_barMoveM, g_hideMarker);
     u32 pfx = 1;
     if (readNums("hud_panel_fix", &pfx, 1) == 1 && pfx <= 2)
       g_panelFix = pfx;
@@ -1012,7 +1054,7 @@ void chooseBox() {
       g_quietMaxMs = bqm * 1000;
     logf1("CarPlayMenu: HUD: v0.8: after the bar's 0 the picture is drawn at once and again when the BMW texts are quiet %u s (hud_bar_quiet), at most %u s after (hud_bar_quiet_max)",
           g_quietMs / 1000, g_quietMaxMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v0.9 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.0 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines from a camera warning until %u s after it (hud_log_after), up to %u lines (hud_log_lines)",
           g_logAfterMs / 1000, g_dbgMax);
@@ -1454,12 +1496,12 @@ bool laneCall(const u8 *d, u32 n) {
 bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
   if (!g_registered || !g_host)
     return false;
-  if (fkt == 0x210 && n >= 2 && barHold()) {  // v0.9: a text begun before the warning: not over the navigation's
+  if (fkt == 0x210 && n >= 2 && held()) {  // v0.9: a text begun before the warning: not over the navigation's
     u16 th = (u16)(d[0] << 8 | d[1]);
     if (th == hStreet || th == hDist || th == hUnit)
       return true;
   }
-  if (fkt == kAddPolygonFkt && n >= 6 && n <= kPolyMsg && (u16)(d[0] << 8 | d[1]) == hLaneA && g_laneRow && g_6wb)
+  if (fkt == kAddPolygonFkt && n >= 6 && n <= kPolyMsg && ((u16)(d[0] << 8 | d[1]) == hLaneA || (u16)(d[0] << 8 | d[1]) == hLaneB) && g_laneRow && g_6wb)
     return laneCall(d, n);
   const u8 *pd = d;  // what this terminal gets: the cluster's own box (hud_box_1, 6WB) moves its picture's points (1.4.7)
   u32 pn = n;
@@ -1474,8 +1516,10 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
     }
   }
   dbgOut(fkt, pd, pn, g_inst);
-  if (fkt == 0x210 && slotOf(g_inst) >= 0)
+  if (fkt == 0x210 && slotOf(g_inst) >= 0) {
     g_txtPend[slotOf(g_inst)]++;
+    g_txtSentMs[slotOf(g_inst)] = nowMs();
+  }
   noteSent(fkt, pd, pn);
   bool ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, pd, pn, tx);
   u16 mh = primary || fkt == 0xC04 ? 0 : mirrorHost();
@@ -1500,8 +1544,10 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
       m[2] = (u8)lineWidth2();  // the copies' outlines scaled with their box (1.4.7, issue #9)
     noteSent(fkt, m, mn);
     dbgOut(fkt, m, mn, instOf(1 - slotOf(g_inst)));  // v0.7: the copies are logged too
-    if (fkt == 0x210)
+    if (fkt == 0x210) {
       g_txtPend[1 - slotOf(g_inst)]++;
+      g_txtSentMs[1 - slotOf(g_inst)] = nowMs();
+    }
     usleep(5000);
     send(mh, kFBlock, instOf(1 - slotOf(g_inst)), fkt, kOpStartResultAck, m, mn);
   }
@@ -1668,7 +1714,7 @@ u32 textChar(u32 c, bool dist) {
 bool setText(u16 h, const char *s) {
   if (!h)
     return true;
-  if ((h == hDist || h == hUnit || h == hStreet) && barHold()) {  // v0.9: the street too: the navigation writes "30 km/h ..." there  // the camera warning's distance is on the display: not ours now
+  if ((h == hDist || h == hUnit || h == hStreet) && held()) {  // v0.9: the street too: the navigation writes "30 km/h ..." there  // the camera warning's distance is on the display: not ours now
     g_barWas = true;
     return true;
   }
@@ -1803,6 +1849,8 @@ bool polygon(u16 h, u16 idx, const Pt *p, u32 k, bool whole = false) {
     return call(kAddPolygon, d, 6 + 4 * k);
   // 6WB: the navigation set its plane up itself (fill mode, line colour) and its own look is outlines; JayJay saw polylines
   // (type 2, line width 6) there. So the polygon goes as filled and again as a closed outline (item idx + 0x100).
+  if (!g_outline)  // v1.0: filled only
+    return call(kAddPolygon, d, 6 + 4 * k);
   call(kAddPolygon, d, 6 + 4 * k);
   be16(d + 2, (u16)(idx + 0x100));
   d[4] = 2;
@@ -2064,6 +2112,14 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
   callH(kRemoveAll, buf);
   callHB(kSetLineWidth, buf, g_6wb ? (u8)g_lw : 0);  // 6WB: the outlines (polygon); JayJay: 6 looks right, 0x16 far too thick
   callHB(kSetFillColor, buf, kFill);          // as the BMW navigation does
+  if (g_6wb && g_hideMarker) {  // v1.0: the navigation's position marker, at most every 5 s
+    static u32 hm;
+    u32 hn = nowMs();
+    if (!hm || hn - hm > 5000) {
+      hm = hn ? hn : 1;
+      callHB(kSetVisibility, 0x25, 0);
+    }
+  }
   u32 tone = 0;
   if (g_concave) {  // whole polygons (always, unless the test switch hud_convex)
     mergePieces(s, g_polys);
@@ -2093,6 +2149,10 @@ void laneRowOff() {
     return;
   callH(kRemoveAll, hLaneA);
   callHB(kSetVisibility, hLaneA, 0);
+  if (g_laneSwap) {
+    callH(kRemoveAll, hLaneB);
+    callHB(kSetVisibility, hLaneB, 0);
+  }
   g_laneShown = false;
 }
 void drawLaneRow(const Guide &g) {
@@ -2116,8 +2176,9 @@ void drawLaneRow(const Guide &g) {
   s.tone = 0;
   addLanesIn(s, g.lanes, g.nl, g.side == 1, 0, kRowW, 0, kRowH, kRowMaxW, false);
   mergePieces(s, g_lanePolys);
-  callH(kRemoveAll, hLaneA);
-  callHB(kSetLineWidth, hLaneA, 1);
+  const u16 lb = g_laneSwap ? (g_laneBuf == hLaneA ? hLaneB : hLaneA) : hLaneA;  // v1.0: the buffer drawn now
+  callH(kRemoveAll, lb);
+  callHB(kSetLineWidth, lb, 1);
   u32 tone = 99;
   static u8 d[kPolyMsg];
   for (u32 i = 0; i < g_lanePolys.n; i++) {
@@ -2127,9 +2188,9 @@ void drawLaneRow(const Guide &g) {
       continue;
     if (q.t != tone) {
       tone = q.t;
-      callHB(kSetFillColor, hLaneA, toneColour(tone));
+      callHB(kSetFillColor, lb, toneColour(tone));
     }
-    be16(d, hLaneA);
+    be16(d, lb);
     be16(d + 2, (u16)i);
     d[4] = 3;
     d[5] = (u8)k;
@@ -2139,13 +2200,25 @@ void drawLaneRow(const Guide &g) {
       be16(d + 8 + 4 * j, (u16)p.y);
     }
     call(kAddPolygon, d, 6 + 4 * k);
+    if (!g_outline)  // v1.0
+      continue;
     be16(d + 2, (u16)(i + 0x100));
     d[4] = 2;
     d[5] = (u8)(k + 1);
     call(kAddPolygon, d, 6 + 4 * (k + 1));
   }
-  callHB(kSetVisibility, hLaneB, 0);
-  callHB(kSetVisibility, hLaneA, 1);
+  if (g_laneSwap) {
+    if (!g_laneShown) {
+      callHB(kSetVisibility, g_laneBuf, 0);
+      callHB(kSetVisibility, lb, 1);
+    }
+    switchVis(g_laneBuf, lb);
+    callH(kRemoveAll, g_laneBuf);
+    g_laneBuf = lb;
+  } else {
+    callHB(kSetVisibility, hLaneB, 0);
+    callHB(kSetVisibility, hLaneA, 1);
+  }
   g_laneShown = true;
 }
 // The buffer now shown: SwitchVisibility, as the navigation does; on a 6WB also SetVisibility of both planes (1.3.2), as
@@ -2914,8 +2987,26 @@ void *worker(void *) {
           logT(m);
         }
       }
+      static u32 mvBar, mvDist = ~0u, mvIdx, mvAcc;  // v1.0: metres gone by CarPlay's distance since the bar's last answer
+      u32 bm = g_barMs;
+      if (bm != mvBar) {
+        mvBar = bm;
+        mvAcc = 0;
+        mvDist = ~0u;
+      }
+      if (gotH && hg.active) {
+        if (mvDist != ~0u && hg.index == mvIdx && hg.dist < mvDist && mvDist - hg.dist <= 300)
+          mvAcc += mvDist - hg.dist;
+        mvDist = hg.dist;
+        mvIdx = hg.index;
+      }
       u32 ta = g_barTurnAt;
-      if (ta && nowT - ta >= g_barTurnMs) {
+      if (g_barMoveM && mvAcc >= g_barMoveM) {
+        g_barEnd = 4;
+        g_barMs = 0;
+        g_barTurnAt = 0;
+        mvAcc = 0;
+      } else if (ta && nowT - ta >= g_barTurnMs) {
         g_barEnd = 2;
         g_barMs = 0;
         g_barTurnAt = 0;
@@ -2924,20 +3015,31 @@ void *worker(void *) {
         g_barMs = 0;
       } else
         continue;
+    } else if (tailHold()) {  // v1.0: the bar said 0, the navigation's texts are still going
+      barHeld = true;
+      continue;
     }
     if (barHeld) {
       barHeld = false;
       u32 la = nowMs();
-      g_logAfterAt = la ? la : 1;  // v0.7: the detailed log goes on for g_logAfterMs
-      g_quietFrom = la ? la : 1;   // v0.8: and once more when the navigation's texts are quiet
+      la = la ? la : 1;
+      u32 tf = g_tailFrom, lt = g_navTextMs;
+      g_tailFrom = 0;
+      g_logAfterAt = la;  // v0.7: the detailed log goes on for g_logAfterMs
+      if (tf) {  // v1.0: the texts are quiet already: one drawing, then the panel
+        g_quietFrom = 0;
+        if (g_panelFix)
+          g_panelFixAt = la;
+      } else
+        g_quietFrom = la;  // v0.8: and once more when the navigation's texts are quiet
       redrawSoon();
       if (g_log) {
-        char m[200];
+        char m[320];
         u32 end = g_barEnd;
         snprintf(m, sizeof m,
-                 "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; CarPlay picture drawn again; detailed log %u s more",
-                 end == 1 ? "the bar said 0" : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : "no bar answer for the hold time", g_barLast, g_barCnt,
-                 g_barGap, nowMs() - g_barSince, g_logAfterMs / 1000);
+                 "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; waited %u ms after the 0 (last BMW text %d ms after it); CarPlay picture drawn again; detailed log %u s more",
+                 end == 1 ? "the bar said 0" : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : end == 4 ? "the car went on without a bar answer" : "no bar answer for the hold time", g_barLast, g_barCnt,
+                 g_barGap, nowMs() - g_barSince, tf ? la - tf : 0, tf && lt && lt - tf < 0x80000000u ? (int)(lt - tf) : -1, g_logAfterMs / 1000);
         logT(m);
       }
     }
@@ -2986,7 +3088,7 @@ void *worker(void *) {
     }
     char dn[9], du[8];
     splitDist(g, dn, du);
-    if (g_barWas && !barHold()) {  // the camera warning is over: distance and unit are written again
+    if (g_barWas && !held()) {  // the camera warning is over: distance and unit are written again
       g_barWas = false;
       memset(g_lastNum, 0xff, sizeof g_lastNum);
       memset(g_lastUnit, 0xff, sizeof g_lastUnit);

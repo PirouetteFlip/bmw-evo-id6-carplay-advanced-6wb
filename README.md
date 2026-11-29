@@ -32,19 +32,15 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 ## 예전 그림과 새 그림
 
-v1.0과 v1.1의 플러그인 코드가 실제로 보내는 그림을 컴퓨터의 시험 환경에서 그린 것입니다. 위 줄이 v1.0, 아래 줄이 v1.1입니다.
+왼쪽 묶음이 v1.0, 오른쪽 묶음이 v1.1입니다. 계기판과 HUD에 같은 그림을 씁니다.
 
-### 계기판 이미지
+### 길 안내 그림
 
-![계기판 v1.0과 v1.1 비교](docs/design/compare-cluster-v1.0-v1.1.png)
+![길 안내 그림 비교](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
 
-### HUD 이미지
+### 차선 정보 화살표
 
-HUD에는 차선 정보가 나오지 않아 길 안내 그림만 있습니다.
-
-![HUD v1.0과 v1.1 비교](docs/design/compare-hud-v1.0-v1.1.png)
-
-그림 54종과 차선 화살표 35종 전체의 비교: [길 안내 그림](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [차선 화살표](docs/design/compare-lanes-v1.0-v1.1.png).
+![차선 정보 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
 
 ## 아직 안 되는 것
 
@@ -132,7 +128,7 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
 
-**Pictures.** What the plugin code of v1.0 and v1.1 sends, drawn in the test harness: [cluster](docs/design/compare-cluster-v1.0-v1.1.png), [HUD](docs/design/compare-hud-v1.0-v1.1.png); every picture: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
+**Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
 
 **Not working yet.** Lane guidance does not show on the HUD. In the cluster they show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 is planned to draw the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike. What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. If you know how to put lanes on this HUD, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
 

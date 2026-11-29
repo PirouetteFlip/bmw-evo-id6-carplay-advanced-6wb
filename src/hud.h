@@ -169,6 +169,19 @@ u32 nowMs() {
   return (u32)(t.sec * 1000 + t.nsec / 1000000);
 }
 #endif
+// v0.7: every line of the HUD gets the time since the head unit started (seconds.milliseconds) in front
+void logT(const char *s) {
+  if (!g_log)
+    return;
+#ifdef HUD_FAKE_CLOCK
+  g_log(s);  // tests: the lines as before
+#else
+  char m[300];
+  u32 t = nowMs();
+  snprintf(m, sizeof m, "%u.%03u %s", t / 1000, t % 1000, s);
+  g_log(m);
+#endif
+}
 // sleeps instead of spinning: with QNX's fixed priorities a sched_yield() loop may never let the lock's owner run
 void lock() {
   while (__sync_lock_test_and_set(&g_lock, 1))
@@ -181,7 +194,7 @@ void logf1(const char *fmt, u32 a, u32 b = 0, u32 c = 0) {
   char m[160];
   snprintf(m, sizeof m, fmt, a, b, c);
   if (g_log)
-    g_log(m);
+    logT(m);
 }
 
 // request buffer: little-endian integers aligned from the start of the payload (DSI stream)
@@ -245,13 +258,13 @@ void onAttached(void *) {
     S.setNotif(g_cli, s);
   unlock();
   if (g_log)
-    g_log("CarPlayMenu: HUD: attached to MOSTSubSystem.DSYSMOSTServer, registering");
+    logT("CarPlayMenu: HUD: attached to MOSTSubSystem.DSYSMOSTServer, registering");
 }
 void onDetached(void *) {
   g_attached = 0;
   g_registered = 0;
   if (g_log)
-    g_log("CarPlayMenu: HUD: detached from the MOST service");
+    logT("CarPlayMenu: HUD: detached from the MOST service");
 }
 
 u32 rd32(const u8 *p) {
@@ -299,27 +312,34 @@ bool isOurs(u16 fkt, const u8 *d, u32 n) {
 // with their first data bytes (answers and errors to our calls, and the BMW navigation's own drawing commands when it guides).
 // Without it only the cluster's errors to our calls (always) and, for 10 s after a test channel batch (g_probeMs), everything.
 volatile u32 g_dbg, g_probeMs;
+// v0.7: with debug_log the detailed lines only around a speed camera warning: from its start until g_logAfterMs (switch
+// hud_log_after 10..600 s, default 120 s) after it is over, and the first 300 at the start (the set-up). The 3000 lines last longer.
+volatile u32 g_logAfterAt, g_logAfterMs = 120000, g_dbgStart, g_dbgMax = 3000;  // g_dbgMax: switch hud_log_lines 1000..100000
+bool camWindow();
 void dbgLine(const char *head, u16 fkt, u8 op, const u8 *d, u32 n, bool always = false) {
-  if (g_dbg >= 3000 || !g_log)
+  if (g_dbg >= g_dbgMax || !g_log)
     return;
-  if (!always && !(g_probeMs && nowMs() - g_probeMs < 10000) && !verbose())
+  if (!always && !(g_probeMs && nowMs() - g_probeMs < 10000) && !(verbose() && (camWindow() || g_dbgStart < 300)))
     return;
   g_dbg++;
+  g_dbgStart++;
   char m[240];
   int k = snprintf(m, sizeof m, "CarPlayMenu: HUD %s fkt %03x op %x len %u:", head, fkt, op, n);
   for (u32 i = 0; i < n && i < 64 && k < (int)sizeof m - 4; i++)
     k += snprintf(m + k, sizeof m - k, " %02x", d[i]);
-  g_log(m);
+  logT(m);
 }
-void dbgOut(u16 fkt, const u8 *d, u32 n) {
-  dbgLine("out ", fkt, kOpStartResultAck, d, n);
+void dbgOut(u16 fkt, const u8 *d, u32 n, u8 inst = 0) {  // v0.7: which terminal it went to
+  char h[16];
+  snprintf(h, sizeof h, "out  82/%02x", inst);
+  dbgLine(h, fkt, kOpStartResultAck, d, n);
 }
-void dbgMsg(const char *dir, u16 src, u16 dst, u16 fkt, u8 op, const u8 *p, u32 len) {
+void dbgMsg(const char *dir, u16 src, u16 dst, u16 fkt, u8 op, const u8 *p, u32 len, u8 inst = 0xff) {
   u32 dn = len >= 32 ? rd32(p + 28) : 0;
   if (32 + dn > len)
     dn = len > 32 ? len - 32 : 0;
   char h[40];
-  snprintf(h, sizeof h, "%s %04x>%04x", dir, src, dst);
+  snprintf(h, sizeof h, "%s %04x>%04x 82/%02x", dir, src, dst, inst);  // v0.7: from which terminal
   dbgLine(h, fkt, op, p + 32, dn, dst == g_self && (op == 0xF || op == 9));  // ErrorAck / Error to our calls: always
 }
 // The BMW navigation guiding (1.3.2). It builds its pictures in bursts (RemoveAll, polygons, the buffer swap), and between them
@@ -364,6 +384,10 @@ inline bool barHold() {
   u32 b = g_barMs;
   return b && nowMs() - b < g_barHoldMs;
 }
+bool camWindow() {
+  u32 a = g_logAfterAt;
+  return barHold() || (a && nowMs() - a < g_logAfterMs);
+}
 bool pictureCall(u16 fkt) {
   return fkt == 0x21D || fkt == 0x21E || fkt == 0x20E || fkt == 0x220 || fkt == 0xC05 || fkt == 0xC09;
 }
@@ -386,7 +410,7 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
              waiting  ? ": the BMW navigation, still waiting"
              : starts ? ": 4 picture calls in 3 s, the BMW navigation draws"
                       : ": not counted alone");
-    g_log(m);
+    logT(m);
   }
   if (waiting || starts)
     g_navMs = now ? now : 1;  // not now | 1: one millisecond ahead, now - g_navMs wrapped round
@@ -394,6 +418,7 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
     g_coverMs = now ? now : 1;  // not the BMW navigation's burst: maybe a warning over our picture (the worker decides)
 }
 
+void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
 void onData(void *, void *is) {
   if (!is)
     return;
@@ -407,7 +432,7 @@ void onData(void *, void *is) {
     g_self = rd16(p + 4);
     if (g_client == 0xffffffffu) {
       if (g_log)
-        g_log("CarPlayMenu: HUD: MOST registration refused");
+        logT("CarPlayMenu: HUD: MOST registration refused");
       return;
     }
     g_registered = 1;
@@ -467,7 +492,7 @@ void onData(void *, void *is) {
         if (n != g_night) {
           g_night = n;
           if (g_log)
-            g_log(n ? "CarPlayMenu: HUD: night (CarPlay night mode from the HMI)"
+            logT(n ? "CarPlayMenu: HUD: night (CarPlay night mode from the HMI)"
                     : "CarPlayMenu: HUD: day (CarPlay night mode from the HMI)");
         }
       }
@@ -514,7 +539,8 @@ void onData(void *, void *is) {
       else if (op == 0xF || op == 9)
         g_picRefused++;
     }
-    dbgMsg(src == g_self ? "echo" : dst == g_self ? "in  " : "seen", src, dst, fkt, op, p, len);
+    dbgMsg(src == g_self ? "echo" : dst == g_self ? "in  " : "seen", src, dst, fkt, op, p, len, inst);
+    visSeen(inst, fkt, op, p, len);
     bool normal = varTag == 2 && !(varVal >= 4 && varVal <= 9);  // not the send status of a message of ours
     bool drawing = (fkt >= 0x200 && fkt <= 0x22B) || (fkt >= 0xC03 && fkt <= 0xC09);
     u32 dn = rd32(p + 28);
@@ -535,7 +561,9 @@ void onData(void *, void *is) {
           g_barSince = now;
           if (said < 20 && g_log) {
             said++;
-            g_log("CarPlayMenu: HUD: speed camera warning on the distance bar: CarPlay distance waits until it is over");
+            char m[160];
+            snprintf(m, sizeof m, "CarPlayMenu: HUD: speed camera warning on the distance bar (%u m): CarPlay distance waits until it is over; detailed log on", val);
+            logT(m);
           }
         } else {
           if (now - g_barMs > g_barGap)
@@ -548,7 +576,7 @@ void onData(void *, void *is) {
               saidT++;
               char m[160];
               snprintf(m, sizeof m, "CarPlayMenu: HUD: speed camera bar went on %u ms after a new CarPlay maneuver (%u m): the camera warning stays", now - ta, val);
-              g_log(m);
+              logT(m);
             }
           }
         }
@@ -588,7 +616,7 @@ void onData(void *, void *is) {
 void *connThread(void *) {
   S.connStart(g_conn);
   if (g_log)
-    g_log("CarPlayMenu: HUD: DSI connection ended");
+    logT("CarPlayMenu: HUD: DSI connection ended");
   return 0;
 }
 
@@ -598,7 +626,7 @@ bool dsiOpen() {
     lib = dlopen("/opt/sys/lib/libsys_dsi_colibry.gpp.so.8", 2);
   if (!lib) {
     if (g_log)
-      g_log("CarPlayMenu: HUD: libsys_dsi_colibry.gpp.so.8 not found");
+      logT("CarPlayMenu: HUD: libsys_dsi_colibry.gpp.so.8 not found");
     return false;
   }
   S.connCtor = (FnConnCtor)dlsym(lib, "_ZN14CDSIConnectionC1Ev");
@@ -615,7 +643,7 @@ bool dsiOpen() {
   if (!S.connCtor || !S.connAdd || !S.connStart || !S.cliCtor || !S.setNotif || !S.streamCtor || !S.streamWrite || !S.streamSend ||
       !S.streamDtor || !S.vtable) {
     if (g_log)
-      g_log("CarPlayMenu: HUD: DSI symbols missing");
+      logT("CarPlayMenu: HUD: DSI symbols missing");
     return false;
   }
   g_conn = calloc(1, 0x400);
@@ -794,7 +822,7 @@ void logBox(const char *why) {
     snprintf(m, sizeof m, "CarPlayMenu: HUD: picture box %s (%s)",
              g_boxMode == kBoxMini ? "MINI (35,15)-(85,65)" : "6WA (70,20)-(170,120)", why);
   if (g_log)
-    g_log(m);
+    logT(m);
 }
 // hud_inst (ghackt, issue #1): "<drawn on> [<copy to>]", e.g. "0 2" (82/00, copies to 82/02), "2" (82/02 only), "0" (no copies)
 // 1.4.0: "Car and HUD type" (main menu since 1.4.2; cpm.cpp writes the switch file hud_car): the car's cluster / HUD chosen in the menu
@@ -826,7 +854,7 @@ void readCar() {
   if (g_car != kCarAuto && g_log) {
     char m[120];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: car type %s (menu: Car and HUD type, switch hud_car)", carName());
-    g_log(m);
+    logT(m);
   }
 }
 void readInst() {
@@ -838,14 +866,14 @@ void readInst() {
     g_mirrorFixed = 1;
     g_mirror = 1;
     if (g_log)
-      g_log("CarPlayMenu: HUD: drawing on HUDTerminal 82/00, copies to 82/02 (car type BMW 6WB cluster + HUD)");
+      logT("CarPlayMenu: HUD: drawing on HUDTerminal 82/00, copies to 82/02 (car type BMW 6WB cluster + HUD)");
     return;
   }
   if (ni < 0 && g_car == kCar6wb) {
     g_mirrorFixed = 1;
     g_mirror = 0;
     if (g_log)
-      g_log("CarPlayMenu: HUD: no copies to the other terminal (car type BMW 6WB cluster, no HUD)");
+      logT("CarPlayMenu: HUD: no copies to the other terminal (car type BMW 6WB cluster, no HUD)");
     return;
   }
   if (ni >= 1 && slotOf((u8)in[0]) >= 0 && in[0] < 256) {
@@ -855,7 +883,7 @@ void readInst() {
     g_mirror = ni >= 2 && in[1] != in[0] && slotOf((u8)in[1]) >= 0;
     logf1("CarPlayMenu: HUD: drawing on HUDTerminal 82/%02x, copies to the other terminal %u (switch hud_inst)", g_inst, g_mirror);
   } else if (ni >= 0 && g_log)
-    g_log("CarPlayMenu: HUD: hud_inst: only 0 and 2 are known terminals, ignored");
+    logT("CarPlayMenu: HUD: hud_inst: only 0 and 2 are known terminals, ignored");
 }
 void chooseBox() {
   readCar();
@@ -868,7 +896,7 @@ void chooseBox() {
     if (sw[0] == 'r') {
       g_streetDesc = false;
       if (g_log)
-        g_log("CarPlayMenu: HUD: street line: road names only (switch hud_street road)");
+        logT("CarPlayMenu: HUD: street line: road names only (switch hud_street road)");
     }
   }
   int mono = open("/var/opt/hmi/data/rw/carplaymenu/hud_mono", 0);
@@ -904,8 +932,16 @@ void chooseBox() {
     u32 bt = 0;
     if (readNums("hud_bar_turn", &bt, 1) == 1 && bt >= 5 && bt <= 600)
       g_barTurnMs = bt * 1000;
-    logf1("CarPlayMenu: HUD: personal build v0.6 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    u32 la = 0;
+    if (readNums("hud_log_after", &la, 1) == 1 && la >= 10 && la <= 600)
+      g_logAfterMs = la * 1000;
+    u32 ll = 0;
+    if (readNums("hud_log_lines", &ll, 1) == 1 && ll >= 1000 && ll <= 100000)
+      g_dbgMax = ll;
+    logf1("CarPlayMenu: HUD: personal build v0.7 (1.5.0 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
+    logf1("CarPlayMenu: HUD: v0.7 log: time in front, terminal on each call and answer, copies logged; detailed lines from a camera warning until %u s after it (hud_log_after), up to %u lines (hud_log_lines)",
+          g_logAfterMs / 1000, g_dbgMax);
   }
   // MINI or not: the coded brand first, as the menu decides its layout (brandMini in cpm.cpp; 02 = MINI, 00 BMW .. 05). Many BMW
   // units carry the MINI package too (a BMW F20 with HMI 1607 got the MINI box from it, cluster 6WA, 1.2.12); only without the
@@ -970,7 +1006,7 @@ void chooseBox() {
     logf1("CarPlayMenu: HUD: hud_hide: %u handle(s) made invisible on every picture", g_nHide);
   g_comma = readSwitch("hud_comma", 0, 0);
   if (g_comma && g_log)
-    g_log("CarPlayMenu: HUD: the distance's decimal comma sent as it is (switch hud_comma)");
+    logT("CarPlayMenu: HUD: the distance's decimal comma sent as it is (switch hud_comma)");
   readInst();
 }
 // The handles of the terminal drawn on: the 6WA profile (F20, NBT-AAD; also the MINI F54) until the navigation's set-up (hudhandles.h)
@@ -1076,7 +1112,7 @@ void logBox2(const char *why) {
     snprintf(m, sizeof m, "CarPlayMenu: HUD: copies' picture box (%d,%d)-(%d,%d) of the plane (%s)", g_box2.x0, g_box2.y0, g_box2.x1,
              g_box2.y1, why);
   if (g_log)
-    g_log(m);
+    logT(m);
 }
 // hud_box_2 (read with the other switches)
 void readBox2() {
@@ -1116,7 +1152,7 @@ void readLineWidths() {
     snprintf(m, sizeof m, "CarPlayMenu: HUD: cluster picture box (%d,%d)-(%d,%d) of the plane (switch hud_box_1)", g_box1.x0,
              g_box1.y0, g_box1.x1, g_box1.y1);
     if (g_log)
-      g_log(m);
+      logT(m);
   }
 }
 // a size answer from 82/02 for its picture buffer: smaller than the plane = the box fitted to it (unless the switch decided)
@@ -1226,6 +1262,46 @@ void box2Points(u8 *m, u32 n) {
     return;
   mapPoints(m, n, g_box2);
 }
+// v0.7: which picture buffer each terminal shows, from the answers to Visibility (204) and SwitchVisibility (20E) of anyone:
+// a change is logged in the camera window (who asked, and what is shown now), so a picture that comes back without being drawn
+// can be told from one we drew. 1 shown, 0 hidden, -1 not known.
+int g_vis[2][2] = {{-1, -1}, {-1, -1}};
+void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len) {
+  int sl = slotOf(inst);
+  if (sl < 0 || op != kOpResultAck || (fkt != 0x204 && fkt != 0x20E) || len < 32)
+    return;
+  u32 dn = rd32(p + 28);
+  if (32 + dn > len)
+    return;
+  const u8 *d = p + 32;
+  u16 src = rd16(p + 14), dst = rd16(p + 12);
+  int a = g_vis[sl][0], b = g_vis[sl][1];
+  u16 ba = sl == slotOf(g_inst) ? hBufA : mirrorHandle(hBufA), bb = sl == slotOf(g_inst) ? hBufB : mirrorHandle(hBufB);
+  auto idx = [ba, bb](u16 h) { return h == ba ? 0 : h == bb ? 1 : -1; };
+  if (fkt == 0x204 && dn >= 3) {
+    int i = idx((u16)(d[0] << 8 | d[1]));
+    if (i < 0)
+      return;
+    g_vis[sl][i] = d[2] ? 1 : 0;
+  } else if (fkt == 0x20E && dn >= 4) {
+    int i = idx((u16)(d[0] << 8 | d[1])), j = idx((u16)(d[2] << 8 | d[3]));
+    if (i < 0 && j < 0)
+      return;
+    if (i >= 0)
+      g_vis[sl][i] = 0;
+    if (j >= 0)
+      g_vis[sl][j] = 1;
+  } else
+    return;
+  if ((a != g_vis[sl][0] || b != g_vis[sl][1]) && camWindow() && verbose() && g_dbg < g_dbgMax) {
+    g_dbg++;
+    char m[200];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: picture shown on 82/%02x now: %u %s, %u %s (fkt %03x answered to %04x%s)", inst, ba,
+             g_vis[sl][0] < 0 ? "?" : g_vis[sl][0] ? "on" : "off", bb, g_vis[sl][1] < 0 ? "?" : g_vis[sl][1] ? "on" : "off", fkt,
+             dst == g_self ? src : dst, dst == g_self ? ", ours" : ", not ours");
+    logT(m);
+  }
+}
 // only the answer for the copies' picture buffer counts
 void mirrorAnswer(u16 h, u16 w, u16 ht) {
   if (h == mirrorHandle(hBufA))
@@ -1253,7 +1329,7 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
       pd = own;
     }
   }
-  dbgOut(fkt, pd, pn);
+  dbgOut(fkt, pd, pn, g_inst);
   noteSent(fkt, pd, pn);
   bool ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, pd, pn, tx);
   u16 mh = primary || fkt == 0xC04 ? 0 : mirrorHost();
@@ -1277,6 +1353,7 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
     if (fkt == kSetLineWidth && g_6wb && n == 3 && (h0 == hBufA || h0 == hBufB))
       m[2] = (u8)lineWidth2();  // the copies' outlines scaled with their box (1.4.7, issue #9)
     noteSent(fkt, m, mn);
+    dbgOut(fkt, m, mn, instOf(1 - slotOf(g_inst)));  // v0.7: the copies are logged too
     usleep(5000);
     send(mh, kFBlock, instOf(1 - slotOf(g_inst)), fkt, kOpStartResultAck, m, mn);
   }
@@ -1389,7 +1466,7 @@ void readTextEnc() {
   if (name && g_log) {
     char m[120];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: 6WB texts outside ISO-8859-15: %s (switch hud_text_enc)", name);
-    g_log(m);
+    logT(m);
   }
 }
 // a SetText on the terminal drawn on was refused: if a wide one went out just before, the next coding (auto only)
@@ -1400,7 +1477,7 @@ void textRefused(u32 now) {
     g_wideMs = 0;
     g_textRedo = 1;
     if (g_log)
-      g_log("CarPlayMenu: HUD: the cluster refused a text with Hangul: Hangul romanized next (switch hud_text_enc roman)");
+      logT("CarPlayMenu: HUD: the cluster refused a text with Hangul: Hangul romanized next (switch hud_text_enc roman)");
     return;
   }
   if (g_encFixed >= 0 || !g_wideMs || now - g_wideMs > 3000 || g_encStep >= kEncLatin)
@@ -1409,7 +1486,7 @@ void textRefused(u32 now) {
   g_wideMs = 0;
   g_textRedo = 1;
   if (g_log)
-    g_log(g_encStep == kEncWide8 ? "CarPlayMenu: HUD: the cluster refused a text in UTF-16: UTF-8 next"
+    logT(g_encStep == kEncWide8 ? "CarPlayMenu: HUD: the cluster refused a text in UTF-16: UTF-8 next"
                                  : "CarPlayMenu: HUD: the cluster refused a text in UTF-8: ISO-8859-15 only, the rest left out");
 }
 
@@ -2029,7 +2106,7 @@ void logMap(const char *head, const hudh::Map &m, const char *why) {
   snprintf(t, sizeof t, "CarPlayMenu: HUD: %s: panel %u street %u distance %u unit %u picture %u/%u bar %u (%s)", head,
            (u32)m.frame, (u32)m.street, (u32)m.dist, (u32)m.unit, (u32)m.bufA, (u32)m.bufB, (u32)m.bar, why);
   if (g_log)
-    g_log(t);
+    logT(t);
 }
 // hud_text_handles (ghackt, issue #9): "<street> <distance> <unit>" (decimal or 0x hex; 0 = that text not drawn) for a cluster whose
 // texts the set-up did not give (the F25 X3: 0x0c 0x12 0x0f, verified by its owner)
@@ -2141,7 +2218,7 @@ void use6wb(const char *why) {
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: cluster layout 6WB (%s): texts ISO-8859-15, outlines%s", why,
              g_mapKnown ? ", the set-up's handles" : "; area 0x17, texts 0x1a-0x1c, picture 0x1f/0x20");
-    g_log(m);
+    logT(m);
   }
   mirror6wb();
 }
@@ -2176,7 +2253,7 @@ void detectLayout() {
     if (b[0] == '6') {
       g_layoutSwitch = true;
       if (g_log)
-        g_log("CarPlayMenu: HUD: cluster layout 6WA (switch file hud_layout)");
+        logT("CarPlayMenu: HUD: cluster layout 6WA (switch file hud_layout)");
       return;
     }
   }
@@ -2186,7 +2263,7 @@ void detectLayout() {
   }
   if (fd < 0 && (g_car == kCar6wa || g_car == kCarMini)) {
     if (g_log)
-      g_log(g_car == kCarMini ? "CarPlayMenu: HUD: cluster layout 6WA (car type MINI)"
+      logT(g_car == kCarMini ? "CarPlayMenu: HUD: cluster layout 6WA (car type MINI)"
                               : "CarPlayMenu: HUD: cluster layout 6WA (car type BMW 6WA cluster)");
     return;
   }
@@ -2202,11 +2279,11 @@ void detectLayout() {
     use6wb("ImageGetSize");
   else if (g_size5) {
     if (g_log)
-      g_log("CarPlayMenu: HUD: cluster layout 6WA");
+      logT("CarPlayMenu: HUD: cluster layout 6WA");
   } else {
     g_layoutGuess = !g_mapKnown;
     if (g_log)
-      g_log(g_mapKnown ? "CarPlayMenu: HUD: cluster layout not answered: the set-up's handles"
+      logT(g_mapKnown ? "CarPlayMenu: HUD: cluster layout not answered: the set-up's handles"
                        : "CarPlayMenu: HUD: cluster layout not answered: the 6WA profile for now (asked again; a 6WB if the cluster "
                          "refuses the 6WA handles)");
   }
@@ -2225,7 +2302,7 @@ bool layoutRetry(u32 now) {
   if (g_size5) {
     g_layoutGuess = 0;
     if (g_log)
-      g_log("CarPlayMenu: HUD: cluster layout 6WA (ImageGetSize, asked again)");
+      logT("CarPlayMenu: HUD: cluster layout 6WA (ImageGetSize, asked again)");
     return false;
   }
   if (g_reprobes >= 6 || (g_reprobeMs && now - g_reprobeMs < 10000))
@@ -2259,7 +2336,7 @@ void fitBox(u32 w, u32 h) {
   char m[160];
   if (!w && !h) {  // not (yet) an instance: asked again after the navigation's set-up; on an F25 X3 without it, hud_box mini
     if (g_log)
-      g_log("CarPlayMenu: HUD: the picture buffer is 0 x 0 (not created, or not a picture here): the box stays");
+      logT("CarPlayMenu: HUD: the picture buffer is 0 x 0 (not created, or not a picture here): the box stays");
     return;
   }
   if (w < 24 || h < 24 || w > 1023 || h > 1023) {
@@ -2326,7 +2403,7 @@ void use6wa(const char *why, u32 w, u32 h) {
   snprintf(m, sizeof m, "CarPlayMenu: HUD: cluster layout 6WA after all (%s): picture %u/%u, texts %u/%u/%u", why, hBufA, hBufB,
            hStreet, hDist, hUnit);
   if (g_log)
-    g_log(m);
+    logT(m);
   if (w && h && !g_boxFixed)
     fitBox(w, h);
   redrawSoon();
@@ -2440,13 +2517,13 @@ bool coverStep(u32 now) {
       g_coverFrom = now ? now : 1;
       if (g_coverLogs < 20 && g_log) {
         g_coverLogs++;
-        g_log("CarPlayMenu: HUD: another client drew over the CarPlay picture (a warning?): CarPlay waits until it is done");
+        logT("CarPlayMenu: HUD: another client drew over the CarPlay picture (a warning?): CarPlay waits until it is done");
       }
       redrawSoon();  // nothing of ours until then, the whole picture after
     } else if (now - g_coverFrom > kCoverMaxMs) {
       g_coverOff = true;
       if (g_log)
-        g_log("CarPlayMenu: HUD: the other client keeps drawing: ignored for this session, CarPlay guidance draws");
+        logT("CarPlayMenu: HUD: the other client keeps drawing: ignored for this session, CarPlay guidance draws");
     }
     if (!g_coverOff)
       return true;
@@ -2454,7 +2531,7 @@ bool coverStep(u32 now) {
   if (g_coverFrom) {
     g_coverFrom = 0;
     if (g_coverLogs <= 20 && g_log)
-      g_log("CarPlayMenu: HUD: the other client is done: CarPlay guidance drawn again");
+      logT("CarPlayMenu: HUD: the other client is done: CarPlay guidance drawn again");
   }
   return false;
 }
@@ -2469,7 +2546,7 @@ void *worker(void *) {
   u32 navLogs = 0, lastLive = 0;
   const u32 kGuideGapMs = 8000;
   if (kombi && g_log)
-    g_log("CarPlayMenu: HUD: cluster 'kombi': the directions go to the KOMBI from librghook-kombi.so, nothing drawn on MOST");
+    logT("CarPlayMenu: HUD: cluster 'kombi': the directions go to the KOMBI from librghook-kombi.so, nothing drawn on MOST");
   for (;;) {
     // without a route every 1 s (the file only exists in a session with guidance); 300 ms while an effect runs (the blink's 600 ms phase)
     usleep(g_noFile && !g_shown ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000);
@@ -2481,7 +2558,7 @@ void *worker(void *) {
                  !g_attached     ? "not attached to the MOST service"
                  : !g_registered ? "not registered with the MOST service"
                                  : "no HUDTerminal 82/00 (or 82/02) in the MOST registry");
-        g_log(m);
+        logT(m);
       }
       continue;
     }
@@ -2512,7 +2589,7 @@ void *worker(void *) {
                "picture calls taken %u, refused %u",
                g_inst, g_6wb ? "6WB" : "6WA", hFrame, hBufA, hBufB, g_sent, g_answers, g_picTaken, g_picRefused);
       if (g_log)
-        g_log(m);
+        logT(m);
     }
     if (g_measureDue && !g_shown && !(g_navMs && nowMs() - g_navMs < 5000))
       measureBox();
@@ -2537,13 +2614,13 @@ void *worker(void *) {
             g_6wb ? "6WB" : "6WA", g_boxMode, g_inst, g_host, g_hostOf[0], g_hostOf[1], g_mirror, g_sent, g_answers, g_size1f,
             g_size5, g_night);
         if (g_log)
-          g_log(m);
+          logT(m);
         hudh::Map cur = { hFrame, hStreet, hDist, hUnit, hBufA, hBufB, hBar };
         logMap("handles", cur, g_mapKnown ? "from a set-up" : "the profile's");
         if (g_mmapKnown)
           logMap("copies' handles", g_mmap, "from a set-up");
       } else if (!on && g_hudDebug && g_log)
-        g_log("CarPlayMenu: HUD: debug log off");
+        logT("CarPlayMenu: HUD: debug log off");
       g_hudDebug = on;
     }
     if (g_seen6wb && !g_6wb && !g_shown && !g_mapKnown && !g_fell6wa)  // the BMW navigation drew on 6WB handles: a 6WB (1.4.9: not
@@ -2553,7 +2630,7 @@ void *worker(void *) {
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)
         navLogs++;
-        g_log(g_shown ? "CarPlayMenu: HUD: BMW navigation is guiding, CarPlay guidance yields"
+        logT(g_shown ? "CarPlayMenu: HUD: BMW navigation is guiding, CarPlay guidance yields"
                       : "CarPlayMenu: HUD: BMW navigation is drawing: CarPlay guidance waits");
       }
       navLogged = true;
@@ -2567,7 +2644,7 @@ void *worker(void *) {
       continue;
     }
     if (navLogged && g_log && navLogs <= 20)
-      g_log("CarPlayMenu: HUD: BMW navigation stopped drawing: CarPlay guidance draws again");
+      logT("CarPlayMenu: HUD: BMW navigation stopped drawing: CarPlay guidance draws again");
     navLogged = false;
     if (coverStep(nowMs()))  // another client's drawing over our picture (a speed camera warning): ours waits (1.4.5)
       continue;
@@ -2597,7 +2674,7 @@ void *worker(void *) {
           char m[160];
           snprintf(m, sizeof m, "CarPlayMenu: HUD: new CarPlay maneuver %u during the speed camera warning: waiting up to %u s for the bar", hg.index,
                    g_barTurnMs / 1000);
-          g_log(m);
+          logT(m);
         }
       }
       u32 ta = g_barTurnAt;
@@ -2613,15 +2690,17 @@ void *worker(void *) {
     }
     if (barHeld) {
       barHeld = false;
+      u32 la = nowMs();
+      g_logAfterAt = la ? la : 1;  // v0.7: the detailed log goes on for g_logAfterMs
       redrawSoon();
       if (g_log) {
         char m[200];
         u32 end = g_barEnd;
         snprintf(m, sizeof m,
-                 "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; CarPlay picture drawn again",
+                 "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; CarPlay picture drawn again; detailed log %u s more",
                  end == 1 ? "the bar said 0" : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : "no bar answer for the hold time", g_barLast, g_barCnt,
-                 g_barGap, nowMs() - g_barSince);
-        g_log(m);
+                 g_barGap, nowMs() - g_barSince, g_logAfterMs / 1000);
+        logT(m);
       }
     }
     Guide g;
@@ -2638,7 +2717,7 @@ void *worker(void *) {
       if (g_shown) {
         drawClear();
         if (g_log)
-          g_log("CarPlayMenu: HUD: cleared");
+          logT("CarPlayMenu: HUD: cleared");
       }
       continue;
     }
@@ -2691,10 +2770,10 @@ void *worker(void *) {
       }
       g_level = level;
       if (newMan && (first || verbose()) && g.roadFrom == 3 && g_log)
-        g_log(g_streetDesc ? "CarPlayMenu: HUD: no street from the iPhone (maneuver_road, current_road and maneuver_description empty)"
+        logT(g_streetDesc ? "CarPlayMenu: HUD: no street from the iPhone (maneuver_road, current_road and maneuver_description empty)"
                            : "CarPlayMenu: HUD: no street from the iPhone (maneuver_road and current_road empty)");
       if (newMan && (first || verbose()) && g.roadFrom == 2 && g_log)
-        g_log("CarPlayMenu: HUD: no road name from the iPhone: the street line shows the maneuver's description");
+        logT("CarPlayMenu: HUD: no road name from the iPhone: the street line shows the maneuver's description");
       if (newMan && (first || verbose()))
         logf1("CarPlayMenu: HUD: maneuver %u type %u, %u m", g.index, g.type, g.dist);
       else if (!newMan && verbose())
@@ -2751,12 +2830,12 @@ void start() {
   chooseBox();
   if (!dsiOpen()) {
     if (g_log)
-      g_log("CarPlayMenu: HUD: MOST client not started");
+      logT("CarPlayMenu: HUD: MOST client not started");
     return;
   }
   int t;
   if (pthread_create(&t, 0, worker, 0) != 0 && g_log)
-    g_log("CarPlayMenu: HUD: worker thread failed");
+    logT("CarPlayMenu: HUD: worker thread failed");
 }
 // ---- 1.4.9 (ghackt issue #13: 2018 F30 320i, 6WB with a windscreen HUD, HUD-only 1.4.7, "BMW 6WB cluster + HUD": nothing on the
 // cluster or the HUD with either map app, guidance fine on the centre screen) ----------------------------------------------------------
@@ -2786,7 +2865,7 @@ void setupStep(u32 now) {  // once a second: what the DSI thread learnt is kept 
   if (!g_setupSaid && !g_setupGot && now - g_setupSince > 120000) {
     g_setupSaid = true;
     if (g_log)
-      g_log(g_registered ? "CarPlayMenu: HUD-only: no set-up of the BMW navigation seen in 2 min: mm-ipod keeps the handles it has "
+      logT(g_registered ? "CarPlayMenu: HUD-only: no set-up of the BMW navigation seen in 2 min: mm-ipod keeps the handles it has "
                            "(hud_handles, or the profile)"
                          : "CarPlayMenu: HUD-only: not registered with the MOST service after 2 min: no set-up learnt");
   }
@@ -2805,29 +2884,29 @@ void learnSetup() {
   u32 off = 1;
   if (readNums("hud_learn", &off, 1) == 1 && off == 0) {
     if (g_log)
-      g_log("CarPlayMenu: HUD-only: hud_learn 0: the navigation's set-up is not learnt");
+      logT("CarPlayMenu: HUD-only: hud_learn 0: the navigation's set-up is not learnt");
     return;
   }
   if (kombiOnly()) {
     if (g_log)
-      g_log("CarPlayMenu: HUD-only: cluster 'kombi': no MOST set-up to learn");
+      logT("CarPlayMenu: HUD-only: cluster 'kombi': no MOST set-up to learn");
     return;
   }
   g_started = true;
   g_listenOnly = true;
   if (!dsiOpen()) {
     if (g_log)
-      g_log("CarPlayMenu: HUD-only: MOST client not started: the navigation's set-up is not learnt");
+      logT("CarPlayMenu: HUD-only: MOST client not started: the navigation's set-up is not learnt");
     return;
   }
   int t;
   if (pthread_create(&t, 0, setupThread, 0) != 0) {
     if (g_log)
-      g_log("CarPlayMenu: HUD-only: set-up thread failed");
+      logT("CarPlayMenu: HUD-only: set-up thread failed");
     return;
   }
   if (g_log)
-    g_log("CarPlayMenu: HUD-only: listening for the BMW navigation's HUD set-up (handles for mm-ipod; nothing is sent)");
+    logT("CarPlayMenu: HUD-only: listening for the BMW navigation's HUD set-up (handles for mm-ipod; nothing is sent)");
 }
 // Switches the drawing on/off; off only makes the thread clear the HUD.
 void enable(bool on) {

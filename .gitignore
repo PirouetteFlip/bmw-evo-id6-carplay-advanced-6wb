@@ -4,3 +4,5 @@ __pycache__/
 out/
 tools/out/
 *.log
+CLAUDE.md
+CLAUDE.local.md

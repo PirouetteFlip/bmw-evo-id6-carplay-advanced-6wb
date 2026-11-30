@@ -56,7 +56,10 @@ was found in the car, and the rules for changing it. README.md is the short user
 | `tools/hud_glyphs.py`, `tools/mapbox_stylekit.py` | The glyph generator (ours): Mapbox's `ManeuversStyleKit.swift` and `LanesStyleKit.swift` v0.40.0, downloaded, -> `src/hudglyphs.h`. |
 | `tools/hud_previews.py`, `docs/hud-*.svg` | The previews: every maneuver picture and a set of lane strips, built by the head unit's own code (`python3 tools/hud_previews.py` after a change to the pictures). |
 | `tools/hud_probe.sh`, `tools/hud_sim.sh` | Run on the head unit: probe the cluster's HUDTerminal through the test channel (surfaces, bar, polygons, colours); a pretend CarPlay route for the HUD effects. |
-| `.claude/skills/` | Skills for agents: `hmi-menu` (menu rows; `check_menu.py` checks XML, texts and handlers agree) and `hud-glyphs` (glyph generation and the pictures; `preview.py` renders them to SVG). |
+| `.claude/skills/` | Skills for agents: `hmi-menu` (menu rows; `check_menu.py` checks XML, texts and handlers agree), `hud-glyphs` (glyph generation and the pictures; `preview.py` renders them to SVG) and `upstream-merge` (bringing a new ghackt release in). |
+| `VERSION` | CPA_own: this build's version (`tools/release.py` sets it). A `CLAUDE.md` for Claude Code is kept locally only (gitignored). |
+| `tools/release.py` | CPA_own: a release in one go: `VERSION` and the version mentions, build, tests, `out/release/CPA_own_vX.Y.zip` and the notes from both changelogs; `--publish` commits, tags, pushes and creates the GitHub release. |
+| `tools/pics/` | CPA_own: `hudsim.py` draws what `hud.h` sends (the 6WB harness of `test_hud_6wb_path.py`), `make_readme_pics.py` makes the README's pictures in `docs/design` from it. |
 | `src/kombi.h` | Directions on an Ethernet KOMBI: SOME/IP 0xB006 graph, client, display state machine (NBT-AAD port). |
 | `src/kombitemplate.h` | NBT-AAD's captured factory route graph, unchanged: do not edit or format. |
 | `src/rghook.c` | `librghook.so`, preloaded into mm-ipod: iAP2 route guidance (identification patch, decode, routeguidance file). |

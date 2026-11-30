@@ -11,6 +11,10 @@
 //       arrow it showed may still be up, and goes: the KOMBI's (RG_KOMBI_MARKER): the factory cancel (kombi.h Client::cancel); the
 //       MOST HUDTerminal's (RG_MOST_MARKER, librghook-most / -both): the factory's end-of-route state (hud.h drawClear, through our own
 //       MOST client). Then the marker goes. Logged to /var/iap/rghook.log. A newer session's marker is left alone.
+//   CPM_SYNC=1 LD_PRELOAD=libcpprobe.so /bin/cat
+//       1.5.3 (ghackt/Carplay-advanced-installer issue #45: "Note: sync is not installed; no explicit filesystem flush will be
+//       requested", and the phone app reset the ECU right after the install): libc's sync(), as libcpreboot.so does before its
+//       reboot, then "synced". The installer's flush on a unit without the sync command. Nothing else runs (no probe, no network).
 //   CPM_KOMBI_ADDR=a.b.c.d:port   another KOMBI address (tests)
 #ifdef KOMBI_HOST
 #include <fcntl.h>
@@ -26,6 +30,7 @@ long write(int, const void *, unsigned long);
 int unlink(const char *);
 void _exit(int);
 int snprintf(char *, unsigned long, const char *, ...);
+void sync(void);
 }
 #endif
 #include "kombi.h"
@@ -125,7 +130,9 @@ void clearMost(const char *pid) {
   if (!names(RG_MOST_MARKER, pid))
     return;
   hud::g_log = logLine;
+  hud::readCar();   // 1.5.3: the menu's car type first, so readInst makes the copies the sender made (MINI + HUD, 6WB + HUD)
   hud::readInst();  // the terminals and handles the sender drew with
+  hud::readTx();    // and its transmission type (hud_tx, or the kept hud_tx_found; 1.5.2, issue #41)
   hud::loadKept();
   char m[160];
   bool ok = false;
@@ -147,6 +154,12 @@ void clearMost(const char *pid) {
 }
 
 __attribute__((constructor)) void cpProbe() {
+  const char *sy = getenv("CPM_SYNC");
+  if (sy && sy[0] == '1' && !sy[1]) {  // 1.5.3: the installer's flush (no sync command on hu-omap)
+    sync();
+    out(1, "synced\n");
+    _exit(0);
+  }
   const char *pid = getenv("CPM_CLEAR");
   if (pid && *pid) {
     clearKombi(pid);

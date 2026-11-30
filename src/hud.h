@@ -147,9 +147,54 @@ volatile u16 g_w1f, g_h1f;
 // picture calls (AddPolygon, RemoveAll, SwitchVisibility: only ever on the picture buffers) on the terminal drawn on (refusedSwitch)
 volatile int g_layoutGuess;
 volatile u32 g_picTaken, g_picRefused;
-// the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted
+// the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
+// refusals with code 41 (1.5.2); g_askTx the transmission type field of the answer (the DSI message's first word)
 volatile u16 g_askH, g_askW, g_askHt;
-volatile int g_askOk, g_askErr;
+volatile int g_askOk, g_askErr, g_askErr41;
+volatile u32 g_askTx;
+// 1.5.2 (st1ng issue #41: MINI F56, NBT Evo ID6 HMI ID5_2111-540-2142A Build 28, factory digital cluster, no windscreen HUD,
+// HUDTerminal 82/00 at 0101): the DSI transmission type of our HUDTerminal calls (the word after the client id in send). Every car so
+// far took 0. That F56 refused every call sent with 0 with ErrorAck code 41 (the MOST error code "not available": a hud-probe's 128
+// ImageGetSize questions, "fkt c04 op 9 len 3: 00 05 41"), and nothing showed; with 4 for every call (the reporter's research build)
+// the CarPlay maneuvers and distances showed on its cluster (photos). 4 is the BMW navigation's own type (nbt-android-auto saw it on
+// a 6WB, where 0 works too; a MINI F60 with the same cluster got code 41 for every HUDTerminal call of NBT-AAD's 6WA driver, the
+// size question "00 05 41" included: Sq00ky/Supra-iDrive6-Android-Auto issue #176). So:
+//   * switch hud_tx "0" or "4" fixes it for every HUDTerminal call (the copies and the test channel too); "auto" or no file: automatic;
+//   * automatic: 0 at the start (or the 4 kept in hud_tx_found). The terminal drawn on refusing the size question with code 41
+//     (measureBox asks again with the other type) or 3 calls of ours with code 41 while taking none (txRule) -> the other type, at
+//     most twice a session (0 -> 4 -> 0). Only code 41 counts: the F54 refuses the 6WB size form with 05, a wrong handle is no reason;
+//   * a ResultAck to a call of ours (not ImageGetSize, which detectLayout also asks with both types) proves the type in use: a proven 4
+//     is kept in hud_tx_found for the next start, for mm-ipod's sender and for libcpprobe's clear; a proven 0 removes the file.
+//   * AudioMaster (the volume gesture) keeps 0.
+//   * 1.5.3 (ghackt/Carplay-advanced-installer issue #45, MINI F56 with the factory HUD, HMI ID5_2103-520-2051A Build 37, HUD-only:
+//     nothing in the HUD with 1.5.2): the rules above need the terminal to answer. A terminal that answers none of our calls with
+//     0, neither taking nor refusing one, while our calls are seen going out on MOST (they come back to every subscriber), never
+//     switched. Now that silence, judged on the session's first picture (3 s after it, with its summary line), is tried with 4 once
+//     (txSilence). Never from 4: the F56 of issue #41 drew with 4 and answered nothing. A terminal that answers 0 (the F54, every
+//     BMW so far) is never touched, nor one whose answers do not reach us at all (no echo either: no proof the calls went out).
+volatile u32 g_tx;               // the transmission type of our HUDTerminal calls
+volatile int g_txFixed;          // hud_tx decided: never switched
+volatile u32 g_txSwitches;       // automatic switches this session
+volatile u32 g_tx41, g_txTaken;  // our calls (not C04) on the terminal drawn on, with g_tx: refused with code 41, answered
+volatile u32 g_txOther;          // ... refused with another code (1.5.3: any answer counts against silence)
+volatile u32 g_echoes;           // our own calls seen coming back on MOST (1.5.3: proof that they went out)
+bool g_heard0;                   // 1.5.3: the size question with 0 was answered or refused (measureBox): the terminal answers 0
+volatile u32 g_txKept;           // the hud_tx_found the start read (4), else 0
+volatile u32 g_txAside;          // a test channel batch with another type (its answers are not counted for 10 s)
+bool g_txSaved;                  // the proven type was kept (or the kept file removed) for this type
+// the error code of a refusal: ErrorAck (op 9) [handle u16][code][info] ("00 05 41"); Error (op f), or a short ErrorAck, [code][info]
+u8 errCode(u8 op, const u8 *d, u32 n) {
+  return op == 9 && n >= 3 ? d[2] : n ? d[0] : 0;
+}
+const u8 kErrNotAvailable = 0x41;
+bool txAuto() {  // the type may still switch by itself
+  return !g_txFixed && g_txSwitches < 2;
+}
+// refusals with code 41 that the type may explain: the layout checks (refusedSwitch, planeRefused) wait for txRule, which runs
+// first in the worker
+bool txSuspect() {
+  return txAuto() && g_tx41 && !g_txTaken;
+}
 // the handles learnt from the navigation's set-up, per terminal (hudhandles.h): g_learnt[slot] is a complete map not yet used
 hudh::Learner g_learn[2];
 hudh::Map g_learntMap[2];
@@ -171,6 +216,58 @@ u32 nowMs() {
   return (u32)(t.sec * 1000 + t.nsec / 1000000);
 }
 #endif
+// CPA_own v1.5: the car's clock. The head unit's own clock runs in UTC (usb.sh's file names came out 9 hours early in Korea), while
+// the cluster sends the time it shows (e0/xx fkt 515 op c, "00 00 05 hh mm ss dd ?? MM yyyy": 23:35:34 there while c17 said
+// 14:35:33 UTC). Its difference to UTC, in quarter hours, goes to kCarTzFile as a POSIX TZ ("CAR-9" = UTC+9) for usb.sh's `date`.
+#ifndef HUD_CAR_TZ
+#define HUD_CAR_TZ "/dev/shmem/carplaymenu-tz"
+#endif
+volatile int g_carTzMin = 0x7fffffff;  // the offset written last (minutes east of UTC)
+__attribute__((noinline)) u32 sod86400(u32 v) {  // v % 86400 (a constant: no division helper)
+  return v % 86400u;
+}
+__attribute__((noinline)) u32 div900(u32 v) {
+  return v / 900u;
+}
+void carClock(const u8 *a, u32 n) {
+  if (n < 9 || a[2] != 5)
+    return;
+  u32 hh = a[3], mm = a[4], ss = a[5];
+  if (hh > 23 || mm > 59 || ss > 59)
+    return;
+  hud_timespec t;
+  if (clock_gettime(0 /* CLOCK_REALTIME */, &t) != 0 || t.sec < 1500000000L)
+    return;
+  u32 utc = sod86400((u32)t.sec), loc = (hh * 60 + mm) * 60 + ss;
+  int d = (int)sod86400(loc + 86400u - utc);  // 0..86399
+  if (d > 43200)
+    d -= 86400;
+  int q = d >= 0 ? (int)div900((u32)d + 450) : -(int)div900((u32)-d + 450);  // quarter hours
+  int m = q * 15;
+  if (m == g_carTzMin || m < -720 || m > 840)
+    return;
+  g_carTzMin = m;
+  u32 am = (u32)(m < 0 ? -m : m);
+  char tz[24];
+  int k = snprintf(tz, sizeof tz, "CAR%c%u", m > 0 ? '-' : '+', am / 60);
+  if (am % 60 && k > 0)
+    snprintf(tz + k, sizeof tz - k, ":%02u", am % 60);
+  int fd = open(HUD_CAR_TZ, 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd >= 0) {
+    u32 tl = 0;
+    while (tz[tl])
+      tl++;
+    long w = write(fd, tz, tl);
+    (void)w;
+    close(fd);
+  }
+  if (g_log) {
+    char b[160];
+    snprintf(b, sizeof b, "CarPlayMenu: HUD: v1.5: the car's clock %02u:%02u:%02u is UTC%c%u:%02u (TZ %s in %s, for usb.sh)", hh, mm, ss,
+             m < 0 ? '-' : '+', am / 60, am % 60, tz, HUD_CAR_TZ);
+    g_log(b);
+  }
+}
 // v0.7: every line of the HUD gets the time since the head unit started (seconds.milliseconds) in front
 void logT(const char *s) {
   if (!g_log)
@@ -327,8 +424,8 @@ struct Box2 {
 // top fades into the cluster's gradient, and the HUD never shows it): by default the lanes go into the picture under the arrow
 // (drawArt). hud_lane_box_1 / _2 and hud_lane_swap removed.
 const u16 hLaneA = 0x23, hLaneB = 0x24;
-volatile u32 g_laneH = 26;  // v1.4: hud_lane_h, the lane row's arrows' height (16..32 px)
-volatile u32 g_laneRow, g_artBig;  // v1.2: hud_lane_row (v1.4: default 1), hud_art_big (default 0)
+volatile u32 g_laneH = 24;  // v1.4: hud_lane_h, the lane row's arrows' height (16..32 px; v1.5: 24 by default, was 26)
+volatile u32 g_laneRow, g_artBig;  // v1.2: hud_lane_row (v1.4: default 1; v1.5: default 0, the menu's checkbox), hud_art_big (default 0)
 // v1.3: hud_art 0 = the old pictures (else the new ones on every 6WB); g_artOff: the cluster or the HUD refused the new pictures this
 // session (g_artRefused AddPolygon refusals against g_artTaken taken, counted within 3 s of a new picture's call), so the old ones
 volatile u32 g_artSwitch = 1, g_artOff, g_artRefused, g_artTaken, g_artSentMs;
@@ -357,8 +454,16 @@ void dbgMsg(const char *dir, u16 src, u16 dst, u16 fkt, u8 op, const u8 *p, u32 
   u32 dn = len >= 32 ? rd32(p + 28) : 0;
   if (32 + dn > len)
     dn = len > 32 ? len - 32 : 0;
-  char h[40];
-  snprintf(h, sizeof h, "%s %04x>%04x 82/%02x", dir, src, dst, inst);  // v0.7: from which terminal
+  char h[72];
+  u32 tx = rd32(p);  // 1.5.2: the message's transmission type, when not 0 (issue #41: whether an answer carries the request's)
+  u32 vt = rd32(p + 4), vv = rd32(p + 8);  // 1.5.3: the variant tag / value when not the plain 2 / 0 (a send status: issue #45)
+  int k;
+  if (tx)
+    k = snprintf(h, sizeof h, "%s %04x>%04x 82/%02x tx %u", dir, src, dst, inst, tx);  // v0.7: from which terminal
+  else
+    k = snprintf(h, sizeof h, "%s %04x>%04x 82/%02x", dir, src, dst, inst);
+  if ((vt != 2 || vv) && k > 0 && k < (int)sizeof h)
+    snprintf(h + k, sizeof h - k, " var %u/%u", vt, vv);
   dbgLine(h, fkt, op, p + 32, dn, dst == g_self && (op == 0xF || op == 9));  // ErrorAck / Error to our calls: always
 }
 // The BMW navigation guiding (1.3.2). It builds its pictures in bursts (RemoveAll, polygons, the buffer swap), and between them
@@ -552,6 +657,8 @@ void onData(void *, void *is) {
       }
       return;
     }
+    if (fb == 0xe0 && fkt == 0x515 && op == 0xC && an >= 9)  // v1.5: the car's clock (carClock)
+      carClock(p + 32, an);
     if (fb != kFBlock) {
       // v0.9: the other function blocks' messages that pass by (up to 30000 lines; hud_log_other 0: none)
       if (g_logOther && (g_logOther == 2 || fb == 0x52 || fb == 0xe0 || fb == 0xab) && g_otherN < 30000 && verbose() && g_dbg < g_dbgMax && g_log) {
@@ -583,10 +690,14 @@ void onData(void *, void *is) {
         if (h == g_askH) {
           g_askW = w;
           g_askHt = ht;
+          g_askTx = rd32(p);
           g_askOk = 1;
         }
-      } else if (op == 0xF || op == 9)
+      } else if (op == 0xF || op == 9) {
         g_askErr++;
+        if (errCode(op, p + 32, an) == kErrNotAvailable && (op != 9 || an < 3 || (u16)(p[32] << 8 | p[33]) == g_askH))
+          g_askErr41++;
+      }
     }
     // 1.3.9: 82/02's answer for its picture buffer (askMirrorSize), for the copies' box
     if (fkt == 0xC04 && dst == g_self && src != g_self && g_mirror && inst != g_inst && op == kOpResultAck && (an == 6 || an == 7)) {
@@ -624,6 +735,20 @@ void onData(void *, void *is) {
     dbgMsg(src == g_self ? "echo" : dst == g_self ? "in  " : "seen", src, dst, fkt, op, p, len, inst);
     visSeen(inst, fkt, op, p, len);
     bool normal = varTag == 2 && !(varVal >= 4 && varVal <= 9);  // not the send status of a message of ours
+    // 1.5.2 (issue #41): the answers to our calls with the type in use (not C04: detectLayout asks it with both types; not while a
+    // test channel batch with another type is answered)
+    if (dst == g_self && src != g_self && inst == g_inst && fkt != 0xC04 && !(g_txAside && nowMs() - g_txAside < 10000)) {
+      if (op == kOpResultAck && normal)
+        g_txTaken++;
+      else if ((op == 0xF || op == 9) && errCode(op, p + 32, an) == kErrNotAvailable)
+        g_tx41++;
+      else if (op == 0xF || op == 9)
+        g_txOther++;
+    }
+    // 1.5.3: a call of ours coming back (the head unit's address as the source, our call's function and bytes, no send status): it
+    // went out on the terminal drawn on
+    if (op <= 8 && normal && src != g_self && dst != g_self && inst == g_inst && fkt != 0xC04 && isOurs(fkt, p + 32, an))
+      g_echoes++;
     bool drawing = (fkt >= 0x200 && fkt <= 0x22B) || (fkt >= 0xC03 && fkt <= 0xC09);
     u32 dn = rd32(p + 28);
     const u8 *dd = p + 32;
@@ -920,11 +1045,21 @@ void logBox(const char *why) {
 //   6wb      BMW 6WB cluster without a windscreen HUD: the 6WB layout, no copies to 82/02
 //   6wb_hud  BMW 6WB cluster with a windscreen HUD (issues #2 / #25 / #26): the 6WB layout, drawn on 82/00, copies to 82/02
 //   mini     MINI: the MINI box, the 6WA layout (a MINI cluster is not a 6WB), the terminal and copies as detected
-enum { kCarAuto = 0, kCar6wa, kCar6wb, kCar6wbHud, kCarMini };
+//   mini_hud MINI with a head-up display (1.5.3, ghackt/Carplay-advanced-installer issue #45: MINI F56 with the factory HUD, HMI
+//            ID5_2103-520-2051A Build 37, HUD-only, "MINI" chosen and the HUD still dark). As "mini", and every drawing call also
+//            goes to the other HUDTerminal whenever the registry has one, without waiting for the navigation's set-up of it. Which
+//            terminal is the HUD on a MINI is only known from the F54's firmware (82/00 "FB_HUD_Terminal_hud", 82/02
+//            "FB_HUD_Terminal_kombi"); the F56 of issue #41 (no HUD) had 82/00 alone and showed it in its cluster. So both get the
+//            picture: drawn on 82/00 (on 82/02 when it is the only one, as detected), copied to the other, with that one's own
+//            handles once a set-up gave them.
+enum { kCarAuto = 0, kCar6wa, kCar6wb, kCar6wbHud, kCarMini, kCarMiniHud };
 int g_car = kCarAuto;
+bool carMini() {  // a MINI, with or without a HUD
+  return g_car == kCarMini || g_car == kCarMiniHud;
+}
 const char *carName() {
   return g_car == kCar6wa ? "BMW 6WA cluster" : g_car == kCar6wb ? "BMW 6WB cluster" : g_car == kCar6wbHud ? "BMW 6WB cluster + HUD"
-       : g_car == kCarMini ? "MINI" : "automatic";
+       : g_car == kCarMini ? "MINI" : g_car == kCarMiniHud ? "MINI + HUD" : "automatic";
 }
 void readCar() {
   char w[12];
@@ -936,6 +1071,8 @@ void readCar() {
     g_car = kCar6wb;
   else if (wordIs(w, "6wa"))
     g_car = kCar6wa;
+  else if (wordIs(w, "mini_hud") || wordIs(w, "minihud"))  // before "mini": wordIs matches a prefix
+    g_car = kCarMiniHud;
   else if (wordIs(w, "mini"))
     g_car = kCarMini;
   if (g_car != kCarAuto && g_log) {
@@ -963,6 +1100,14 @@ void readInst() {
       logT("CarPlayMenu: HUD: no copies to the other terminal (car type BMW 6WB cluster, no HUD)");
     return;
   }
+  if (ni < 0 && g_car == kCarMiniHud) {  // 1.5.3 (issue #45): the terminal drawn on as detected, copies whenever there is another
+    g_mirrorFixed = 1;
+    g_mirror = 1;
+    if (g_log)
+      g_log("CarPlayMenu: HUD: drawing on HUDTerminal 82/00 (82/02 if it is the only one), copies to the other one whenever the "
+            "registry has it (car type MINI + HUD)");
+    return;
+  }
   if (ni >= 1 && slotOf((u8)in[0]) >= 0 && in[0] < 256) {
     g_inst = (u8)in[0];
     g_instFixed = 1;
@@ -972,8 +1117,77 @@ void readInst() {
   } else if (ni >= 0 && g_log)
     logT("CarPlayMenu: HUD: hud_inst: only 0 and 2 are known terminals, ignored");
 }
+// 1.5.2 (issue #41, see g_tx): switch hud_tx "0" / "4" (fixed) or "auto"; automatic: the 4 kept in hud_tx_found, else 0. Also read
+// by libcpprobe's clear (probe.cpp), so it draws with the type the sender used.
+const char *const kTxFound = HUD_SWITCHES "hud_tx_found";
+void readTx() {
+  char w[8];
+  readWord("hud_tx", w, sizeof w);
+  g_txFixed = 0;
+  g_tx = 0;
+  g_txKept = 0;
+  if ((w[0] == '0' || w[0] == '4') && !w[1]) {
+    g_txFixed = 1;
+    g_tx = (u32)(w[0] - '0');
+    logf1("CarPlayMenu: HUD: transmission type %u (switch hud_tx)", g_tx);
+    return;
+  }
+  if (w[0] && !wordIs(w, "auto") && g_log)
+    g_log("CarPlayMenu: HUD: hud_tx: only 0, 4 or auto are known, ignored (automatic)");
+  u32 k = 0;
+  int fd = open(kTxFound, 0);
+  if (fd >= 0) {
+    char t[8];
+    long n = read(fd, t, sizeof t - 1);
+    close(fd);
+    if (n > 0 && t[0] == '4')
+      k = 4;
+  }
+  if (k == 4) {
+    g_tx = 4;
+    g_txKept = 4;
+  }
+  if (g_log)
+    g_log(k == 4 ? "CarPlayMenu: HUD: transmission type 4 (automatic, kept in hud_tx_found: this terminal took 4 before)"
+                 : "CarPlayMenu: HUD: transmission type 0 (automatic: 4 if the terminal refuses 0 with code 41; hud_tx fixes it)");
+}
+// 1.5.4 (ghackt issue #44): hud_next, hud_street_max, hud_street_ruler (composeStreet)
+const u32 kStreetFitDefault = 24;  // CPA_own v1.5: hud_street_fit without hud_street_max (a guess; the 6WB field is not measured)
+extern bool g_nextOn, g_nextAscii, g_streetRuler;
+extern u32 g_streetMax;
+void readStreetSwitches() {
+  char w[8];
+  g_nextOn = readSwitch("hud_next", 0, 0);
+  readWord("hud_next", w, sizeof w);
+  g_nextAscii = g_nextOn && wordIs(w, "ascii");
+  if (g_nextOn && g_log)
+    g_log(g_nextAscii ? "CarPlayMenu: HUD: the next turn in front of the street, as < > ^ U (switch hud_next ascii)"
+                      : "CarPlayMenu: HUD: the next turn in front of the street (switch hud_next; \"ascii\" for < > ^ U)");
+  u32 mx = 0;
+  g_streetMax = 0;
+  if (readNums("hud_street_max", &mx, 1) == 1) {
+    if (mx >= 6 && mx <= 64) {
+      g_streetMax = mx;
+      logf1("CarPlayMenu: HUD: the street fitted to %u half-width characters (switch hud_street_max)", mx);
+    } else
+      logf1("CarPlayMenu: HUD: hud_street_max %u: 6..64 only, ignored", mx);
+  }
+  g_streetRuler = readSwitch("hud_street_ruler", 0, 0);
+  if (g_streetRuler && g_log)
+    g_log("CarPlayMenu: HUD: street ruler: 1234567890... instead of the street (switch hud_street_ruler; the last digit seen whole "
+          "goes into hud_street_max)");
+  // CPA_own v1.5: upstream's "Large lane arrows" (hud_lanes_large) is left out: the lanes are ours on a 6WB (hudart.h).
+  // Menu Setup > Shorten long street names (hud_street_fit): the street fitted to kStreetFitDefault when hud_street_max has no
+  // number of its own (measure the field with hud_street_ruler, then put the count into hud_street_max).
+  if (!g_streetMax && readSwitch("hud_street_fit", 0, 0)) {
+    g_streetMax = kStreetFitDefault;
+    logf1("CarPlayMenu: HUD: the street fitted to %u half-width characters (switch hud_street_fit; hud_street_max sets the count)",
+          g_streetMax);
+  }
+}
 void chooseBox() {
   readCar();
+  readTx();
   readTextEnc();
   readBox2();
   readLineWidths();
@@ -1026,9 +1240,10 @@ void chooseBox() {
     u32 bt = 0;
     if (readNums("hud_bar_turn", &bt, 1) == 1 && bt >= 5 && bt <= 600)
       g_barTurnMs = bt * 1000;
-    u32 lr = 1;  // v1.4: the cluster's lanes in its lane row by default (boxes under the background's last line; was 0)
-    readNums("hud_lane_row", &lr, 1);
-    g_laneRow = lr ? 1 : 0;
+    // v1.5: the lanes in the picture under the arrow by default again (v1.4: the cluster's lane row by default); the lane row is
+    // the menu's Setup > "Lanes in the cluster's lane row" (hud_lane_row present; a 0 in it still means the picture)
+    u32 lr = 1;
+    g_laneRow = readSwitch("hud_lane_row", &lr, 0) && lr ? 1 : 0;
     u32 lh = 0;
     if (readNums("hud_lane_h", &lh, 1) == 1 && lh >= 16 && lh <= 32) {
       g_laneH = lh;
@@ -1073,7 +1288,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.4 (1.5.1 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.5 (1.5.4 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -1094,9 +1309,9 @@ void chooseBox() {
       close(f);
     why = g_boxMode == kBoxMini ? "a MINI" : "the default";
   }
-  if (g_car == kCarMini) {  // the menu's car type instead of the brand guess (the box switches below still decide over it)
+  if (carMini()) {  // the menu's car type instead of the brand guess (the box switches below still decide over it)
     g_boxMode = kBoxMini;
-    why = "car type MINI";
+    why = g_car == kCarMiniHud ? "car type MINI + HUD" : "car type MINI";
   } else if (g_car != kCarAuto) {
     g_boxMode = kBox6wa;
     why = "car type BMW";
@@ -1141,6 +1356,7 @@ void chooseBox() {
   g_comma = readSwitch("hud_comma", 0, 0);
   if (g_comma && g_log)
     logT("CarPlayMenu: HUD: the distance's decimal comma sent as it is (switch hud_comma)");
+  readStreetSwitches();
   readInst();
 }
 // The handles of the terminal drawn on: the 6WA profile (F20, NBT-AAD; also the MINI F54) until the navigation's set-up (hudhandles.h)
@@ -1184,7 +1400,8 @@ const u8 kFill = 4;  // the BMW navigation's colour on 6WA, F54 and 6WB alike (J
 bool g_6wb;
 
 // a MOST message through DSYSMOSTServer: destination, FBlock, instance, function, OpType, data; tx: the transmission type (0; the
-// BMW navigation's HUDTerminal calls use 4, as nbt-android-auto saw on a 6WB, where 0 works too)
+// BMW navigation's HUDTerminal calls use 4, as nbt-android-auto saw on a 6WB, where 0 works too; the HUDTerminal calls pass g_tx,
+// 1.5.2). The TXControl variant (1) and its value (0) stay as they are.
 bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx = 0) {
   if (!g_registered || !dst || g_listenOnly)  // the HUD-only menu's set-up listener never sends a MOST message (1.4.9)
     return false;
@@ -1702,7 +1919,7 @@ bool laneCall(const u8 *d, u32 n) {
   u32 an = fine ? cleanMapped(a, n) : n;  // v1.1: the cells' sub-pixel points, tidied once in pixels
   dbgOut(kAddPolygonFkt, a, an, g_inst);
   noteSent(kAddPolygonFkt, a, an);
-  bool ok = send(g_host, kFBlock, g_inst, kAddPolygonFkt, kOpStartResultAck, a, an);
+  bool ok = send(g_host, kFBlock, g_inst, kAddPolygonFkt, kOpStartResultAck, a, an, g_tx);
   if (u16 mh = fine ? 0 : mirrorHost()) {  // v1.2: the new lanes reach the HUD in its picture, not its (unseen) lane row
     memcpy(m, d, n);
     mapLane(m, n, g_lane2);
@@ -1710,14 +1927,18 @@ bool laneCall(const u8 *d, u32 n) {
     noteSent(kAddPolygonFkt, m, mn);
     dbgOut(kAddPolygonFkt, m, mn, instOf(1 - slotOf(g_inst)));
     usleep(5000);
-    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), kAddPolygonFkt, kOpStartResultAck, m, mn);
+    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), kAddPolygonFkt, kOpStartResultAck, m, mn, g_tx);
   }
   usleep(20000);
   return ok;
 }
-bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
+// tx: the transmission type, kTxInUse = g_tx (1.5.2, issue #41; the copies go with the same type).
+const u32 kTxInUse = ~0u;
+bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = kTxInUse) {
   if (!g_registered || !g_host)
     return false;
+  if (tx == kTxInUse)
+    tx = g_tx;
   if (fkt == kAddPolygonFkt && n >= 6 && n <= kPolyMsg && ((u16)(d[0] << 8 | d[1]) == hLaneA || (u16)(d[0] << 8 | d[1]) == hLaneB) && g_laneRow && g_6wb)
     return laneCall(d, n);
   bool skipOwn = false;
@@ -1783,7 +2004,7 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
       g_txtSentMs[1 - slotOf(g_inst)] = nowMs();
     }
     usleep(5000);
-    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), fkt, kOpStartResultAck, m, mn);
+    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), fkt, kOpStartResultAck, m, mn, tx);
   }
   usleep(20000);  // like the navigation: one call at a time, no bursts
   return ok;
@@ -2091,6 +2312,12 @@ struct Guide {
   char distS[24], road[96];
   u32 roadFrom;  // 1.3.11: 0 the road after the maneuver, 1 the current road, 2 the maneuver's description, 3 none
   Lane lanes[8];
+  // 1.5.4 (ghackt issue #44): the maneuver after this one (librghook's next_maneuver_*): type, exit angle, driving side, its step
+  // length (metres from this maneuver to it) and that distance in the iPhone's units ("2.0 km")
+  bool hasNext;
+  u32 nType, nSide, nStep;
+  int nAngle;
+  char nStr[16];
 };
 // 1.3.11 (st1ng issue #27, 1903 Build 41 in Korea, and the F10 of issue #25: no street on the HUD, "no street from the iPhone
 // (maneuver_road and current_road empty)"): the street line falls back to the iPhone's ManeuverDescription (0x5202 field 2, which
@@ -2299,6 +2526,19 @@ bool readGuide(Guide &g) {
       g.side = num(v);
     else if (keyIs(l, "maneuver_road"))
       copyS(g.road, sizeof g.road, v);
+    else if (keyIs(l, "next_maneuver_type")) {  // 1.5.4: the maneuver after this one (rghook.c), for hud_next
+      g.nType = num(v);
+      g.hasNext = true;
+    } else if (keyIs(l, "next_maneuver_exit_angle")) {
+      int ng;
+      u32 a = num(v, &ng);
+      g.nAngle = ng ? -(int)a : (int)a;
+    } else if (keyIs(l, "next_maneuver_driving_side"))
+      g.nSide = num(v);
+    else if (keyIs(l, "next_maneuver_step_length"))
+      g.nStep = num(v);
+    else if (keyIs(l, "next_maneuver_step_string"))
+      copyS(g.nStr, sizeof g.nStr, v);
     else if (keyIs(l, "current_road"))
       copyS(cur, sizeof cur, v);
     else if (keyIs(l, "maneuver_description"))
@@ -2351,6 +2591,206 @@ void splitDist(const Guide &g, char *num_, char *unit) {
     if (g.units < 5)
       copyS(unit, 8, kU[g.units]);
   }
+}
+
+// ---- 1.5.4 (ghackt/Carplay-advanced-installer issue #44: BMW F31, NBT Evo retrofit, 6WA cluster, windscreen HUD, Korea) -----
+// The street line as it goes to the cluster (composeStreet, in the worker after readGuide). Switches, read when the HUD starts:
+//   * hud_next (menu HUD effects > Show the next turn): the maneuver after this one in front of the street, as an arrow and its
+//     distance from this one, "↱ 2.0km 서하남IC", as another user's 6WB HUD showed it in the issue's photo. The arrows are Unicode
+//     (U+2191, 2196, 2197, 21B0, 21B1, 21B6, 21B7), sent as UTF-16 (a 6WB too: not ISO-8859-15); a cluster whose font lacks
+//     them may show nothing or a box for them: hud_next "ascii" writes < > ^ U instead. Nothing in front for an arrival, the start
+//     marker or a ferry next.
+//   * hud_street_max <n> (6..64): the street fitted to n half-width characters (a Hangul / CJK character, a full-width form or an
+//     arrow counts 2): the parts in brackets go first, then the trailing items of an "A/B/C" or "A, B" list, then trailing
+//     words, then the end is cut. The next-turn prefix is kept whole. Without the switch nothing is shortened (the cluster cuts
+//     its field).
+//   * hud_street_ruler: the street line is "1234567890..." (31 digits): the last digit seen whole is the field's width in digits,
+//     for hud_street_max (as kombi_road_ruler for the KOMBI).
+// Only the text changes: no picture call, no new import, no division.
+bool g_nextOn, g_nextAscii, g_streetRuler;
+u32 g_streetMax;
+u32 cpWidth(u32 c) {  // half-width characters a code point takes (estimated: the clusters' fonts are not known)
+  return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2190 && c <= 0x21FF) || (c >= 0x2E80 && c <= 0xA4CF) ||
+                 (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFF60)
+             ? 2
+             : 1;
+}
+u32 cpsWidth(const u32 *cp, u32 n) {
+  u32 w = 0;
+  for (u32 i = 0; i < n; i++)
+    w += cpWidth(cp[i]);
+  return w;
+}
+u32 utf8Dec(const char *s, u32 *cp, u32 max) {  // at most max code points; a broken sequence reads as '?'
+  u32 k = 0;
+  const u8 *q = (const u8 *)s;
+  while (*q && k < max) {
+    u32 c = *q++, more = 0;
+    if (c >= 0xf0) {
+      c &= 0x07;
+      more = 3;
+    } else if (c >= 0xe0) {
+      c &= 0x0f;
+      more = 2;
+    } else if (c >= 0xc0) {
+      c &= 0x1f;
+      more = 1;
+    } else if (c >= 0x80)
+      c = '?';
+    for (; more && (*q & 0xc0) == 0x80; more--)
+      c = c << 6 | (*q++ & 0x3f);
+    cp[k++] = more ? '?' : c;
+  }
+  return k;
+}
+void utf8Enc(const u32 *cp, u32 n, char *o, u32 cap) {  // whole characters only, NUL-terminated
+  u32 k = 0;
+  for (u32 i = 0; i < n; i++) {
+    u32 c = cp[i], need = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    if (k + need + 1 > cap)
+      break;
+    if (need == 1)
+      o[k++] = (char)c;
+    else if (need == 2) {
+      o[k++] = (char)(0xc0 | c >> 6);
+      o[k++] = (char)(0x80 | (c & 0x3f));
+    } else if (need == 3) {
+      o[k++] = (char)(0xe0 | c >> 12);
+      o[k++] = (char)(0x80 | (c >> 6 & 0x3f));
+      o[k++] = (char)(0x80 | (c & 0x3f));
+    } else {
+      o[k++] = (char)(0xf0 | c >> 18);
+      o[k++] = (char)(0x80 | (c >> 12 & 0x3f));
+      o[k++] = (char)(0x80 | (c >> 6 & 0x3f));
+      o[k++] = (char)(0x80 | (c & 0x3f));
+    }
+  }
+  o[k] = 0;
+}
+void tidySpaces(u32 *cp, u32 &n) {  // single spaces, none at either end
+  u32 m = 0;
+  for (u32 i = 0; i < n; i++)
+    if (cp[i] != ' ' || (m && cp[m - 1] != ' '))
+      cp[m++] = cp[i];
+  while (m && cp[m - 1] == ' ')
+    m--;
+  n = m;
+}
+// the street fitted to budget half-width characters, in stages (see above)
+void fitStreetCp(u32 *cp, u32 &n, u32 budget) {
+  if (cpsWidth(cp, n) <= budget)
+    return;
+  u32 m = 0;  // 1: what is in brackets
+  int depth = 0;
+  for (u32 i = 0; i < n; i++) {
+    u32 c = cp[i];
+    if (c == '(' || c == '[' || c == 0xFF08) {
+      depth++;
+      continue;
+    }
+    if ((c == ')' || c == ']' || c == 0xFF09) && depth) {
+      depth--;
+      continue;
+    }
+    if (!depth)
+      cp[m++] = c;
+  }
+  if (m)  // a street all in brackets stays as it was
+    n = m;
+  tidySpaces(cp, n);
+  while (cpsWidth(cp, n) > budget) {  // 2: the trailing items of a list
+    u32 cut = 0;
+    for (u32 i = 1; i < n; i++)
+      if (cp[i] == '/' || cp[i] == ',')
+        cut = i;
+    if (!cut)
+      break;
+    n = cut;
+    tidySpaces(cp, n);
+  }
+  while (cpsWidth(cp, n) > budget) {  // 3: trailing words
+    u32 cut = 0;
+    for (u32 i = 1; i < n; i++)
+      if (cp[i] == ' ')
+        cut = i;
+    if (!cut)
+      break;
+    n = cut;
+    tidySpaces(cp, n);
+  }
+  while (n && cpsWidth(cp, n) > budget)  // 4: the end cut
+    n--;
+  tidySpaces(cp, n);
+}
+// the arrow for the next maneuver (hud_next), 0 = none. Types as shapeOf (hudshapes.h); roundabouts and ramps by the exit angle
+u32 nextArrow(u32 t, int a, bool lht, bool ascii) {
+  enum {
+    kL = 1,
+    kR,
+    kSL,
+    kSR,
+    kS,
+    kU
+  };
+  int m = a < 0 ? -a : a, k = 0;
+  if (t == 1 || t == 20 || t == 47)
+    k = kL;
+  else if (t == 2 || t == 21 || t == 48)
+    k = kR;
+  else if (t == 49 || t == 13 || t == 22 || t == 52)
+    k = kSL;
+  else if (t == 50 || t == 14 || t == 23 || t == 53)
+    k = kSR;
+  else if (t == 0 || t == 3 || t == 5 || t == 51)
+    k = kS;
+  else if (t == 4 || t == 18 || t == 19 || t == 26)
+    k = kU;
+  else if (t == 8)
+    k = a < 0 ? kSL : a > 0 ? kSR : lht ? kSL : kSR;
+  else if (t == 9)
+    k = a < 0 ? kSL : a > 0 ? kSR : kS;
+  else if (t == 6 || t == 7 || (t >= 28 && t <= 46))
+    k = m <= 20 ? kS : m >= 160 ? kU : a < 0 ? kL : kR;
+  if (!k)
+    return 0;
+  if (ascii)
+    return k == kL || k == kSL ? '<' : k == kR || k == kSR ? '>' : k == kS ? '^' : 'U';
+  return k == kL ? 0x21B0 : k == kR ? 0x21B1 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : lht ? 0x21B7 : 0x21B6;
+}
+const char *const kRuler = "1234567890123456789012345678901";
+void composeStreet(Guide &g) {
+  if (g_streetRuler) {
+    copyS(g.road, sizeof g.road, kRuler);
+    return;
+  }
+  u32 pre[24], np = 0;
+  if (g_nextOn && g.hasNext && !held()) {  // CPA_own v1.5: not during a speed camera warning (its own text and bar come first)
+    u32 arrow = nextArrow(g.nType, g.nAngle, g.nSide == 1, g_nextAscii);
+    if (arrow) {
+      pre[np++] = arrow;
+      pre[np++] = ' ';
+      for (const char *q = g.nStr; *q && np < 20; q++)  // "2.0 km" -> "2.0km" (librghook's fmt_dist: ASCII)
+        if (*q != ' ' && (u8)*q < 0x80)
+          pre[np++] = (u8)*q;
+      if (pre[np - 1] != ' ')
+        pre[np++] = ' ';
+    }
+  }
+  if (!np && !g_streetMax)
+    return;
+  u32 cp[48], n = utf8Dec(g.road, cp, 48);
+  if (g_streetMax) {
+    u32 pw = cpsWidth(pre, np), b = g_streetMax > pw + 4 ? g_streetMax - pw : 4;
+    fitStreetCp(cp, n, b);
+  }
+  u32 all[72], k = 0;
+  for (u32 i = 0; i < np; i++)
+    all[k++] = pre[i];
+  for (u32 i = 0; i < n && k < 72; i++)
+    all[k++] = cp[i];
+  while (k && all[k - 1] == ' ')  // no street: the prefix alone
+    k--;
+  utf8Enc(all, k, g.road, sizeof g.road);
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------------------------------------
@@ -2579,7 +3019,9 @@ void drawBoxes(u16 buf, u16 &idx, const LaneBox *bx, u32 nb, bool pic, bool lht,
     for (u32 i = 0; i < nb && idx < 128; i++) {
       const LaneBox &b = bx[i];
       u16 fl = pic ? laneItem(i, nb, false, extra) : 0, fb = pic ? laneItem(i, nb, true, extra) : 0;
-      if (col == 2) {  // the box's left edge, and the last one's right edge
+      if (col == 2) {  // the box's left edge, and the last one's right edge: v1.5 only in the cluster's lane row (not in a picture)
+        if (pic)
+          continue;
         for (int e = 0; e < (i + 1 == nb ? 2 : 1) && idx < 128; e++) {
           if (cur != 2)
             callHB(kSetFillColor, buf, cur = 2);
@@ -2819,7 +3261,7 @@ void drawLaneRow(const Guide &g) {
     call(0xC04, q, 3);
     if (u16 mh = mirrorHost()) {
       dbgOut(0xC04, q, 3, instOf(1 - slotOf(g_inst)));
-      send(mh, kFBlock, instOf(1 - slotOf(g_inst)), 0xC04, kOpStartResultAck, q, 3);
+      send(mh, kFBlock, instOf(1 - slotOf(g_inst)), 0xC04, kOpStartResultAck, q, 3, g_tx);
     }
   }
   if (!g.nl) {
@@ -3023,12 +3465,20 @@ void testColors(u8 inst) {
 // v1.2: "clear": every cell that answered a size on this terminal emptied (RemoveAll), as map2 / colors drew them; none known (no
 // map1 in this session) = cells 1..63. "clear 35 36 ...": those cells only (decimal). The CarPlay picture is drawn again at the next
 // step. Returns the number of cells.
+// v1.5 (car, 2026-11-30: after "colors", "clear" left the colours up): each cell is also made invisible (SetVisibility 0) after its
+// RemoveAll, in case the terminal shows an emptied cell only at its next visibility change; without a list, the two picture buffers
+// (what "colors" drew in, with the copies' handles on the other terminal) and the cells map2 drew, never the frame (no more 1..63:
+// a RemoveAll on a frame of the navigation's set-up would empty it). The CarPlay picture shows its buffer again when drawn.
 bool cmdIs(const char *l, const char *w) {  // the word, then a blank or the end
   while (*w && *l == *w)
     l++, w++;
   return !*w && (!*l || *l == ' ' || *l == '\t' || *l == '\r');
 }
 void redrawSoon();
+void tGone(u8 inst, u16 h) {  // v1.5: a cell emptied and hidden
+  tHB(inst, kRemoveAll, h, 0);
+  tHB(inst, kSetVisibility, h, 0);
+}
 u32 testClear(u8 inst, const char *args) {
   int sl = inst ? 1 : 0;
   u32 n = 0;
@@ -3050,21 +3500,23 @@ u32 testClear(u8 inst, const char *args) {
     }
     listed = true;
     if (h >= 1 && h < 1024) {
-      tHB(inst, kRemoveAll, (u16)h, 0);
+      tGone(inst, (u16)h);
       n++;
     }
   }
   if (!listed) {
-    bool known = false;
+    bool own = slotOf(inst) == slotOf(g_inst);
+    u16 a = own ? hBufA : mirrorHandle(hBufA), b = own ? hBufB : mirrorHandle(hBufB), fr = tFrame(inst);
+    tGone(inst, a);
+    tGone(inst, b);
+    n = 2;
     for (u16 h = 1; h < 64; h++)
-      known = known || (g_cellW[sl][h] && g_cellH[sl][h]);
-    for (u16 h = 1; h < 64; h++)
-      if (!known || (g_cellW[sl][h] && g_cellH[sl][h])) {
-        tHB(inst, kRemoveAll, h, 0);
+      if (g_cellW[sl][h] && g_cellH[sl][h] && h != a && h != b && h != fr) {
+        tGone(inst, h);
         n++;
       }
   }
-  logf1("CarPlayMenu: HUD: v1.2 clear: %u cells emptied on 82/%02x", n, inst);
+  logf1("CarPlayMenu: HUD: v1.5 clear: %u cells emptied and hidden on 82/%02x (the answers follow in the log)", n, inst);
   redrawSoon();
   return n;
 }
@@ -3072,7 +3524,10 @@ u32 testClear(u8 inst, const char *args) {
 // a line "@2" sends the following calls to HUDTerminal 82/02 ("@0" back to 82/00; no copies to the other terminal here),
 // run once and the file deleted; to try a cluster's layout without rebuilding the plugin. Lines starting with # are skipped. Each
 // batch restarts the 600-line HUD debug log, so its calls and the cluster's answers land in the log (tools/hud_probe.sh).
-const char *const kCmd = "/dev/shmem/carplaymenu-hudcmd";
+#ifndef HUD_CMD
+#define HUD_CMD "/dev/shmem/carplaymenu-hudcmd"
+#endif
+const char *const kCmd = HUD_CMD;  // the tests: -DHUD_CMD
 void runCmds() {
   int fd = open(kCmd, 0);
   if (fd < 0)
@@ -3088,7 +3543,8 @@ void runCmds() {
   u32 pt = nowMs();
   g_probeMs = pt ? pt : 1;
   u32 ran = 0;
-  u8 inst = 0;  // "@2": the following calls go to 82/02
+  u8 inst = 0;    // "@2": the following calls go to 82/02
+  u32 tx = g_tx;  // 1.5.2: "tx 0" / "tx 4": the following calls go with that transmission type (else the one in use)
   for (char *l = b; *l;) {
     char *e = l;
     while (*e && *e != '\n')
@@ -3111,6 +3567,19 @@ void runCmds() {
       inst = (u8)(l[1] == '2' ? 2 : 0);
       if (!g_hostOf[inst ? 1 : 0])
         logf1("CarPlayMenu: HUD: test channel: no HUDTerminal 82/%02x in the registry, its calls are skipped", inst);
+    } else if (l[0] == 't' && l[1] == 'x') {
+      char *q = l + 2;
+      while (*q == ' ')
+        q++;
+      if ((*q == '0' || *q == '4') && (!q[1] || q[1] == ' ' || q[1] == '\r')) {
+        tx = (u32)(*q - '0');
+        if (tx != g_tx) {
+          u32 t = nowMs();
+          g_txAside = t ? t : 1;
+        }
+        logf1("CarPlayMenu: HUD: test channel: transmission type %u for the calls below", tx);
+      } else if (g_log)
+        g_log("CarPlayMenu: HUD: test channel: \"tx\" takes 0 or 4, line skipped");
     } else if (*l && *l != '#') {
       u32 fkt = 0;
       char *q = l;
@@ -3134,7 +3603,7 @@ void runCmds() {
       if (fkt && host) {
         noteSent((u16)fkt, d, k);
         dbgLine(inst ? "out 82/02" : "out ", (u16)fkt, kOpStartResultAck, d, k);
-        send(host, kFBlock, inst, (u16)fkt, kOpStartResultAck, d, k);
+        send(host, kFBlock, inst, (u16)fkt, kOpStartResultAck, d, k, tx);
         usleep(20000);
         ran++;
       }
@@ -3347,10 +3816,11 @@ void detectLayout() {
     use6wb("car type BMW 6WB cluster");
     return;
   }
-  if (fd < 0 && (g_car == kCar6wa || g_car == kCarMini)) {
+  if (fd < 0 && (g_car == kCar6wa || carMini())) {
     if (g_log)
-      logT(g_car == kCarMini ? "CarPlayMenu: HUD: cluster layout 6WA (car type MINI)"
-                              : "CarPlayMenu: HUD: cluster layout 6WA (car type BMW 6WA cluster)");
+      logT(g_car == kCarMiniHud ? "CarPlayMenu: HUD: cluster layout 6WA (car type MINI + HUD)"
+           : g_car == kCarMini  ? "CarPlayMenu: HUD: cluster layout 6WA (car type MINI)"
+                                : "CarPlayMenu: HUD: cluster layout 6WA (car type BMW 6WA cluster)");
     return;
   }
   askSizes();
@@ -3405,7 +3875,7 @@ bool layoutRetry(u32 now) {
 // The 6WA profile guessed and the cluster refusing the picture calls on its handles while taking none: they are no instances
 // there, so it is taken for a 6WB (1.3.2; a BMW 6WB that answered no size stayed dark with the 6WA handles, 2026-11-15). Once.
 bool refusedSwitch() {
-  if (!g_layoutGuess || g_6wb || g_mapKnown || g_picTaken || g_picRefused < 3)
+  if (!g_layoutGuess || g_6wb || g_mapKnown || g_picTaken || g_picRefused < 3 || txSuspect())
     return false;
   g_layoutGuess = 0;
   logf1("CarPlayMenu: HUD: the cluster refused %u picture calls on the 6WA handles and took none: the 6WB layout", g_picRefused);
@@ -3523,8 +3993,8 @@ void planeCheck() {
 }
 // the worker's check: the plane's picture calls refused, none taken (the profile's handles only). true = switched
 bool planeRefused() {
-  if (!g_6wb || g_layoutSwitch || g_fell6wa || g_mapKnown || !g_firstDone || g_picTaken || g_picRefused < 3)
-    return false;  // judged on the first picture's answers (3 s after it), as its summary line
+  if (!g_6wb || g_layoutSwitch || g_fell6wa || g_mapKnown || !g_firstDone || g_picTaken || g_picRefused < 3 || txSuspect())
+    return false;  // judged on the first picture's answers (3 s after it), as its summary line; refusals with code 41: txRule first
   u32 r = g_picRefused;
   bool five = askSize(5) && g_askW && g_askHt;
   char m[160];
@@ -3536,24 +4006,122 @@ bool planeRefused() {
   use6wa(m, five ? g_askW : 0, five ? g_askHt : 0);
   return true;
 }
-// ImageGetSize on the picture buffer, in the F54's form [handle] and the 6WB's [handle][01] (a cluster refuses the form it does not
-// take); 2 s for an answer. A switch's box and the 6WB plane stay as they are.
-void measureBox() {
-  g_measureDue = false;
+// ---- 1.5.2 (issue #41): the transmission type (g_tx, above) ----
+// the other type from now: the counts start again for it, and the next picture gets its own summary line
+void txSwitch(const char *why) {
+  u32 from = g_tx;
+  g_tx = from ? 0 : 4;
+  g_txSwitches++;
+  g_tx41 = g_txTaken = g_txOther = g_echoes = 0;
+  g_txSaved = false;
+  g_picTaken = g_picRefused = 0;
+  g_firstDone = false;
+  g_firstMs = 0;
+  char m[260];
+  snprintf(m, sizeof m,
+           "CarPlayMenu: HUD: transmission type %u instead of %u on HUDTerminal 82/%02x (%s; the switch hud_tx %u keeps %u)", g_tx,
+           from, g_inst, why, from, from);
+  if (g_log)
+    g_log(m);
+}
+// the worker's check: 3 calls of ours refused with code 41 and none taken with the type in use -> the other one. true = switched
+bool g_boxAnswered;  // measureBox had an answer this session
+bool txRule() {
+  if (!txAuto() || g_txTaken || g_tx41 < 3)
+    return false;
+  char why[120];
+  snprintf(why, sizeof why, "it refused %u calls with code 41, not available, and took none", g_tx41);
+  txSwitch(why);
+  if (!g_boxAnswered)
+    g_measureDue = true;  // the size question again, with the new type
+  return true;
+}
+// 1.5.3 (issue #45, see g_tx): the worker's check after the first picture's summary: with 0, not one answer from the terminal drawn
+// on (taken or refused, any code) while at least kSilentEchoes of our calls were seen going out -> 4, once (never from 4, never a
+// second switch). true = switched.
+const u32 kSilentEchoes = 4;
+bool txSilence() {
+  if (!txAuto() || g_tx != 0 || g_txSwitches || !g_firstDone || g_txTaken || g_tx41 || g_txOther || g_picTaken || g_picRefused ||
+      g_heard0)
+    return false;
+  if (g_echoes < kSilentEchoes)
+    return false;
+  char why[140];
+  snprintf(why, sizeof why, "it answered none of our calls, %u of which were seen going out on MOST", g_echoes);
+  txSwitch(why);
+  if (!g_boxAnswered)
+    g_measureDue = true;  // the size question again, with the new type
+  return true;
+}
+// the worker's step: a type that the terminal took is kept for the next start (4), or the kept 4 removed (0). Once per type.
+void txKeep() {
+  if (g_txFixed || !g_txTaken || g_txSaved)
+    return;
+  g_txSaved = true;
+  if (g_tx == 4 && g_txKept != 4) {
+    int fd = open(kTxFound, 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+    if (fd >= 0) {
+      write(fd, "4\n", 2);
+      close(fd);
+      g_txKept = 4;
+    }
+    if (g_log)
+      g_log(fd >= 0 ? "CarPlayMenu: HUD: the terminal takes transmission type 4: kept in hud_tx_found for the next start"
+                    : "CarPlayMenu: HUD: the terminal takes transmission type 4 (hud_tx_found not written)");
+  } else if (g_tx == 0 && g_txKept == 4) {
+    unlink(kTxFound);
+    g_txKept = 0;
+    if (g_log)
+      g_log("CarPlayMenu: HUD: the terminal takes transmission type 0: hud_tx_found removed");
+  }
+}
+// ImageGetSize on the picture buffer with transmission type tx, in both forms, ticks x 50 ms for an answer (or two refusals)
+void askBox(u32 tx, int ticks) {
   g_askH = hBufA;
   g_askOk = 0;
   g_askErr = 0;
+  g_askErr41 = 0;
+  g_askTx = 0;
   const u8 f1[] = { (u8)(hBufA >> 8), (u8)hBufA }, f2[] = { (u8)(hBufA >> 8), (u8)hBufA, 1 };
-  call(0xC04, f1, 2);
-  call(0xC04, f2, 3);
-  for (int i = 0; i < 40 && !g_askOk && g_askErr < 2; i++)
+  call(0xC04, f1, 2, false, tx);
+  call(0xC04, f2, 3, false, tx);
+  for (int i = 0; i < ticks && !g_askOk && g_askErr < 2; i++)
     usleep(50000);
+}
+// ImageGetSize on the picture buffer, in the F54's form [handle] and the 6WB's [handle][01] (a cluster refuses the form it does not
+// take); 2 s for an answer. A switch's box and the 6WB plane stay as they are.
+// 1.5.2 (issue #41): refused with code 41 and no answer, automatic: asked again with the other transmission type (3 s, in case the
+// answers to 4 come late). An answer there, or anything but code 41 again (the reporter's build had no answer with 4 and still
+// drew with it), switches to that type; code 41 again keeps the type in use.
+void measureBox() {
+  g_measureDue = false;
+  askBox(g_tx, 40);
+  if (g_tx == 0 && (g_askOk || g_askErr))
+    g_heard0 = true;
+  if (!g_askOk && g_askErr41 && txAuto()) {
+    u32 other = g_tx ? 0 : 4;
+    logf1("CarPlayMenu: HUD: the picture buffer %u's size was refused with code 41 (not available) with transmission type %u: "
+          "asked with %u",
+          hBufA, g_tx, other);
+    askBox(other, 60);
+    if (g_askOk && g_askTx && g_askTx != other)
+      g_askOk = 0;  // an answer that says it is for the other type (a late one): not this one's
+    if (g_askOk)
+      txSwitch("the picture buffer's size was refused with code 41 and answered with the other type");
+    else if (g_askErr41)
+      logf1("CarPlayMenu: HUD: refused with code 41 with transmission type %u too: type %u stays", other, g_tx);
+    else
+      txSwitch(g_askErr ? "the picture buffer's size was refused with code 41, and with the other type with another code"
+                        : "the picture buffer's size was refused with code 41, and the other type had no answer (the picture's "
+                          "answers decide)");
+  }
   if (!g_askOk) {
     logf1(g_askErr ? "CarPlayMenu: HUD: the picture buffer %u's size was refused: the box stays (hud_box sets one)"
                    : "CarPlayMenu: HUD: no answer for the picture buffer %u's size: the box stays (hud_box sets one)",
           hBufA);
     return;
   }
+  g_boxAnswered = true;
   logf1("CarPlayMenu: HUD: picture buffer %u is %u x %u", hBufA, g_askW, g_askHt);
   if (g_6wb) {
     planeCheck();  // 1.4.9: a picture that is not the plane: the 6WA layout (fits the box itself)
@@ -3594,10 +4162,10 @@ void panelFix() {
   u16 fr = mirrorHandle(hFrame);
   u8 a[3] = {(u8)(fr >> 8), (u8)fr, 0}, b[3] = {(u8)(fr >> 8), (u8)fr, 1};
   dbgOut(0x204, a, 3, mi);
-  send(mh, kFBlock, mi, 0x204, kOpStartResultAck, a, 3);
+  send(mh, kFBlock, mi, 0x204, kOpStartResultAck, a, 3, g_tx);
   usleep(100000);
   dbgOut(0x204, b, 3, mi);
-  send(mh, kFBlock, mi, 0x204, kOpStartResultAck, b, 3);
+  send(mh, kFBlock, mi, 0x204, kOpStartResultAck, b, 3, g_tx);
   logf1("CarPlayMenu: HUD: v0.9 panel fix: panel %u hidden and shown again on 82/%02x", fr, mi);
 }
 // a new picture at the next step (the layout changed under it)
@@ -3677,8 +4245,10 @@ void *worker(void *) {
       g_mirrorAsked = true;
       askMirrorSize();
     }
-    if (layoutRetry(nowMs()) || refusedSwitch() || planeRefused())
+    // 1.5.2 (issue #41): the transmission type first (a terminal refusing it with code 41 refuses everything, on any handles)
+    if (txRule() || txSilence() || layoutRetry(nowMs()) || refusedSwitch() || planeRefused())
       redrawSoon();
+    txKeep();
     if (g_textRedo) {  // a wide text refused (1.3.9): the texts again in the next coding
       g_textRedo = 0;
       redrawSoon();
@@ -3686,11 +4256,13 @@ void *worker(void *) {
     if (g_firstMs && nowMs() - g_firstMs > 3000) {  // the first picture's answers (1.3.2): whether the cluster takes our calls
       g_firstMs = 0;
       g_firstDone = true;
-      char m[220];
-      snprintf(m, sizeof m,
-               "CarPlayMenu: HUD: first picture on 82/%02x, layout %s, handles frame %u picture %u/%u: %u calls sent, %u answered, "
-               "picture calls taken %u, refused %u",
-               g_inst, g_6wb ? "6WB" : "6WA", hFrame, hBufA, hBufB, g_sent, g_answers, g_picTaken, g_picRefused);
+      char m[260];
+      snprintf(
+          m, sizeof m,
+          "CarPlayMenu: HUD: first picture on 82/%02x, transmission type %u, layout %s, handles frame %u picture %u/%u: %u calls "
+          "sent, %u answered, picture calls taken %u, refused %u (code 41: %u), seen going out %u, copies %d",
+          g_inst, g_tx, g_6wb ? "6WB" : "6WA", hFrame, hBufA, hBufB, g_sent, g_answers, g_picTaken, g_picRefused, g_tx41, g_echoes,
+          g_mirror && mirrorHost() ? 1 : 0);
       if (g_log)
         logT(m);
     }
@@ -3709,13 +4281,13 @@ void *worker(void *) {
       if (on && !g_hudDebug) {
         g_dbg = 0;  // the next 600 HUDTerminal lines go to the log
         g_hudDebug = on;
-        char m[240];
+        char m[280];
         snprintf(
             m, sizeof m,
             "CarPlayMenu: HUD: debug log on: layout %s, box %d, drawing on 82/%02x at %04x (82/00 %04x, 82/02 %04x, copies %d), "
-            "%u calls sent, %u answered, size 0x1f %u / 5 %u, night %d",
-            g_6wb ? "6WB" : "6WA", g_boxMode, g_inst, g_host, g_hostOf[0], g_hostOf[1], g_mirror, g_sent, g_answers, g_size1f,
-            g_size5, g_night);
+            "transmission type %u%s, %u calls sent, %u answered, size 0x1f %u / 5 %u, night %d",
+            g_6wb ? "6WB" : "6WA", g_boxMode, g_inst, g_host, g_hostOf[0], g_hostOf[1], g_mirror, g_tx,
+            g_txFixed ? " (hud_tx)" : "", g_sent, g_answers, g_size1f, g_size5, g_night);
         if (g_log)
           logT(m);
         hudh::Map cur = { hFrame, hStreet, hDist, hUnit, hBufA, hBufB, hBar };
@@ -3907,6 +4479,8 @@ void *worker(void *) {
       continue;
     Guide g;
     bool got = g_enabled && readGuide(g);
+    if (got)
+      composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
     bool have = got && g.active;
     // 1.4.6 (ghackt issue #5, G30 rghook.log: route state 1, 0, 3, 0, 3, 0, ... all through a route): No Route Set less than
     // kGuideGapMs after guidance or Loading keeps the picture, as the KOMBI has since 1.3.1 (NBT-AAD's grace_s). Until 1.4.6 every 0

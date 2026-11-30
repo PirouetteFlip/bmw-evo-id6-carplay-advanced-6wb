@@ -18,9 +18,63 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 | 스위치 파일 | 헤드유닛 안의 설정 파일. SSH로 접속해서 만들거나 지웁니다. 대부분의 사람은 건드릴 필요가 없습니다 |
 | 로그 | 문제를 찾을 때 보는 기록 파일 (log) |
 
-기준 버전: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, v1.3부터 **1.5.1**까지 반영 (README의 [원본 반영 버전](README.md#원본-반영-버전)). 원본의 이전 기록은 [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md)에 있습니다.
+기준 버전: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, v1.5부터 **1.5.4**까지 반영 (README의 [원본 반영 버전](README.md#원본-반영-버전)). 원본의 이전 기록은 [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md)에 있습니다.
 
 시험한 차: BMW F33 LCI, iDrive 6, 6WB 계기판 + HUD, 한국, 네이버지도. 다른 차에서는 확인하지 않았습니다.
+
+## v1.5 (2026-12-01)
+
+**한 줄 요약: 차선 정보가 다시 화살표 밑으로 돌아오고, 메뉴에 Setup이 생겼습니다. USB 버튼(로그 복사, 업데이트)이 실제 차에서 동작하도록 고쳤습니다.**
+
+- **차선 정보가 화살표 밑으로 돌아왔습니다.** v1.4에서는 계기판 맨 아래 줄에 그렸는데, 다시 계기판·HUD 모두 큰 화살표 바로 밑에 그립니다. 칸 사이 세로선은 없앴고, 추천 차선 빨간색, 최대 6칸, "…"는 그대로입니다. 차선 자리는 6칸 기준으로 고정이라, 차선이 2–5개여도 크기가 같습니다.
+- **v1.4 방식도 고를 수 있습니다.** Setup → *Lanes in cluster lane row*를 켜면 계기판 차선이 v1.4처럼 아래 줄에 칸으로 나옵니다 (화살표 높이 기본 24). HUD는 어느 쪽이든 세로선 없이 그립니다.
+- **메뉴 정리:** 첫 화면에는 자주 쓰는 것만 둡니다 (CarPlay directions in HUD, Restart CarPlay, Copy logs to USB, Install update from USB, **Setup >**). *Car and HUD type*, *Debug logs*와 새 설정들은 **Setup** 안으로 옮겼습니다.
+- **다음 회전 미리 보기** (Setup → *Show the next turn*, 기본 꺼짐): 도로 이름 줄에 "↱ 2.0km 서하남IC"처럼 그다음 회전을 보여 줍니다. 단속카메라 경고 중에는 보이지 않습니다.
+- **긴 도로 이름 줄이기** (Setup → *Shorten long street names*, 기본 꺼짐): 긴 도로 이름을 괄호, 뒤쪽 이름, 끝부분 순서로 줄여 칸에 맞춥니다.
+- **USB 버튼 고침:** v1.4의 *Copy logs to USB*와 *Install update from USB*는 실제 차에서 동작하지 않았습니다 (아래 자세한 내용). 이제 버튼만으로 로그를 받고 업데이트할 수 있습니다. 업데이트가 중간에 실패해 설치 프로그램의 "작업 중" 표시가 남아도, 실제로 도는 설치가 없으면 버튼이 알아서 정리하고 다시 설치합니다.
+- **로그 파일 이름이 차 시계 시간으로** 찍힙니다 (전에는 세계 표준시라 한국에서는 9시간 이르게 찍혔습니다).
+- **원본 ghackt 1.5.2–1.5.4 반영:** 긴 한글 도로 이름·안내 문구가 오면 CarPlay가 죽을 수 있던 문제를 고쳤습니다 (네이버지도에 바로 해당). MINI + HUD 차 지원, 설치 파일을 확실히 저장하는 수정, 계기판이 거절할 때 전송 방식을 바꾸는 수정도 들어왔습니다. 원본의 "큰 차선 화살표"는 이 수정판의 차선 방식과 겹쳐서 넣지 않았습니다.
+
+**설치할 때:** v1.4의 업데이트 버튼은 고장이므로 이번에는 **SSH로 설치**하세요. v1.5부터는 버튼으로 업데이트할 수 있습니다.
+
+<details><summary>자세한 내용 (설정·개발용)</summary>
+
+**차선 (v1.5)**
+- `hud_lane_row` 기본 0 (그림 칸 아래, 계기판·HUD). 메뉴 Setup → Lanes in cluster lane row가 이 파일을 만들고 지움 (있으면 1; v1.4 차에 남은 "0"이 든 파일은 꺼짐으로 보고 지움)
+- 칸 구분선(색 2)은 계기판 차선 줄 방식에서만. 그림 칸 안(계기판·HUD)에는 없음
+- `hud_lane_h` 기본 26 → 24 (차선 줄 방식만, 16–32)
+- 그림 칸 방식의 크기: 계기판 한 칸 36 (221/6), 화살표 121; HUD 한 칸 20, 화살표 51. 크기와 차선 그림 다시 그리기는 차에서 보고 정하기로 함
+
+**메뉴 (v1.5)**
+- 새 페이지 Setup (state 159, 버튼 161/162, 글자 36): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`), Lanes in cluster lane row (175/176, `hud_lane_row`)
+- Car and HUD type에 MINI + HUD (163/164, `hud_car` `mini_hud`). 원본 1.5.3의 번호 147/148은 우리 CarPlay debug log와 겹쳐서 옮김. 원본 1.5.4의 151–158(다음 회전, 큰 차선)도 우리 USB 버튼과 겹쳐서 옮김
+- HUD 전용 메뉴(`build.sh`): 첫 화면 8, 144, 151, 155, 161 + Setup, Car and HUD type, Debug logs
+- `hud_street_fit`: `hud_street_max`가 없으면 반각 24자로 맞춤 (6WB 칸 폭은 아직 재지 않음: `hud_street_ruler`로 재서 `hud_street_max`에 넣으면 그 값)
+- 다음 회전: 단속카메라 경고(`held()`) 중에는 앞에 붙이지 않음
+
+**USB 버튼 (차에서 2026-11-30에 찾은 것)**
+- `/dev/shmem`에는 폴더를 만들 수 없음 (mkdir: Function not implemented) → 잠금이 늘 "fail cannot lock". 이제 잠금은 파일 (noclobber, 안 되면 잠금 없이 진행하고 기록)
+- hu-omap에는 `touch`가 없음 → USB 쓰기 확인이 늘 실패. 이제 `: >`
+- mm-ipod가 실행한 usb.sh가 LD_PRELOAD(librghook)를 물려받아, 업데이트가 그 파일을 옮긴 순간부터 모든 명령과 되돌리기가 "Could not preload library"로 실패 (플러그인 폴더가 사라지고 설치 잠금이 남음). 이제 맨 앞에서 `unset LD_PRELOAD`, 설치도 그 상태로
+- 업데이트 전에 `/var/opt/carplay-advanced.lock`이 남아 있고 그 pid가 살아 있지 않으면 지우고 진행 (살아 있으면 "fail another install")
+
+**차 시계 (hud.h `carClock`)**
+- 헤드유닛 시계는 UTC. 계기판이 보내는 시각(e0/xx fkt 515, "00 00 05 시 분 초 …")과 비교해 15분 단위로 시차를 구해 `/dev/shmem/carplaymenu-tz`에 POSIX TZ로 (예: `CAR-9`). usb.sh가 읽어 `date`에 씀. 로그에 "v1.5: the car's clock ... is UTC+9:00"
+
+**`clear` 시험 명령**
+- 칸을 비운 뒤(RemoveAll) 보이지 않게도 함(SetVisibility 0). 목록 없이 쓰면 그림 버퍼 두 개와 map2가 그린 칸만 (1..63 전부와 틀은 이제 건드리지 않음). 차에서 `colors` 뒤 `clear`가 색을 지우지 못한 것에 대한 수정 (원인은 확인 못 함)
+
+**원본 ghackt 1.5.2–1.5.4** (원본 기록: ghackt CHANGELOG)
+- 1.5.4: librghook의 디버그 줄이 600바이트를 넘으면 mm-ipod 스택에 썼던 문제 수정 (긴 한글). 다음 회전(`hud_next`, librghook이 다음 안내 공개), 도로 이름 맞추기(`hud_street_max`, `hud_street_ruler`). 큰 차선 화살표(`hud_lanes_large`)는 넣지 않음
+- 1.5.3: MINI + HUD, 응답 없는 계기판에 전송 방식 4 한 번 시도, 설치 때 `libcpprobe.so`로 파일 저장(`CPM_SYNC`, hu-omap에 sync 명령이 없어도)
+- 1.5.2: 거절 코드 41이면 전송 방식 4 (`hud_tx`, `--hud-tx`). 6WB(0을 받는 차)는 바뀌지 않음
+- 설치 프로그램 1.5.4
+
+**시험**
+- 새로: tests/test_hud_issue41.py, test_hud_issue44.py, test_hud_issue45.py (원본, 우리 메뉴와 로그 형식에 맞춤), test_v15_car_clock.py
+- 고침: test_hud_v14.py (그림 칸에 구분선 없음, 기본값), test_menu_car_type.py (Setup), test_usb.py (파일 잠금, touch 없는 PATH, LD_PRELOAD, 설치 잠금, 차 시간)
+
+</details>
 
 ## v1.4 (2026-11-30)
 

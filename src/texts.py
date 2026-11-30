@@ -9,6 +9,10 @@ TEXTS = {
     # rows, in menu order (submenus indented)
     2: 'Full-screen CarPlay',
     5: 'CarPlay directions in HUD',
+    32: 'Restart CarPlay',
+    34: 'Copy logs to USB',  # v1.4
+    35: 'Install update from USB',  # v1.4
+    36: 'Setup',  # v1.5
     18: 'Debug logs',  # v1.3: was 'HUD effects' (only the two debug logs left since v1.1)
     19: 'Fill toward the turn',
     20: 'Blink near the turn',
@@ -24,9 +28,10 @@ TEXTS = {
     29: 'BMW 6WB cluster',
     30: 'BMW 6WB cluster + HUD',
     31: 'MINI',
-    32: 'Restart CarPlay',
-    34: 'Copy logs to USB',  # v1.4
-    35: 'Install update from USB',  # v1.4
+    37: 'MINI + HUD',  # v1.5 (ghackt 1.5.3)
+    38: 'Show the next turn',  # v1.5 (ghackt 1.5.4)
+    39: 'Shorten long street names',  # v1.5
+    40: 'Lanes in cluster lane row',  # v1.5
     9: 'iDrive control',
     3: 'Enable knob tilts',
     10: 'Touchpad',

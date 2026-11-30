@@ -2,7 +2,7 @@
 under 10 s old), the request and result files the same on both sides, both rows in both menus, and plugin/usb.sh run under sh in a
 fake tree (USB_TEST_ROOT): the logs copied to the stick's top, the newest CPA_own_v folder (nested too) installed, a full install
 refused."""
-import os, shutil, subprocess, tempfile, unittest
+import datetime, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,14 +56,69 @@ class Usb(unittest.TestCase):
             if line.startswith('FILES_FULL=') or line.startswith('FILES_HUD='):
                 self.assertIn('usb.sh', line)
 
-    def run_usb(self, root, act):
+    def run_usb(self, root, act, path='/usr/bin:/bin', **env):
         u = (ROOT / 'plugin' / 'usb.sh').read_text()
-        for p in ('/dev/shmem', '/mnt/umass', '/var/iap', '/fs/sda1', '/var/opt/hmi'):
+        for p in ('/dev/shmem', '/mnt/umass', '/var/iap', '/fs/sda1', '/var/opt/hmi', '/var/opt/carplay-advanced.lock'):
             u = u.replace(p, str(root) + p)
+        u = u.replace('PATH=/bin:/usr/bin:/sbin:/usr/sbin:/proc/boot:$PATH', 'PATH=$PATH')  # the test's PATH only
         sh = Path(root, 'usb.sh')
         sh.write_text(u)
-        subprocess.run(['sh', str(sh), act, 'test'], timeout=60, env=dict(os.environ, PATH='/usr/bin:/bin'))
+        e = dict(os.environ, PATH=path)
+        e.pop('TZ', None)
+        e.update(env)
+        subprocess.run(['/bin/sh', str(sh), act, 'test'], timeout=60, env=e)
         return Path(root, 'dev/shmem/carplaymenu-usb.result').read_text().strip()
+
+    def tree(self, r):
+        for p in ('dev/shmem', 'mnt/umassT', 'var/iap', 'var/opt/hmi/data/rw/Plugins/CarPlayMenu'):
+            (r / p).mkdir(parents=True)
+        (r / 'var/iap/rghook.log').write_text('x')
+
+    def test_v15_lock_touch_preload_time(self):
+        # v1.5, found in the car 2026-11-30: no folders in /dev/shmem (the lock is a file), no touch on hu-omap, mm-ipod's
+        # LD_PRELOAD inherited, the file names in UTC
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as b:
+            r = Path(d)
+            self.tree(r)
+            for c in ('cat', 'cp', 'rm', 'mkdir', 'date', 'grep', 'sh'):   # a PATH without touch
+                os.symlink(shutil.which(c, path='/usr/bin:/bin'), Path(b, c))
+            dead = subprocess.Popen(['true'])
+            dead.wait()
+            (r / 'dev/shmem/carplaymenu-usb.lock').mkdir()                 # v1.4's lock folder, its run gone
+            (r / 'dev/shmem/carplaymenu-usb.lock/pid').write_text('%d\n' % dead.pid)
+            (r / 'dev/shmem/carplaymenu-tz').write_text('CAR-9\n')
+            now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)
+            res = self.run_usb(r, 'copy', path=b, LD_PRELOAD='')
+            self.assertTrue(res.startswith('ok 2 files'), res)
+            self.assertFalse((r / 'dev/shmem/carplaymenu-usb.lock').exists())  # released, the old folder gone
+            names = [f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_')]
+            stamp = names[0][4:13]
+            ok = (now.strftime('%m%d_%H%M'), (now + datetime.timedelta(minutes=1)).strftime('%m%d_%H%M'))
+            self.assertIn(stamp, ok)                                       # the car's time (UTC+9), not UTC
+            # a live run's lock (this process) is left alone
+            (r / 'dev/shmem/carplaymenu-usb.lock').write_text('%d\n' % os.getpid())
+            (r / 'dev/shmem/carplaymenu-usb.result').write_text('before')
+            self.assertEqual(self.run_usb(r, 'copy', path=b), 'before')
+            self.assertIn('another run (%d) is going on' % os.getpid(), (r / 'dev/shmem/carplaymenu-usb.log').read_text())
+            (r / 'dev/shmem/carplaymenu-usb.lock').unlink()
+            # the update: no LD_PRELOAD for the installer; the installer's stale lock removed, a live one respected
+            f = r / 'mnt/umassT/CPA_own_v1.5'
+            (f / 'plugin').mkdir(parents=True)
+            (f / 'VERSION.txt').write_text('x')
+            (f / 'carplay-advanced.sh').write_text('echo "preload [$LD_PRELOAD]"; echo SUCCESS: install completed\n')
+            (r / 'var/opt/hmi/data/rw/Plugins/CarPlayMenu/hud_only').write_text('1')
+            il = r / 'var/opt/carplay-advanced.lock'
+            il.mkdir(parents=True)
+            (il / 'pid').write_text('%d\n' % os.getpid())
+            self.assertEqual(self.run_usb(r, 'update', path=b), 'fail another install (%d) is going on' % os.getpid())
+            (il / 'pid').write_text('%d\n' % dead.pid)
+            self.assertEqual(self.run_usb(r, 'update', path=b, LD_PRELOAD='/nowhere/librghook.so'),
+                             'ok CPA_own_v1.5 installed: restart the head unit')
+            self.assertFalse(il.exists())
+            self.assertIn('preload []', (r / 'dev/shmem/carplaymenu-update.log').read_text())
+            self.assertIn("the installer's stale lock removed", (r / 'dev/shmem/carplaymenu-usb.log').read_text())
+            code = '\n'.join(l for l in (ROOT / 'plugin' / 'usb.sh').read_text().splitlines() if not l.lstrip().startswith('#'))
+            self.assertNotIn('touch "', code)
 
     def test_script(self):
         with tempfile.TemporaryDirectory() as d:

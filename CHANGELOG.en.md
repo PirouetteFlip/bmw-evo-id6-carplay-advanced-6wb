@@ -18,9 +18,63 @@ Words used here:
 | Switch file | A settings file on the head unit, made or removed over SSH. Most people never need one |
 | Log | A record file for finding problems |
 
-Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with **1.5.1** in since v1.3 (README: [upstream versions](README.md#english)). Upstream's earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
+Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.4** in since v1.5 (README: [upstream versions](README.md#english)). Upstream's earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
+
+## v1.5 (2026-12-01)
+
+**In one line: the lanes are back under the arrow, the menu has a Setup page, and the USB buttons (copy logs, update) now work in the car.**
+
+- **The lanes are back under the arrow.** v1.4 drew the cluster's lanes in its bottom row; now they are under the big arrow again, on the cluster and the HUD. No lines between the lanes; the recommended lane in red, at most 6 lanes and the "…" stay. The lanes' places are those of 6 lanes, so 2–5 lanes keep the same size.
+- **v1.4's way is a choice.** Setup → *Lanes in cluster lane row* puts the cluster's lanes in its bottom row in boxes, as v1.4 did (arrows 24 high by default). The HUD has no lines between the lanes either way.
+- **The menu:** the first page keeps what is used often (CarPlay directions in HUD, Restart CarPlay, Copy logs to USB, Install update from USB, **Setup >**). *Car and HUD type*, *Debug logs* and the new settings are in **Setup**.
+- **The next turn** (Setup → *Show the next turn*, off by default): the street line shows the turn after the next one, like "↱ 2.0km Seohanam IC". Not during a speed camera warning.
+- **Long street names shortened** (Setup → *Shorten long street names*, off by default): brackets, trailing names, then the end go first, to fit the field.
+- **The USB buttons fixed:** v1.4's *Copy logs to USB* and *Install update from USB* did not work in the car (details below). Now the logs and the updates need only the buttons. If an update stops halfway and leaves the installer's "in progress" mark behind, the button clears it (when no install is really running) and installs again.
+- **Log file names in the car's clock time** (they were in UTC: 9 hours early in Korea).
+- **ghackt 1.5.2–1.5.4 merged:** a long Hangul street name or instruction could crash CarPlay (exactly what Naver Map sends); MINI + HUD; the install's files flushed for sure; the transmission type switched when a cluster refuses. Upstream's "Large lane arrows" is left out: it overlaps this build's lanes.
+
+**Installing:** v1.4's update button is broken, so install this one **over SSH**. From v1.5 on, the button can update.
+
+<details><summary>Details (settings and development)</summary>
+
+**Lanes (v1.5)**
+- `hud_lane_row` defaults to 0 (in the picture under the arrow, cluster and HUD). Setup → Lanes in cluster lane row makes and removes the file (present = 1; a file holding "0" left by v1.4 counts as off and is removed)
+- The separators (colour 2) only in the cluster's lane row, never in a picture (cluster or HUD)
+- `hud_lane_h` 26 -> 24 by default (lane row only, 16–32)
+- In the picture: the cluster's lane cell 36 (221 / 6), arrow 121; the HUD's cell 20, arrow 51. Sizes and redrawing the lane arrows: to be decided after seeing them in the car
+
+**Menu (v1.5)**
+- New page Setup (state 159, button 161/162, text 36): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`), Lanes in cluster lane row (175/176, `hud_lane_row`)
+- MINI + HUD in Car and HUD type (163/164, `hud_car` `mini_hud`): upstream 1.5.3's 147/148 are our CarPlay debug log, upstream 1.5.4's 151–158 our USB buttons, so they moved
+- The HUD-only menu (`build.sh`): first page 8, 144, 151, 155, 161 + Setup, Car and HUD type, Debug logs
+- `hud_street_fit`: 24 half-width characters when `hud_street_max` has no number (the 6WB field is not measured: `hud_street_ruler`, then the count into `hud_street_max`)
+- The next turn is not put in front during a speed camera warning (`held()`)
+
+**USB buttons (found in the car, 2026-11-30)**
+- `/dev/shmem` takes no folders (mkdir: Function not implemented), so the lock always failed ("fail cannot lock"). The lock is a file now (noclobber; if that cannot be made the run goes on and logs it)
+- hu-omap has no `touch`, so the stick never counted as writable. Now `: >`
+- Started by mm-ipod, usb.sh inherited its LD_PRELOAD (librghook); once the update moved that library away, every command and the installer's rollback failed with "Could not preload library" (the plugin folder gone, the installer's lock left). Now `unset LD_PRELOAD` first, and the installer runs without it
+- Before an update, `/var/opt/carplay-advanced.lock` whose pid is not running is removed (a live one: "fail another install")
+
+**The car's clock (hud.h `carClock`)**
+- The head unit's clock runs in UTC. The time the cluster sends (e0/xx fkt 515, "00 00 05 hh mm ss ...") gives the offset in quarter hours, written to `/dev/shmem/carplaymenu-tz` as a POSIX TZ (e.g. `CAR-9`) for usb.sh's `date`. Logged: "v1.5: the car's clock ... is UTC+9:00"
+
+**The `clear` test command**
+- Each cell is also hidden (SetVisibility 0) after its RemoveAll; without a list, only the two picture buffers and the cells map2 drew (no longer 1..63 and never the frame). In the car `clear` after `colors` left the colours up (cause not proven)
+
+**ghackt 1.5.2–1.5.4** (upstream's changelog has the full story)
+- 1.5.4: librghook's debug line past 600 bytes was written onto mm-ipod's stack (long Hangul); the next turn (`hud_next`, the next maneuver published by librghook), street fitting (`hud_street_max`, `hud_street_ruler`). Not taken: `hud_lanes_large`
+- 1.5.3: MINI + HUD, transmission type 4 tried once on a silent terminal, the install flushed through `libcpprobe.so` (`CPM_SYNC`, even without a sync command)
+- 1.5.2: refusal code 41 switches to transmission type 4 (`hud_tx`, `--hud-tx`); a 6WB that takes 0 is never switched
+- Installer 1.5.4
+
+**Tests**
+- New: tests/test_hud_issue41.py, test_hud_issue44.py, test_hud_issue45.py (upstream's, adapted to our menu and log format), test_v15_car_clock.py
+- Changed: test_hud_v14.py (no separators in the picture, the defaults), test_menu_car_type.py (Setup), test_usb.py (file lock, a PATH without touch, LD_PRELOAD, the installer's lock, the car's time)
+
+</details>
 
 ## v1.4 (2026-11-30)
 

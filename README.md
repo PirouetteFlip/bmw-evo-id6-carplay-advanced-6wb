@@ -69,7 +69,7 @@ v1.4부터 메뉴에 USB 버튼 두 개가 생겼습니다. 노트북이나 휴�
 
 ## 원본과 차이
 
-**이 수정판 최신: v1.4** / **비교 기준: ghackt 1.5.1** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
+**이 수정판 최신: v1.5** / **비교 기준: ghackt 1.5.1** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
@@ -334,7 +334,7 @@ Two menu rows since v1.4; a USB stick is all you need (the picture is an illustr
 
 Installing v1.4 itself still needs SSH (see *Install* below); later versions install from USB.
 
-**What you see differently** (this build v1.4 against ghackt 1.5.1, on a 6WB cluster + HUD):
+**What you see differently** (this build v1.5 against ghackt 1.5.1, on a 6WB cluster + HUD):
 
 | Where | Upstream | This build |
 | --- | --- | --- |

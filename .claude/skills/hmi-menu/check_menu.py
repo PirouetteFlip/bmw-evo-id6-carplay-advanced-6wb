@@ -7,8 +7,8 @@
 
 Checks: ids unique across actions, models, states and components; every component's action / model / textModel exists and has the
 right kind (checkbox and radiobutton: raAction + raBoolModel; button: hmiAction to an existing hmiState, or raAction); every
-textIdModel's textId is in texts.py; every raAction has a handler in cpm.cpp (g_options, kSens, kColours, kActRestart, or the entry button's
-combined action) and every raBoolModel is set by cpm.cpp; every hmiState is reachable from the entry button."""
+textIdModel's textId is in texts.py; every raAction has a handler in cpm.cpp (g_options, kSens, kColours, kCars, kActRestart,
+kActRestartCarPlay, or the entry button's combined action) and every raBoolModel is set by cpm.cpp; every hmiState is reachable from the entry button."""
 import ast
 import re
 import sys
@@ -48,9 +48,16 @@ def main():
     cpp = (ROOT / 'src' / 'cpm.cpp').read_text()
     opt = [(int(a), int(m), f) for f, a, m in re.findall(r'\{ "(\w+)", (\d+), (\d+), "[^"]*", false \}', cpp)]
     sens = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), \d+, "\w+"(?:, 0)? \}', cpp)]  # kSens, kColours
+    cars = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), "\w+", "[^"]*" \}', cpp)]  # kCars (Car and HUD type)
     restart = int(re.search(r'kActRestart = (\d+)', cpp).group(1))
-    handled = {a for a, _, _ in opt} | {a for a, _ in sens} | {restart}
-    set_models = {m for _, m, _ in opt} | {m for _, m in sens}
+    commands = {restart} | {int(a) for a in re.findall(r'kActRestartCarPlay = (\d+)', cpp)}
+    usb = re.search(r'kActCopy = (\d+), kModelCopy = (\d+), kActUpdate = (\d+), kModelUpdate = (\d+)', cpp)  # CPA_own v1.4
+    if usb:
+        commands |= {int(usb.group(1)), int(usb.group(3))}
+    handled = {a for a, _, _ in opt} | {a for a, _ in sens} | {a for a, _ in cars} | commands
+    set_models = {m for _, m, _ in opt} | {m for _, m in sens} | {m for _, m in cars}
+    if usb:
+        set_models |= {int(usb.group(2)), int(usb.group(4))}
 
     def text_of(model_id):
         m = models.get(model_id)
@@ -62,7 +69,7 @@ def main():
         if m.tag == 'textIdModel' and int(m.get('textId')) not in texts:
             problems.append('textIdModel %d: textId %s not in texts.py' % (mid, m.get('textId')))
         if m.tag == 'raBoolModel' and mid not in set_models:
-            problems.append('raBoolModel %d is never set by cpm.cpp (g_options / kSens / kColours)' % mid)
+            problems.append('raBoolModel %d is never set by cpm.cpp (g_options / kSens / kColours / kCars)' % mid)
 
     combined = set()
     for aid, a in actions.items():

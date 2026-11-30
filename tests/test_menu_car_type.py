@@ -1,4 +1,6 @@
-"""1.4.0: "Car and HUD type" (in the main menu since 1.4.2). The menu XMLs, the plugin's table (cpm.cpp kCars), the texts and hud.h's words agree."""
+"""1.4.0: "Car and HUD type" (in the main menu since 1.4.2, in "Setup" since CPA_own v1.5; "MINI + HUD" since 1.5.3, ghackt issue
+#45, CPA_own ids 163/164). The menu XMLs, the plugin's
+table (cpm.cpp kCars), the texts and hud.h's words agree."""
 import re, subprocess, sys, tempfile, unittest, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -14,22 +16,24 @@ def app_of(path):
 class MenuCarType(unittest.TestCase):
     def cars(self):
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        block = cpm[cpm.index('const CarType kCars[5] = {'):]
+        block = cpm[cpm.index('const CarType kCars[kNCars] = {'):]
         block = block[:block.index('};')]
         return [(int(a), int(m), w, l) for a, m, w, l in re.findall(r'\{ (\d+), (\d+), "([^"]+)", "([^"]+)" \}', block)]
 
     def test_table(self):
-        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'mini'])
+        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'mini', 'mini_hud'])
+        self.assertIn('const int kNCars = 6;', (ROOT / 'src' / 'cpm.cpp').read_text())
 
     def test_both_menus_have_the_submenu(self):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             app = app_of(ROOT / 'plugin' / f)
             main = app.find("hmiStates/hmiState[@id='20']/components")
-            effects = app.find("hmiStates/hmiState[@id='81']/components")
-            self.assertIn('120', [c.get('action') for c in main], f)             # 1.4.2: the button in the main menu
-            self.assertNotIn('120', [c.get('action') for c in effects], f)       # no longer under HUD effects
-            acts = [c.get('action') for c in main]
-            self.assertEqual(acts.index('120'), acts.index('80') + 1, f)         # right after HUD effects >
+            setup = app.find("hmiStates/hmiState[@id='159']/components")
+            self.assertNotIn('120', [c.get('action') for c in main], f)          # v1.5: not in the main menu any more
+            acts = [c.get('action') for c in setup]
+            self.assertEqual(acts[:2], ['120', '80'], f)                         # v1.5: Setup > Car and HUD type >, Debug logs >
+            self.assertIn('161', [c.get('action') for c in main], f)             # Setup >
+            self.assertEqual(app.find("actions/hmiAction[@id='161']").get('target'), '159', f)
             self.assertEqual(app.find("actions/hmiAction[@id='120']").get('target'), '121', f)
             radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
             got = [(int(r.get('action')), int(r.get('model'))) for r in radios]
@@ -45,12 +49,12 @@ class MenuCarType(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 for n in z.namelist():
                     body = z.read(n).decode('utf-8')
-                    for i in range(26, 33):
+                    for i in list(range(26, 34)) + [36, 37, 38, 39, 40]:
                         self.assertRegex(body, r'(?m)^%d=.+$' % i, n)
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
         radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
-        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31])
+        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31, 37])
 
     def test_restart_carplay_row(self):
         # 1.4.4: "Restart CarPlay" in the main menu right under "Car and HUD type >"; v1.1 (personal build) took it out of the HUD-only
@@ -64,10 +68,12 @@ class MenuCarType(unittest.TestCase):
         comps = list(app.find("hmiStates/hmiState[@id='20']/components"))
         acts = [c.get('action') for c in comps]
         k = acts.index('144')
-        self.assertEqual(acts[k - 1], '120')
-        self.assertEqual(acts[k + 1:k + 3], ['151', '155'])  # v1.4: Copy logs to USB, Install update from USB
+        self.assertEqual(acts[k - 1], '8')                   # v1.5: right under CarPlay directions in HUD
+        self.assertEqual(acts[k + 1:k + 4], ['151', '155', '161'])  # v1.4: Copy logs to USB, Install update from USB; v1.5: Setup >
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
-        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '80', '120', '144', '151', '155'])  # v1.4: + the USB rows
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '144', '151', '155', '161'])
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
+                         ['120', '80', '167', '171', '175'])  # v1.5: Setup
         self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertIn('const unsigned kActRestartCarPlay = 144;', cpm)
@@ -86,9 +92,19 @@ class MenuCarType(unittest.TestCase):
         hud = (ROOT / 'src' / 'hud.h').read_text()
         rc = hud[hud.index('void readCar() {'):]
         rc = rc[:rc.index('\n}\n')]
-        for w in ('6wb_hud', '6wb', '6wa', 'mini'):
+        for w in ('6wb_hud', '6wb', '6wa', 'mini_hud', 'mini'):
             self.assertIn('wordIs(w, "%s")' % w, rc)
         self.assertLess(rc.index('"6wb_hud"'), rc.index('"6wb")'))   # the longer word first (wordIs matches a prefix)
+        self.assertLess(rc.index('"mini_hud"'), rc.index('"mini")'))
+
+    def test_setup_rows(self):  # CPA_own v1.5
+        for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
+            app = app_of(ROOT / 'plugin' / f)
+            rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
+            self.assertEqual(rows, [('button', '120', '122'), ('button', '80', '82'), ('checkbox', '167', '168'),
+                                    ('checkbox', '171', '172'), ('checkbox', '175', '176')], f)
+        cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
+        self.assertIn('{ "hud_lane_row", 175, 176, "Lanes in the cluster\'s lane row", false }', cpm)
 
 
 if __name__ == '__main__':

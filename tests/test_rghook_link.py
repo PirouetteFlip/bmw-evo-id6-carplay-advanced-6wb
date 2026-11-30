@@ -131,11 +131,13 @@ class RgHookLink(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def through(self, wire, n, chunks, pause=0.004):
+    def through(self, wire, n, chunks, pause=0.004, cfg=None, exe=None):
         """the wire bytes written in the given chunk sizes (cycled), the hooked read() with buffer n: the bytes the driver got"""
         a, b = socket.socketpair()
         env = dict(os.environ, RGHOOK_PPS=str(Path(self.tmp.name) / 'pps'), RGHOOK_LOG=str(Path(self.tmp.name) / 'log'))
-        p = subprocess.Popen([str(self.exe), str(a.fileno()), str(n), str(SESS)], stdout=subprocess.PIPE, text=True,
+        if cfg:
+            env['RGHOOK_CFG'] = str(cfg)
+        p = subprocess.Popen([str(exe or self.exe), str(a.fileno()), str(n), str(SESS)], stdout=subprocess.PIPE, text=True,
                              pass_fds=[a.fileno()], env=env)
         a.close()
 
@@ -192,6 +194,30 @@ class RgHookLink(unittest.TestCase):
         got, held = self.through(wire, 4096, [1500])
         self.assertEqual(got, known + big + substitute(small) + known)
         self.assertEqual(held, 0)
+
+    def test_long_string_field_stays_in_the_log_line(self):
+        """1.5.4: a string field longer than the 600-byte debug line (on_rg_locked) pushed its index past the buffer (snprintf returns
+        what it would have written) and the line's newline was written outside it: mm-ipod's stack overwritten, a crash now and then
+        (valgrind; test_route_guidance_longer_than_the_hold_buffer failed now and then). Now the line is cut and ends in its newline:
+        deterministic here, where the overwrite itself depends on the stack's layout."""
+        d = Path(self.tmp.name)
+        cfg = d / 'cfg-long'
+        cfg.mkdir(exist_ok=True)
+        (cfg / 'debug_log').write_text('1')
+        (d / 'hlog.c').write_text(HARNESS.replace('inited = 1; logfd = -1;', 'inited = 1; logfd = -2;'))  # this one logs
+        exe = d / 'hlog'
+        subprocess.run(['clang', '-w', '-I', str(ROOT / 'src'), '-o', str(exe), str(d / 'hlog.c')], check=True)
+        log = d / 'log'
+        for road in (b'Avenue of the Long Street Names Which Do Not End Soon ' * 40,              # ~2.2 KB
+                     '서울외곽순환고속도로 판교방면 '.encode() * 20):                                # Hangul, 3 bytes a character
+            log.unlink(missing_ok=True)
+            big = packet(40, 5, SESS, control(0x5202, tlv(1, struct.pack('>H', 3)) + tlv(4, road + b'\0')))
+            small = packet(41, 5, SESS, control(0x5201, tlv(1, b'\x01')))
+            got, _ = self.through(big + small, 4096, [1500], cfg=cfg, exe=exe)
+            self.assertEqual(got, substitute(big) + substitute(small))
+            rg = [l for l in log.read_bytes().split(b'\n') if b'RG 0x' in l]
+            self.assertEqual([l[:9] for l in rg], [b'RG 0x5202', b'RG 0x5201'], rg)  # each on a line of its own
+            self.assertLessEqual(len(rg[0]), 599)
 
 
 WRITE_HARNESS = r"""

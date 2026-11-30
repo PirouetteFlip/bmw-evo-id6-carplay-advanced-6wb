@@ -618,6 +618,25 @@ static void publish(void) {
       k += snprintf(b + k, sizeof b - k, "\n");
     }
   }
+  /* 1.5.4 (ghackt/Carplay-advanced-installer issue #44, the next turn on the HUD: hud.h hud_next): the maneuver after the one
+     shown, once the iPhone has sent it (0x5202): the next in the current list (field 13), or the index after the shown one when the
+     start marker was skipped (cur_view; iOS numbers its maneuvers on). Its step length is the distance from the shown maneuver to
+     it, also in the iPhone's units. Not the start marker. Last in the record, so a long one can only cut this part. */
+  if (st.has_cur) {
+    u32 nx = cur == st.cur_idx && st.has_next ? st.next_idx : cur + 1;
+    const struct rgs_man *N = man_get(nx);
+    if (nx != cur && N->used && N->type != 11 && k < (int)sizeof b - 200) {
+      char ns[24];
+      ns[0] = 0; /* not "= \"\"": that zeroes the array with __aeabi_memclr8, which QNX's libc.so.3 lacks */
+      if (N->dist)
+        fmt_dist(ns, sizeof ns, N->dist, st.dist_units);
+      k += snprintf(
+          b + k, sizeof b - k,
+          "next_maneuver_index:n:%u\nnext_maneuver_type:n:%u\nnext_maneuver_exit_angle:n:%d\nnext_maneuver_driving_side:n:%u\n"
+          "next_maneuver_step_length:n:%u\nnext_maneuver_step_string::%s\n",
+          nx, N->type, N->exit_angle, N->side, N->dist, ns);
+    }
+  }
   /* Only when it changed (1.3.1): iOS sends the whole route's maneuvers and lane sets at its start, and every message used to rewrite
      the file from the reader thread, which then reads the link again only when the file is written. */
   static char last[sizeof b];
@@ -871,6 +890,11 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
         for (u32 q = 0; q < dn && q < 12 && k < 560; q++)
           k += snprintf(b + k, sizeof b - k, "%02x", d[q]);
       }
+      /* 1.5.4: snprintf returns what it would have written, not what fitted: a string field longer than the line (the tests' 21 KB
+         road; 256 Hangul characters are 768 bytes) left k past b, and the next snprintf (b + k, sizeof b - k) wrote outside it:
+         mm-ipod crashed or its stack was overwritten (valgrind; the tests' long-packet case failed now and then). The line is cut. */
+      if (k > (int)sizeof b - 1)
+        k = (int)sizeof b - 1;
     }
     if (mid == 0x5201) {
       switch (id) {
@@ -995,6 +1019,8 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
       k += snprintf(b + k, sizeof b - k, " (exit angle %d from the %s)", (int)M->exit_angle,
                     M->angle_src == 1 ? "description" : "exit number");
   }
+  if (k > (int)sizeof b - 2) /* 1.5.4: room for the newline, whatever came before (see above) */
+    k = (int)sizeof b - 2;
   snprintf(b + k, sizeof b - k, "\n");
   if (rg_debug_log())
     log_text(b);

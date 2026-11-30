@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parents[1]
 SOURCE = HERE / 'carplay-advanced.sh'
 FILES = ('CarPlayMenu.manifest', 'CarPlayMenu.xml', 'CarPlayMenu_ALL_Texts.zip', 'libCarPlayMenu.so', 'librghook.so',
          'librghook-kombi.so', 'librghook-most.so', 'librghook-both.so', 'libcppinch.so', 'libcpreboot.so', 'libcpprobe.so', 'boot.sh',
-         'restart.sh')
+         'restart.sh', 'usb.sh')  # usb.sh: CPA_own v1.4 (the USB rows)
 LIBS = ('libCarPlayMenu.so', 'librghook.so', 'librghook-kombi.so', 'librghook-most.so', 'librghook-both.so', 'libcppinch.so',
         'libcpreboot.so', 'libcpprobe.so', 'libCarPlayMenu-hud.so')
 HMI_VERSION = b'NBTevo_ID5_1803_Release ID5_1803-510-1749MA Build 71'          # no trailing newline, as in the firmware
@@ -98,8 +98,11 @@ class Base(object):
         self.script.write_text('\n'.join(lines) + '\n')
         self.bin = r / 'stubs'
         self.bin.mkdir(exist_ok=True)
-        # libcpprobe.so's line, as /bin/cat with it preloaded prints it on the head unit (TEST_PROBE; unset = no answer)
-        self.stub('probe-host', 'case "$LD_PRELOAD" in *libcpprobe.so) [ -n "${TEST_PROBE:-}" ] && echo "$TEST_PROBE" ;; esac\nexit 0')
+        # libcpprobe.so's line, as /bin/cat with it preloaded prints it on the head unit (TEST_PROBE; unset = no answer); 1.5.3: with
+        # CPM_SYNC=1 its flush ("synced"; TEST_OLD_PROBE: an older library without it, which only probes)
+        self.stub('probe-host', 'case "$LD_PRELOAD" in *libcpprobe.so)\n'
+                  '  if [ "${CPM_SYNC:-}" = 1 ] && [ -z "${TEST_OLD_PROBE:-}" ]; then echo "probe-sync $LD_PRELOAD" >> "$TEST_CALLS"; echo synced; exit 0; fi\n'
+                  '  [ -n "${TEST_PROBE:-}" ] && echo "$TEST_PROBE" ;; esac\nexit 0')
         self.calls_file = r / "calls"
         self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ['PATH'], TEST_CALLS=str(self.calls_file),
                         TEST_ROOT=str(r), TEST_SHELL=self.SHELL)
@@ -165,6 +168,7 @@ class Base(object):
                                       'D=%s\n[ -f $D/hud_guidance ] && ln -sf $D/mm-ipod %s\nexit 0\n'
                                       % (tag.decode(), self.p['SETTINGS'], self.p['MMIPOD']))
         (dest / 'restart.sh').write_text('#!/bin/ksh\nexit 0\n')
+        (dest / 'usb.sh').write_text('#!/bin/ksh\nexit 0\n')  # CPA_own v1.4
         return dest
 
     def run_script(self, *args, rc=0, **env):
@@ -560,9 +564,45 @@ class InstallTest(Base):
         out = self.run_script('hud-probe')
         self.assertIn('0x0005: 120 x 72 (F54 form)', out)
         self.assertIn('0x001f: 221 x 158 (6WB form)', out)
+        self.assertIn('transmission type 0: 2 answered with a size, 0 refused', out)
+        self.assertIn('The second batch (transmission type 4) was not taken', out)    # the stand-in took one batch
+        self.assertNotIn('issue #41', out)
         self.assertNotIn('0x0018', out)                                               # 0 x 0: no such surface
         self.assertIn('fkt 22b op d len 7: 00 01 00 05 01 00 04', out)
         self.assertTrue((self.p['SETTINGS'] / 'hud_debug').exists())
+
+    def test_hud_probe_asks_with_transmission_type_0_and_4(self):
+        """1.5.2 (st1ng issue #41): a MINI F56 refused every size question sent with type 0 with code 41 and answered 4"""
+        self.hud_probe_script()
+        shm = self.p['SHMEM']
+        shm.mkdir(parents=True, exist_ok=True)
+        log = shm / 'carplaymenu.log'
+        log.write_text('CarPlayMenu: HUD: transmission type 0 (automatic: 4 if the terminal refuses 0 with code 41; hud_tx fixes it)\n')
+        got = self.root / 'batches.txt'
+        # a stand-in for the plugin: two batches, the first line of each recorded; type 0 refused with code 41, type 4 answered
+        fake = ('n=0; for i in $(seq 1 150); do if [ -f "$1/carplaymenu-hudcmd" ]; then read -r first < "$1/carplaymenu-hudcmd"; '
+                'echo "$first" >> "$2"; rm -f "$1/carplaymenu-hudcmd"; n=$((n + 1)); if [ "$first" = "tx 0" ]; then {\n'
+                'echo "CarPlayMenu: HUD in   0101>205b fkt c04 op 9 len 3: 00 05 41"\n'
+                'echo "CarPlayMenu: HUD in   0101>205b fkt c04 op 9 len 3: 00 05 41"\n'
+                'echo "CarPlayMenu: HUD in   0101>205b fkt c04 op 9 len 3: 00 1f 41"\n'
+                '} >> "$1/carplaymenu.log"; else {\n'
+                'echo "CarPlayMenu: HUD: test channel: transmission type 4 for the calls below"\n'
+                'echo "CarPlayMenu: HUD in   0101>205b fkt c04 op d len 6: 00 05 00 78 00 48"\n'
+                'echo "CarPlayMenu: HUD in   0101>205b fkt c04 op 9 len 3: 00 05 05"\n'
+                '} >> "$1/carplaymenu.log"; fi; [ "$n" -lt 2 ] || exit 0; fi; sleep 0.2; done\n')
+        (self.root / 'fake.sh').write_text(fake)
+        bg = subprocess.Popen(['/bin/sh', str(self.root / 'fake.sh'), str(shm), str(got)])
+        self.addCleanup(bg.kill)
+        out = self.run_script('hud-probe')
+        self.assertEqual(got.read_text().split('\n')[:2], ['tx 0', 'tx 4'])
+        self.assertIn('HUD: transmission type 0 (automatic', out)                    # the start-up line
+        self.assertIn('switch hud_tx: off', out)
+        self.assertIn('0x0005: 120 x 72 (F54 form, transmission type 4)', out)
+        self.assertNotIn('0x0005: 120 x 72 (F54 form)\n', out)
+        self.assertIn('transmission type 0: 0 answered with a size, 3 refused (code 41, not available: 3)', out)
+        self.assertIn('transmission type 4: 1 answered with a size, 1 refused (code 41, not available: 0)', out)
+        self.assertIn('refuses transmission type 0 with code 41 and not 4 (issue #41)', out)
+        self.assertIn('SUCCESS: hud-probe completed', out)
 
     def test_hud_probe_step_draws_a_test_picture(self):
         self.hud_probe_script()
@@ -687,6 +727,10 @@ class FromComputerTest(Base):
         self.assertEqual((local / 'originals/Connectivity').read_bytes(), self.p['CONNECTIVITY'].read_bytes())
         self.assertEqual((local / 'originals/start_screen.sh').read_bytes(), START_SCREEN)
         self.assertNotIn('appreset', ' '.join(calls))
+
+    def test_hud_tx_passed_to_the_head_unit(self):
+        self.computer('install', '--hud-tx', '4')
+        self.assertEqual((self.p['SETTINGS'] / 'hud_tx').read_text(), '4\n')
 
     def test_supported_by_hash(self):
         self.p['HMI_VERSION_FILE'].write_bytes(b'NBTevo_ID5_1703_Release ID5_1703-490-1650ZD Build 139')
@@ -933,6 +977,15 @@ class FromComputerTest(Base):
         self.assertIn('HmiMain3D sha256: %s' % sha(b'HmiMain3D other'), body)
         self.assertIn('libconn_carplay.so sha256: %s' % sha(CONN), body)
         self.assertIn('mm-ipod sha256: %s' % sha(elf(b'mm-ipod', etype=2)), body)
+
+    def test_hud_reported_mini_f56_with_hud(self):
+        # 1.5.3 (ghackt/Carplay-advanced-installer issue #45): the MINI F56 with the factory HUD
+        res = subprocess.run([self.SHELL, '-c', 'eval "$(sed -n "/^hud_reports() {/,/^}/p;/^hud_reported() {/,/^}/p" "$1")"; '
+                              'hud_reported "NBTevo_ID5_2103_Release ID5_2103-520-2051A Build 37"', 'sh', str(self.script)],
+                             capture_output=True, text=True, check=True)
+        self.assertIn('MINI F56 with the factory HUD', res.stdout)
+        self.assertIn('MINI + HUD', res.stdout)
+        self.assertIn('issue #45', res.stdout)
 
     def test_hud_reported_ignores_the_padding(self):
         res = subprocess.run([self.SHELL, '-c', 'eval "$(sed -n "/^hud_reports() {/,/^}/p;/^hud_reported() {/,/^}/p" "$1")"; '
@@ -1319,6 +1372,13 @@ class ClusterTest(Base):
         self.assertEqual(self.rghook(), 'librghook-most.so')
         self.assertTrue((self.p['PLUGIN'] / 'libcpprobe.so').exists())
 
+    def test_hud_only_most_names_the_mini_choices(self):
+        # 1.5.3 (issue #45): the MOST path's lines name a MINI, and the menu's MINI / MINI + HUD
+        out = self.hud_only('kombi=0 refused or unreachable')
+        self.assertIn('MOST HUDTerminal (BMW F-series 6WA or 6WB cluster, or a MINI; asked when the plugin starts)', out)
+        self.assertIn('On a MINI choose Car and HUD type > MINI, or MINI + HUD with a head-up display', out)
+        self.assertIn('--hud-tx 0|4 fixes it', out)
+
     def test_hud_only_kombi(self):
         out = self.hud_only('kombi=1')
         self.assertNotIn('Drawn on MOST', out)
@@ -1329,6 +1389,29 @@ class ClusterTest(Base):
         self.hud_only('kombi=1', '--cluster', 'both')
         self.assertEqual(self.rghook(), 'librghook-both.so')
         self.assertEqual(self.cluster(), 'both')
+
+    def test_hud_tx(self):
+        """1.5.2 (issue #41): --hud-tx 0|4 writes the switch hud_tx, auto removes it, nothing leaves it as it is"""
+        sw = self.p['SETTINGS'] / 'hud_tx'
+        out = self.run_script('install', '--hud-tx', '4')
+        self.assertIn('write %s: HUDTerminal transmission type 4 (--hud-tx)' % sw, out)
+        self.assertIn('HUDTerminal transmission type 4 (--hud-tx)', out)
+        self.assertEqual(sw.read_text(), '4\n')
+        self.assertIn('HUDTerminal transmission type: 4 (switch hud_tx)', self.run_script('status'))
+        self.run_script('install')
+        self.assertEqual(sw.read_text(), '4\n')                                           # kept by an update without it
+        self.run_script('install', '--hud-tx', '0')
+        self.assertEqual(sw.read_text(), '0\n')
+        out = self.run_script('install', '--hud-tx', 'auto')
+        self.assertIn('transmission type automatic (--hud-tx auto)', out)
+        self.assertFalse(sw.exists())
+        (self.p['SETTINGS'] / 'hud_tx_found').write_text('4\n')
+        self.assertIn('HUDTerminal transmission type: automatic, 4 found by the HUD (hud_tx_found)', self.run_script('status'))
+        self.assertIn("--hud-tx needs 0, 4 or auto, not '2'", self.run_script('install', '--hud-tx', '2', rc=1))
+        self.assertIn('--hud-tx goes with install', self.run_script('status', '--hud-tx', '4', rc=1))
+        out = self.run_script('install', '--dry-run', '--hud-tx', '4')
+        self.assertIn('write %s: HUDTerminal transmission type 4' % sw, out)
+        self.assertFalse(sw.exists())
 
     def test_dry_run_writes_nothing(self):
         out = self.run_script('install', '--dry-run', TEST_PROBE='kombi=1')
@@ -1608,11 +1691,71 @@ def per_shell(cls):
     return out
 
 
+class FlushTest(Base):
+    """1.5.3 (ghackt/Carplay-advanced-installer issue #45: "Note: sync is not installed; no explicit filesystem flush will be requested",
+    then the phone app's ECU reset): without the sync command the installer flushes through libcpprobe.so (CPM_SYNC=1)."""
+    def no_sync(self):
+        lines = self.script.read_text().splitlines()
+        (k,) = [n for n, l in enumerate(lines) if l.startswith('SYNC_CMD=')]
+        lines[k] = 'SYNC_CMD=no-such-sync-command'
+        self.script.write_text('\n'.join(lines) + '\n')
+
+    def probe_syncs(self):
+        return [l.split(' ', 1)[1] for l in self.calls() if l.startswith('probe-sync ')]
+
+    def test_sync_command_used_when_there(self):
+        out = self.run_script('install')
+        self.assertIn('sync', self.calls())
+        self.assertEqual(self.probe_syncs(), [])
+        self.assertNotIn('sync is not installed', out)
+
+    def test_install_flushes_through_libcpprobe(self):
+        self.no_sync()
+        out = self.run_script('install')
+        self.assertIn("Note: sync is not installed; the filesystems are flushed through libcpprobe.so (libc's sync) instead.", out)
+        self.assertNotIn('no explicit filesystem flush', out)
+        self.assertIn('SUCCESS: install completed', out)
+        self.assertEqual(self.probe_syncs(), [str(self.pl / 'libcpprobe.so')])     # the new plugin's copy
+        self.assertNotIn('sync', self.calls())
+
+    def test_hud_only_install_flushes_through_libcpprobe(self):
+        self.no_sync()
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertIn('SUCCESS: install completed', out)
+        self.assertEqual(len(self.probe_syncs()), 1)
+
+    def test_old_libcpprobe_does_not_stop_the_install(self):
+        self.no_sync()
+        out = self.run_script('install', TEST_OLD_PROBE='1')
+        self.assertIn('SUCCESS: install completed', out)
+        self.assertIn('did not answer (an older libcpprobe.so?)', out)
+        self.assertTrue((self.p['BACKUPS']).exists())
+        self.assertTrue((self.backups('install')[-1] / 'COMMITTED').exists())
+
+    def test_uninstall_flushes_through_the_moved_plugin(self):
+        self.run_script('install')
+        self.no_sync()
+        out = self.run_script('uninstall')
+        self.assertIn('flushed through libcpprobe.so', out)
+        got = self.probe_syncs()
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].startswith(str(self.p['BACKUPS'])), got)              # the plugin went into the backup
+        self.assertTrue(got[0].endswith('/plugin/libcpprobe.so'), got)
+
+    def test_without_any_libcpprobe_it_says_so(self):
+        self.no_sync()
+        self.run_script('install')
+        (self.p['PLUGIN'] / 'libcpprobe.so').unlink()
+        out = self.run_script('uninstall', '--dry-run')
+        self.assertIn('no explicit filesystem flush will be requested', out)
+
+
 globals().update(per_shell(InstallTest))
 globals().update(per_shell(UninstallStatusTest))
 globals().update(per_shell(FromComputerTest))
 globals().update(per_shell(ClusterTest))
-del InstallTest, UninstallStatusTest, FromComputerTest, ClusterTest
+globals().update(per_shell(FlushTest))
+del InstallTest, UninstallStatusTest, FromComputerTest, ClusterTest, FlushTest
 
 if __name__ == '__main__':
     unittest.main()

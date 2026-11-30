@@ -13,17 +13,21 @@
 //                                           (BMW: the HMI's common layout, the whole screen; brandMini)
 //     8 / 19   CarPlay directions in HUD    CarPlay maneuver (librghook) drawn on the cluster's HUDTerminal over MOST (hud.h)
 //                                           (on an Ethernet KOMBI, G-series / J29: sent by librghook-kombi.so itself, src/rgkombi.cpp)
-//     Debug logs (v1.3; "HUD effects" until v1.2)
-//       84 / 85  Fill toward the turn       hud_fill (hud.h): the maneuver fills with the effect colour over the last 300 m
-//       88 / 89  Blink near the turn        hud_blink: it blinks route colour <-> effect colour in the last fifth
-//       Effect colour                       96-98 / 99-101: Orange / Grey / White = hud_colour 5 / 3 / 4 (F54 palette at night)
-//       108 / 109 HUD debug log
-//     120 > Car and HUD type (main menu, 1.4.2) 124-128 / 129-133: Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD /
-//                                           MINI = hud_car auto / 6wa / 6wb / 6wb_hud / mini (1.4.0; hud.h readCar: the layout, the
-//                                           picture box and the windscreen-HUD copies chosen instead of detected)
-//     144        Restart CarPlay            1.4.3 (1.4.1 / 1.4.2: Restart head unit, a reboot): main menu, under Car and HUD type (1.4.4), both menus;
+//     144        Restart CarPlay            1.4.3 (1.4.1 / 1.4.2: Restart head unit, a reboot): main menu, both menus;
 //                                           NBT-AAD's process restart aimed at CarPlay (cprestart.h): mm-ipod stopped, Connectivity starts
 //                                           a fresh CarPlay session
+//     151 / 152, 155 / 156 Copy logs to USB, Install update from USB (v1.4; usb.sh)
+//     Setup (v1.5: state 159; "Car and HUD type" and "Debug logs" moved in from the main menu)
+//       120 > Car and HUD type (1.4.2)      124-128 / 129-133: Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD /
+//                                           MINI = hud_car auto / 6wa / 6wb / 6wb_hud / mini (1.4.0; hud.h readCar: the layout, the
+//                                           picture box and the windscreen-HUD copies chosen instead of detected);
+//                                           163 / 164: MINI + HUD = mini_hud (ghackt 1.5.3, issue #45: the picture on both terminals)
+//       80 > Debug logs (v1.3; "HUD effects" until v1.2): 147 / 148 CarPlay debug log, 108 / 109 HUD debug log. Fill (84 / 85),
+//                                           Blink (88 / 89) and Effect colour (96-98 / 99-101) stay defined, without a row (v1.1)
+//       167 / 168 Show the next turn        hud_next (ghackt 1.5.4, issue #44): the next turn's arrow and distance, then the street
+//       171 / 172 Shorten long street names hud_street_fit (v1.5): ghackt 1.5.4's street fitting (hud_street_max, else 24)
+//       175 / 176 Lanes in the cluster's lane row  hud_lane_row (v1.5: off = the lanes in the picture under the arrow)
+//                                           (ghackt 1.5.4's "Large lane arrows" is left out: our own lanes on a 6WB)
 //     iDrive control
 //       6 / 17   Enable knob tilts          carplay_tilt patch (src/tilt_006.json) in the HMI's memory
 //       Touchpad
@@ -213,6 +217,9 @@ enum {
   OPT_BLINK,
   OPT_HUDDBG,
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
+  OPT_NEXT,     // v1.5 (ghackt 1.5.4, issue #44): Setup > Show the next turn
+  OPT_FIT,      // v1.5: Setup > Shorten long street names (hud_street_fit; ghackt 1.5.4's hud_street_max with a default count)
+  OPT_LANEROW,  // v1.5: Setup > Lanes in the cluster's lane row (hud_lane_row; v1.4's default, the picture's lanes now)
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -227,6 +234,9 @@ Option g_options[OPT_N] = {
   { "hud_blink", 88, 89, "Blink near the turn", false },
   { "hud_debug", 108, 109, "HUD debug log", false },  // hud.h checks the file every 5 s: in the HMI and in mm-ipod (HUD-only)
   { "debug_log", 147, 148, "CarPlay debug log", false },  // v1.1: read when the CarPlay session starts (rghook) / the HMI starts
+  { "hud_next", 167, 168, "Show the next turn", false },   // v1.5: hud.h composeStreet, read when the HUD starts
+  { "hud_street_fit", 171, 172, "Shorten long street names", false },  // v1.5: hud.h readStreetSwitches
+  { "hud_lane_row", 175, 176, "Lanes in the cluster's lane row", false },  // v1.5: hud.h, read when the HUD starts
 };
 const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -272,11 +282,16 @@ struct CarType {
   unsigned action, model;
   const char *word, *label;
 };
-const CarType kCars[5] = { { 124, 129, "auto", "Automatic" },
-                           { 125, 130, "6wa", "BMW 6WA cluster" },
-                           { 126, 131, "6wb", "BMW 6WB cluster" },
-                           { 127, 132, "6wb_hud", "BMW 6WB cluster + HUD" },
-                           { 128, 133, "mini", "MINI" } };
+// MINI + HUD (mini_hud): 1.5.3, ghackt/Carplay-advanced-installer issue #45 (CPA_own: ids 163/164; upstream's 147/148 are our CarPlay debug log)
+const int kNCars = 6;
+// clang-format off
+const CarType kCars[kNCars] = { { 124, 129, "auto", "Automatic" },
+                                { 125, 130, "6wa", "BMW 6WA cluster" },
+                                { 126, 131, "6wb", "BMW 6WB cluster" },
+                                { 127, 132, "6wb_hud", "BMW 6WB cluster + HUD" },
+                                { 128, 133, "mini", "MINI" },
+                                { 163, 164, "mini_hud", "MINI + HUD" } };
+// clang-format on
 const char *const kHudCar = "/var/opt/hmi/data/rw/carplaymenu/hud_car";
 // the radio button for the word in hud_car (no file or a word it does not know: Automatic)
 int carLevel() {
@@ -297,7 +312,7 @@ int carLevel() {
     if (w[i] == '\n' || w[i] == '\r' || w[i] == ' ')
       w[i] = 0;
   }
-  for (int k = 4; k > 0; k--) {
+  for (int k = kNCars - 1; k > 0; k--) {
     const char *a = w, *b = kCars[k].word;
     while (*b && *a == *b)
       a++, b++;
@@ -315,6 +330,20 @@ void loadOptions() {
   for (int i = 0; i < OPT_N; i++) {
     optPath(i, p, sizeof p);
     g_options[i].on = flagGet(p);
+  }
+  if (g_options[OPT_LANEROW].on) {  // v1.5: a hud_lane_row of v1.4 holding 0 (the picture's lanes) is the checkbox off
+    optPath(OPT_LANEROW, p, sizeof p);
+    int fd = open(p, 0);
+    char c = 0;
+    if (fd >= 0) {
+      if (read(fd, &c, 1) != 1)
+        c = 0;
+      close(fd);
+    }
+    if (c == '0') {
+      unlink(p);
+      g_options[OPT_LANEROW].on = false;
+    }
   }
   snprintf(p, sizeof p, "%s/media_gestures", kCfgDir);
   g_media = flagGet(p);
@@ -1670,7 +1699,8 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG;  // v1.1: fill, blink and their colour left the HUD-only menu
+  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_NEXT || i == OPT_FIT || i == OPT_LANEROW;  // v1.1: fill, blink
+                                                                                                                 // and colour left
 }
 
 void applyAtStart() {
@@ -1795,7 +1825,7 @@ bool toggle(int i) {
       routeGuidanceOff();
     hud::enable(on);
   }
-  if (i == OPT_FILL || i == OPT_BLINK) {  // read when the HUD starts
+  if (i == OPT_FILL || i == OPT_BLINK || i == OPT_NEXT || i == OPT_FIT || i == OPT_LANEROW) {  // read when the HUD starts
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies after restart)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -1876,7 +1906,7 @@ bool setCar(int k) {
     (void)w;
     close(fd);
   }
-  for (int j = 0; j < 5; j++)
+  for (int j = 0; j < kNCars; j++)
     g_app->updateModel(kCars[j].model, j == k);
   char b[160];
   snprintf(b, sizeof b, "CarPlayMenu: Car and HUD type -> %s (hud_car %s; %s)", kCars[k].label, kCars[k].word,
@@ -1898,6 +1928,9 @@ bool onCar3(void *, const bmw::Parcel &) {
 }
 bool onCar4(void *, const bmw::Parcel &) {
   return setCar(4);
+}
+bool onCar5(void *, const bmw::Parcel &) {
+  return setCar(5);
 }
 bool onFullscreen(void *, const bmw::Parcel &) {
   return toggle(OPT_FS);
@@ -1931,6 +1964,15 @@ bool onBlink(void *, const bmw::Parcel &) {
 }
 bool onDbg(void *, const bmw::Parcel &) {
   return toggle(OPT_DBG);
+}
+bool onNext(void *, const bmw::Parcel &) {
+  return toggle(OPT_NEXT);
+}
+bool onFit(void *, const bmw::Parcel &) {
+  return toggle(OPT_FIT);
+}
+bool onLaneRow(void *, const bmw::Parcel &) {
+  return toggle(OPT_LANEROW);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2092,7 +2134,8 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onDbg };
+  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
+                                     onFill,       onBlink, onHudDbg, onDbg, onNext, onFit, onLaneRow };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     if (kHudOnly && !inHudMenu(i))
@@ -2115,8 +2158,8 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cols[k];
     self->addHandler(kColours[k].action, d);
   }
-  static const Stub cars[5] = { onCar0, onCar1, onCar2, onCar3, onCar4 };
-  for (int k = 0; k < 5; k++) {
+  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5 };
+  for (int k = 0; k < kNCars; k++) {
     bmw::ActionDelegate d;
     d.object = self;
     d.stub = cars[k];
@@ -2153,7 +2196,7 @@ bool appOnInit(bmw::PluginApp *self) {
   for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kColours[k].model, k == cl);
   int ct = carLevel();
-  for (int k = 0; k < 5; k++)
+  for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);

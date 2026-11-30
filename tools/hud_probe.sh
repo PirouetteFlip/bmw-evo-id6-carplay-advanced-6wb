@@ -40,6 +40,8 @@
 #   ksh hud_probe.sh seen                        what the BMW navigation itself sent to 82/00 (bar 226/227/229, steps c07/c08),
 #                                                as logged by the plugin while the BMW navigation guided (needs debug_log)
 #   ksh hud_probe.sh log [lines=40]              the last HUD lines of the plugin log
+# TX=0 or TX=4 before any of them (TX=4 ksh hud_probe.sh sizes) sends its calls with that DSI transmission type (plugin 1.5.2, the
+# test channel's "tx" line); without it, the type the HUD uses (0, or 4 on a terminal that refuses 0 with code 41: issue #41).
 # Handles are decimal or 0x-hex. Copy:  ssh root@<hu> 'cat > /var/hud_probe.sh' < tools/hud_probe.sh
 CMD=/dev/shmem/carplaymenu-hudcmd
 PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
@@ -58,7 +60,12 @@ lines() { if [ -f $LOG ]; then typeset -i n=$(wc -l < $LOG); echo $n; else echo 
 # write a batch to the test channel and wait until the plugin has taken it (it polls every 0.5..1 s)
 run() {
   if [ -f $CMD ]; then echo "test channel busy ($CMD still there)"; exit 1; fi
-  print -r -- "$1" > $CMD.tmp && mv $CMD.tmp $CMD
+  case "$TX" in
+    '') print -r -- "$1" > $CMD.tmp ;;
+    0|4) print -r -- "tx $TX
+$1" > $CMD.tmp ;;
+    *) echo "TX must be 0 or 4"; exit 1 ;;
+  esac && mv $CMD.tmp $CMD
   typeset -i t=0
   while [ -f $CMD ]; do
     sleep 1; t=t+1

@@ -117,9 +117,11 @@ class HudV14(unittest.TestCase):
         arrow = [p for p in hud if p[0] == 4 and min(p[2]) < 40]
         self.assertTrue(arrow)
         self.assertLessEqual(max(y for _, _, ys in arrow for y in ys), 51)        # the arrow: 72 - 20 - 1
-        sx = sorted(min(xs) for c, xs, _ in hud if c == 2)
-        self.assertEqual(len(sx), 4)
-        self.assertEqual(sx[1] - sx[0], 20)                                          # the boxes a sixth of 120
+        self.assertFalse([p for p in hud if p[0] == 2])                              # v1.5: no separators on the HUD
+        lanes = [p for p in hud if p[0] in (3, 4, 5) and min(p[2]) >= 51]
+        self.assertTrue(lanes)                                                       # the lanes under the arrow
+        lx = sorted({min(xs) // 20 for _, xs, _ in lanes})
+        self.assertEqual(len(lx), 3)                                                 # three lanes, a sixth of 120 each
         own = [p for i, *p in ps if i == 0]
         self.assertTrue(own)
         self.assertFalse([p for p in own if p[0] == 2])                              # lane row on: no lanes in the cluster's picture
@@ -128,9 +130,18 @@ class HudV14(unittest.TestCase):
 
     def test_lane_row_off_cluster_boxes_in_the_picture(self):
         ps = self.polys(self.draw(self.LANES3, row=0), (0x1f, 0x20))
-        sx = sorted(min(xs) for i, c, xs, _ in ps if i == 0 and c == 2)
-        self.assertEqual(len(sx), 4)
-        self.assertEqual(sx[1] - sx[0], 36)                                          # 221 / 6
+        self.assertFalse([p for i, *p in ps if i == 0 and p[0] == 2])                # v1.5: no separators in the picture
+        lanes = [(xs, ys) for i, c, xs, ys in ps if i == 0 and c in (3, 4, 5) and min(ys) >= 158 - 36]
+        self.assertTrue(lanes)                                                       # the lanes at the box's foot
+        lx = sorted({min(xs) // 36 for xs, _ in lanes})
+        self.assertEqual(len(lx), 3)                                                 # three lanes, 221 / 6 each
+
+    def test_v15_lane_row_switch(self):
+        hud = (ROOT / 'src' / 'hud.h').read_text()
+        self.assertIn('g_laneRow = readSwitch("hud_lane_row", &lr, 0) && lr ? 1 : 0;', hud)  # no file: the picture's lanes
+        self.assertIn('volatile u32 g_laneH = 24;', hud)
+        d = hud[hud.index('void drawBoxes('):]
+        self.assertIn('if (pic)\n          continue;', d[:2000])                       # separators only in the lane row
 
     def guide(self, desc, t=3, idx=7):
         text = ('@routeguidance\nroute_state:n:1\nmaneuver_index:n:%d\nmaneuver_type:n:%d\nmaneuver_description::%s\n' % (idx, t, desc))

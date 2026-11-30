@@ -9,8 +9,17 @@
 # mm-ipod). One run at a time. The result for the menu: /dev/shmem/carplaymenu-usb.result ("run ...", then "ok ..." or "fail ...");
 # every step in /dev/shmem/carplaymenu-usb.log, the installer's output in /dev/shmem/carplaymenu-update.log (also copied to the stick).
 # Runs from a copy in /dev/shmem, so an update can replace the plugin folder under it.
+# v1.5 (found in the car, 2026-11-30): QNX's /dev/shmem takes no folders (mkdir: "Function not implemented"), so the lock is a file;
+# hu-omap has no touch; started by mm-ipod the script inherited its LD_PRELOAD (librghook), and once the update moved that library
+# away every command failed ("Could not preload library") and the installer's rollback with them: LD_PRELOAD is dropped first.
+# File names and the update log's time are the car's clock (TZ from /dev/shmem/carplaymenu-tz, written by hud.h; else UTC).
+unset LD_PRELOAD
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/proc/boot:$PATH
 export PATH
+TZF=/dev/shmem/carplaymenu-tz
+if [ -f $TZF ]; then
+  read -r TZ < $TZF && [ -n "$TZ" ] && export TZ
+fi
 SELF=/dev/shmem/carplaymenu-usb.sh
 case "$0" in
   "$SELF") ;;
@@ -28,18 +37,20 @@ PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
 log() { echo "usb.sh ($WHO): $*" >> $LOG; }
 result() { echo "$*" > $RES; log "$*"; }
 
-# one at a time: the lock holds the running script's pid
-if ! mkdir $LOCK 2>/dev/null; then
-  op=$(cat $LOCK/pid 2>/dev/null)
-  if [ -n "$op" ] && kill -0 "$op" 2>/dev/null; then
+# one at a time: the lock is a file holding the running script's pid, made only if it is not there (noclobber); v1.4's lock was a
+# folder, which /dev/shmem cannot hold. If the shell or /dev/shmem cannot do that, the run goes on without the lock (the menu and
+# librghook already start one at a time), and says so.
+take_lock() { ( set -C; echo $$ > $LOCK ) 2>/dev/null; }
+if ! take_lock; then
+  op=$(cat $LOCK 2>/dev/null)
+  if [ -n "$op" ] && [ "$op" != "$$" ] && kill -0 "$op" 2>/dev/null; then
     log "$ACT: another run ($op) is going on"
     exit 0
   fi
   rm -rf $LOCK
-  mkdir $LOCK 2>/dev/null || { result "fail cannot lock"; exit 1; }
+  take_lock || log "$ACT: no lock ($LOCK cannot be made): going on without it"
 fi
-echo $$ > $LOCK/pid
-trap 'rm -rf $LOCK' 0
+trap 'rm -f $LOCK' 0
 result "run $ACT"
 
 usb_dirs() {  # the mounted sticks: /mnt/umass... (one folder per partition)
@@ -56,7 +67,7 @@ copy_logs() {
   ts=$(stamp)
   n=0
   for u in $(usb_dirs); do
-    if ! touch "$u/.cpa_test" 2>/dev/null; then
+    if ! (: > "$u/.cpa_test") 2>/dev/null; then  # v1.5: no touch on hu-omap
       log "copy: $u cannot be written"
       continue
     fi
@@ -98,12 +109,22 @@ update() {
   done
   [ -n "$best" ] || { result "fail no CPA_own_v... folder with plugin/, VERSION.txt and carplay-advanced.sh on the stick"; return 1; }
   name=${best##*/}
+  # v1.5: an installer lock left by a run that died (its pid gone) is removed, as by hand over SSH; a live run is left alone
+  IL=/var/opt/carplay-advanced.lock
+  if [ -d $IL ]; then
+    ip=$(cat $IL/pid 2>/dev/null)
+    if [ -n "$ip" ] && kill -0 "$ip" 2>/dev/null; then
+      result "fail another install ($ip) is going on"
+      return 1
+    fi
+    rm -rf $IL && log "update: the installer's stale lock removed (pid ${ip:-none}, not running)"
+  fi
   mkdir -p $DEST || { result "fail cannot make $DEST"; return 1; }
   rm -rf "$DEST/$name"
   cp -r "$best" "$DEST/" || { result "fail cannot copy $best to $DEST"; return 1; }
   log "update: installing $name"
   echo "=== $(date 2>/dev/null) $name from $best ($WHO)" > $ULOG
-  ( cd "$DEST/$name" && sh carplay-advanced.sh install --payload "$DEST/$name/plugin" --kind id6 --mode hud --yes ) >> $ULOG 2>&1
+  ( unset LD_PRELOAD; cd "$DEST/$name" && sh carplay-advanced.sh install --payload "$DEST/$name/plugin" --kind id6 --mode hud --yes ) >> $ULOG 2>&1
   rc=$?
   ts=$(stamp)
   u=${best%%/CPA_own_v*}

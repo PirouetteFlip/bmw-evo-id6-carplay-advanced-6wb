@@ -51,8 +51,6 @@ BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·M
 
 </details>
 
-![v1.4 차선 정보: 계기판 그림 칸, 계기판 차선 정보 줄, HUD (밤 색)](docs/design/v1.4-lanes.png)
-
 버전별 내용은 [CHANGELOG.md](CHANGELOG.md) (영어: [CHANGELOG.en.md](CHANGELOG.en.md))에 있습니다.
 
 > **주의.** 개인이 자기 차 한 대에서 쓰려고 만든 것입니다. 본인 소유 차량에서, 본인 책임으로만 쓰십시오. 헤드유닛·차량·보증에 생기는 일은 전부 설치한 사람의 책임이며, 어떤 보증도 없습니다 ([LICENSE](LICENSE)). 운전 중에는 조작하지 마십시오.
@@ -102,7 +100,7 @@ grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rgho
 
 ## 예전 그림과 새 그림
 
-왼쪽 묶음이 v1.0, 오른쪽 묶음이 v1.1입니다. 계기판과 HUD에 같은 그림을 씁니다.
+아래 두 비교 그림은 왼쪽 묶음이 v1.0, 오른쪽 묶음이 v1.1입니다. 계기판과 HUD에 같은 그림을 씁니다.
 
 ### 길 안내 그림
 
@@ -111,6 +109,12 @@ grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rgho
 ### 차선 정보 화살표
 
 ![차선 정보 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
+
+### v1.4 차선 칸
+
+왼쪽부터 계기판 화살표, 계기판 아래 차선 줄, HUD입니다 (밤 색, 컴퓨터 미리보기). 위에서부터 3차선, 4차선, 7차선이고, 빨간색이 추천 차선, 어두운 색이 가지 않는 차선입니다.
+
+![v1.4 차선 칸: 계기판 화살표, 계기판 차선 줄, HUD](docs/design/v1.4-lanes.png)
 
 ## 아직 안 되는 것
 
@@ -252,7 +256,7 @@ Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep u
 
 **Clusters without the new pictures.** A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on, and a wrong picture could not be checked. They keep the old pictures, as upstream 1.5.1; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). Up to 8 lanes are received and drawn in at most 6 boxes. On a car with one terminal only (a 6WA, a MINI, a 6WB without its HUD) the camera warning holds the whole CarPlay drawing until it is over (as up to v1.0), since there are no HUD copies to hold; untried on a 6WA, and only where its navigation answers the distance bar (227) as the 6WB's does (the MINI F54 has no bar). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rghook.log`; please send that and the log with a report.
 
-**Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png).
+**Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png); v1.4's lane boxes (cluster arrow, cluster lane row, HUD; night colours, a computer preview): [lane boxes](docs/design/v1.4-lanes.png).
 
 **Not working yet.** The HUD's own lane row never shows. In the cluster the lanes show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 therefore draws the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike (small on the HUD's 120 x 72). What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. The goal: CarPlay's lanes where the built-in navigation puts its own lane band on the HUD ([the built-in band](docs/design/hud-lanes-stock.jpg), [the goal, a composite](docs/design/hud-lanes-goal.jpg)). If you know how to put lanes there, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
 

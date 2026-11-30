@@ -240,6 +240,15 @@ class HudIssue44(unittest.TestCase):
         out = self.run_h('switches')
         self.assertTrue(any('as < > ^ U (switch hud_next ascii)' in l for l in out), out)
 
+    def test_basic_arrows(self):
+        # CPA_own v1.5 car test (2026-12-01): the 6WB showed '?' for the bent arrows; "basic" uses the plain ones
+        (self.dir / 'hud_next').write_text('basic\n')
+        for t, want in ((2, '\u2192'), (1, '\u2190'), (50, '\u2197'), (49, '\u2196'), (0, '\u2191'), (4, 'U')):
+            self.route(next_type=t)
+            self.assertEqual(self.road('guide'), [want + ' 2.0km 서하남IC'], t)
+        out = self.run_h('switches')
+        self.assertTrue(any('plain arrows U+2190-2197 and U (switch hud_next basic)' in l for l in out), out)
+
     def test_arrows_per_type(self):
         cases = [  # type, angle, left-hand traffic -> arrow
             (1, 0, 0, 0x21B0), (20, 0, 0, 0x21B0), (47, 0, 0, 0x21B0), (2, 0, 0, 0x21B1), (21, 0, 0, 0x21B1), (48, 0, 0, 0x21B1),

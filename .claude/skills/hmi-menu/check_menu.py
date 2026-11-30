@@ -58,6 +58,7 @@ def main():
     set_models = {m for _, m, _ in opt} | {m for _, m in sens} | {m for _, m in cars}
     if usb:
         set_models |= {int(usb.group(2)), int(usb.group(4))}
+    set_models |= {int(m) for m in re.findall(r'kModelRestartCarPlay = (\d+)', cpp)}  # CPA_own v1.5
 
     def text_of(model_id):
         m = models.get(model_id)

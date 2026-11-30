@@ -2007,7 +2007,7 @@ bool onRestart(void *, const bmw::Parcel &) {
 // SIGKILL) and Connectivity starts a fresh session, which reads the HUD-only install's switches again. Never Connectivity. In a
 // thread of its own, one at a time; every step in /dev/shmem/carplaymenu.log ("Restart CarPlay: ..."). The head unit itself is
 // restarted by "Restart to apply" (full menu, restart.sh).
-const unsigned kActRestartCarPlay = 144;
+const unsigned kActRestartCarPlay = 144, kModelRestartCarPlay = 179;  // v1.5 car test: a checkbox (a square like the USB rows), never ticked
 bool onRestartCarPlay(void *, const bmw::Parcel &) {
   logLine("CarPlayMenu: Restart CarPlay");
   if (__atomic_exchange_n(&cpr::g_busy, 1, __ATOMIC_ACQ_REL)) {
@@ -2198,6 +2198,7 @@ bool appOnInit(bmw::PluginApp *self) {
   int ct = carLevel();
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
+  self->updateModel(kModelRestartCarPlay, false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   logLine("CarPlayMenu: onInit, handlers registered");

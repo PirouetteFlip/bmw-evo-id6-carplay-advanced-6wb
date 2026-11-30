@@ -1154,16 +1154,18 @@ void readTx() {
 }
 // 1.5.4 (ghackt issue #44): hud_next, hud_street_max, hud_street_ruler (composeStreet)
 const u32 kStreetFitDefault = 24;  // CPA_own v1.5: hud_street_fit without hud_street_max (a guess; the 6WB field is not measured)
-extern bool g_nextOn, g_nextAscii, g_streetRuler;
+extern bool g_nextOn, g_nextAscii, g_nextBasic, g_streetRuler;
 extern u32 g_streetMax;
 void readStreetSwitches() {
   char w[8];
   g_nextOn = readSwitch("hud_next", 0, 0);
   readWord("hud_next", w, sizeof w);
   g_nextAscii = g_nextOn && wordIs(w, "ascii");
+  g_nextBasic = g_nextOn && wordIs(w, "basic");  // CPA_own v1.5 car test: the 6WB showed '?' for the turn arrows
   if (g_nextOn && g_log)
-    g_log(g_nextAscii ? "CarPlayMenu: HUD: the next turn in front of the street, as < > ^ U (switch hud_next ascii)"
-                      : "CarPlayMenu: HUD: the next turn in front of the street (switch hud_next; \"ascii\" for < > ^ U)");
+    g_log(g_nextAscii   ? "CarPlayMenu: HUD: the next turn in front of the street, as < > ^ U (switch hud_next ascii)"
+          : g_nextBasic ? "CarPlayMenu: HUD: the next turn in front of the street, as the plain arrows U+2190-2197 and U (switch hud_next basic)"
+                        : "CarPlayMenu: HUD: the next turn in front of the street (switch hud_next; \"basic\" for plain arrows, \"ascii\" for < > ^ U)");
   u32 mx = 0;
   g_streetMax = 0;
   if (readNums("hud_street_max", &mx, 1) == 1) {
@@ -2608,7 +2610,7 @@ void splitDist(const Guide &g, char *num_, char *unit) {
 //   * hud_street_ruler: the street line is "1234567890..." (31 digits): the last digit seen whole is the field's width in digits,
 //     for hud_street_max (as kombi_road_ruler for the KOMBI).
 // Only the text changes: no picture call, no new import, no division.
-bool g_nextOn, g_nextAscii, g_streetRuler;
+bool g_nextOn, g_nextAscii, g_nextBasic, g_streetRuler;
 u32 g_streetMax;
 u32 cpWidth(u32 c) {  // half-width characters a code point takes (estimated: the clusters' fonts are not known)
   return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2190 && c <= 0x21FF) || (c >= 0x2E80 && c <= 0xA4CF) ||
@@ -2756,6 +2758,8 @@ u32 nextArrow(u32 t, int a, bool lht, bool ascii) {
     return 0;
   if (ascii)
     return k == kL || k == kSL ? '<' : k == kR || k == kSR ? '>' : k == kS ? '^' : 'U';
+  if (g_nextBasic)  // CPA_own v1.5: the arrows of KS X 1001 (a Korean cluster font has them; the bent ones it lacked: '?')
+    return k == kL ? 0x2190 : k == kR ? 0x2192 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : 'U';
   return k == kL ? 0x21B0 : k == kR ? 0x21B1 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : lht ? 0x21B7 : 0x21B6;
 }
 const char *const kRuler = "1234567890123456789012345678901";

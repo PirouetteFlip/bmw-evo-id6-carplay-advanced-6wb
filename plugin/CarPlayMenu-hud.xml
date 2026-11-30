@@ -80,6 +80,7 @@
       <synonyms />
     </textIdModel>
     <raBoolModel id="152" />
+    <raBoolModel id="179" />
     <textIdModel id="153" textId="34">
       <synonyms />
     </textIdModel>
@@ -112,10 +113,10 @@
     <hmiState id="20" text="CarPlay Advanced Settings" textModel="10">
       <components>
         <checkbox action="8" id="24" model="19" text="" textModel="15" />
-        <button action="144" id="146" model="145" text="" />
+        <button action="161" id="162" model="160" text="" />
+        <checkbox action="144" id="146" model="179" text="" textModel="145" />
         <checkbox action="151" id="154" model="152" text="" textModel="153" />
         <checkbox action="155" id="158" model="156" text="" textModel="157" />
-        <button action="161" id="162" model="160" text="" />
       </components>
     </hmiState>
     <hmiState id="159" text="Setup" textModel="160">

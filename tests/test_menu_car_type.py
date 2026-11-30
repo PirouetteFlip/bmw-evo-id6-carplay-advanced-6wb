@@ -68,15 +68,18 @@ class MenuCarType(unittest.TestCase):
         comps = list(app.find("hmiStates/hmiState[@id='20']/components"))
         acts = [c.get('action') for c in comps]
         k = acts.index('144')
-        self.assertEqual(acts[k - 1], '8')                   # v1.5: right under CarPlay directions in HUD
-        self.assertEqual(acts[k + 1:k + 4], ['151', '155', '161'])  # v1.4: Copy logs to USB, Install update from USB; v1.5: Setup >
+        self.assertEqual(acts[k - 2:k], ['8', '161'])        # v1.5 car test: under CarPlay directions in HUD and Setup >
+        self.assertEqual(acts[k + 1:k + 3], ['151', '155'])  # v1.4: Copy logs to USB, Install update from USB
+        self.assertEqual(comps[k].tag, 'checkbox')           # v1.5 car test: a square like the USB rows (model 179, never ticked)
+        self.assertEqual(comps[k].get('model'), '179')
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
-        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '144', '151', '155', '161'])
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '161', '144', '151', '155'])
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
                          ['120', '80', '167', '171', '175'])  # v1.5: Setup
         self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        self.assertIn('const unsigned kActRestartCarPlay = 144;', cpm)
+        self.assertIn('const unsigned kActRestartCarPlay = 144, kModelRestartCarPlay = 179;', cpm)
+        self.assertIn('updateModel(kModelRestartCarPlay, false)', cpm)
         self.assertIn('v1.2: back, by the owner\'s choice', cpm)
 
     def test_hud_effects_debug_logs_only(self):

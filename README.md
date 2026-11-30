@@ -4,19 +4,68 @@
 
 [설치](#설치) · [메뉴](#메뉴) · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
-![v1.4 계기판(왼쪽, 가운데)과 HUD(오른쪽)의 길 안내와 차선 칸](docs/design/v1.4-lanes.png)
-
-<sub>v1.4 미리보기(밤 색): 왼쪽부터 계기판 화살표, 계기판 아래 차선 줄, HUD. 위에서부터 3·4·7차선.</sub>
-
 ## 원본에서 개선한 점
 
-원본(ghackt 1.5.0, 1.5.1)과 비교해 운전할 때 달라지는 점입니다.
+원본(ghackt 1.5.0, 1.5.1)과 비교해 운전할 때 달라지는 점입니다. 누르면 그림과 설명으로 갑니다.
 
-- **단속카메라 경고가 가려지지 않아요.** 원본은 차의 카메라 경고와 아이폰 길 안내가 HUD에서 서로 덮어써서, 남은 거리 숫자가 번갈아 깜빡였어요. 이제는 경고가 뜨는 동안 경고를 그대로 보여 주고, 끝나면 길 안내로 돌아와요.
-- **경고 중에도 계기판에는 길 안내가 계속 나와요.** HUD만 경고에 양보하고, 계기판은 다음 회전과 남은 거리를 계속 보여 줘요.
-- **길안내 화살표가 더 보기 좋아졌어요.** 네이버지도와 비슷한 모양으로 새로 그려서 한눈에 알아보기 쉬워요.
-- **차선 안내가 칸으로 나뉘어요.** 몇 번째 차선인지 세기 쉽고, 내비게이션이 추천하는 차선은 빨간색으로 표시돼요.
-- **노트북, 휴대폰 없이 USB로 설치해요.** BMW 메뉴의 버튼 하나로 다음 버전을 USB만으로 설치하고, 로그파일도 USB로 옮길 수 있어요. (v1.4 이상)
+- [**단속카메라 경고가 가려지지 않아요.**](#단속카메라-경고) HUD는 경고가 끝날 때까지 경고만 보여 줘요.
+- [**경고 중에도 계기판에는 길 안내가 계속 나와요.**](#단속카메라-경고) HUD만 경고에 양보해요.
+- [**길안내 화살표가 더 보기 좋아졌어요.**](#길-안내-화살표) 네이버지도와 비슷한 모양이고, 회전교차로도 제대로 그려요.
+- [**차선 안내가 칸으로 나뉘어요.**](#차선-안내) 추천 차선은 빨간색이에요.
+- [**노트북, 휴대폰 없이 USB로 설치해요.**](#usb로-업데이트와-로그-복사) 로그도 USB로 꺼내요. (v1.4 이상)
+
+### 단속카메라 경고
+
+![단속카메라 경고 때 원본과 이 수정판의 HUD·계기판 비교](docs/design/camera-warning-timeline.png)
+
+한국에서는 순정 내비가 단속카메라 경고(남은 거리 막대와 제한 속도)를 HUD에 띄웁니다. 원본은 이 경고와 CarPlay 길 안내가 같은 화면에 번갈아 그려서, HUD의 남은 거리 숫자가 카메라까지 거리와 다음 회전까지 거리로 번갈아 바뀌었습니다.
+
+이 수정판은 경고가 뜨면 **HUD에서는 CarPlay를 잠시 멈추고 경고만** 보여 줍니다. 그동안 **계기판은 다음 회전과 남은 거리를 계속** 보여 줍니다. 경고가 끝나면(순정 내비가 그리기를 멈추거나 차가 100 m쯤 지나가면) HUD도 길 안내로 돌아옵니다.
+
+CarPlay는 차에 단속카메라 정보를 보내지 않으므로, 경고 자체는 순정 내비가 띄우는 것입니다. HUD 없는 차(6WA, MINI, HUD 없는 6WB)는 경고 동안 CarPlay 그림 전체가 멈춥니다.
+
+### 길 안내 화살표
+
+![원본 그림(왼쪽)과 이 수정판 그림(오른쪽) 비교](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
+
+길 안내 그림 54가지를 네이버지도 비율로 새로 그렸습니다. 테두리 없이 면만 채우고, 계기판 화면의 실제 픽셀에 맞춰 그려서 가장자리가 깔끔합니다. 계기판에서는 그림 칸을 가득 채워 더 크게 나옵니다. 6WB 계기판이면 설정 없이 자동으로 쓰이고, 좌측통행 나라에서는 좌우를 뒤집어 그립니다.
+
+**회전교차로**: 네이버지도는 회전교차로를 "회전교차로에서 직진"처럼 직진 종류로 보낼 때가 있어서, 원본은 그냥 직진 화살표를 띄웠습니다. v1.4부터는 안내 문구에 "회전교차로"가 있으면 회전교차로 그림으로 바꾸고, 문구(직진, 우회전, 좌회전, 유턴, N시 방향)에 맞는 출구를 그립니다.
+
+![원본의 직진 화살표와 이 수정판의 회전교차로 그림](docs/design/roundabout-straight-v1.4.png)
+
+### 차선 안내
+
+![v1.4 계기판과 HUD의 길 안내와 차선 칸 (밤 색)](docs/design/v1.4-lanes.png)
+
+원본은 화살표 밑에 차선 화살표를 작은 줄로 붙여 그렸습니다. 이 수정판은 **차선마다 칸으로 나누고 세로선으로 구분**해서 몇 번째 차선인지 세기 쉽습니다.
+
+- **계기판**: 화면 맨 아래 차선 정보 줄에 또렷하게 그리고, 위쪽 화살표는 그림 칸을 가득 채웁니다.
+- **HUD**: 화살표 밑에 작은 칸으로 그립니다. (HUD 자체의 차선 줄은 아직 쓸 수 없습니다. [아직 안 되는 것](#아직-안-되는-것))
+- **색**: 내비가 추천하는 차선은 빨강, 갈 수 있는 차선은 주황(낮에는 흰색), 가지 않는 차선과 가지 않는 갈래는 어두운 색입니다.
+- **차선이 많을 때**: 최대 6칸입니다. 7차선부터는 가운데에 같은 차선이 이어지는 부분을 "…" 한 칸으로 줄입니다.
+
+<details><summary>차선 화살표 전체 보기 (35가지, 상태별 색)</summary>
+
+![계기판 차선 화살표 전체 (v1.4, 밤 색)](docs/design/lanes-all-v1.4-night.png)
+
+U = 유턴, L = 좌회전, S = 직진, R = 우회전. "→"는 그 차선에서 갈 쪽(밝게 표시)입니다.
+
+![원본 차선 화살표(왼쪽)와 이 수정판(오른쪽) 비교](docs/design/compare-lanes-v1.0-v1.1.png)
+
+</details>
+
+### USB로 업데이트와 로그 복사
+
+![CarPlay Advanced Settings 메뉴 예시. 아래 두 줄이 USB 버튼](docs/design/menu-usb-v1.4.png)
+
+v1.4부터 메뉴에 USB 버튼 두 개가 생겼습니다. 노트북이나 휴대폰 없이 USB 메모리만 있으면 됩니다. (그림은 예시이고 실제 화면은 글꼴과 색이 다릅니다.)
+
+- **Install update from USB**: [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases)의 zip을 풀어 나온 `CPA_own_v…` 폴더를 USB 맨 위에 넣고 누르면, 그중 가장 높은 버전을 설치합니다. 끝나면 헤드유닛을 다시 시작하세요. HUD 전용 설치에서만 됩니다.
+- **Copy logs to USB**: 문제가 생겼을 때 누르면 로그 파일을 USB 맨 위에 복사합니다. 그 파일을 이슈에 올려 주시면 됩니다.
+- 성공하면 체크 표시가 5초 동안 켜집니다.
+
+처음 v1.4를 설치할 때는 아직 SSH가 필요합니다([설치](#설치)). 그다음 버전부터 USB만으로 됩니다. 자세한 동작은 [USB 버튼 자세히](#메뉴)에 있습니다.
 
 ## 원본과 차이
 
@@ -31,14 +80,6 @@
 | 회전교차로 | 네이버지도가 직진으로 보내면 직진 화살표 | 회전교차로 그림 |
 | 문제가 생겼을 때 | 노트북이나 SSH로 로그 꺼내기 | 메뉴 버튼으로 로그를 USB에 복사 |
 | 업데이트 | 노트북이나 SSH 필요 | 다음 버전부터 USB만으로 (메뉴 버튼) |
-
-<details><summary>예전 그림과 새 그림 비교 보기 (왼쪽 v1.0, 오른쪽 v1.1)</summary>
-
-![길 안내 화살표 비교](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
-
-![차선 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
-
-</details>
 
 <details><summary>자세한 비교 (설정·개발용)</summary>
 
@@ -55,7 +96,7 @@
 | 그림 상자 | `hud_box_1` 없으면 원본 위치 | `hud_box_1` 없으면 그림판 안 가장 큰 정사각형, 너무 크면 그림판 안으로 줄임 |
 | 새 그림을 거부하는 계기판 | - | 그 세션은 예전 그림으로 바꿈 |
 | 로그 | 새 연결마다 덮어씀, 자세한 줄은 debug_log를 켤 때만 | 시각·화면·보낸 값 전부, 직전 2개 보관 (`rghook.log.1`, `.2`), 세션당 최대 20 MB이며 남은 공간의 절반까지, 새 그림인지와 그 이유 |
-| 메뉴 | HUD effects: 채우기, 깜빡임, 효과 색, 디버그 로그 | Debug logs: CarPlay debug log, HUD debug log만 (v1.3에서 이름 바꿈). Restart CarPlay 아래에 Copy logs to USB, Install update from USB ([USB 버튼](#usb-버튼-v14), v1.4) |
+| 메뉴 | HUD effects: 채우기, 깜빡임, 효과 색, 디버그 로그 | Debug logs: CarPlay debug log, HUD debug log만 (v1.3에서 이름 바꿈). Restart CarPlay 아래에 Copy logs to USB, Install update from USB ([USB 버튼](#usb로-업데이트와-로그-복사), v1.4) |
 | 스위치 | `hud_fill`, `hud_blink`, `hud_convex` 등 | 없앰 ([없앤 스위치](#없앤-스위치)). `hud_lane_row`, `hud_art_big`, `hud_art` 등 추가 ([스위치](#스위치)) |
 
 </details>
@@ -241,12 +282,59 @@ ghackt가 새 버전을 낼 때마다 이 수정판에 들어갔는지 여기에
 
 A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-advanced), which shows the iPhone's CarPlay directions (Naver Map, Apple Maps, ...) on a BMW's instrument cluster and HUD, adapted for BMWs with the **6WB digital cluster + HUD**.
 
-**What's better than upstream (ghackt 1.5.0 / 1.5.1).**
-- **Speed-camera warnings stay readable.** Upstream let the car's camera warning and the iPhone's directions overwrite each other on the HUD, so the remaining-distance numbers flickered. Now the warning stays while it is up, and the directions come back after it.
-- **The cluster keeps the directions during a warning.** Only the HUD gives way; the cluster keeps showing the next turn and the remaining distance.
-- **Clearer turn arrows**, redrawn in Naver Map's style, easy to read at a glance.
-- **Lanes in boxes**: easy to count, with the navigation's recommended lane in red.
-- **Install from USB, no laptop or phone.** One button in the BMW menu installs the next version from a USB stick, and another copies the log files to it (v1.4 and later).
+**What's better than upstream (ghackt 1.5.0 / 1.5.1).** Click for pictures and details.
+- [**Speed-camera warnings stay readable.**](#speed-camera-warnings) The HUD shows the warning alone until it is over.
+- [**The cluster keeps the directions during a warning.**](#speed-camera-warnings) Only the HUD gives way.
+- [**Clearer turn arrows**](#turn-arrows), redrawn in Naver Map's style; roundabouts drawn as roundabouts.
+- [**Lanes in boxes**](#lanes), with the navigation's recommended lane in red.
+- [**Install from USB, no laptop or phone**](#usb-updates-and-logs), and copy the logs to it (v1.4 and later).
+
+### Speed-camera warnings
+
+![HUD and cluster during a speed-camera warning, upstream and this build](docs/design/camera-warning-timeline.png)
+
+In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and the speed limit). Upstream drew the warning and the CarPlay directions on the same screen in turn, so the HUD's distance kept switching between the camera's distance and the next turn's. This build **holds CarPlay back on the HUD while the warning is up**, and **the cluster keeps showing the next turn and distance**. When the warning is over (the built-in navigation stops drawing, or the car has gone about 100 m), the HUD shows the directions again. CarPlay sends no speed-camera data, so the warning itself is the built-in navigation's. Cars without a HUD (6WA, MINI, a 6WB without HUD) pause the whole CarPlay picture during a warning.
+
+### Turn arrows
+
+![Upstream's pictures (left) and this build's (right)](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
+
+All 54 turn pictures are redrawn after Naver Map's proportions: filled without outlines and drawn at the cluster's own pixels, so the edges are clean; on the cluster they fill the picture box. Used on every 6WB without a setting; mirrored for left-hand traffic.
+
+**Roundabouts.** Naver Map sometimes sends a roundabout as a straight maneuver ("회전교차로에서 직진", straight on at the roundabout), so upstream showed a plain straight arrow. From v1.4, when the description names a roundabout, the roundabout is drawn with the exit the text names (straight, right, left, U-turn, N o'clock).
+
+![Upstream's straight arrow and this build's roundabout](docs/design/roundabout-straight-v1.4.png)
+
+### Lanes
+
+![v1.4 cluster and HUD with lane boxes (night colours)](docs/design/v1.4-lanes.png)
+
+Upstream drew a small strip of lane arrows under the turn arrow. This build gives **each lane its own box, with separators**, so the lanes are easy to count.
+- **Cluster**: in the lane row at the bottom of the screen; the turn arrow above fills the picture box.
+- **HUD**: small boxes under the arrow (the HUD's own lane row is not usable yet, see *Not working yet* below).
+- **Colours**: the recommended lane red, lanes you can take orange (white by day), lanes and ways not to take dark.
+- **Many lanes**: at most 6 boxes; from 7 lanes the run of like lanes in the middle becomes one "…" box.
+
+<details><summary>All 35 lane arrows and the colours by state</summary>
+
+![All cluster lane arrows (v1.4, night colours)](docs/design/lanes-all-v1.4-night.png)
+
+U = U-turn, L = left, S = straight, R = right; "→" is the way to take in that lane (highlighted).
+
+![Upstream's lane arrows (left) and this build's (right)](docs/design/compare-lanes-v1.0-v1.1.png)
+
+</details>
+
+### USB updates and logs
+
+![The CarPlay Advanced Settings menu, an illustration: the bottom two rows are the USB buttons](docs/design/menu-usb-v1.4.png)
+
+Two menu rows since v1.4; a USB stick is all you need (the picture is an illustration, the car looks different).
+- **Install update from USB**: unzip a [release](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases), put its `CPA_own_v…` folder at the top of the stick and press the row: the highest version there is installed. Restart the head unit afterwards. HUD-only installs only.
+- **Copy logs to USB**: copies the log files to the top of the stick, for an issue report.
+- The tick lights for 5 s on success.
+
+Installing v1.4 itself still needs SSH (see *Install* below); later versions install from USB.
 
 **What you see differently** (this build v1.4 against ghackt 1.5.1, on a 6WB cluster + HUD):
 
@@ -269,8 +357,6 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 **When something goes wrong.** Copy the logs to USB with the menu row (v1.4; before that `/var/iap/rghook.log` over SSH) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
 
 **Not working yet.** The HUD's own lane row never shows, so on the HUD the lanes are drawn small under the arrow; where the built-in navigation puts its lane band on the HUD is still being looked for (help welcome: an issue or a PR). CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
-
-**Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win on the HUD: while the warning is up, the CarPlay texts and pictures are held back there (the cluster keeps showing CarPlay since v1.1), and they are drawn again once the warning is over and the built-in navigation has stopped writing or the car has gone 100 m.
 
 <details><summary>Details (settings and development)</summary>
 

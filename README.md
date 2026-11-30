@@ -1,6 +1,6 @@
 # bmw-evo-id6-carplay-advanced-6wb
 
-BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 수정판**입니다.
+BMW EVO iDrive 6 (6WB 계기판 + HUD)용 **CarPlay Advanced 개인 수정판**입니다.
 [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) ghackt 배포본(1.5.0에서 시작, 1.5.1까지 반영)을 바탕으로, 한국에서 순정 내비의 단속카메라 경고와 CarPlay 길 안내가 HUD·계기판에서 서로 덮어쓰지 않도록 고친 것입니다.
 
 **English summary is [below](#english).**
@@ -10,12 +10,12 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 원본(ghackt 1.5.0, 1.5.1)과 비교해 운전할 때 달라지는 점입니다.
 
 - **단속카메라 경고가 가려지지 않아요.** 원본은 차의 카메라 경고와 아이폰 길 안내가 HUD에서 서로 덮어써서, 남은 거리 숫자가 번갈아 깜빡였어요. 이제는 경고가 뜨는 동안 경고를 그대로 보여 주고, 끝나면 길 안내로 돌아와요.
-- **경고 중에도 계기판에는 길 안내가 계속 나와요.** 앞유리 화면만 경고에 양보하고, 계기판은 다음 회전과 남은 거리를 계속 보여 줘요.
+- **경고 중에도 계기판에는 길 안내가 계속 나와요.** HUD만 경고에 양보하고, 계기판은 다음 회전과 남은 거리를 계속 보여 줘요.
 - **길안내 화살표가 더 보기 좋아졌어요.** 네이버지도와 비슷한 모양으로 새로 그려서 한눈에 알아보기 쉬워요.
 - **차선 안내가 칸으로 나뉘어요.** 몇 번째 차선인지 세기 쉽고, 내비게이션이 추천하는 차선은 빨간색으로 표시돼요.
 - **노트북, 휴대폰 없이 USB로 설치해요.** BMW 메뉴의 버튼 하나로 다음 버전을 USB만으로 설치하고, 로그파일도 USB로 옮길 수 있어요.(v1.4이상)
 
-BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·MINI 계기판은 화살표와 차선 그림이 원본 그대로입니다 ([새 길안내 화살표가를 지원하지 않는 계기판](#새-그림이-나오지-않는-계기판)).
+BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·MINI 계기판은 화살표와 차선 그림이 원본 그대로입니다 ([새 길안내 화살표를 지원하지 않는 계기판](#새-그림이-나오지-않는-계기판)).
 
 > **주의.** 개인이 자기 차 한 대에서 쓰려고 만든 것입니다. 본인 소유 차량에서, 본인 책임으로만 쓰십시오. 헤드유닛·차량·보증에 생기는 일은 전부 설치한 사람의 책임이며, 어떤 보증도 없습니다 ([LICENSE](LICENSE)). 운전 중에는 조작하지 마십시오.
 
@@ -25,23 +25,23 @@ BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·M
 | --- | --- |
 | 차량 | BMW F33 LCI |
 | 헤드유닛 | NBT EVO iDrive 6 |
-| 계기판 / HUD | 6WB + 앞유리 HUD |
+| 계기판 / HUD | 6WB + HUD |
 | 지역 / 내비 앱 | 한국 / 네이버지도 (CarPlay) |
 
 이 조합 한 대에서만 확인했습니다. 다른 차, 다른 계기판, 다른 나라에서는 확인한 적이 없습니다. v1.3부터는 다른 6WB 차에서도 설정 없이 새 그림이 나오도록 만들었지만, 실제로 확인한 것은 이 차뿐입니다.
 
 ## 원본과 눈에 보이는 차이
 
-**이 수정판 최신: v1.4** / **비교 기준: ghackt 1.5.1** (원본 최신). 6WB 계기판 + 앞유리 HUD 차에서 보이는 차이입니다.
+**이 수정판 최신: v1.4** / **비교 기준: ghackt 1.5.1** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
 | 단속카메라 경고 때 HUD | 경고와 길 안내가 번갈아 깜빡임 | 경고만 깔끔하게, 끝나면 길 안내로 돌아옴 |
 | 단속카메라 경고 때 계기판 | 경고와 길 안내가 섞임 | 길 안내가 계속 나옴 |
 | 길 안내 화살표 | 테두리가 있는 예전 그림 | 네이버지도와 비슷한 새 그림. 계기판에서는 더 크게 |
-| 차선 안내 | 화살표 밑 작은 줄, 차선 구분 없음 | 차선마다 칸으로 나뉨. 계기판은 맨 아래 줄에 또렷하게, 앞유리 화면은 화살표 밑. 추천 차선은 빨강 |
+| 차선 안내 | 화살표 밑 작은 줄, 차선 구분 없음 | 차선마다 칸으로 나뉨. 계기판은 맨 아래 줄에 또렷하게, HUD는 화살표 밑. 추천 차선은 빨강 |
 | 회전교차로 | 네이버지도가 직진으로 보내면 직진 화살표 | 회전교차로 그림 |
-| 문제가 생겼을 때 | 노트북이나 SSH로 기록 파일 꺼내기 | 메뉴 버튼으로 USB에 복사 |
+| 문제가 생겼을 때 | 노트북이나 SSH로 로그 꺼내기 | 메뉴 버튼으로 로그를 USB에 복사 |
 | 업데이트 | 노트북이나 SSH 필요 | 다음 버전부터 USB만으로 (메뉴 버튼) |
 
 <details><summary>자세한 비교 (설정·개발용)</summary>
@@ -151,10 +151,10 @@ grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rgho
 SSH 없이 메뉴에서 바로 씁니다. Media/Radio → CarPlay Advanced Settings 첫 화면, Restart CarPlay 아래에 있습니다. 끝나면 체크 표시가 5초 동안 켜집니다 (실패하면 켜지지 않음).
 
 - **Copy logs to USB**: USB 맨 위 폴더에 로그를 복사합니다. 이름은 `cpa_월일_시분_파일이름` (`rghook.log`과 그 이전 2개, `carplaymenu.log`, 업데이트 로그). 폴더는 만들지 않습니다.
-- **Install update from USB**: USB 맨 위의 `CPA_own_v`로 시작하는 폴더 중 가장 높은 버전을 설치합니다. 폴더 이름은 `CPA_own_v1.5`처럼 버전이 붙어 있으면 되고, zip을 풀면 생기는 같은 이름 이중 폴더(`CPA_own_v1.5/CPA_own_v1.5`)도 찾습니다. 그 안에 `plugin/`, `VERSION.txt`, `carplay-advanced.sh`가 있어야 합니다. 헤드유닛 안(`/fs/sda1/opt/cpa-own`)으로 복사한 뒤 SSH 설치와 같은 명령(`install --mode hud --yes`)으로 설치하고, 설치 기록을 USB에 `cpa_..._update.log`로 남깁니다. 설치 뒤 헤드유닛을 재시작해야 적용됩니다.
+- **Install update from USB**: USB 맨 위의 `CPA_own_v`로 시작하는 폴더 중 가장 높은 버전을 설치합니다. 폴더 이름은 `CPA_own_v1.5`처럼 버전이 붙어 있으면 되고, zip을 풀면 생기는 같은 이름 이중 폴더(`CPA_own_v1.5/CPA_own_v1.5`)도 찾습니다. 그 안에 `plugin/`, `VERSION.txt`, `carplay-advanced.sh`가 있어야 합니다. 헤드유닛 안(`/fs/sda1/opt/cpa-own`)으로 복사한 뒤 SSH 설치와 같은 명령(`install --mode hud --yes`)으로 설치하고, 설치 로그를 USB에 `cpa_..._update.log`로 남깁니다. 설치 뒤 헤드유닛을 재시작해야 적용됩니다.
   - HUD 전용 설치에서만 됩니다. 전체(full) 설치는 HMI 확인에 컴퓨터가 필요해서 거절합니다.
   - 이 버튼은 v1.4가 설치된 뒤부터 있습니다. v1.4 자체는 SSH로 설치합니다.
-- CarPlay가 연결되어 있으면 mm-ipod 쪽(`librghook`)이 일을 맡고, 연결이 없으면 메뉴(HMI)가 직접 합니다. 진행 기록: `/dev/shmem/carplaymenu-usb.log`.
+- CarPlay가 연결되어 있으면 mm-ipod 쪽(`librghook`)이 일을 맡고, 연결이 없으면 메뉴(HMI)가 직접 합니다. 로그: `/dev/shmem/carplaymenu-usb.log`.
 
 ## 설치
 
@@ -222,16 +222,28 @@ SSH 없이 메뉴에서 바로 씁니다. Media/Radio → CarPlay Advanced Setti
 
 ## English
 
-A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the **6WB cluster and the windscreen HUD**, based on [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) as released by ghackt (started from 1.5.0, 1.5.1 merged).
+A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the **6WB cluster and the HUD**, based on [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) as released by ghackt (started from 1.5.0, 1.5.1 merged).
 
 **What's better than upstream (ghackt 1.5.0 / 1.5.1).**
-- **Speed-camera warnings stay readable.** Upstream let the car's camera warning and the iPhone's directions overwrite each other on the windscreen HUD, so the numbers flickered. Now the warning stays while it is up, and the directions come back after it.
-- **The cluster keeps the directions during a warning.** Only the HUD gives way; the cluster keeps showing the next turn and the distance.
-- **Clearer arrows**, redrawn in Naver Map's style.
-- **Lanes in boxes**, easy to count, with the iPhone's recommended lane in red.
-- **No laptop needed**: a menu row copies the logs to a USB stick, and later versions install from a USB stick.
+- **Speed-camera warnings stay readable.** Upstream let the car's camera warning and the iPhone's directions overwrite each other on the HUD, so the remaining-distance numbers flickered. Now the warning stays while it is up, and the directions come back after it.
+- **The cluster keeps the directions during a warning.** Only the HUD gives way; the cluster keeps showing the next turn and the remaining distance.
+- **Clearer turn arrows**, redrawn in Naver Map's style, easy to read at a glance.
+- **Lanes in boxes**: easy to count, with the navigation's recommended lane in red.
+- **Install from USB, no laptop or phone.** One button in the BMW menu installs the next version from a USB stick, and another copies the log files to it (v1.4 and later).
 
-Made for BMWs with the 6WB digital cluster (+ windscreen HUD); 6WA and MINI clusters keep upstream's pictures.
+Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep upstream's turn arrows and lanes (see *Clusters without the new pictures* below).
+
+**What you see differently** (this build v1.4 against ghackt 1.5.1, on a 6WB cluster + HUD):
+
+| Where | Upstream | This build |
+| --- | --- | --- |
+| HUD during a speed-camera warning | The warning and the directions flicker in turn | The warning alone, then the directions again |
+| Cluster during a speed-camera warning | The warning and the directions mixed | The directions go on |
+| Turn arrows | The old drawings with outlines | New drawings in Naver Map's style, bigger on the cluster |
+| Lanes | A small strip under the arrow, no boxes | One box per lane: the cluster's bottom row, under the arrow on the HUD; the recommended lane in red |
+| Roundabouts | A straight arrow when Naver Map sends a straight maneuver | The roundabout picture |
+| When something goes wrong | Logs taken off over a laptop or SSH | A menu button copies the logs to USB |
+| Updates | A laptop or SSH | From the next version, USB only (menu button) |
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base, since v0.1) and 1.5.1 (since v1.3: outline width 6 -> 3 and the old lane strip's arrows 26 -> 30 wide; on a 6WB the new pictures have no outlines and size their lanes themselves, so this only changes the old pictures). A ghackt version not listed is not in yet. ghackt's installer app installs ghackt's build, not this one.
 

@@ -29,7 +29,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 - **Lanes in boxes.** Each lane has its own box with a line between them, so it is easy to count which lane is which. On roads with 7 or more lanes the run of identical lanes in the middle becomes one "..." box, so at most 6 boxes show.
 - **Cluster:** the lanes are in the cluster's bottom row again, moved down below the faded part of its background. The turn arrow above them is bigger.
 - **HUD:** the lanes show in small boxes under the arrow.
-- **Lane colours:** a lane the iPhone recommends is **red**, a lane you may take is orange (night) / white (day), a lane you should not take is dark. The iPhone rarely marks a recommended lane, so red is rare.
+- **Lane colours:** a lane the navigation recommends is **red**, a lane you may take is orange (night) / white (day), a lane you should not take is dark. The navigation rarely marks a recommended lane, so red is rare.
 - **Roundabouts:** when Naver Map sends "go straight at the roundabout" as a plain straight maneuver, the roundabout picture is shown now.
 - **Two USB rows** (Media/Radio -> CarPlay Advanced Settings, first page):
   - **Copy logs to USB**: copies the record files to the plugged-in stick. No laptop or SSH needed.

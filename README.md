@@ -1,9 +1,12 @@
 # bmw-evo-id6-carplay-advanced-6wb
 
-BMW EVO iDrive 6 (6WB 계기판 + HUD)용 **CarPlay Advanced 개인 수정판**입니다.
-[nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) ghackt 배포본(1.5.0에서 시작, 1.5.1까지 반영)을 바탕으로, 한국에서 순정 내비의 단속카메라 경고와 CarPlay 길 안내가 HUD·계기판에서 서로 덮어쓰지 않도록 고친 것입니다.
+**아이폰 CarPlay 길 안내(네이버지도 등)를 BMW 계기판과 HUD에 띄우는 프로그램**인 CarPlay Advanced(ghackt 배포본)를, BMW 6WB 디지털 계기판 + HUD 차에 맞게 고친 개인 수정판입니다.
 
-[설치](#설치) · [USB 버튼](#usb-버튼-v14) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
+[설치](#설치) · [메뉴](#메뉴) · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
+
+![v1.4 계기판(왼쪽, 가운데)과 HUD(오른쪽)의 길 안내와 차선 칸](docs/design/v1.4-lanes.png)
+
+<sub>v1.4 미리보기(밤 색): 왼쪽부터 계기판 화살표, 계기판 아래 차선 줄, HUD. 위에서부터 3·4·7차선.</sub>
 
 ## 원본에서 개선한 점
 
@@ -13,9 +16,7 @@ BMW EVO iDrive 6 (6WB 계기판 + HUD)용 **CarPlay Advanced 개인 수정판**�
 - **경고 중에도 계기판에는 길 안내가 계속 나와요.** HUD만 경고에 양보하고, 계기판은 다음 회전과 남은 거리를 계속 보여 줘요.
 - **길안내 화살표가 더 보기 좋아졌어요.** 네이버지도와 비슷한 모양으로 새로 그려서 한눈에 알아보기 쉬워요.
 - **차선 안내가 칸으로 나뉘어요.** 몇 번째 차선인지 세기 쉽고, 내비게이션이 추천하는 차선은 빨간색으로 표시돼요.
-- **노트북, 휴대폰 없이 USB로 설치해요.** BMW 메뉴의 버튼 하나로 다음 버전을 USB만으로 설치하고, 로그파일도 USB로 옮길 수 있어요.(v1.4이상)
-
-BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·MINI 계기판은 화살표와 차선 그림이 원본 그대로입니다 ([새 길안내 화살표를 지원하지 않는 계기판](#새-그림이-나오지-않는-계기판)).
+- **노트북, 휴대폰 없이 USB로 설치해요.** BMW 메뉴의 버튼 하나로 다음 버전을 USB만으로 설치하고, 로그파일도 USB로 옮길 수 있어요. (v1.4 이상)
 
 ## 원본과 차이
 
@@ -30,6 +31,14 @@ BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·M
 | 회전교차로 | 네이버지도가 직진으로 보내면 직진 화살표 | 회전교차로 그림 |
 | 문제가 생겼을 때 | 노트북이나 SSH로 로그 꺼내기 | 메뉴 버튼으로 로그를 USB에 복사 |
 | 업데이트 | 노트북이나 SSH 필요 | 다음 버전부터 USB만으로 (메뉴 버튼) |
+
+<details><summary>예전 그림과 새 그림 비교 보기 (왼쪽 v1.0, 오른쪽 v1.1)</summary>
+
+![길 안내 화살표 비교](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
+
+![차선 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
+
+</details>
 
 <details><summary>자세한 비교 (설정·개발용)</summary>
 
@@ -51,50 +60,22 @@ BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·M
 
 </details>
 
-버전별 내용은 [CHANGELOG.md](CHANGELOG.md) (영어: [CHANGELOG.en.md](CHANGELOG.en.md))에 있습니다.
+## 내 차에 맞을까
 
-> **주의.** 개인이 자기 차 한 대에서 쓰려고 만든 것입니다. 본인 소유 차량에서, 본인 책임으로만 쓰십시오. 헤드유닛·차량·보증에 생기는 일은 전부 설치한 사람의 책임이며, 어떤 보증도 없습니다 ([LICENSE](LICENSE)). 운전 중에는 조작하지 마십시오.
-
-## 시험한 환경
-
-| 항목 | 내용 |
+| 차 | 이 수정판에서 |
 | --- | --- |
-| 차량 | BMW F33 LCI |
-| 헤드유닛 | NBT EVO iDrive 6 |
-| 계기판 / HUD | 6WB + HUD |
-| 지역 / 내비 앱 | 한국 / 네이버지도 (CarPlay) |
+| 6WB 디지털 계기판 + HUD | 위 차이가 모두 적용됩니다 (만든 사람의 차, BMW F33 LCI) |
+| 6WB 디지털 계기판, HUD 없음 | 계기판 쪽은 모두 적용. 카메라 경고 중에는 CarPlay 그림이 잠시 멈춥니다 |
+| 6WA 계기판, MINI 계기판 | 카메라 경고 우선만 적용, 화살표와 차선 그림은 원본 그대로 (확인 안 함) |
+| Ethernet KOMBI (G 시리즈 등) | 원본과 같습니다 (이 수정판에서 바꾼 것 없음) |
 
-이 조합 한 대에서만 확인했습니다. 다른 차, 다른 계기판, 다른 나라에서는 확인한 적이 없습니다. v1.3부터는 다른 6WB 차에서도 설정 없이 새 그림이 나오도록 만들었지만, 실제로 확인한 것은 이 차뿐입니다.
+시험한 것은 **BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, 한국, 네이버지도** 한 대뿐입니다. 다른 6WB 차에서도 설정 없이 동작하도록 만들었지만 확인한 적은 없습니다.
 
-## 설치
-
-릴리즈의 zip을 받아 풀고 설치 스크립트를 실행합니다. 두 가지 방법이 [docs/install/INSTALL.md](docs/install/INSTALL.md)에 있습니다.
-
-- **컴퓨터(Mac, Linux)에서 설치 스크립트로:** 컴퓨터를 ENET 케이블로 차에 연결하고 스크립트를 실행합니다.
-- **USB + SSH로 (휴대폰 SSH 앱 또는 Windows):** 압축 푼 폴더를 USB에 넣어 차에 꽂고, SSH로 접속해 헤드유닛에서 직접 설치합니다. Windows는 기본으로 들어 있는 SSH(PowerShell)로 됩니다.
-- **v1.4부터:** 다음 버전은 메뉴의 [Install update from USB](#usb-버튼-v14) 버튼으로 USB만 꽂아 설치합니다.
-
-어느 방법이든 먼저 헤드유닛 SSH가 열려 있어야 합니다 ([Bavarian SSH 클라이언트](https://ssh.bavarian-aa.uk/), Windows·Android·macOS·Linux). 설치 스크립트 자체의 설명(백업, 제거, 점검)은 [원본 README](docs/upstream/README-1.5.0.md)를 보십시오.
-
-이상하면 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치하면 됩니다.
-
-## USB 버튼 (v1.4)
-
-SSH 없이 메뉴에서 바로 씁니다. Media/Radio → CarPlay Advanced Settings 첫 화면, Restart CarPlay 아래에 있습니다. 끝나면 체크 표시가 5초 동안 켜집니다 (실패하면 켜지지 않음).
-
-- **Copy logs to USB**: USB 맨 위 폴더에 로그를 복사합니다. 이름은 `cpa_월일_시분_파일이름` (`rghook.log`과 그 이전 2개, `carplaymenu.log`, 업데이트 로그). 폴더는 만들지 않습니다.
-- **Install update from USB**: USB 맨 위의 `CPA_own_v`로 시작하는 폴더 중 가장 높은 버전을 설치합니다. 폴더 이름은 `CPA_own_v1.5`처럼 버전이 붙어 있으면 되고, zip을 풀면 생기는 같은 이름 이중 폴더(`CPA_own_v1.5/CPA_own_v1.5`)도 찾습니다. 그 안에 `plugin/`, `VERSION.txt`, `carplay-advanced.sh`가 있어야 합니다. 헤드유닛 안(`/fs/sda1/opt/cpa-own`)으로 복사한 뒤 SSH 설치와 같은 명령(`install --mode hud --yes`)으로 설치하고, 설치 로그를 USB에 `cpa_..._update.log`로 남깁니다. 설치 뒤 헤드유닛을 재시작해야 적용됩니다.
-  - HUD 전용 설치에서만 됩니다. 전체(full) 설치는 HMI 확인에 컴퓨터가 필요해서 거절합니다.
-  - 이 버튼은 v1.4가 설치된 뒤부터 있습니다. v1.4 자체는 SSH로 설치합니다.
-- CarPlay가 연결되어 있으면 mm-ipod 쪽(`librghook`)이 일을 맡고, 연결이 없으면 메뉴(HMI)가 직접 합니다. 로그: `/dev/shmem/carplaymenu-usb.log`.
-
-## 새 그림이 나오지 않는 계기판
+<details><summary>새 그림이 나오지 않는 계기판 (자세히)</summary>
 
 - **6WA 계기판, MINI 계기판.** 6WB는 221×158 그림판(31, 32번)에 계기판 화소 그대로 그리는 방식이라, 새 그림을 그 화소에 맞춰 1/16 단위로 보낼 수 있습니다. 6WA와 MINI는 이보다 작은 그림 칸(5, 6번, 예: 120×72, 126×77)에 원본의 그림 좌표를 줄여서 그리는 다른 경로를 씁니다. 이 경로에는 새 그림을 연결하지 않았습니다. 시험할 차가 없어서, 잘못 그려져도 확인할 방법이 없기 때문입니다. 이 계기판에서는 원본 1.5.1과 같은 예전 그림이 나옵니다.
 - **6WB인데 6WA 방식으로 그리는 계기판.** F30 일부 6WB처럼 221×158 그림판이 없는 계기판은 원본이 6WA 방식으로 바꿔 그립니다 (ghackt 이슈 #13). 이 경우도 위와 같이 예전 그림입니다. 로그에 `cluster layout 6WA after all`이 찍힙니다.
 - **9차선 이상.** 차선 정보는 8개까지 받아서 최대 6칸으로 그립니다.
-
-6WA·MINI에서도 단속카메라 경고 우선은 위의 v1.3 방식으로 적용됩니다 (확인하지 않음).
 
 로그에서 어느 쪽인지 확인하는 명령 (헤드유닛 SSH, CarPlay로 길 안내를 한 번 시작한 뒤):
 
@@ -102,44 +83,62 @@ SSH 없이 메뉴에서 바로 씁니다. Media/Radio → CarPlay Advanced Setti
 grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rghook.log
 ```
 
-문제를 알려 주실 때는 이 결과와 `/var/iap/rghook.log` 파일을 함께 보내 주십시오.
+</details>
 
-## 예전 그림과 새 그림
+> **주의.** 개인이 자기 차 한 대에서 쓰려고 만든 것입니다. 본인 소유 차량에서, 본인 책임으로만 쓰십시오. 헤드유닛·차량·보증에 생기는 일은 전부 설치한 사람의 책임이며, 어떤 보증도 없습니다 ([LICENSE](LICENSE)). 운전 중에는 조작하지 마십시오.
 
-아래 두 비교 그림은 왼쪽 묶음이 v1.0, 오른쪽 묶음이 v1.1입니다. 계기판과 HUD에 같은 그림을 씁니다.
+## 설치
 
-### 길 안내 그림
+필요한 것: **ENET 케이블**(OBD ↔ 이더넷), 시동 ON, 그리고 **헤드유닛 SSH가 열려 있어야** 합니다. SSH는 [Bavarian SSH 클라이언트](https://ssh.bavarian-aa.uk/)(Windows·Android·macOS·Linux, 무료)로 엽니다. 이 SSH는 헤드유닛을 다시 켜면 닫히므로 설치할 때마다 엽니다.
 
-![길 안내 그림 비교](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
+[릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases)에서 최신 zip을 받아 풀고, 아래 중 하나로 설치합니다. 자세한 순서는 [설치 안내서](docs/install/INSTALL.md)에 있습니다.
 
-### 차선 정보 화살표
+- **컴퓨터(Mac, Linux)에서 설치 스크립트로:** 컴퓨터를 ENET 케이블로 차에 연결하고 스크립트를 실행합니다.
+- **USB + SSH로 (휴대폰 SSH 앱 또는 Windows):** 압축 푼 폴더를 USB에 넣어 차에 꽂고, SSH로 접속해 헤드유닛에서 직접 설치합니다. Windows는 기본으로 들어 있는 SSH(PowerShell)로 됩니다.
+- **v1.4가 설치된 뒤에는:** 다음 버전부터 메뉴의 **Install update from USB** 버튼으로 USB만 꽂아 설치합니다 (SSH 필요 없음).
 
-![차선 정보 화살표 비교](docs/design/compare-lanes-v1.0-v1.1.png)
+설치 앱(ghackt의 CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 되돌리려면 원본이나 이전 버전을 같은 방법으로 다시 설치하면 됩니다. 설치할 때마다 이전 파일은 헤드유닛에 백업됩니다.
 
-### v1.4 차선 칸
+## 메뉴
 
-왼쪽부터 계기판 화살표, 계기판 아래 차선 줄, HUD입니다 (밤 색, 컴퓨터 미리보기). 위에서부터 3차선, 4차선, 7차선이고, 빨간색이 추천 차선, 어두운 색이 가지 않는 차선입니다.
+Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4A)이 코딩되어 있어야 메뉴가 보입니다.)
 
-![v1.4 차선 칸: 계기판 화살표, 계기판 차선 줄, HUD](docs/design/v1.4-lanes.png)
+| 메뉴 | 하는 일 |
+| --- | --- |
+| CarPlay directions in HUD | CarPlay 길 안내를 계기판과 HUD에 띄우기 (켜고 끄기) |
+| Debug logs | 문제를 찾을 때 켜는 자세한 로그 두 가지 |
+| Car and HUD type | 계기판·HUD 종류. 보통 Automatic 그대로 둡니다 |
+| Restart CarPlay | 설정을 바꾼 뒤 CarPlay만 다시 시작 |
+| Copy logs to USB | 로그를 꽂아 둔 USB 맨 위에 복사 (v1.4) |
+| Install update from USB | USB 맨 위의 `CPA_own_v…` 폴더 중 가장 높은 버전 설치, 끝나면 헤드유닛 재시작 (v1.4) |
+
+USB 버튼은 성공하면 체크 표시가 5초 동안 켜집니다.
+
+<details><summary>USB 버튼 자세히</summary>
+
+- **Copy logs to USB**: 파일 이름은 `cpa_월일_시분_파일이름`입니다 (`rghook.log`과 그 이전 2개, `carplaymenu.log`, 업데이트 로그). 폴더는 만들지 않습니다.
+- **Install update from USB**: 폴더 이름은 `CPA_own_v1.5`처럼 버전이 붙어 있으면 되고, zip을 풀면 생기는 같은 이름 이중 폴더(`CPA_own_v1.5/CPA_own_v1.5`)도 찾습니다. 그 안에 `plugin/`, `VERSION.txt`, `carplay-advanced.sh`가 있어야 합니다. 헤드유닛 안(`/fs/sda1/opt/cpa-own`)으로 복사한 뒤 SSH 설치와 같은 명령(`install --mode hud --yes`)으로 설치하고, 설치 로그를 USB에 `cpa_…_update.log`로 남깁니다. HUD 전용 설치에서만 됩니다 (전체 설치는 HMI 확인에 컴퓨터가 필요해서 거절합니다).
+- CarPlay가 연결되어 있으면 mm-ipod 쪽(`librghook`)이 일을 맡고, 연결이 없으면 메뉴(HMI)가 직접 합니다. 로그: `/dev/shmem/carplaymenu-usb.log`.
+
+</details>
+
+## 문제가 생겼을 때
+
+1. 메뉴의 **Copy logs to USB**로 로그를 USB에 받습니다 (v1.4 이상). 그 전 버전은 SSH로 `/var/iap/rghook.log`를 꺼냅니다.
+2. [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)에 차종, 계기판(6WA / 6WB / MINI), HUD 여부, 내비 앱, 무엇이 어떻게 보였는지(사진이 있으면 좋습니다)와 로그를 올려 주세요.
 
 ## 아직 안 되는 것
 
-- HUD 자체의 차선 정보 줄은 화면에 나오지 않습니다. 그래서 HUD에서는 차선 정보를 화살표 밑, 그림 칸 안에 작게 그립니다 (아래 [HUD 차선 정보](#hud-차선-정보-확인한-것과-남은-것)).
-- CarPlay는 단속카메라 정보를 차로 보내지 않습니다. 카메라 경고는 순정 내비의 것을 그대로 씁니다.
+- **HUD 자체의 차선 정보 줄은 화면에 나오지 않습니다.** 그래서 HUD에서는 차선 정보를 화살표 밑에 작게 그립니다. 순정 내비가 카메라 경고 때 HUD에 띄우는 차선 띠 자리를 아직 찾지 못했습니다. 아시는 분은 이슈나 PR로 알려 주십시오.
+- **CarPlay는 단속카메라 정보를 차로 보내지 않습니다.** 카메라 경고는 순정 내비의 것을 그대로 씁니다.
 
-## HUD 차선 정보: 확인한 것과 남은 것
+<details><summary>HUD 차선 정보: 목표, 지금 상태, 확인한 것 (개발용)</summary>
 
-HUD에서 순정 내비가 차선 정보를 띄우는 자리를 아직 찾지 못했습니다. 해결 방법을 아시는 분은 이슈나 PR로 알려 주십시오.
-
-**목표**
-
-순정 내비는 카메라 경고 때 HUD 그림 칸 바로 아래에 차선 정보 띠를 띄웁니다 (아래 첫 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표입니다 (아래, 합성 이미지).
+**목표**: 순정 내비는 카메라 경고 때 HUD 그림 칸 바로 아래에 차선 정보 띠를 띄웁니다 (첫 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표입니다 (두 번째, 합성 이미지).
 
 ![순정 내비가 HUD에 띄운 차선 정보](docs/design/hud-lanes-stock.jpg)
 
 ![목표: 같은 자리에 CarPlay 차선 정보 (합성 이미지)](docs/design/hud-lanes-goal.jpg)
-
-<details><summary>지금 상태, 확인한 것, 아직 해 보지 않은 것 (개발용)</summary>
 
 **지금 상태**
 
@@ -165,11 +164,11 @@ HUD에서 순정 내비가 차선 정보를 띄우는 자리를 아직 찾지 �
 
 </details>
 
-## 스위치
+## 자세한 내용 (설정·개발용)
 
-대부분은 바꿀 필요가 없습니다. 설정은 `/var/opt/hmi/data/rw/carplaymenu/` 아래의 파일로 바꾸고, 바꾼 뒤 아이폰을 다시 연결하면 적용됩니다.
+<details><summary>스위치 (설정 파일)</summary>
 
-<details><summary>스위치 목록과 없앤 스위치</summary>
+대부분은 바꿀 필요가 없습니다. `/var/opt/hmi/data/rw/carplaymenu/` 아래의 파일로 바꾸고, 바꾼 뒤 아이폰을 다시 연결하면 적용됩니다.
 
 | 파일 | 기본 | 뜻 |
 | --- | --- | --- |
@@ -191,9 +190,7 @@ HUD에서 순정 내비가 차선 정보를 띄우는 자리를 아직 찾지 �
 | `hud_log_other` | 1 | 82번 외 기록. 0 안 함, 2 전부 |
 | `debug_log` | 없음 | 파일이 있으면 아이폰 신호를 전부 기록 |
 
-### 없앤 스위치
-
-파일이 남아 있어도 읽지 않거나, 읽어도 무시합니다. 지우지 않아도 됩니다.
+**없앤 스위치** (파일이 남아 있어도 읽지 않거나 무시합니다. 지우지 않아도 됩니다)
 
 | 파일 | 없앤 버전 | 이유 |
 | --- | --- | --- |
@@ -211,7 +208,7 @@ HUD에서 순정 내비가 차선 정보를 띄우는 자리를 아직 찾지 �
 
 </details>
 
-## 원본 반영 버전
+<details><summary>원본 반영 버전</summary>
 
 ghackt가 새 버전을 낼 때마다 이 수정판에 들어갔는지 여기에 적습니다. 표에 없는 버전은 아직 들어오지 않은 것입니다.
 
@@ -220,14 +217,17 @@ ghackt가 새 버전을 낼 때마다 이 수정판에 들어갔는지 여기에
 | 1.5.0 | 2026-11-25 | 처음부터 | 출발점 |
 | 1.5.1 | 2026-11-29 | v1.3부터 | 테두리 두께 기본값 6 → 3, 예전 그림의 차선 화살표 최대 폭 26 → 30. 6WB의 새 그림은 테두리가 없고 차선 정보 크기를 따로 정하므로, 예전 그림을 쓸 때만 달라집니다 |
 
-ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 이 수정판은 위 [설치](#설치) 방법으로만 설치됩니다.
+</details>
 
-## 저장소 구성
+<details><summary>저장소 구성</summary>
 
 - `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 1.5.0의 소스에 이 수정판의 변경을 더한 것. 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `build.sh`, `carplay-advanced.sh`(버전 표시만)이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`가 `tools/art`의 그림 코드로 만듦)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
 - 커밋은 원본 1.5.0에서 시작해 버전마다 하나씩이고, 버전마다 태그(`v0.4` … `v1.4`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
+- `docs/install/`: 설치 안내서. `docs/design/`: 그림과 색 기록.
+
+</details>
 
 ## 라이선스
 
@@ -239,7 +239,7 @@ ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정�
 
 ## English
 
-A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the **6WB cluster and the HUD**, based on [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) as released by ghackt (started from 1.5.0, 1.5.1 merged).
+A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-advanced), which shows the iPhone's CarPlay directions (Naver Map, Apple Maps, ...) on a BMW's instrument cluster and HUD, adapted for BMWs with the **6WB digital cluster + HUD**.
 
 **What's better than upstream (ghackt 1.5.0 / 1.5.1).**
 - **Speed-camera warnings stay readable.** Upstream let the car's camera warning and the iPhone's directions overwrite each other on the HUD, so the remaining-distance numbers flickered. Now the warning stays while it is up, and the directions come back after it.
@@ -247,8 +247,6 @@ A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the *
 - **Clearer turn arrows**, redrawn in Naver Map's style, easy to read at a glance.
 - **Lanes in boxes**: easy to count, with the navigation's recommended lane in red.
 - **Install from USB, no laptop or phone.** One button in the BMW menu installs the next version from a USB stick, and another copies the log files to it (v1.4 and later).
-
-Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep upstream's turn arrows and lanes (see *Clusters without the new pictures* below).
 
 **What you see differently** (this build v1.4 against ghackt 1.5.1, on a 6WB cluster + HUD):
 
@@ -262,17 +260,17 @@ Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep u
 | When something goes wrong | Logs taken off over a laptop or SSH | A menu button copies the logs to USB |
 | Updates | A laptop or SSH | From the next version, USB only (menu button) |
 
-**Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win on the HUD: while the warning is up, the CarPlay texts and pictures are held back there (the cluster keeps showing CarPlay since v1.1), and they are drawn again once the warning is over and the built-in navigation has stopped writing or the car has gone 100 m.
+**Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA and MINI clusters: the camera-warning part only, upstream's arrows and lanes (untried). Ethernet KOMBI (G series): as upstream. Tested on one car only: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map. Use it on your own car, at your own risk, with no warranty.
 
-**Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
+**Install.** You need an ENET cable, the ignition on and the head unit's SSH open ([Bavarian SSH client](https://ssh.bavarian-aa.uk/), free; SSH closes again when the head unit restarts). Unzip a [release](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) and install from a computer (Mac, Linux) with the installer script, or from a USB stick over SSH (an SSH app on a phone, or Windows' built-in SSH in PowerShell): [docs/install/INSTALL.md](docs/install/INSTALL.md#english). From v1.4 on, later versions install from a USB stick with the menu row *Install update from USB*. ghackt's installer app installs ghackt's build, not this one.
 
-**Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car, or from a USB stick over SSH (an SSH app on a phone, or Windows' built-in SSH in PowerShell); both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). From v1.4 on, later versions install from a USB stick with the menu row *Install update from USB*. The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
+**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A): CarPlay directions in HUD, Debug logs, Car and HUD type, Restart CarPlay, Copy logs to USB and Install update from USB (v1.4; the tick lights for 5 s on success).
 
-**Clusters without the new pictures.** A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on, and a wrong picture could not be checked. They keep the old pictures, as upstream 1.5.1; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). Up to 8 lanes are received and drawn in at most 6 boxes. On a car with one terminal only (a 6WA, a MINI, a 6WB without its HUD) the camera warning holds the whole CarPlay drawing until it is over (as up to v1.0), since there are no HUD copies to hold; untried on a 6WA, and only where its navigation answers the distance bar (227) as the 6WB's does (the MINI F54 has no bar). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rghook.log`; please send that and the log with a report.
-
-**Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png); v1.4's lane boxes (cluster arrow, cluster lane row, HUD; night colours, a computer preview): [lane boxes](docs/design/v1.4-lanes.png).
+**When something goes wrong.** Copy the logs to USB with the menu row (v1.4; before that `/var/iap/rghook.log` over SSH) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
 
 **Not working yet.** The HUD's own lane row never shows, so on the HUD the lanes are drawn small under the arrow; where the built-in navigation puts its lane band on the HUD is still being looked for (help welcome: an issue or a PR). CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
+
+**Why.** In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and a speed-limit text). With CarPlay directions on the HUD at the same time, the two kept overwriting each other. This build lets the camera warning win on the HUD: while the warning is up, the CarPlay texts and pictures are held back there (the cluster keeps showing CarPlay since v1.1), and they are drawn again once the warning is over and the built-in navigation has stopped writing or the car has gone 100 m.
 
 <details><summary>Details (settings and development)</summary>
 
@@ -281,6 +279,9 @@ Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep u
 **Removed switches** (ignored when the file is still there): `hud_fill`, `hud_blink`, `hud_colour`, `hud_convex` (v1.3: they kept the new pictures off), `hud_lane_swap`, `hud_lane_box_1/2`, `hud_outline`, `hud_log_all`, `hud_log_after`, `hud_log_lines`, `hud_panel_fix`, `hud_hide_marker` (v1.2). New: `hud_art` 0 (the old pictures, for comparing).
 
 **More on the HUD lanes.** What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. The goal: CarPlay's lanes where the built-in navigation puts its own lane band on the HUD ([the built-in band](docs/design/hud-lanes-stock.jpg), [the goal, a composite](docs/design/hud-lanes-goal.jpg)). If you know how to put lanes there, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
+
+
+**Clusters without the new pictures.** A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on, and a wrong picture could not be checked. They keep the old pictures, as upstream 1.5.1; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). Up to 8 lanes are received and drawn in at most 6 boxes. On a car with one terminal only (a 6WA, a MINI, a 6WB without its HUD) the camera warning holds the whole CarPlay drawing until it is over (as up to v1.0), since there are no HUD copies to hold; untried on a 6WA, and only where its navigation answers the distance bar (227) as the 6WB's does (the MINI F54 has no bar). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rghook.log`; please send that and the log with a report.
 
 </details>
 

@@ -5,16 +5,17 @@ BMW EVO iDrive 6 (6WB 계기판 + 앞유리 HUD)용 **CarPlay Advanced 개인 �
 
 **English summary is [below](#english).**
 
-## 원본 반영 버전
+## 원본보다 좋아진 점
 
-ghackt가 새 버전을 낼 때마다 이 수정판에 들어갔는지 여기에 적습니다. 표에 없는 버전은 아직 들어오지 않은 것입니다.
+원본(ghackt 1.5.0, 1.5.1)과 비교해 운전할 때 달라지는 점입니다.
 
-| ghackt 버전 | 날짜 | 이 수정판 | 내용 |
-| --- | --- | --- | --- |
-| 1.5.0 | 2026-11-25 | 처음부터 | 출발점 |
-| 1.5.1 | 2026-11-29 | v1.3부터 | 테두리 두께 기본값 6 → 3, 예전 그림의 차선 화살표 최대 폭 26 → 30. 6WB의 새 그림은 테두리가 없고 차선 정보 크기를 따로 정하므로, 예전 그림을 쓸 때만 달라집니다 |
+- **단속카메라 경고가 가려지지 않아요.** 원본은 차의 카메라 경고와 아이폰 길 안내가 앞유리 화면(HUD)에서 서로 덮어써서, 숫자가 번갈아 깜빡였어요. 이제는 경고가 뜨는 동안 경고를 그대로 보여 주고, 끝나면 길 안내로 돌아와요.
+- **경고 중에도 계기판에는 길 안내가 계속 나와요.** 앞유리 화면만 경고에 양보하고, 계기판은 다음 회전과 남은 거리를 계속 보여 줘요.
+- **화살표가 더 보기 좋아졌어요.** 네이버지도와 비슷한 모양으로 새로 그려서 한눈에 알아보기 쉬워요.
+- **차선 안내가 칸으로 나뉘어요.** 몇 번째 차선인지 세기 쉽고, 아이폰이 추천하는 차선은 빨간색으로 표시돼요.
+- **노트북 없이 USB로 관리해요.** 메뉴 버튼 하나로 기록 파일을 USB에 복사하고, 다음 버전도 USB만으로 설치할 수 있어요.
 
-ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 이 수정판은 아래 [설치](#설치) 방법으로만 설치됩니다.
+BMW 6WB 디지털 계기판(+앞유리 HUD) 차를 기준으로 만들었습니다. 6WA·MINI 계기판은 화살표와 차선 그림이 원본 그대로입니다 ([새 그림이 나오지 않는 계기판](#새-그림이-나오지-않는-계기판)).
 
 > **주의.** 개인이 자기 차 한 대에서 쓰려고 만든 것입니다. 본인 소유 차량에서, 본인 책임으로만 쓰십시오. 헤드유닛·차량·보증에 생기는 일은 전부 설치한 사람의 책임이며, 어떤 보증도 없습니다 ([LICENSE](LICENSE)). 운전 중에는 조작하지 마십시오.
 
@@ -29,9 +30,21 @@ ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정�
 
 이 조합 한 대에서만 확인했습니다. 다른 차, 다른 계기판, 다른 나라에서는 확인한 적이 없습니다. v1.3부터는 다른 6WB 차에서도 설정 없이 새 그림이 나오도록 만들었지만, 실제로 확인한 것은 이 차뿐입니다.
 
-## 원본 최신 버전과 다른 점
+## 원본과 눈에 보이는 차이
 
-**이 수정판 최신: v1.4** / **비교 기준: ghackt 1.5.1** (원본 최신)
+**이 수정판 최신: v1.4** / **비교 기준: ghackt 1.5.1** (원본 최신). 6WB 계기판 + 앞유리 HUD 차에서 보이는 차이입니다.
+
+| 보이는 곳 | 원본 | 이 수정판 |
+| --- | --- | --- |
+| 단속카메라 경고 때 앞유리 화면 | 경고와 길 안내가 번갈아 깜빡임 | 경고만 깔끔하게, 끝나면 길 안내로 돌아옴 |
+| 단속카메라 경고 때 계기판 | 경고와 길 안내가 섞임 | 길 안내가 계속 나옴 |
+| 길 안내 화살표 | 테두리가 있는 예전 그림 | 네이버지도와 비슷한 새 그림. 계기판에서는 더 크게 |
+| 차선 안내 | 화살표 밑 작은 줄, 차선 구분 없음 | 차선마다 칸으로 나뉨. 계기판은 맨 아래 줄에 또렷하게, 앞유리 화면은 화살표 밑. 추천 차선은 빨강 |
+| 회전교차로 | 네이버지도가 직진으로 보내면 직진 화살표 | 회전교차로 그림 |
+| 문제가 생겼을 때 | 노트북이나 SSH로 기록 파일 꺼내기 | 메뉴 버튼으로 USB에 복사 |
+| 업데이트 | 노트북이나 SSH 필요 | 다음 버전부터 USB만으로 (메뉴 버튼) |
+
+<details><summary>자세한 비교 (설정·개발용)</summary>
 
 | 항목 | ghackt 1.5.1 | 이 수정판 v1.4 |
 | --- | --- | --- |
@@ -49,9 +62,22 @@ ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정�
 | 메뉴 | HUD effects: 채우기, 깜빡임, 효과 색, 디버그 로그 | Debug logs: CarPlay debug log, HUD debug log만 (v1.3에서 이름 바꿈). Restart CarPlay 아래에 Copy logs to USB, Install update from USB ([USB 버튼](#usb-버튼-v14), v1.4) |
 | 스위치 | `hud_fill`, `hud_blink`, `hud_convex` 등 | 없앰 ([없앤 스위치](#없앤-스위치)). `hud_lane_row`, `hud_art_big`, `hud_art` 등 추가 ([스위치](#스위치)) |
 
+</details>
+
 ![v1.4 차선 정보: 계기판 그림 칸, 계기판 차선 정보 줄, HUD (밤 색)](docs/design/v1.4-lanes.png)
 
 버전별 내용은 [CHANGELOG.md](CHANGELOG.md) (영어: [CHANGELOG.en.md](CHANGELOG.en.md))에 있습니다.
+
+## 원본 반영 버전
+
+ghackt가 새 버전을 낼 때마다 이 수정판에 들어갔는지 여기에 적습니다. 표에 없는 버전은 아직 들어오지 않은 것입니다.
+
+| ghackt 버전 | 날짜 | 이 수정판 | 내용 |
+| --- | --- | --- | --- |
+| 1.5.0 | 2026-11-25 | 처음부터 | 출발점 |
+| 1.5.1 | 2026-11-29 | v1.3부터 | 테두리 두께 기본값 6 → 3, 예전 그림의 차선 화살표 최대 폭 26 → 30. 6WB의 새 그림은 테두리가 없고 차선 정보 크기를 따로 정하므로, 예전 그림을 쓸 때만 달라집니다 |
+
+ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 이 수정판은 아래 [설치](#설치) 방법으로만 설치됩니다.
 
 ## 예전 그림과 새 그림
 
@@ -197,6 +223,15 @@ SSH 없이 메뉴에서 바로 씁니다. Media/Radio → CarPlay Advanced Setti
 ## English
 
 A personal build of **CarPlay Advanced** for the BMW NBT EVO iDrive 6 with the **6WB cluster and the windscreen HUD**, based on [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) as released by ghackt (started from 1.5.0, 1.5.1 merged).
+
+**What's better than upstream (ghackt 1.5.0 / 1.5.1).**
+- **Speed-camera warnings stay readable.** Upstream let the car's camera warning and the iPhone's directions overwrite each other on the windscreen HUD, so the numbers flickered. Now the warning stays while it is up, and the directions come back after it.
+- **The cluster keeps the directions during a warning.** Only the HUD gives way; the cluster keeps showing the next turn and the distance.
+- **Clearer arrows**, redrawn in Naver Map's style.
+- **Lanes in boxes**, easy to count, with the iPhone's recommended lane in red.
+- **No laptop needed**: a menu row copies the logs to a USB stick, and later versions install from a USB stick.
+
+Made for BMWs with the 6WB digital cluster (+ windscreen HUD); 6WA and MINI clusters keep upstream's pictures.
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base, since v0.1) and 1.5.1 (since v1.3: outline width 6 -> 3 and the old lane strip's arrows 26 -> 30 wide; on a 6WB the new pictures have no outlines and size their lanes themselves, so this only changes the old pictures). A ghackt version not listed is not in yet. ghackt's installer app installs ghackt's build, not this one.
 

@@ -6,6 +6,29 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with **1.5.1** in since 
 
 Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map.
 
+## v1.4 (2026-11-30)
+
+**Lanes in boxes**
+- One box per lane with vertical separators (colour 2). At most 6 boxes; from 7 lanes the inside of the longest run of like lanes (the same drawing and state) is one "..." box (its dots in the highest state left out), else lanes 3 to n-3
+- Cluster: back in its lane row (cells 35/36; `hud_lane_row` default 0 -> 1). Boxes 40 wide and 28 high under the background's last line (y 12-39 of the row), the arrows on the box floor, `hud_lane_h` high (default 26, 16-32). The cluster's turn arrow fills its picture box
+- HUD: under the arrow, boxes 20 x 20 (a sixth of its width), arrows 19; the turn arrow 51 (72 - 20 - 1) whatever the lanes
+- `hud_lane_row` 0: the cluster like the HUD (boxes 36, arrow 121)
+
+**Lane colours by the iPhone's state**
+- Recommended (2) red 5, goes (1) 4, does not (0) 3; the way not taken in a two-way lane 3; separators 2
+
+**Roundabouts**
+- A straight maneuver (0, 3, 5) whose description names a roundabout ("회전교차로") is drawn as a roundabout, the exit from the text: 직진 straight, 우회전 right, 좌회전 left, 유턴 the roundabout U-turn, "N시 방향" that clock direction
+
+**Menu: two USB rows** (first page, under Restart CarPlay, both menus)
+- Copy logs to USB: the logs to the stick's top folder as `cpa_MMDD_HHMM_<name>`
+- Install update from USB: the highest `CPA_own_v...` folder at the stick's top (or nested in the same name), with `plugin/`, `VERSION.txt` and `carplay-advanced.sh`, copied to `/fs/sda1/opt/cpa-own` and installed with `install --mode hud --yes`; the installer's output on the stick as `cpa_..._update.log`. HUD-only installs only
+- `plugin/usb.sh`, run by mm-ipod (librghook) during a CarPlay session, else by the menu in the HMI; the tick on for 5 s after a success
+- The installer's file lists have `usb.sh`
+
+**Tests**
+- tests/test_hud_v14.py (boxes, colours, dots, heights, the roundabout text), tests/test_usb.py (request, menus, usb.sh)
+
 ## v1.3 (2026-11-30)
 
 **The new pictures by default on other 6WB cars too**

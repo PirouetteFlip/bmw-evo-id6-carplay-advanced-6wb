@@ -79,11 +79,11 @@ KIND=id5
 MODE=
 MODE_REQ=
 RGHOOKS='librghook.so librghook-kombi.so librghook-most.so librghook-both.so'   # one goes in as librghook.so (see "the cluster")
-FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so boot.sh restart.sh"
+FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so boot.sh restart.sh usb.sh"
 LIBS_FULL="libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so"
 # HUD-only: the route guidance, and the HUD-only menu (libCarPlayMenu-hud.so / CarPlayMenu-hud.xml, installed as libCarPlayMenu.so /
 # CarPlayMenu.xml; the HMI shows it where the car is coded for apps). The mm-ipod wrapper is built on the unit.
-FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so"
+FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so usb.sh"
 LIBS_HUD="$RGHOOKS libcpprobe.so libcpreboot.so libCarPlayMenu-hud.so"     # libcpreboot.so: "restart" where there is no OnOffDSICommander
 FILES=$FILES_FULL
 LIBS=$LIBS_FULL
@@ -618,7 +618,7 @@ if [ "$(uname -s)" != QNX ]; then
         grep '<name>CarPlayMenu</name>' "$SRC/CarPlayMenu.manifest" >/dev/null 2>&1 || die 'CarPlayMenu.manifest does not name the CarPlayMenu plugin.'
         grep 'pluginApp' "$SRC/CarPlayMenu.xml" >/dev/null 2>&1 || die 'CarPlayMenu.xml is not an RHMI plugin description.'
         if command -v ksh >/dev/null 2>&1; then
-            for item in boot.sh restart.sh; do ksh -n "$SRC/$item" >/dev/null 2>&1 || die "$item does not parse with ksh -n."; done
+            for item in boot.sh restart.sh usb.sh; do ksh -n "$SRC/$item" >/dev/null 2>&1 || die "$item does not parse with ksh -n."; done
         else
             note 'No ksh on this computer; boot.sh and restart.sh are checked with ksh -n on the head unit only.'
         fi
@@ -1664,7 +1664,7 @@ validate_payload() (
     grep '<name>CarPlayMenu</name>' "$PAYLOAD/CarPlayMenu.manifest" >/dev/null 2>&1 || die 'CarPlayMenu.manifest does not name the CarPlayMenu plugin.'
     menu_xml=CarPlayMenu.xml; [ "$MODE" = hud ] && menu_xml=CarPlayMenu-hud.xml
     grep 'pluginApp' "$PAYLOAD/$menu_xml" >/dev/null 2>&1 || die "$menu_xml is not an RHMI plugin description."
-    for item in boot.sh; do
+    for item in boot.sh usb.sh; do
         ksh -n "$PAYLOAD/$item" >/dev/null 2>&1 || die "$item does not parse with ksh -n."
     done
     [ "$MODE" = full ] && { ksh -n "$PAYLOAD/restart.sh" >/dev/null 2>&1 || die 'restart.sh does not parse with ksh -n.'; } || :

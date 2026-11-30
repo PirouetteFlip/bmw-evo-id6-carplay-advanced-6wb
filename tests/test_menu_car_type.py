@@ -65,8 +65,9 @@ class MenuCarType(unittest.TestCase):
         acts = [c.get('action') for c in comps]
         k = acts.index('144')
         self.assertEqual(acts[k - 1], '120')
+        self.assertEqual(acts[k + 1:k + 3], ['151', '155'])  # v1.4: Copy logs to USB, Install update from USB
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
-        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '80', '120', '144'])
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '80', '120', '144', '151', '155'])  # v1.4: + the USB rows
         self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertIn('const unsigned kActRestartCarPlay = 144;', cpm)

@@ -25,6 +25,8 @@ TEXTS = {
     30: 'BMW 6WB cluster + HUD',
     31: 'MINI',
     32: 'Restart CarPlay',
+    34: 'Copy logs to USB',  # v1.4
+    35: 'Install update from USB',  # v1.4
     9: 'iDrive control',
     3: 'Enable knob tilts',
     10: 'Touchpad',

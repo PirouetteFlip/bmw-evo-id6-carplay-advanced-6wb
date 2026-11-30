@@ -50,6 +50,8 @@
       <raAction id="128"/>
       <raAction id="144"/>
       <raAction id="147"/>
+      <raAction id="151"/>
+      <raAction id="155"/>
     </actions>
     <models>
       <textIdModel id="10" textId="1"><synonyms/></textIdModel>
@@ -105,6 +107,10 @@
       <raBoolModel id="132"/>
       <raBoolModel id="133"/>
       <textIdModel id="145" textId="32"><synonyms/></textIdModel>
+      <raBoolModel id="152"/>
+      <textIdModel id="153" textId="34"><synonyms/></textIdModel>
+      <raBoolModel id="156"/>
+      <textIdModel id="157" textId="35"><synonyms/></textIdModel>
     </models>
     <events/>
     <hmiStates>
@@ -115,6 +121,8 @@
           <button action="80" id="83" model="82" text=""/>
           <button action="120" id="123" model="122" text=""/>
           <button action="144" id="146" model="145" text=""/>
+          <checkbox action="151" id="154" model="152" text="" textModel="153"/>
+          <checkbox action="155" id="158" model="156" text="" textModel="157"/>
           <button action="40" id="70" model="42" text=""/>
           <button action="9" id="25" model="16" text=""/>
         </components>

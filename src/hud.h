@@ -327,7 +327,8 @@ struct Box2 {
 // top fades into the cluster's gradient, and the HUD never shows it): by default the lanes go into the picture under the arrow
 // (drawArt). hud_lane_box_1 / _2 and hud_lane_swap removed.
 const u16 hLaneA = 0x23, hLaneB = 0x24;
-volatile u32 g_laneRow, g_artBig;  // v1.2: hud_lane_row (default 0), hud_art_big (default 0)
+volatile u32 g_laneH = 26;  // v1.4: hud_lane_h, the lane row's arrows' height (16..32 px)
+volatile u32 g_laneRow, g_artBig;  // v1.2: hud_lane_row (v1.4: default 1), hud_art_big (default 0)
 // v1.3: hud_art 0 = the old pictures (else the new ones on every 6WB); g_artOff: the cluster or the HUD refused the new pictures this
 // session (g_artRefused AddPolygon refusals against g_artTaken taken, counted within 3 s of a new picture's call), so the old ones
 volatile u32 g_artSwitch = 1, g_artOff, g_artRefused, g_artTaken, g_artSentMs;
@@ -1025,9 +1026,14 @@ void chooseBox() {
     u32 bt = 0;
     if (readNums("hud_bar_turn", &bt, 1) == 1 && bt >= 5 && bt <= 600)
       g_barTurnMs = bt * 1000;
-    u32 lr = 0;
-    if (readNums("hud_lane_row", &lr, 1) == 1)
-      g_laneRow = lr ? 1 : 0;
+    u32 lr = 1;  // v1.4: the cluster's lanes in its lane row by default (boxes under the background's last line; was 0)
+    readNums("hud_lane_row", &lr, 1);
+    g_laneRow = lr ? 1 : 0;
+    u32 lh = 0;
+    if (readNums("hud_lane_h", &lh, 1) == 1 && lh >= 16 && lh <= 32) {
+      g_laneH = lh;
+      logf1("CarPlayMenu: HUD: v1.4: the lane row's arrows %u px high (hud_lane_h)", lh);
+    }
     u32 ab = 0;
     if (readNums("hud_art_big", &ab, 1) == 1)
       g_artBig = ab ? 1 : 0;
@@ -1067,7 +1073,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.3 (1.5.1 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.4 (1.5.1 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -1399,7 +1405,17 @@ __attribute__((noinline)) u32 div608(u32 v) {  // rounded: v / 608 (a lane cell'
 __attribute__((noinline)) u32 div1600(u32 v) {  // rounded: v / 1600 (the 6WA box's 100 units in 1/16)
   return (v + 800) / 1600;
 }
-void mapFine(u8 *m, u32 n, const Box2 &b, int W) {
+// v1.4: the lanes in square boxes of a sixth of the plane's width (at most a third of the box's height), at most 6, centred on the
+// plane, at the box's foot; each lane's arrow a pixel smaller than its box, on its floor. The arrow above them keeps the rest of the
+// height whatever the lanes (the HUD's 72: 51), centred; whole: the cluster with its lane row (hud_lane_row 1), the arrow fills
+// the box. A box's separator or dots: in 1/16 of its 38 units (the box's side), the fields swapped (laneItem).
+int laneBoxSide(const Box2 &b, int W) {
+  int c = W / 6, c3 = (b.y1 - b.y0) / 3;
+  if (c > c3)
+    c = c3;
+  return c < 4 ? 4 : c;
+}
+void mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
   u16 it = (u16)(m[2] << 8 | m[3]);
   m[2] = 0;
   m[3] = (u8)(it & 0x7f);
@@ -1407,30 +1423,42 @@ void mapFine(u8 *m, u32 n, const Box2 &b, int W) {
   if (6 + 4 * k > n)
     return;
   int bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-  int side = (bh * 2 + 1) / 3;
-  int x0, y0, sx, sy;  // a point: x0 + (x * sx + d / 2) / d, d = 1600 (the arrow) or 38 * 16 (a lane cell)
+  int c = laneBoxSide(b, W);
+  int side = bh - c - 1;
+  if (side > bw)
+    side = bw;
+  int x0, y0, sx, sy;  // a point: x0 + (x * sx + d / 2) / d, d = 1600 (the arrow) or 38 * 16 (a lane cell, a lane's box)
   bool lane = it & kArtLane;
   if (!lane) {
-    if (it & kArtBig) {
-      x0 = b.x0;
+    if ((it & kArtBig) || whole) {
+      int s = bw < bh ? bw : bh;
+      x0 = b.x0 + (bw - s) / 2;
       y0 = b.y0;
-      sx = bw;
-      sy = bh;
+      sx = sy = s;
     } else {
       x0 = (b.x0 + b.x1 - side) / 2;
       y0 = b.y0;
       sx = sy = side;
     }
   } else {
-    int i = (it >> 10) & 7, nl = ((it >> 7) & 7) + 1;
-    int c = (bh - side) * 11 / 12, w5 = W / 5;
-    if (c > w5)
-      c = w5;
-    while (c > 1 && c * nl > W)
-      c--;
-    x0 = (W - c * nl) / 2 + i * c + (c - c * art::kLaneW / art::kLaneH) / 2;
-    y0 = b.y1 - c;
-    sx = sy = c;
+    int i = (it >> 10) & 7, nb = ((it >> 7) & 7) + 1;
+    bool box = i >= nb;  // a box's own drawing: the count in the first field, the box in the second (laneItem)
+    if (box) {
+      int j = nb - 1;
+      nb = i;
+      i = j;
+    }
+    int left = (W - c * nb) / 2 + i * c;
+    if (box) {  // the box itself
+      x0 = left;
+      y0 = b.y1 - c;
+      sx = sy = c;
+    } else {
+      int a = c - 1;
+      x0 = left + (c - a * art::kLaneW / art::kLaneH) / 2;
+      y0 = b.y1 - a;
+      sx = sy = a;
+    }
   }
   for (u32 i = 0; i < k; i++) {
     u8 *p = m + 6 + 4 * i;
@@ -1702,7 +1730,7 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
       memcpy(own, d, n);
       if (fineMsg(own, n)) {
         skipOwn = copyOnly(own, n);  // v1.2: hud_lane_row 1: the lanes in the picture on the HUD only
-        mapFine(own, n, g_box1, planeW1());  // v1.1
+        mapFine(own, n, g_box1, planeW1(), g_laneRow);  // v1.1; v1.4: the arrow fills the box above a lane row
       }
       else if (!g_box1Auto)
         mapPoints(own, n, g_box1);  // v1.3: the automatic box is for the new pictures only
@@ -2105,6 +2133,61 @@ void copyS(char *d, u32 cap, const char *s) {
   d[i] = 0;
 }
 bool g_noFile;  // no file: no iPhone session with guidance
+// v1.4: a roundabout the iPhone sends as a straight maneuver (Naver: type 3 with "회전교차로에서 직진", the exit only in the text): the
+// roundabout's picture with the exit the description names: 직진 (straight on, and no direction), 우회전 right, 좌회전 left, 유턴 the
+// U-turn round it, "N시 방향" the clock's direction. The texts in UTF-8 bytes (the source stays ASCII).
+const char *findStr(const char *h, const char *n) {
+  for (; *h; h++) {
+    const char *a = h, *b = n;
+    while (*a && *a == *b)
+      a++, b++;
+    if (!*b)
+      return h;
+  }
+  return 0;
+}
+void roundaboutFromText(Guide &g, const char *desc) {
+  static const char kRound[] = "\xed\x9a\x8c\xec\xa0\x84\xea\xb5\x90\xec\xb0\xa8\xeb\xa1\x9c";  // 회전교차로
+  static const char kLeft[] = "\xec\xa2\x8c\xed\x9a\x8c\xec\xa0\x84", kRight[] = "\xec\x9a\xb0\xed\x9a\x8c\xec\xa0\x84";  // 좌회전, 우회전
+  static const char kUturn[] = "\xec\x9c\xa0\xed\x84\xb4", kHour[] = "\xec\x8b\x9c";  // 유턴, 시 (+ 방향)
+  static const char kDir[] = "\xeb\xb0\xa9\xed\x96\xa5";  // 방향
+  if (!(g.type == 0 || g.type == 3 || g.type == 5) || !desc[0])
+    return;
+  const char *r = findStr(desc, kRound);
+  if (!r)
+    return;
+  const char *t = r + sizeof kRound - 1;  // the words after it
+  u32 type = 6;
+  int a = 0;
+  if (findStr(t, kUturn))
+    type = 19;
+  else if (findStr(t, kLeft))
+    a = -90;
+  else if (findStr(t, kRight))
+    a = 90;
+  else
+    for (const char *h = findStr(t, kHour); h; h = findStr(h + 1, kHour)) {
+      const char *q = h + sizeof kHour - 1;
+      while (*q == ' ')
+        q++;
+      if (q[0] != kDir[0] || q[1] != kDir[1] || q[2] != kDir[2] || h == t || h[-1] < '0' || h[-1] > '9')
+        continue;
+      int n = h[-1] - '0';
+      if (h - 1 > t && h[-2] >= '0' && h[-2] <= '9')
+        n += 10 * (h[-2] - '0');
+      if (n >= 1 && n <= 12)
+        a = n <= 6 ? n * 30 : (n - 12) * 30;
+      break;
+    }
+  static u32 lastIdx = ~0u;
+  if (g.index != lastIdx) {
+    lastIdx = g.index;
+    logf1("CarPlayMenu: HUD: v1.4: maneuver %u (type %u) is a roundabout by its description: drawn as type %u", g.index, g.type, type);
+    logf1("CarPlayMenu: HUD: v1.4: ... its exit at %d degrees", (u32)a);
+  }
+  g.type = type;
+  g.angle = a;
+}
 bool readGuide(Guide &g) {
   memset(&g, 0, sizeof g);
   int fd = open(kPps, 0);
@@ -2223,6 +2306,7 @@ bool readGuide(Guide &g) {
     *e = sv;
     l = sv ? e + 1 : e;
   }
+  roundaboutFromText(g, desc);  // v1.4
   g.roadFrom = 0;
   if (!g.road[0]) {
     copyS(g.road, sizeof g.road, cur);
@@ -2342,7 +2426,6 @@ void artAnswer(bool ok) {
 int laneCellOf(const Lane &L, bool lht = false);
 // v1.3: left-hand traffic: the U-turns turn right, the on-ramp joins from the other side, roundabouts go clockwise; an off-ramp
 // leaves on the side of its angle (else the driving side's), as in hudshapes.h. The new pictures are mirrored for these.
-int g_artMxAt;  // v1.3: the mirror's x (twice the axis) when set, for the lane row's cells
 bool g_artMx;  // artSend: mirror this polygon's points (a turn picture about the box's centre, a lane about its cell's)
 bool artMirror(const Guide &g) {
   bool lht = g.side == 1;
@@ -2382,7 +2465,8 @@ bool artPic(const Guide &g, art::Pic &p, art::Pic &num, int &cx, int &cy) {
   p = art::kTurn[t];
   return p.n > 0;
 }
-void artSend(u16 buf, u16 idx, const art::Poly &q, int dx, int dy, u16 flags = 0) {
+// sc: v1.4, a lane cell scaled to sc pixels high (its 38), else as drawn. A mirrored polygon is mirrored in its own frame first.
+void artSend(u16 buf, u16 idx, const art::Poly &q, int dx, int dy, u16 flags = 0, int sc = 0) {
   static u8 d[kPolyMsg];
   u32 k = q.n;
   if (k < 3 || k > kPolyPts)
@@ -2392,14 +2476,156 @@ void artSend(u16 buf, u16 idx, const art::Poly &q, int dx, int dy, u16 flags = 0
   d[4] = 3;
   d[5] = (u8)k;
   const short *pt = art::kPts + 2 * q.at;
-  int mx = !g_artMx ? 0 : g_artMxAt ? g_artMxAt : flags & kArtLane ? art::kLaneW * art::kF : (70 + 170) * art::kF;  // v1.3: x -> mx - x
+  int mx = !g_artMx ? 0 : flags & kArtLane || sc ? art::kLaneW * art::kF : (70 + 170) * art::kF;  // v1.3: x -> mx - x
   u32 t = nowMs();
   g_artSentMs = t ? t : 1;
   for (u32 i = 0; i < k; i++) {
-    be16(d + 6 + 4 * i, (u16)(mx ? mx - (pt[2 * i] + dx) : pt[2 * i] + dx));
-    be16(d + 8 + 4 * i, (u16)(pt[2 * i + 1] + dy));
+    int x = mx ? mx - pt[2 * i] : pt[2 * i], y = pt[2 * i + 1];
+    if (sc) {
+      x = (int)(((u32)(x < 0 ? 0 : x) * (u32)sc + 19) / 38u);
+      y = (int)(((u32)(y < 0 ? 0 : y) * (u32)sc + 19) / 38u);
+    }
+    be16(d + 6 + 4 * i, (u16)(x + dx));
+    be16(d + 8 + 4 * i, (u16)(y + dy));
   }
   call(kAddPolygon, d, 6 + 4 * k);
+}
+// v1.4: a rectangle in 1/16 pixel (a lane's separator, a dot of the "...")
+void artRect(u16 buf, u16 idx, int x0, int y0, int x1, int y1, u16 flags = 0) {
+  u8 d[6 + 16];
+  be16(d, buf);
+  be16(d + 2, (u16)(idx | kArtFine | flags));
+  d[4] = 3;
+  d[5] = 4;
+  int xs[4] = {x0, x1, x1, x0}, ys[4] = {y0, y0, y1, y1};
+  for (int i = 0; i < 4; i++) {
+    be16(d + 6 + 4 * i, (u16)(xs[i] < 0 ? 0 : xs[i]));
+    be16(d + 8 + 4 * i, (u16)(ys[i] < 0 ? 0 : ys[i]));
+  }
+  g_artSentMs = nowMs() ? nowMs() : 1;
+  call(kAddPolygon, d, 22);
+}
+// v1.4: the lanes as boxes: at most 6; with 7 or more the inside of the longest run of like lanes (the same drawing and state) is one
+// box of dots ("..."), else (no run long enough) the lanes 3 to n-3. A lane's colour by its state: 5 the iPhone's recommended (2),
+// 4 a lane that goes (1), 3 one that does not (0); a lane's way not taken (the grey of a lane with two ways) 3.
+const int kMaxBoxes = 6;
+struct LaneBox {
+  int cell;    // hudart.h kLaneCell, -1: the dots
+  u32 st;      // the lane's state (the dots: the highest of those left out)
+};
+u32 laneBoxes(const Guide &g, const int *cells, u32 nl, LaneBox *bx) {
+  u32 nb = 0;
+  if (nl <= (u32)kMaxBoxes) {
+    for (u32 i = 0; i < nl; i++)
+      bx[nb++] = {cells[i], g.lanes[i].status};
+    return nb;
+  }
+  u32 bs = 0, bl = 1;
+  for (u32 i = 0; i < nl;) {
+    u32 j = i + 1;
+    while (j < nl && cells[j] == cells[i] && g.lanes[j].status == g.lanes[i].status)
+      j++;
+    if (j - i > bl) {
+      bs = i;
+      bl = j - i;
+    }
+    i = j;
+  }
+  u32 cut0, cut1;  // the lanes cut0..cut1-1 become the dots
+  if (bl >= 3 && nl - bl + 3 <= (u32)kMaxBoxes) {
+    cut0 = bs + 1;
+    cut1 = bs + bl - 1;
+  } else {
+    cut0 = 2;
+    cut1 = nl - 3;
+  }
+  u32 st = 0;
+  for (u32 i = cut0; i < cut1; i++)
+    if (g.lanes[i].status > st)
+      st = g.lanes[i].status;
+  for (u32 i = 0; i < nl; i++)
+    if (i < cut0 || i >= cut1)
+      bx[nb++] = {cells[i], g.lanes[i].status};
+    else if (i == cut0)
+      bx[nb++] = {-1, st};
+  return nb;
+}
+// a lane's item flags for mapFine: lane i of nb in its fields (i < nb); a box's separator or dots with the fields swapped (nb, i: the
+// first larger), so the item number keeps its 7 bits
+u16 laneItem(u32 i, u32 nb, bool box, u16 extra) {
+  return (u16)(kArtLane | (box ? nb << 10 | i << 7 : i << 10 | (nb - 1) << 7) | extra);
+}
+u8 laneColour(u32 st) {
+  return st >= 2 ? 5 : st == 1 ? 4 : 3;
+}
+// a lane cell's polygon's colour: its way to take in the lane's colour, the rest 3; a lane that goes, drawn without its way, whole
+u8 laneColourOf(const LaneBox &b, const art::Poly &q) {
+  if (!b.st)
+    return 3;
+  if (!art::kLaneCell[b.cell].go[0] || q.tone != 1)
+    return laneColour(b.st);
+  return 3;
+}
+// v1.4: the lane boxes into a buffer, colour by colour (2 the separators, then 3, 4 and 5): the picture's lanes (pic: through mapFine)
+// or the cluster's lane row (in its 276 x 38 pixels: boxes 40 wide, from y 11 to the foot, the arrows h high on the floor)
+const int kRowBoxW = 40, kRowBoxTop = 11;
+void drawBoxes(u16 buf, u16 &idx, const LaneBox *bx, u32 nb, bool pic, bool lht, u16 extra) {
+  const u8 order[4] = {2, 3, 4, 5};
+  int h = (int)g_laneH, rx = (kRowW - kRowBoxW * (int)nb) / 2;
+  const int F = art::kF, U = 38 * art::kF;  // the picture's boxes: 38 units a side (mapFine)
+  u8 cur = 0;
+  for (int oc = 0; oc < 4; oc++) {
+    u8 col = order[oc];
+    for (u32 i = 0; i < nb && idx < 128; i++) {
+      const LaneBox &b = bx[i];
+      u16 fl = pic ? laneItem(i, nb, false, extra) : 0, fb = pic ? laneItem(i, nb, true, extra) : 0;
+      if (col == 2) {  // the box's left edge, and the last one's right edge
+        for (int e = 0; e < (i + 1 == nb ? 2 : 1) && idx < 128; e++) {
+          if (cur != 2)
+            callHB(kSetFillColor, buf, cur = 2);
+          if (pic)
+            artRect(buf, idx++, e ? U - 2 * F : 0, 0, e ? U : 2 * F, U, fb);
+          else {
+            int ex = (rx + kRowBoxW * (int)(i + e)) * F;
+            artRect(buf, idx++, ex - F / 2, kRowBoxTop * F, ex + F / 2, kRowH * F);
+          }
+        }
+        continue;
+      }
+      if (b.cell < 0) {  // the dots, at the arrows' middle height
+        if (laneColour(b.st) != col)
+          continue;
+        if (cur != col)
+          callHB(kSetFillColor, buf, cur = col);
+        for (int j = 0; j < 3 && idx < 128; j++) {
+          if (pic) {
+            int cx = (9 + 10 * j) * F, cy = 39 * F / 2;
+            artRect(buf, idx++, cx - 3 * F / 2, cy - 3 * F / 2, cx + 3 * F / 2, cy + 3 * F / 2, fb);
+          } else {
+            int cx = (rx + kRowBoxW * (int)i + kRowBoxW / 2 + 8 * (j - 1)) * F, cy = kRowH * F - h * F / 2;
+            artRect(buf, idx++, cx - 3 * F / 2, cy - 3 * F / 2, cx + 3 * F / 2, cy + 3 * F / 2);
+          }
+        }
+        continue;
+      }
+      const art::Pic &pc = art::kLaneCell[b.cell].pic;
+      for (u32 j = 0; j < pc.n && idx < 128; j++) {
+        const art::Poly &q = art::kPolys[pc.at + j];
+        if (laneColourOf(b, q) != col)
+          continue;
+        if (cur != col)
+          callHB(kSetFillColor, buf, cur = col);
+        g_artMx = lht;  // v1.3: left-hand traffic: each lane is the right-hand lane of the mirrored angles, mirrored back (laneCellOf)
+        if (pic)
+          artSend(buf, idx++, q, 0, 0, fl);
+        else {
+          int cw = art::kLaneW * h;  // the cell's width in 1/38 px
+          artSend(buf, idx++, q, (rx + kRowBoxW * (int)i) * F + (kRowBoxW * 38 - cw) * F / 76, (kRowH - h) * F, 0, h);
+        }
+        g_artMx = false;
+      }
+    }
+  }
 }
 void hideMarker() {  // v1.0: the navigation's position marker, at most every 5 s
   static u32 hm;
@@ -2443,22 +2669,9 @@ bool drawArt(u16 buf, const Guide &g) {
       artSend(buf, idx++, q, pass ? ncx : 0, pass ? cy : 0, big);
     }
   }
-  g_artMx = lht;  // v1.3: left-hand traffic: each lane is the right-hand lane of the mirrored angles, mirrored back (laneCellOf)
-  for (u32 pass = 0; pass < 2; pass++)  // the grey first, then the ways to take
-    for (u32 i = 0; i < nl; i++) {
-      const art::Pic &pc = art::kLaneCell[cells[i]].pic;
-      u16 fl = (u16)(kArtLane | i << 10 | (nl - 1) << 7 | (g_laneRow ? kArtCopyOnly : 0));
-      for (u32 j = 0; j < pc.n && idx < 128; j++) {
-        const art::Poly &q = art::kPolys[pc.at + j];
-        if ((q.tone == 1) != (pass == 0))
-          continue;
-        if (q.tone != tone) {
-          tone = q.tone;
-          callHB(kSetFillColor, buf, toneColour(tone));
-        }
-        artSend(buf, idx++, q, 0, 0, fl);
-      }
-    }
+  LaneBox bx[kMaxBoxes];
+  u32 nb = laneBoxes(g, cells, nl, bx);
+  drawBoxes(buf, idx, bx, nb, true, lht, g_laneRow ? kArtCopyOnly : 0);  // v1.4
   g_artMx = false;
   return true;
 }
@@ -2588,28 +2801,10 @@ bool drawLaneArt(const Guide &g) {
   const u16 lb = hLaneA;
   callH(kRemoveAll, lb);
   callHB(kSetLineWidth, lb, 1);
-  int x0 = (kRowW - art::kLaneW * (int)n) / 2;
-  u32 tone = 99;
+  LaneBox bx[kMaxBoxes];
+  u32 nb = laneBoxes(g, cells, n, bx);
   u16 idx = 0;
-  for (u32 pass = 0; pass < 2; pass++)  // the grey first, then the ways to take
-    for (u32 i = 0; i < n; i++) {
-      const art::Pic &pc = art::kLaneCell[cells[i]].pic;
-      for (u32 j = 0; j < pc.n; j++) {
-        const art::Poly &q = art::kPolys[pc.at + j];
-        if ((q.tone == 1) != (pass == 0))
-          continue;
-        if (q.tone != tone) {
-          tone = q.tone;
-          callHB(kSetFillColor, lb, toneColour(tone));
-        }
-        int dx = (x0 + art::kLaneW * (int)i) * art::kF;
-        g_artMx = lht;  // v1.3: each cell mirrored in itself (left-hand traffic)
-        g_artMxAt = 2 * dx + art::kLaneW * art::kF;
-        artSend(lb, idx++, q, dx, (kRowH - art::kLaneH) * art::kF);
-      }
-    }
-  g_artMx = false;
-  g_artMxAt = 0;
+  drawBoxes(lb, idx, bx, nb, false, lht, 0);  // v1.4
   callHB(kSetVisibility, hLaneB, 0);
   callHB(kSetVisibility, hLaneA, 1);
   g_laneShown = true;

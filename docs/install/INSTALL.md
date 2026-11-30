@@ -59,6 +59,17 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
    `--dry-run`이 붙은 줄은 점검만 합니다. 문제가 없다고 나오면 마지막 줄을 실행합니다.
 5. 아이폰을 다시 연결합니다.
 
+## 방법 3: USB만으로 (v1.4가 설치된 뒤의 업데이트)
+
+v1.4부터 메뉴에 **Install update from USB**가 있습니다. SSH도 컴퓨터도 필요 없습니다. HUD 전용 설치에서만 됩니다.
+
+1. 푼 `CPA_own_v…` 폴더를 USB 맨 위에 복사합니다 (zip을 풀어 생긴 같은 이름 이중 폴더 그대로여도 됩니다). 버전이 여러 개 있으면 가장 높은 버전을 설치합니다.
+2. USB를 차에 꽂고 Media/Radio → CarPlay Advanced Settings → **Install update from USB**를 누릅니다.
+3. 1–2분 뒤 체크 표시가 5초 켜지면 성공입니다. USB에 `cpa_…_update.log`(설치 기록)가 생깁니다.
+4. 헤드유닛을 재시작합니다.
+
+로그는 같은 화면의 **Copy logs to USB**로 USB 맨 위에 복사됩니다.
+
 ## 설치 확인
 
 CarPlay로 길 안내를 한 번 시작한 뒤, SSH에서:
@@ -122,6 +133,10 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 
    The `--dry-run` line only checks. Run the last line when it reports no problem.
 5. Reconnect the iPhone.
+
+### Way 3: the USB stick alone (updates once v1.4 is installed)
+
+From v1.4 the menu has **Install update from USB** (HUD-only installs): copy the unzipped `CPA_own_v...` folder to the top of a stick (the nested folder of the zip is fine; with several, the highest version is installed), plug it in, press Media/Radio -> CarPlay Advanced Settings -> Install update from USB, wait for the tick (5 s), then restart the head unit. The installer's output is on the stick as `cpa_..._update.log`. **Copy logs to USB** on the same page copies the logs to the stick.
 
 ### Check
 

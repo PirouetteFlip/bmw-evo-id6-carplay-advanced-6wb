@@ -137,9 +137,52 @@ int rg_restart_due(const char *c, u32 start, u32 now) {
     ms = ms * 10 + (u32)(*q - '0');
   return nd && (int)(ms - start) > 0 && (int)(now - ms) >= 0 && (int)(now - ms) < 10000;
 }
+/* v1.4: "Copy logs to USB" / "Install update from USB": the menu writes RG_USB_REQ, "USB1 <ms> copy|update", and this thread, which
+   runs as mm-ipod (allowed to write the stick and to install, where the HMI may not be), starts usb.sh from the plugin folder in a
+   process of its own (spawnl P_NOWAITO: it outlives this session) for a request under 10 s old, once (the request is removed first).
+   The menu starts usb.sh itself when nothing here took it within 3 s (no CarPlay session). 1 = due; act gets "copy" or "update". */
+#define RG_USB_REQ "/dev/shmem/carplaymenu-usbreq"
+#define RG_USB_SH "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh"
+int rg_usb_due(const char *c, u32 now, char *act, unsigned cap) {
+  if (!c || c[0] != 'U' || c[1] != 'S' || c[2] != 'B' || c[3] != '1' || c[4] != ' ' || cap < 8)
+    return 0;
+  u32 ms = 0, nd = 0;
+  const char *q = c + 5;
+  for (; *q >= '0' && *q <= '9' && nd < 10; q++, nd++)
+    ms = ms * 10 + (u32)(*q - '0');
+  if (!nd || *q != ' ' || (int)(now - ms) < 0 || (int)(now - ms) >= 10000)
+    return 0;
+  q++;
+  if (q[0] == 'c' && q[1] == 'o' && q[2] == 'p' && q[3] == 'y' && (q[4] == 0 || q[4] == '\n')) {
+    act[0] = 'c', act[1] = 'o', act[2] = 'p', act[3] = 'y', act[4] = 0;
+    return 1;
+  }
+  if (q[0] == 'u' && q[1] == 'p' && q[2] == 'd' && q[3] == 'a' && q[4] == 't' && q[5] == 'e' && (q[6] == 0 || q[6] == '\n')) {
+    act[0] = 'u', act[1] = 'p', act[2] = 'd', act[3] = 'a', act[4] = 't', act[5] = 'e', act[6] = 0;
+    return 1;
+  }
+  return 0;
+}
 static void log_text(const char *s);
 int rg_file_read(const char *path, char *buf, unsigned cap);
 int rg_lower_priority(int max);
+static void usb_watch_step(void) {
+  static int (*ul)(const char *);
+  static int (*sp)(int, const char *, const char *, ...);
+  char b[48], act[8];
+  if (rg_file_read(RG_USB_REQ, b, sizeof b) <= 0 || !rg_usb_due(b, rg_now_ms(), act, sizeof act))
+    return;
+  if (!ul)
+    ul = (int (*)(const char *))libc("unlink");
+  if (!sp)
+    sp = (int (*)(int, const char *, const char *, ...))libc("spawnl");
+  if (!ul || ul(RG_USB_REQ) != 0)
+    return;  // another reader took it
+  char m[120];
+  int pid = sp ? sp(3 /* P_NOWAITO */, "/bin/ksh", "ksh", RG_USB_SH, act, "mm-ipod", (char *)0) : -1;
+  snprintf(m, sizeof m, "usb: asked by the menu: usb.sh %s started (pid %d)\n", act, pid);
+  log_text(m);
+}
 static void *restart_watch(void *a) {
   (void)a;
   rg_lower_priority(10);
@@ -150,6 +193,7 @@ static void *restart_watch(void *a) {
     return 0;
   for (;;) {
     sl(300000);
+    usb_watch_step();  // v1.4
     char b[48];
     if (rg_file_read(RG_RESTART_REQ, b, sizeof b) > 0 && rg_restart_due(b, rg_start_ms, rg_now_ms())) {
       char m[96];

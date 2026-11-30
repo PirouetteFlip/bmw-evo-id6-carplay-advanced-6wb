@@ -322,7 +322,7 @@ class Hud6wbPath(unittest.TestCase):
         self.assertGreater(y1, 100)                                                         # the cluster: the whole plane box
         c = self.points(out, 2)
         self.assertTrue(c)
-        bx = self.box(c)
+        bx = self.box(self.points(out, 2, 0))  # v1.4: the arrow in the box; the lanes' boxes across the plane under it
         self.assertGreaterEqual(bx[0], 88); self.assertGreaterEqual(bx[1], 12)
         self.assertLessEqual(bx[2], 144); self.assertLessEqual(bx[3], 82)                  # above where the HUD cut it
         # 1.5.0 (issue #16): points the smaller box puts together, spikes and half-pixel teeth are left out of the copies
@@ -333,7 +333,7 @@ class Hud6wbPath(unittest.TestCase):
         out = self.run_h('model 3', 'two', 'detect', 'hud2 221 90', 'askm', 'draw')
         self.assertTrue([l for l in out if "82/02's picture buffer is 221 x 90" in l])
         self.assertTrue([l for l in out if 'box (79,5)-(142,84)' in l])
-        bx = self.box(self.points(out, 2))
+        bx = self.box(self.points(out, 2, 0))
         self.assertTrue(79 <= bx[0] and 5 <= bx[1] and bx[2] <= 142 and bx[3] <= 84, bx)
         self.assertTrue([l for l in out if l.startswith('0 02 c04') or l.startswith('4 02 c04')])  # the question went to 82/02
 
@@ -351,9 +351,9 @@ class Hud6wbPath(unittest.TestCase):
             if check is None:
                 self.assertEqual(self.points(out, 2), self.points(out, 0))                  # as on the cluster
             else:
-                bx = self.box(self.points(out, 2))
+                bx = self.box(self.points(out, 2, 0))
                 self.assertTrue(check[0] <= bx[0] and check[1] <= bx[1] and bx[2] <= check[2] and bx[3] <= check[3], bx)
-                self.assertGreater(bx[3], 100)
+                self.assertGreater(bx[3], 80)  # v1.4: the arrow over the lanes (side 125 - 36 - 1)
 
     # 1.4.7, ghackt issue #9 (F33 LCI, F32: 6WB + windscreen HUD, "copied arrows look coarse"; their 82/02 answered 120 x 72)
     def widths(self, out, inst):
@@ -474,7 +474,8 @@ class Hud6wbPath(unittest.TestCase):
         out = self.with_car('6wb', 'model 0', 'switches', 'detect', 'draw')            # a silent cluster: 6WB all the same
         self.assertTrue(self.line(out, 'LAYOUT')[-1].startswith('LAYOUT 6wb GUESS 0'))
         self.assertTrue([l for l in out if 'car type BMW 6WB cluster (menu' in l])
-        self.assertFalse([1 for _, _, f, _ in self.calls(out) if f == 0xC04])          # no size question
+        self.assertFalse([1 for _, _, f, d in self.calls(out) if f == 0xC04 and d[:2] != bytes([0, 0x23])])  # no size question
+        # (v1.4: the lane row's own size is asked, hud_lane_row 1 by default)
 
     def test_car_6wb_hud_copies_to_82_02(self):
         out = self.with_car('6wb_hud', 'model 0', 'two', 'switches', 'detect', 'draw')

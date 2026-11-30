@@ -1983,6 +1983,106 @@ bool onRestartCarPlay(void *, const bmw::Parcel &) {
   return true;
 }
 
+// v1.4: "Copy logs to USB" (action 151, model 152) and "Install update from USB" (action 155, model 156), right under "Restart
+// CarPlay" in both menus: usb.sh in the plugin folder does the work (the logs to the stick's top folder; the newest CPA_own_v...
+// folder on the stick installed, HUD-only). Asked of librghook in mm-ipod first (/dev/shmem/carplaymenu-usbreq, rghook.c
+// usb_watch_step: mm-ipod may write the stick and install where the HMI may not); when nothing there takes it within 3 s (no
+// CarPlay session) the plugin starts usb.sh itself. In a thread of its own, one at a time; usb.sh's result file decides the tick:
+// on for 5 s after a success. Every step in /dev/shmem/carplaymenu.log, usb.sh's in /dev/shmem/carplaymenu-usb.log.
+namespace usb {
+const unsigned kActCopy = 151, kModelCopy = 152, kActUpdate = 155, kModelUpdate = 156;
+const char *const kScript = "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh";
+const char *const kReq = "/dev/shmem/carplaymenu-usbreq";      // rghook.c RG_USB_REQ
+const char *const kRes = "/dev/shmem/carplaymenu-usb.result";  // usb.sh: "run ...", then "ok ..." / "fail ..."
+volatile int g_busy;
+// 0 nothing yet, 1 running, 2 ok, 3 failed; the line in line
+int result(char *line, unsigned cap) {
+  int fd = open(kRes, 0);
+  if (fd < 0)
+    return 0;
+  long n = read(fd, line, cap - 1);
+  close(fd);
+  if (n <= 0)
+    return 0;
+  line[n] = 0;
+  for (long i = 0; i < n; i++)
+    if (line[i] == '\n')
+      line[i] = 0;
+  return line[0] == 'r' ? 1 : line[0] == 'o' ? 2 : line[0] == 'f' ? 3 : 0;
+}
+void *thread(void *a) {
+  bool up = a != 0;
+  const char *act = up ? "update" : "copy";
+  unsigned model = up ? kModelUpdate : kModelCopy;
+  char m[200], line[160];
+  unlink(kRes);
+  char r[40];
+  int k = snprintf(r, sizeof r, "USB1 %u %s\n", hud::nowMs(), act);
+  int fd = open(kReq, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd >= 0) {
+    write(fd, r, (unsigned long)k);
+    close(fd);
+  }
+  int st = 0;
+  for (int t = 0; t < 15 && !(st = result(line, sizeof line)); t++)
+    usleep(200000);
+  if (!st) {
+    unlink(kReq);
+    usleep(400000);  // mm-ipod may have taken it just now: usb.sh then says so first
+    st = result(line, sizeof line);
+  }
+  if (!st) {
+    int pid = flagGet(kScript) ? spawnl(3 /* P_NOWAITO */, "/bin/ksh", "ksh", kScript, act, "hmi", (char *)0) : -1;
+    snprintf(m, sizeof m, "CarPlayMenu: USB %s: not taken by mm-ipod (no CarPlay session?): usb.sh started here (pid %d)", act, pid);
+    logLine(m);
+    if (pid == -1) {
+      logLine(flagGet(kScript) ? "CarPlayMenu: USB: usb.sh could not be started" : "CarPlayMenu: USB: usb.sh is not in the plugin folder");
+      g_busy = 0;
+      return 0;
+    }
+  } else
+    logLine("CarPlayMenu: USB: usb.sh started by mm-ipod");
+  for (unsigned t = 0, end = up ? 9000u : 1200u; t < end; t++) {  // 15 min / 2 min, 100 ms a step
+    st = result(line, sizeof line);
+    if (st >= 2)
+      break;
+    usleep(100000);
+  }
+  snprintf(m, sizeof m, "CarPlayMenu: USB %s: %s", act, st >= 2 ? line : "no answer from usb.sh");
+  logLine(m);
+  if (st == 2 && g_app) {
+    g_app->updateModel(model, true);
+    usleep(5000000);
+    g_app->updateModel(model, false);
+  }
+  g_busy = 0;
+  return 0;
+}
+bool start(bool up) {
+  unsigned model = up ? kModelUpdate : kModelCopy;
+  if (g_app)
+    g_app->updateModel(model, false);  // on the HMI's thread: the tick off until it worked
+  if (__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {
+    logLine("CarPlayMenu: USB: busy with the last one");
+    return true;
+  }
+  logLine(up ? "CarPlayMenu: Install update from USB" : "CarPlayMenu: Copy logs to USB");
+  int t;
+  if (pthread_create(&t, 0, thread, up ? (void *)1 : 0) != 0) {
+    g_busy = 0;
+    logLine("CarPlayMenu: USB: thread failed");
+  } else
+    pthread_detach(t);
+  return true;
+}
+bool onCopy(void *, const bmw::Parcel &) {
+  return start(false);
+}
+bool onUpdate(void *, const bmw::Parcel &) {
+  return start(true);
+}
+}  // namespace usb
+
 // own vtable: a copy of bmw::PluginApp's vtable with onInit replaced.
 enum {
   kSlotOnInit = 22,
@@ -2028,6 +2128,14 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = onRestartCarPlay;
     self->addHandler(kActRestartCarPlay, d);
   }
+  {  // v1.4: both menus
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = usb::onCopy;
+    self->addHandler(usb::kActCopy, d);
+    d.stub = usb::onUpdate;
+    self->addHandler(usb::kActUpdate, d);
+  }
   if (!kHudOnly) {
     bmw::ActionDelegate r;
     r.object = self;
@@ -2047,6 +2155,8 @@ bool appOnInit(bmw::PluginApp *self) {
   int ct = carLevel();
   for (int k = 0; k < 5; k++)
     self->updateModel(kCars[k].model, k == ct);
+  self->updateModel(usb::kModelCopy, false);
+  self->updateModel(usb::kModelUpdate, false);
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

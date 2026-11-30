@@ -1222,51 +1222,79 @@ inline u32 joinWords(const char *const *w, const u32 *wl, const char *const *rep
 //   2. the words that also stand in front of a name, wherever they are (Mount MT, Fort FT, Point PT, Saint St), and every direction
 //   3. trailing words dropped, never below the first word that is not a direction ("N Martin")
 //   4. what is left cut after its last character that fits
-inline void fitRoad(const char *in, char *out, u32 cap, u32 width) {
-  const char *w[24], *rep[24];
-  u32 wl[24], ends[24], nw = 0;
+// the words of in, at most 24, split at spaces; with slashes also at '/', each '/' a word of its own ("N/Port" -> N / Port)
+inline u32 splitWords(const char *in, bool slashes, const char **w, u32 *wl, const char **rep) {
+  u32 nw = 0;
   for (const char *p = in; nw < 24;) {
     while (*p == ' ')
       p++;
     if (!*p || *p == '\n')
       break;
     u32 l = 0;
-    while (p[l] && p[l] != ' ' && p[l] != '\n')
-      l++;
+    if (slashes && *p == '/')
+      l = 1;
+    else
+      while (p[l] && p[l] != ' ' && p[l] != '\n' && !(slashes && p[l] == '/'))
+        l++;
     w[nw] = p;
     wl[nw] = l;
     rep[nw++] = 0;
     p += l;
   }
+  return nw;
+}
+// stages 1 and 2 below (the short forms), on words that do not fit width: rep set, t joined; *suf_ = the suffix word, -1 = none
+inline u32 shortForms(const char *const *w, const u32 *wl, const char **rep, u32 nw, char *t, u32 cap, u32 *ends, u32 width,
+                      int *suf_) {
+  int suf = -1;
+  for (int i = (int)nw - 1; i >= 0; i--) {
+    if (wl[i] <= 2 || (w[i][0] >= '0' && w[i][0] <= '9') || isDirection(w[i], wl[i]))
+      continue;
+    if (findWord(kSuffix, w[i], wl[i]) >= 0) {  // the suffix, even one that stays (Port): it is not the name
+      rep[i] = shortOf(kSuffix, w[i], wl[i]);
+      suf = i;
+    }
+    break;
+  }
+  u32 names = 0;
+  for (u32 i = 0; i < nw; i++)
+    names += (int)i != suf && !isDirection(w[i], wl[i]);
+  for (u32 i = 0; i < nw && names; i++)
+    if (const char *a = shortOf(kDirection, w[i], wl[i]))
+      rep[i] = a;
+  u32 n = joinWords(w, wl, rep, nw, t, cap, ends);
+  if (textW(t, n) > width) {
+    for (u32 i = 0; i < nw; i++) {
+      if (!rep[i])
+        rep[i] = shortOf(kPrefix, w[i], wl[i]);
+      if (!rep[i])
+        rep[i] = shortOf(kDirection, w[i], wl[i]);
+    }
+    n = joinWords(w, wl, rep, nw, t, cap, ends);
+  }
+  *suf_ = suf;
+  return n;
+}
+// the last bytes of fitRoad / fitExitRoad: t[0..n) into out, never half a character, no trailing space
+inline void roadOut(const char *t, u32 n, char *out, u32 cap) {
+  if (n >= cap)
+    n = cap - 1;
+  while (n && ((u8)t[n] & 0xc0) == 0x80)
+    n--;
+  while (n && t[n - 1] == ' ')
+    n--;
+  for (u32 i = 0; i < n; i++)
+    out[i] = t[i];
+  out[n] = 0;
+}
+inline void fitRoad(const char *in, char *out, u32 cap, u32 width) {
+  const char *w[24], *rep[24];
+  u32 wl[24], ends[24], nw = splitWords(in, false, w, wl, rep);
   char t[128];
   u32 n = joinWords(w, wl, rep, nw, t, sizeof t, ends);
   if (textW(t, n) > width || n >= cap) {
-    int suf = -1;
-    for (int i = (int)nw - 1; i >= 0; i--) {
-      if (wl[i] <= 2 || (w[i][0] >= '0' && w[i][0] <= '9') || isDirection(w[i], wl[i]))
-        continue;
-      if (findWord(kSuffix, w[i], wl[i]) >= 0) {  // the suffix, even one that stays (Port): it is not the name
-        rep[i] = shortOf(kSuffix, w[i], wl[i]);
-        suf = i;
-      }
-      break;
-    }
-    u32 names = 0;
-    for (u32 i = 0; i < nw; i++)
-      names += (int)i != suf && !isDirection(w[i], wl[i]);
-    for (u32 i = 0; i < nw && names; i++)
-      if (const char *a = shortOf(kDirection, w[i], wl[i]))
-        rep[i] = a;
-    n = joinWords(w, wl, rep, nw, t, sizeof t, ends);
-    if (textW(t, n) > width) {
-      for (u32 i = 0; i < nw; i++) {
-        if (!rep[i])
-          rep[i] = shortOf(kPrefix, w[i], wl[i]);
-        if (!rep[i])
-          rep[i] = shortOf(kDirection, w[i], wl[i]);
-      }
-      n = joinWords(w, wl, rep, nw, t, sizeof t, ends);
-    }
+    int suf;
+    n = shortForms(w, wl, rep, nw, t, sizeof t, ends, width, &suf);
     u32 first = 1, keep = nw;
     while (first < nw && isDirection(w[first - 1], wl[first - 1]))
       first++;
@@ -1282,15 +1310,97 @@ inline void fitRoad(const char *in, char *out, u32 cap, u32 width) {
     }
     n = i;
   }
-  if (n >= cap)
-    n = cap - 1;
-  while (n && ((u8)t[n] & 0xc0) == 0x80)  // never half a character
-    n--;
-  while (n && t[n - 1] == ' ')
-    n--;
+  roadOut(t, n, out, cap);
+}
+// ---- the road on an exit's line (1.5.6) ----------------------------------------------------------------------------------------
+// ghackt, J29 / A90: "Exit 104 Port Angeles" came out as "Exit 104  Port": fitRoad drops trailing words down to the first, and the
+// first word of a place's name ("Port", "San", "New") says nothing on its own. On an exit's line the road is made of route numbers
+// ("I-95", "US-101"), directions ("N") and a place's name, and those go in this order once the short forms (fitRoad's stages 1 and
+// 2) are not enough:
+//   1. the street suffix, while a word of the name is left ("Jefferson Davis HWY" -> "Jefferson Davis")
+//   2. the name's words from its front ("Port Angeles" -> "Angeles", "I-95 N Port Angeles" -> "I-95 N Angeles"); a '/' or a lone
+//      '-' between two parts goes with the part it stood next to
+//   3. the words from the end ("I-95 N" -> "I-95"), then none: the line is "Exit 104" alone
+// A word is never cut, so no part of a name is left that is not a whole word of it. A road that fits is as fitRoad sends it.
+inline bool isRoutePart(const char *w, u32 n) {  // a route number: "I-95", "US-101", "SR-16", "101"
   for (u32 i = 0; i < n; i++)
-    out[i] = t[i];
-  out[n] = 0;
+    if (w[i] >= '0' && w[i] <= '9')
+      return true;
+  return false;
+}
+inline bool isSep(const char *w, u32 n) {
+  return n == 1 && (w[0] == '/' || w[0] == '-' || w[0] == ',' || w[0] == '|');
+}
+// the kept words joined: a single space between two words, none on either side of a '/'
+inline u32 joinKept(const char *const *w, const u32 *wl, const char *const *rep, const bool *keep, u32 nw, char *t, u32 cap) {
+  u32 n = 0;
+  bool slash = true;  // no space before the first word, nor after a '/'
+  for (u32 i = 0; i < nw; i++) {
+    if (!keep[i])
+      continue;
+    const char *s = rep[i] ? rep[i] : w[i];
+    u32 l = rep[i] ? zlen(rep[i]) : wl[i];
+    bool isSlash = l == 1 && s[0] == '/';
+    if (!slash && !isSlash && n + 1 < cap)
+      t[n++] = ' ';
+    for (u32 q = 0; q < l && n + 1 < cap; q++)
+      t[n++] = s[q];
+    slash = isSlash;
+  }
+  t[n] = 0;
+  return n;
+}
+// no separator first, last, or next to another one
+inline void tidySeps(const char *const *w, const u32 *wl, bool *keep, u32 nw) {
+  int last = -1;  // the last kept word: -1 none, else its index
+  for (u32 i = 0; i < nw; i++) {
+    if (!keep[i])
+      continue;
+    if (isSep(w[i], wl[i]) && (last < 0 || isSep(w[last], wl[last])))
+      keep[i] = false;
+    else
+      last = (int)i;
+  }
+  if (last >= 0 && isSep(w[last], wl[last]))
+    keep[last] = false;
+}
+inline void fitExitRoad(const char *in, char *out, u32 cap, u32 width) {
+  const char *w[24], *rep[24];
+  u32 wl[24], ends[24], nw = splitWords(in, false, w, wl, rep);
+  char t[128];
+  u32 n = joinWords(w, wl, rep, nw, t, sizeof t, ends);
+  if (textW(t, n) <= width && n < cap) {
+    roadOut(t, n, out, cap);
+    return;
+  }
+  nw = splitWords(in, true, w, wl, rep);
+  int suf;
+  shortForms(w, wl, rep, nw, t, sizeof t, ends, width, &suf);
+  bool keep[24], name[24];
+  u32 names = 0;
+  for (u32 i = 0; i < nw; i++) {  // a word of the name: not a route number, a direction, a separator or the suffix
+    keep[i] = true;
+    name[i] = (int)i != suf && !isRoutePart(w[i], wl[i]) && !isDirection(w[i], wl[i]) && !isSep(w[i], wl[i]);
+    names += name[i];
+  }
+  n = joinKept(w, wl, rep, keep, nw, t, sizeof t);
+  if ((textW(t, n) > width || n >= cap) && suf >= 0 && names) {  // 1: the suffix
+    keep[suf] = false;
+    n = joinKept(w, wl, rep, keep, nw, t, sizeof t);
+  }
+  for (u32 i = 0; i < nw && (textW(t, n) > width || n >= cap); i++)  // 2: the name from its front
+    if (name[i]) {
+      keep[i] = false;
+      tidySeps(w, wl, keep, nw);
+      n = joinKept(w, wl, rep, keep, nw, t, sizeof t);
+    }
+  for (int i = (int)nw - 1; i >= 0 && (textW(t, n) > width || n >= cap); i--)  // 3: from the end
+    if (keep[i]) {
+      keep[i] = false;
+      tidySeps(w, wl, keep, nw);
+      n = joinKept(w, wl, rep, keep, nw, t, sizeof t);
+    }
+  roadOut(t, n, out, cap);
 }
 // iAP2 maneuver types that leave a road at a numbered exit, when the iPhone names one: off ramps (8, 22, 23), keep left / right (13,
 // 14), slight left / right (49, 50) and highway changes (51..53)
@@ -1345,8 +1455,9 @@ inline void manOf(const rg_view &v, Man &m) {
   copyText(m.dist, sizeof m.dist, num);
   if (m.unit < 0)
     m.unit = kUnitM;
-  // An exit (an off ramp, or a keep / slight / highway change the iPhone gives an exit number): "Exit 104  Jefferson Davis HWY". The
-  // exit number always whole, then the road fitted into the width left (none with less than kRoadMinW)
+  // An exit (an off ramp, or a keep / slight / highway change the iPhone gives an exit number): "Exit 23B I-95 N Angeles". The
+  // exit number always whole and first, then the road fitted into the width left (none with less than kRoadMinW) by fitExitRoad.
+  // 1.5.6: one space after the number, as "Exit 23B I-95 N" is written (two until 1.5.5: a space's room for the name)
   if (v.exitno[0] && exitManeuver(v.type)) {
     char t[96];
     u32 k = 0;
@@ -1354,12 +1465,11 @@ inline void manOf(const rg_view &v, Man &m) {
       t[k++] = *q;
     for (const char *q = v.exitno; *q && k < 20; q++)
       t[k++] = *q;
-    u32 used = textW(t, k) + 2 * leadW(' ');
+    u32 used = textW(t, k) + leadW(' ');
     if (!v.roadfb && v.road[0] && v.road[0] != ' ' && used + kRoadMinW <= width) {  // the maneuver's road only, not the car's
       char r[96];
-      fitRoad(v.road, r, sizeof t - k - 2, width - used);
+      fitExitRoad(v.road, r, sizeof t - k - 1, width - used);
       if (r[0]) {
-        t[k++] = ' ';
         t[k++] = ' ';
         for (const char *q = r; *q && k + 1 < sizeof t; q++)
           t[k++] = *q;

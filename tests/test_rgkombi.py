@@ -279,10 +279,10 @@ class RgKombi(unittest.TestCase):
         self.msg(0x5202, maneuver(0, 23, 'I-95 North') + tlv(2, b'Take exit 23B onto I-95 North\0'))
         self.msg(0x5201, update())
         reqs = self.wait_requests(97)
-        self.assertEqual(self.street_of(reqs), {'Exit 23B  I-95 N'})                    # 1.3.5: fitted to the HUD's width
+        self.assertEqual(self.street_of(reqs), {'Exit 23B I-95 N'})                     # 1.3.5: fitted to the HUD's width (1.5.6: one space)
         self.msg(0x5202, maneuver(1, 23, 'Route 9') + tlv(2, b'Take the exit\0') + tlv(13, b'Exit 7A\0'))
         self.msg(0x5201, update(idx=1))                                  # same arrow, new street: drawn 4 s after the graph
-        self.assertEqual(self.street_of(self.wait_requests(9, timeout=8)), {'Exit 7A  Route 9'})
+        self.assertEqual(self.street_of(self.wait_requests(9, timeout=8)), {'Exit 7A Route 9'})
 
     def test_road_max_switch(self):
         # kombi_road_max: the HUD's width in digits (8 = 4170 / 1000 em): "Main Street" (5113) gets its USPS suffix

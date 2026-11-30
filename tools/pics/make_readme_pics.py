@@ -170,7 +170,7 @@ def menu():
     S = Image.new('RGB', (W, H), (22, 26, 32))
     d = ImageDraw.Draw(S)
     d.text((30, 20), 'CarPlay Advanced Settings', font=f(30, True), fill=(255, 255, 255))
-    rows = ['CarPlay directions in HUD', 'Debug logs  ›', 'Car and HUD type  ›', 'Restart CarPlay', 'Copy logs to USB', 'Install update from USB']
+    rows = ['CarPlay directions in HUD', 'Debug logs  ›', 'Car and HUD type  ›', 'Restart CarPlay (Setup)', 'Copy logs to USB', 'Install update from USB']
     for i, r in enumerate(rows):
         y = 80 + i * 68
         d.rounded_rectangle((25, y, W - 25, y + 58), 8, fill=(45, 60, 85) if i >= 4 else (36, 40, 48))

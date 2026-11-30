@@ -187,7 +187,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 | ... > Shorten long street names (v1.5) | 171 / 172 | `hud_street_fit` (24 half-width characters unless `hud_street_max`) | the next CarPlay session |
 | ... > Lanes in cluster lane row (v1.5) | 175 / 176 | `hud_lane_row` (off: the lanes in the picture, cluster and HUD, no separators) | the next CarPlay session |
 | (not taken) Large lane arrows (upstream 1.5.4, `hud_lanes_large`) | - | - | overlaps CPA_own's lanes on a 6WB |
-| Restart CarPlay (20, right under Car and HUD type) | 144 / 145 | - | at once: mm-ipod stopped (cprestart.h), Connectivity's next session reads the switches |
+| Restart CarPlay (Setup) (20; v1.5: text "Restart CarPlay (Setup)") | 144 / 145 | - | at once: mm-ipod stopped (cprestart.h), Connectivity's next session reads the switches |
 | Copy logs to USB (20, v1.4, both menus) | 151 / 152 | - | at once: `plugin/usb.sh copy` (by mm-ipod through `/dev/shmem/carplaymenu-usbreq`, else by the HMI); the tick 5 s on success |
 | Install update from USB (20, v1.4, both menus) | 155 / 156 | - | `usb.sh update`: the highest `CPA_own_v...` folder on the stick installed HUD-only (`install --mode hud --yes`); restart to apply |
 | iDrive control > (41) Enable knob tilts | 6 / 17 | `remap_knob` | after restart |
@@ -441,6 +441,13 @@ first in `LD_PRELOAD`; other `write()` calls go to the next library in the chain
   with anything after them (its reads smaller than a route-guidance packet, as on a wireless link), the new bytes went out ahead of
   them and the driver got the stream out of order; now `read()` completes them in `held_buf`, reading only the bytes they lack. A
   buffer smaller than the 16-byte substitute gets the rest with the next read (`ready_buf`).
+- **Lanes held** (`lanes_shown`, 1.5.5, ghackt issue #49: BMW G30, KOMBI + HUD, Naver Map sends a junction's lanes once, then empty
+  ones on its 1 s updates): `publish` and `rg_view_get` both take their lanes from it. The iPhone's lanes when it shows a non-empty
+  set (and they are copied into `hold` with the maneuver's index, type, step length, road (FNV-1a) and the distance); while it shows
+  none (Showing 0, an index without a set or an empty one), the held set as long as `cur` is the same maneuver by all four, the
+  distance is not more than `LANE_HOLD_BACK` (50 m) past the least seen, and the route state is not 2 (arrived); no current maneuver
+  drops it. Route-state gaps within a route keep it (the identity check catches a reroute). Switch `lanes_no_hold`: the iPhone's only.
+  `debug_log`: "RG lanes held for maneuver ..." and "... ended (arrived / another maneuver / driving away, m)".
 - **The per-message debug line** (`on_rg_locked`, 600 bytes, built with or without `debug_log`): 1.5.4 clamps its index after the
   fields (a string field longer than the line made `snprintf`'s return push it past the buffer, and the closing newline was written
   outside it: a stack overwrite in mm-ipod, valgrind-confirmed in 1.5.3; 256 Hangul characters are 768 bytes).
@@ -485,7 +492,7 @@ first in `LD_PRELOAD`; other `write()` calls go to the next library in the chain
   (since 1.3.1 only when they
   changed: the route's start sends dozens of messages that change nothing in it, and the reader thread wrote the file for each): route_state,
   dist_to_maneuver(_string, _units), current_road, maneuver_index/type/exit_angle/driving_side/road/step_length/junction_*, lanes
-  (`status/highlight/angle,angle;...`, while the iPhone shows them) and, last (1.5.4, ghackt issue #44), the maneuver after the one shown
+  (`status/highlight/angle,angle;...`, while the iPhone shows them, or held: 1.5.5) and, last (1.5.4, ghackt issue #44), the maneuver after the one shown
   once the iPhone has sent it: next_maneuver_index/type/exit_angle/driving_side/step_length/step_string (the next in field 13, or the
   shown index + 1 after the start-marker skip; not a start marker; the step string in the iPhone's units by `fmt_dist`). Every message also goes to `/var/iap/rghook.log` with `debug_log` (without it: `RG route_state <n>` when it changes). The file is
   removed when mm-ipod starts, so a new session never shows an old route.
@@ -865,6 +872,8 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
     current road (`roadFb`, the maneuver names none) changes as it drives and redraws nothing (ghackt 1.2.9, J29 / A90).
   - A rejected in-place update means whole graphs from then on. A rejected whole graph or distance turns the output off until the
     process restarts. A link error retries after 5 s with the whole graph.
+  - **1.5.5** (ghackt issue #49, G30 with Naver Map: lanes once, then empty on every 1 s update): `rghook.c` `lanes_shown` holds the
+    last lanes shown for the maneuver (see the iAP2 section), so the view keeps its row past `kLaneGapMs`.
   - A lane change on the same maneuver resends at most every 3 s. **1.3.1** (`steadyLanes`): a row that goes stays 2.5 s
     (`kLaneGapMs`; iOS's lane data drops out for a moment when the lane index moves on before its set, or LaneGuidanceShowing goes
     off between two lane events), and a new row is sent once it has been the same on two ticks in a row; a new maneuver takes
@@ -904,9 +913,16 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
       rest cut before the first character that no longer fits. A short form is only used if it is narrower than the word (PRT >
       Port, CRST > Crest, INLT > Inlet, TRCE > Trace, HOLW = Hollow; WAY, LOOP, MALL, OVAL, PARK, ROW, RUN, SPUR are the word
       itself and not in the table).
-    - Exits: `Exit <number>  <road>` for off ramps (iAP2 8, 22, 23) and, since 1.3.5, keep (13, 14), slight (49, 50) and highway
+    - Exits: `Exit <number> <road>` for off ramps (iAP2 8, 22, 23) and, since 1.3.5, keep (13, 14), slight (49, 50) and highway
       changes (51..53) that carry an exit number (ExitInfo, else "Take exit 23B ..."). The number is never cut; the road (the
       maneuver's own, not the car's current road) gets the width left, if at least 4 digits.
+    - **1.5.6** (ghackt, J29 / A90: "Exit 104 Port Angeles" showed "Exit 104  Port"): one space after the number (two until 1.5.5),
+      and the road through `fitExitRoad`, not `fitRoad`: as fitRoad when it fits; else the short forms (`shortForms`, fitRoad's
+      stages 1-2; words split at '/' too, `splitWords`), then (1) the suffix while a name word is left, (2) the name's words
+      (not a route number `isRoutePart` (a digit), a direction, a separator `isSep` or the suffix) from the front, (3) words from
+      the end; separators that end up first, last or doubled go (`tidySeps`); joined with no space around '/' (`joinKept`). Never
+      a cut word. "Port Angeles" -> "Angeles" -> none; "I-95 N Port Angeles" -> "I-95 N Angeles" -> "I-95 N"; "Jefferson Davis
+      Highway" -> "Davis" (was "Jeffers"). A suffix before a '/' is not found (only the last word is), so it stays whole.
     - `kombi_road_ruler` (file present, read when the worker starts): 40 digits instead of every street, to count how many the HUD
       shows whole; that count goes into `kombi_road_max`. A turn-by-turn update keeps `kombi_*` (with `hud_*` and `debug_log`).
   - Car-verified by NBT-AAD: LEFT 6, RIGHT 7, DESTINATION 10, lane arrows 1/2/6/7. The rest follow the KOMBI enum names.
@@ -1167,7 +1183,7 @@ built and checked against the package's layouts only, **untested in a car** (nor
 | `/var/opt/hmi/data/rw/Plugins/CarPlayMenu/` | the plugin (= `/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu` at boot) |
 | `/var/opt/hmi/data/rw/carplaymenu/` | switches; the generated `Spec_State_Merged.pbw` (MINI) or `Spec_State_Merged-common.pbw` (BMW), `carplay.ini`, `carplay-conn.ini`; the wrappers `mm-ipod` and `Connectivity`; `bin/` copies of the originals; `cluster`; the HUD's kept `hud_handles`, `hud_handles_2`, `hud_tx_found` (1.5.2); `boot_pending`, `boot_strikes`, `safe_mode`; `menu_v2` |
 | switch files | `fullscreen`, `remap_knob`, `remap_touchpad`, `tap_click`, `two_finger`, `touchpad_mm`, `knob_zoom`, `hud_guidance`, `hud_fill`, `hud_blink`, `hud_colour`, `hud_next` (1.5.4), CPA_own v1.5: `hud_street_fit`, `hud_lane_row` (Setup) |
-| test switches | `fullscreen_ini`, `no_pinch`, `knob_nudge`, `knob_repeat`, `no_knob_repeat`, `zoom_reverse`, `touchpad_tilts`, `media_gestures`, `touch_log`, `ctl_log`, `hud_box_6wa`, `hud_box`, `hud_comma`, `hud_inst`, `hud_text`, `hud_text_enc`, `hud_text_handles`, `hud_box_2`, `hud_linewidth`, `hud_linewidth_2`, `hud_box_1`, `hud_lane_h`, `hud_art`, `hud_art_big`, `hud_street`, `hud_car`, `hud_tx`, `hud_mono`, `hud_convex`, `hud_union`, `hud_learn`, `hud_profile`, `hud_colours`, `keep_start_marker`, `screen_size`, `zoom_at`, `kombi_road_max`, `kombi_road_ruler`, `hud_street_max`, `hud_street_ruler` (1.5.4; `hud_lanes_large` is not read in CPA_own) |
+| test switches | `fullscreen_ini`, `no_pinch`, `knob_nudge`, `knob_repeat`, `no_knob_repeat`, `zoom_reverse`, `touchpad_tilts`, `media_gestures`, `touch_log`, `ctl_log`, `hud_box_6wa`, `hud_box`, `hud_comma`, `hud_inst`, `hud_text`, `hud_text_enc`, `hud_text_handles`, `hud_box_2`, `hud_linewidth`, `hud_linewidth_2`, `hud_box_1`, `hud_lane_h`, `hud_art`, `hud_art_big`, `hud_street`, `hud_car`, `hud_tx`, `hud_mono`, `hud_convex`, `hud_union`, `hud_learn`, `hud_profile`, `hud_colours`, `keep_start_marker`, `screen_size`, `zoom_at`, `kombi_road_max`, `kombi_road_ruler`, `hud_street_max`, `hud_street_ruler` (1.5.4; `hud_lanes_large` is not read in CPA_own), `lanes_no_hold` (1.5.5) |
 | `/dev/shmem/carplaymenu-knob`, `-pad` | plugin -> libcppinch: directions, both touchpad fingers |
 | `/dev/shmem/carplaymenu-hudcmd` | the HUDTerminal test channel |
 | `/dev/shmem/carplaymenu-kombi.shown`, `-most.shown` | markers: the pid of the mm-ipod with an arrow shown |
@@ -1198,10 +1214,11 @@ built and checked against the package's layouts only, **untested in a car** (nor
 | `test_hud_6wb_path.py` | 1.3.2 on a fake 6WB cluster: the size question with transmission 4 finds it; unanswered = a guess asked again; refused 6WA handles switch to 6WB; the plane shown with SetVisibility; a burst of 4 picture calls in 3 s is the BMW navigation, single calls now and then never are; our own calls coming back with 0x2000 are recognised over more than 32 calls |
 | `test_hud_brand_6wb.py` | on `test_hud_init.py`'s harness, what 1.2.11 / 1.2.12 added: the picture box by `HMI_BRAND` (02 MINI, others the 6WA box, unset or odd values the layout), `hud_text_handles` on a 6WB (6WA handles ignored, its own taken; the F25 set still taken on a 6WA), the 6WB picture through `toWide` |
 | `test_rghook_lanes.py` | `rghook.c` lane decoding into the routeguidance file; lane sets and maneuvers kept by index on a long route, the store full |
+| `test_rghook_issue49.py` | 1.5.5 (ghackt issue #49): `lanes_shown`: lanes held through Showing 0, a missing set, an empty set, down to 20 m; replaced by new ones; ended by another maneuver, a reroute's same index (type / step / road, or the road alone), driving away (50 m held, 51 m ends, stays ended), arrival; kept through route-state gaps; `lanes_no_hold`; the routeguidance file and `rg_view_get` alike |
 | `test_rghook_link.py` | 1.5.4: a long text field (2.2 KB Latin, Hangul) keeps `on_rg_locked`'s debug line inside its 600 bytes (its index clamped: `snprintf` returns what it would have written; the newline went onto mm-ipod's stack before). `rghook.c`'s `read()` / `write()` on a socket pair: the driver gets the stream in order with every route-guidance packet replaced, for reads down to 9 bytes and chunks down to 1; one longer than the hold buffer goes on as it is; packets written in pieces (header alone, header cut, 1-byte writes) and short transport writes leave renumbered and whole |
 | `test_builds.py` | `kBuilds` and `src/tilt_*.json` without firmware: the same 19 places and new code in every build, every branch lands where meant, the 1607 entry and its installer rows; with `CPA_HMI_1607` (the plain HmiMain3D of 1607 Build 153) every 1607 value against the file: tilt originals, hook entries, `CTouchData` loads, the controller send's call and proxy, the playback call; with `CPA_HMI_1903` (1903-490 Build 41) the 1903 entry the same way, the seven flag-code words included |
 | `test_layout.py` | `pbwpatch.h` and `iniwide.h`: synthetic layouts and carplay.ini files; with `CPA_LAYOUTS` (a folder with the package's files, e.g. IDEmu's `cache/bmw-layouts/<build>/...`) the real MINI and common layouts of both builds and carplay.ini, outputs pinned by SHA-256; `hasFullscreenNamed` on a synthetic 1903-like layout, and with `CPA_LAYOUTS/1903/...` the car's common layout of issue #10; `patchCommon1607` (1607, names as indices): synthetic CarPlay state widened (+1 byte, only that state, refused again), A4A's 819 slot / another panel index / two states refused, and with `CPA_LAYOUTS/1607/...` the car's file (`ee50dd54...` -> `62ba4c59...`) |
-| `test_kombi.py` | `kombi.h` against a fake KOMBI on 127.0.0.1: headers, sequences, rejection, cookies, reconnect, probe, the clear's pid check, mappings, the lane row kept through a short gap and sent on its second tick; the street by width (the width table, USPS's list as ghackt sent it, each stage, exits on every exit maneuver, the ruler) |
+| `test_kombi.py` | 1.5.6: the exit line (`test_exit_place_names`: Port Angeles at 12 / 14 / 20 digits, I-95 N with a place; `test_exit_road_fit`: `fitExitRoad`'s stages, '/' kept and dropped, whole words only over 500..12000 widths). `kombi.h` against a fake KOMBI on 127.0.0.1: headers, sequences, rejection, cookies, reconnect, probe, the clear's pid check, mappings, the lane row kept through a short gap and sent on its second tick; the street by width (the width table, USPS's list as ghackt sent it, each stage, exits on every exit maneuver, the ruler) |
 | `test_rgkombi.py` | `librghook-kombi` end to end: iAP2 messages in, KOMBI frames out, marker, switch off, left-over arrow, BMW-route yield (a log file in place of `sloginfo`), a route-state-0 gap kept and one over 8 s cleared, a maneuver's data waited for, `kombi_road_max` and `kombi_road_ruler` |
 | `test_hud_v14.py` | v1.4: lane boxes (separators, colours by state, the "..." box, 6 at most), the lane row's heights (`hud_lane_h`), the HUD's boxes under a 51 arrow, the cluster's picture-box lanes with `hud_lane_row` 0, the roundabout from the description; v1.5: no separators in a picture (cluster or HUD), `hud_lane_row` off by default, `hud_lane_h` 24 |
 | `test_usb.py` | v1.4: `rg_usb_due`, the request and result files on both sides, the rows in both menus, `usb.sh` in a fake tree (copy; the newest folder, nested too; a full install refused); v1.5: the lock a file (v1.4's folder cleared), a PATH without touch, no LD_PRELOAD for the installer, the installer's stale / live lock, the car's time in the names |
@@ -1258,6 +1275,8 @@ Open / not verified:
 - Issue #41 (MINI F56, 2111-540 Build 28, digital cluster): 1.5.2 in the car: the switch to transmission type 4 by itself (the
   `transmission type 4 instead of 0` line, `hud_tx_found`), whether its terminal answers the size question with 4 (`hud-probe`), the
   street and unit texts, a cold start and the end of a route; whether F55 / F57 / F60 (and F54 with this build) behave the same.
+- ghackt issue #49 (G30, KOMBI + HUD, Naver Map): the lane hold in a car; what Naver Map actually sends (a `debug_log` rghook.log
+  with its 0x5201 / 0x5204 lines would show which kind of "empty" it is).
 - ghackt issue #44 (BMW F31, NBT Evo retrofit, 6WA + windscreen HUD, Korea): whether that 6WA's font has the next-turn arrows
   (else `hud_next` `ascii`), its street field's width (`hud_street_ruler`), how *Large lane arrows* look there; the BMW navigation's
   speed camera warning over the CarPlay picture (white vs orange border, alternating, its distance): a HUD debug log during a warning

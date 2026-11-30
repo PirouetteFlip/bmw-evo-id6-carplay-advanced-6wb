@@ -18,7 +18,7 @@ Words used here:
 | Switch file | A settings file on the head unit, made or removed over SSH. Most people never need one |
 | Log | A record file for finding problems |
 
-Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.4** in since v1.5 (README: [upstream versions](README.md#english)). Upstream's earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
+Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in since v1.5 (README: [upstream versions](README.md#english)). Upstream's earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
@@ -33,7 +33,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 - **Long street names shortened** (Setup → *Shorten long street names*, off by default): brackets, trailing names, then the end go first, to fit the field.
 - **The USB buttons fixed:** v1.4's *Copy logs to USB* and *Install update from USB* did not work in the car (details below). Now the logs and the updates need only the buttons. If an update stops halfway and leaves the installer's "in progress" mark behind, the button clears it (when no install is really running) and installs again.
 - **Log file names in the car's clock time** (they were in UTC: 9 hours early in Korea).
-- **ghackt 1.5.2–1.5.4 merged:** a long Hangul street name or instruction could crash CarPlay (exactly what Naver Map sends); MINI + HUD; the install's files flushed for sure; the transmission type switched when a cluster refuses. Upstream's "Large lane arrows" is left out: it overlaps this build's lanes.
+- **ghackt 1.5.2–1.5.6 merged:** with apps that send a junction's lanes once (Naver Map) the lanes went after a second; they now stay until the turn. A long Hangul street name or instruction could crash CarPlay (exactly what Naver Map sends); MINI + HUD; the install's files flushed for sure; the transmission type switched when a cluster refuses. Upstream's "Large lane arrows" is left out: it overlaps this build's lanes.
 
 **Installing:** v1.4's update button is broken, so install this one **over SSH**. From v1.5 on, the button can update.
 
@@ -47,6 +47,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 
 **Menu (v1.5)**
 - New page Setup (state 159, button 161/162, text 36): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`), Lanes in cluster lane row (175/176, `hud_lane_row`)
+- Menu: Restart CarPlay renamed **Restart CarPlay (Setup)** (Setup's rows take effect with it)
 - MINI + HUD in Car and HUD type (163/164, `hud_car` `mini_hud`): upstream 1.5.3's 147/148 are our CarPlay debug log, upstream 1.5.4's 151–158 our USB buttons, so they moved
 - The HUD-only menu (`build.sh`): first page 8, 144, 151, 155, 161 + Setup, Car and HUD type, Debug logs
 - `hud_street_fit`: 24 half-width characters when `hud_street_max` has no number (the 6WB field is not measured: `hud_street_ruler`, then the count into `hud_street_max`)
@@ -64,7 +65,9 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 **The `clear` test command**
 - Each cell is also hidden (SetVisibility 0) after its RemoveAll; without a list, only the two picture buffers and the cells map2 drew (no longer 1..63 and never the frame). In the car `clear` after `colors` left the colours up (cause not proven)
 
-**ghackt 1.5.2–1.5.4** (upstream's changelog has the full story)
+**ghackt 1.5.2–1.5.6** (upstream's changelog has the full story)
+- 1.5.6: exit names fitted on Ethernet KOMBI cars (G series, Supra; `kombi.h` `fitExitRoad`). No effect on F-series cars
+- 1.5.5 (ghackt issue #49, Naver Map): the last lanes held up to the same maneuver (`rghook.c` `lanes_shown`); ended by another maneuver, a reroute, driving more than 50 m away, arrival. Switch `lanes_no_hold`: as before
 - 1.5.4: librghook's debug line past 600 bytes was written onto mm-ipod's stack (long Hangul); the next turn (`hud_next`, the next maneuver published by librghook), street fitting (`hud_street_max`, `hud_street_ruler`). Not taken: `hud_lanes_large`
 - 1.5.3: MINI + HUD, transmission type 4 tried once on a silent terminal, the install flushed through `libcpprobe.so` (`CPM_SYNC`, even without a sync command)
 - 1.5.2: refusal code 41 switches to transmission type 4 (`hud_tx`, `--hud-tx`); a 6WB that takes 0 is never switched

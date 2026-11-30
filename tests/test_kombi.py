@@ -76,6 +76,10 @@ int main(int argc, char **argv) {
       char *bar = strchr(line + 4, '|'), r[96];
       if (bar) { *bar = 0; kombi::fitRoad(bar + 1, r, sizeof r, (unsigned)atoi(line + 4)); printf("FIT [%s]\n", r); fflush(stdout); }
     }
+    else if (!strncmp(line, "xfit ", 5)) {   // xfit <width>|<road>: kombi::fitExitRoad (the road on an exit's line, 1.5.6)
+      char *bar = strchr(line + 5, '|'), r[96];
+      if (bar) { *bar = 0; kombi::fitExitRoad(bar + 1, r, sizeof r, (unsigned)atoi(line + 5)); printf("XFIT [%s]\n", r); fflush(stdout); }
+    }
     else if (!strncmp(line, "unit ", 5)) {
       unsigned u; char t[8] = ""; sscanf(line + 5, "%u %7s", &u, t); printf("UNIT %d %d\n", kombi::unitOf(u), kombi::unitOfText(t)); fflush(stdout);
     }
@@ -414,6 +418,9 @@ class ManTest(Harness, unittest.TestCase):
     def fit(self, width, street):
         return self.cmd('fit %d|%s' % (width, street), 'FIT')[0][1:-1]
 
+    def xfit(self, width, road):
+        return self.cmd('xfit %d|%s' % (width, road), 'XFIT')[0][1:-1]
+
     def test_width_model(self):
         # Helvetica's advance widths (1/1000 em): digits 556, "i" 222, "W" 944, other letters 600; the field 14 digits less half a digit
         self.assertEqual(self.width('1234567890'), (5560, 14 * 556 - 278))
@@ -479,26 +486,66 @@ class ManTest(Harness, unittest.TestCase):
 
     def test_exit_number(self):
         # an exit: its number in front of the road, whole; the road fitted into the width left; other maneuvers ignore the number
-        self.assertEqual(self.man('x:23B 23 0 0 800 2 800 m|I-95 North|'), '29 3 [800] [Exit 23B  I-95 N] 0')
-        self.assertEqual(self.man('x:23B 8 -30 0 800 2 800 m|I-95|'), '28 3 [800] [Exit 23B  I-95] 0')
+        self.assertEqual(self.man('x:23B 23 0 0 800 2 800 m|I-95 North|'), '29 3 [800] [Exit 23B I-95 N] 0')
+        self.assertEqual(self.man('x:23B 8 -30 0 800 2 800 m|I-95|'), '28 3 [800] [Exit 23B I-95] 0')
         self.assertEqual(self.man('x:23B fb 23 0 0 800 2 800 m|Interstate 95|'), '29 3 [800] [Exit 23B] 0')  # the current road
         self.assertEqual(self.man('x:23B 23 0 0 800 2 800 m||'), '29 3 [800] [Exit 23B] 0')
         self.assertEqual(self.man('x:12 1 0 0 800 2 800 m|Main Street|'), '6 3 [800] [Main Street] 0')
-        # 1.3.3's cut-off lines (ghackt, J29): now within the field, the exit number kept
-        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Main Street|'), '29 3 [800] [Exit 104  Main] 0')
-        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Jefferson Davis Highway|'), '29 3 [800] [Exit 104  Jeffers] 0')
+        # 1.3.3's cut-off lines (ghackt, J29): now within the field, the exit number kept; 1.5.6: whole words only, the name's end
+        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Main Street|'), '29 3 [800] [Exit 104 Main] 0')
+        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Jefferson Davis Highway|'), '29 3 [800] [Exit 104 Davis] 0')
         for line in ('x:104 23 0 0 800 2 800 m|Jefferson Davis Highway|', 'x:104 23 0 0 800 2 800 m|Main Street|'):
             road = self.man(line).split('[')[2].split(']')[0]
             self.assertLessEqual(self.width(road)[0], self.width(road)[1], road)
         # exits off other roads: keep right (14), slight left (49), a highway change (53) with an exit number
-        self.assertEqual(self.man('x:104 14 0 0 800 2 800 m|I-95 North|'), '3 3 [800] [Exit 104  I-95 N] 0')
-        self.assertEqual(self.man('x:5 49 0 0 800 2 800 m|Route 9|'), '2 3 [800] [Exit 5  Route 9] 0')
-        self.assertEqual(self.man('x:23B 53 0 0 800 2 800 m|I-95 North|'), '33 3 [800] [Exit 23B  I-95 N] 0')
+        self.assertEqual(self.man('x:104 14 0 0 800 2 800 m|I-95 North|'), '3 3 [800] [Exit 104 I-95 N] 0')
+        self.assertEqual(self.man('x:5 49 0 0 800 2 800 m|Route 9|'), '2 3 [800] [Exit 5 Route 9] 0')
+        self.assertEqual(self.man('x:23B 53 0 0 800 2 800 m|I-95 North|'), '33 3 [800] [Exit 23B I-95 N] 0')
         self.assertEqual(self.man('x:2 6 0 0 800 2 800 m|Main Street|'), '15 3 [800] [Main Street] 0')   # a roundabout: no
         # a wider field (kombi_road_max 16): the road's suffix shortened after the number
         self.cmd('roadmax 16', 'ROADMAX')
-        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Main Street|'), '29 3 [800] [Exit 104  Main ST] 0')
+        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Main Street|'), '29 3 [800] [Exit 104 Main ST] 0')
         self.cmd('roadmax 0', 'ROADMAX')
+
+    def test_exit_place_names(self):
+        # 1.5.6 (ghackt, J29 / A90): "Exit 104 Port Angeles" came out as "Exit 104  Port". The exit number stays first; a place's name
+        # loses its front words first and is never left as a fragment: the end of the name, or none
+        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Port Angeles|'), '29 3 [800] [Exit 104 Angeles] 0')
+        self.assertEqual(self.man('x:23B 23 0 0 800 2 800 m|I-95 North Port Angeles|'), '29 3 [800] [Exit 23B I-95 N] 0')
+        self.cmd('roadmax 12', 'ROADMAX')  # a narrower HUD: "Port" would fit, "Angeles" does not: the name goes
+        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Port Angeles|'), '29 3 [800] [Exit 104] 0')
+        self.cmd('roadmax 20', 'ROADMAX')  # a wider one: the route, its direction and the name's end
+        self.assertEqual(self.man('x:23B 23 0 0 800 2 800 m|I-95 North Port Angeles|'), '29 3 [800] [Exit 23B I-95 N Angeles] 0')
+        self.assertEqual(self.man('x:104 23 0 0 800 2 800 m|Port Angeles|'), '29 3 [800] [Exit 104 Port Angeles] 0')  # fits whole
+        self.cmd('roadmax 0', 'ROADMAX')
+        for line in ('x:104 23 0 0 800 2 800 m|Port Angeles|', 'x:23B 23 0 0 800 2 800 m|I-95 North Port Angeles|'):
+            road = self.man(line).split('[')[2].split(']')[0]
+            self.assertLessEqual(self.width(road)[0], self.width(road)[1], road)
+
+    def test_exit_road_fit(self):
+        # fitExitRoad by itself (widths in 1/1000 em: a digit 556)
+        w = lambda s: self.width(s)[0]
+        self.assertEqual(self.xfit(w('Port Angeles'), 'Port Angeles'), 'Port Angeles')                    # fits: as it is
+        self.assertEqual(self.xfit(w('Port Angeles') - 1, 'Port Angeles'), 'Angeles')                     # the front word first
+        self.assertEqual(self.xfit(w('Angeles') - 1, 'Port Angeles'), '')                                 # never "Port"
+        self.assertEqual(self.xfit(w('San Francisco') - 1, 'San Francisco'), 'Francisco')
+        self.assertEqual(self.xfit(w('FT Worth'), 'Fort Worth'), 'FT Worth')                              # short forms first
+        self.assertEqual(self.xfit(w('US-101 N/Angeles'), 'US-101 North/Port Angeles'), 'US-101 N/Angeles')  # a '/' kept
+        self.assertEqual(self.xfit(w('US-101 N') + 100, 'US-101 North / Port Angeles'), 'US-101 N')        # and dropped with it
+        self.assertEqual(self.xfit(w('I-95 N') - 1, 'I-95 North'), 'I-95')                                # the end, whole words
+        self.assertEqual(self.xfit(w('I-95') - 1, 'I-95 North'), '')
+        self.assertEqual(self.xfit(w('Davis'), 'Jefferson Davis Highway'), 'Davis')                       # the suffix, then the front
+        self.assertEqual(self.xfit(w('Main'), 'Main Street'), 'Main')                                     # the suffix, not the name
+        # a suffix before a '/' is not the street's last word: it stays whole, and the name's front goes first
+        self.assertEqual(self.xfit(w('WM Floyd Parkway/Shirley') - 1, 'WM Floyd Parkway/Shirley'), 'Floyd Parkway/Shirley')
+        for road in ('Port Angeles', 'Seattle / Tacoma', 'Jefferson Davis Highway', 'US-101 North / Port Angeles', 'Mount Vernon'):
+            for width in range(500, 12000, 250):
+                got = self.xfit(width, road)
+                self.assertLessEqual(w(got) if got else 0, width, (road, width, got))
+                words = road.replace('/', ' ').split()
+                shorts = {'N', 'NORTH', 'HWY', 'MT', 'MOUNT', 'FT', 'FORT', 'PKWY'}
+                for part in got.replace('/', ' ').split():  # every word whole: the iPhone's, or its short form
+                    self.assertTrue(part in words or part.upper() in shorts, (road, width, got))
 
     def test_ruler(self):
         # kombi_road_ruler: 40 digits instead of every street, exits too, to count the ones the HUD shows whole

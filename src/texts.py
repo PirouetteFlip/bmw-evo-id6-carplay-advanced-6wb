@@ -9,7 +9,7 @@ TEXTS = {
     # rows, in menu order (submenus indented)
     2: 'Full-screen CarPlay',
     5: 'CarPlay directions in HUD',
-    32: 'Restart CarPlay',
+    32: 'Restart CarPlay (Setup)',  # v1.5: Setup's rows take effect with it
     34: 'Copy logs to USB',  # v1.4
     35: 'Install update from USB',  # v1.4
     36: 'Setup',  # v1.5

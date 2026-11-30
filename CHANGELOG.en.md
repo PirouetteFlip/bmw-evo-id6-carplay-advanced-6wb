@@ -2,11 +2,45 @@
 
 Korean: [CHANGELOG.md](CHANGELOG.md)
 
-Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with **1.5.1** in since v1.3 (README: [upstream versions](README.md#english)). Earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
+## Read this first
 
-Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map.
+This is one owner's build of ghackt's **CarPlay Advanced**, which shows the iPhone's CarPlay directions (Naver Map, Apple Maps, ...) on a BMW's **instrument cluster and windscreen HUD**. Each version starts with what you will notice while driving. Switch files and developer notes are folded under **"Details"** below it.
+
+Words used here:
+
+| Word | Meaning |
+| --- | --- |
+| Cluster | The digital instrument cluster behind the wheel. This build is made for BMW's **6WB** cluster (the F-series digital cluster) |
+| HUD | The small picture on the windscreen (head-up display) |
+| Built-in navigation | The car's own BMW navigation. It keeps running behind CarPlay and shows **speed-camera warnings** |
+| Turn picture | The arrow of a direction such as "right turn in 300 m" |
+| Lanes | The row of small arrows that shows which lanes to take |
+| Switch file | A settings file on the head unit, made or removed over SSH. Most people never need one |
+| Log | A record file for finding problems |
+
+Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with **1.5.1** in since v1.3 (README: [upstream versions](README.md#english)). Upstream's earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
+
+Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
 ## v1.4 (2026-11-30)
+
+**In short: the lanes are split into boxes and easier to read, a recommended lane shows in red, and logs and updates work from a USB stick.**
+
+- **Lanes in boxes.** Each lane has its own box with a line between them, so it is easy to count which lane is which. On roads with 7 or more lanes the run of identical lanes in the middle becomes one "..." box, so at most 6 boxes show.
+- **Cluster:** the lanes are in the cluster's bottom row again, moved down below the faded part of its background. The turn arrow above them is bigger.
+- **HUD:** the lanes show in small boxes under the arrow.
+- **Lane colours:** a lane the iPhone recommends is **red**, a lane you may take is orange (night) / white (day), a lane you should not take is dark. The iPhone rarely marks a recommended lane, so red is rare.
+- **Roundabouts:** when Naver Map sends "go straight at the roundabout" as a plain straight maneuver, the roundabout picture is shown now.
+- **Two USB rows** (Media/Radio -> CarPlay Advanced Settings, first page):
+  - **Copy logs to USB**: copies the record files to the plugged-in stick. No laptop or SSH needed.
+  - **Install update from USB**: from the next version, put the unzipped folder on a stick and press this row; restart the head unit afterwards.
+  - The tick lights for 5 s on success.
+
+![v1.4 lanes (cluster picture, cluster bottom row, HUD)](docs/design/v1.4-lanes.png)
+
+**Installing:** from v1.3, install over SSH as before (the USB rows come with v1.4).
+
+<details><summary>Details (settings and development)</summary>
 
 **Lanes in boxes**
 - One box per lane with vertical separators (colour 2). At most 6 boxes; from 7 lanes the inside of the longest run of like lanes (the same drawing and state) is one "..." box (its dots in the highest state left out), else lanes 3 to n-3
@@ -29,7 +63,20 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 **Tests**
 - tests/test_hud_v14.py (boxes, colours, dots, heights, the roundabout text), tests/test_usb.py (request, menus, usb.sh)
 
+</details>
+
 ## v1.3 (2026-11-30)
+
+**In short: the new arrow pictures now show on other people's 6WB cars without any setup.**
+
+- Before, a switch file was needed to get the new pictures. Now any 6WB cluster gets them after the install. 6WA and MINI clusters keep the old pictures.
+- In left-hand traffic (Japan, the UK, ...) U-turns and roundabouts are drawn mirrored.
+- A cluster that does not take the new pictures falls back to the old ones by itself (never an empty screen).
+- On cars without a HUD, and on 6WA / MINI clusters, CarPlay pauses during a speed-camera warning (untried on a 6WA).
+- The menu "HUD effects" is now called **"Debug logs"**, which is what it holds.
+- ghackt's 1.5.1 changes are in.
+
+<details><summary>Details (settings and development)</summary>
 
 **The new pictures by default on other 6WB cars too**
 - The cluster's box by itself: without hud_box_1, the largest square of the plane the cluster answered (else 221 x 158), centred ((31,0)-(189,158) on 221 x 158). A hud_box_1 past the plane is kept inside it. The old pictures are still moved only by a real hud_box_1
@@ -59,7 +106,18 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 **Docs**
 - README: the upstream versions table, clusters without the new pictures (6WA, MINI, a 6WB drawn the 6WA way, more than 8 lanes) and the command to check, the removed switches
 
+</details>
+
 ## v1.2 (2026-11-29)
+
+**In short: the lanes are drawn right under the arrow, so they show on both the cluster and the HUD.**
+
+- The cluster's bottom lane row fades into its background at the top, and the HUD's lane row never shows at all, so the lanes moved into the arrow's picture (arrow on top, lanes below).
+- **Restart CarPlay** is back in the menu (restarts CarPlay after a setting change).
+
+![v1.2 the cluster and HUD by lane count](docs/design/v1.2-lanes-in-picture.png)
+
+<details><summary>Details (settings and development)</summary>
 
 **Lane guidance inside the picture**
 - On the cluster and the HUD the lanes are drawn inside the turn picture box (cells 31/32), under the arrow. The cluster's lane row (cells 35/36) fades into the background gradient at its top, and the HUD's lane row never shows
@@ -67,8 +125,6 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - The lanes at the bottom of the cell, across its whole width. One lane is 44 on the cluster and 22 on the HUD up to 5 lanes, smaller from 6 (8 lanes: 27 and 15)
 - Switch hud_lane_row 1: the cluster's lanes in its lane row as before (the HUD's stay in its picture). The v1.1 pictures either way (v1.1 fell back to the v1.0 pictures with 0)
 - The new pictures need a 6WB cluster and right-hand traffic (no outline condition any more)
-
-  ![v1.2 cluster and HUD by number of lanes](docs/design/v1.2-lanes-in-picture.png)
 
 **Menu**
 - Restart CarPlay back in the HUD-only menu (under Car and HUD type)
@@ -82,7 +138,23 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - Switch removed, behaviour kept: hud_panel_fix (the HUD panel hidden and shown again after a warning), hud_hide_marker (the stock position marker hidden)
 - hud_lane_row default 1 -> 0; new hud_art_big
 
+</details>
+
 ## v1.1 (2026-11-29)
+
+**In short: during a speed-camera warning the cluster keeps showing CarPlay, and the arrows and lanes are redrawn in Naver Map's style.**
+
+- During a camera warning the cluster keeps the CarPlay arrow, distance and street; only the HUD gives way to the warning.
+- After a warning CarPlay's directions come back sooner and more reliably.
+- The 54 turn pictures and 35 lane arrows are redrawn after Naver Map's proportions (left old, right new).
+
+![turn pictures compared](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
+
+![lane arrows compared](docs/design/compare-lanes-v1.0-v1.1.png)
+
+- The menu now only turns the logs on and off.
+
+<details><summary>Details (settings and development)</summary>
 
 **Speed camera warning**
 - During the warning only the HUD yields to the stock navigation; the cluster keeps updating the CarPlay picture, distance and street (on the cluster the camera distance may alternate with ours)
@@ -92,11 +164,7 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 **Pictures** (redrawn after Naver Map's arrow proportions; left group v1.0, right group v1.1)
 - 54 turn pictures: one shaft width and head size, rounded corners, roundabouts with the exit number inside the ring
 
-  ![turn pictures compared](docs/design/compare-turn-by-turn-v1.0-v1.1.png)
-
 - 35 lane arrows: the way to take bold and white, the others grey; combined arrows (U-turn + left etc.) as one drawing
-
-  ![lane arrows compared](docs/design/compare-lanes-v1.0-v1.1.png)
 
 - The pictures are kept in 1/16 units and mapped to the cluster's 158 px box pixel by pixel (before: rounded to 100 units, off by up to 1.6 px). The new pictures are used on a 6WB with hud_box_1 and the lane row, right-hand traffic, effects (fill / blink) and outlines off; otherwise the old ones
 - Full drafts: [turn pictures 0..53](docs/design/turn-by-turn-v1.1-draft.png), [35 lane arrows](docs/design/lanes-v1.1-draft.png)
@@ -115,7 +183,17 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - map2: every cell that answered gets a frame and a square whose place tells the cell
 - colors: fill colours 0..31, 8 a row, 4 rows
 
+</details>
+
 ## v1.0 (2026-11-28)
+
+**In short: less mixing of the built-in navigation's text and CarPlay's directions after a camera warning.**
+
+- After a warning the build waits until the built-in navigation stops writing, then redraws CarPlay's directions at once.
+- A warning that disappears halfway now ends after about 150 m (before, CarPlay stayed paused for a minute or two).
+- The arrows are filled without outlines.
+
+<details><summary>Details (settings and development)</summary>
 
 - No immediate redraw after the bar reaches 0: waits until the nav text has been quiet for 3 s, draws once, then restores the panel 0.8 s later (max 20 s. v0.9 redrew right after 0 and got mixed with the nav's 10 m countdown)
 - Fixed nav text detection ("last BMW text -1" in the v0.9 log): during a warning, all text replies are treated as the nav's
@@ -125,7 +203,16 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - Non-82 logging limited to the 52, e0 and ab blocks (hud_log_other 2 = all, 0 = off)
 - Test switch hud_lane_swap 1: draws lanes alternately into cells 35/36 (0x23/0x24) and shows them with a page swap (20E) (HUD lane test, default 0)
 
+</details>
+
 ## v0.9 (2026-11-28)
+
+**In short: during a camera warning the street line also stays with the warning ("30 km/h", ...), and a first try at the HUD staying empty after a warning.**
+
+- The lanes go to the cluster's bottom lane row instead of under the arrow, and the arrow is bigger.
+- More detailed logs for finding problems.
+
+<details><summary>Details (settings and development)</summary>
 
 - The street-name field is also left alone during a warning: the stock nav's "30 km/h speeding warning" stays (text started just before the warning is blocked too)
 - HUD panel restore after a warning: 0.8 s after the redraw that follows the nav text going quiet, on the HUD (82/02) switch hud_panel_fix 1 (default) hides then shows the panel, 2 imitates the nav's c07, 0 does nothing
@@ -134,7 +221,13 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - When CarPlay reconnects, the previous log is kept as /var/iap/rghook.log.1 (rghook.c)
 - Lanes are drawn in the 6WB lane row (cell 35, 0x23) instead of under the arrow. The arrow is not shrunk and stays large. Lanes spread across the whole row width (each lane max 34 wide, 36 high: same layout as the F35 6WB patch, based on the measured 283 x 40). The cell size is queried from the cluster/HUD (C04) and the drawing fits inside it. Switch hud_lane_row 0 = old behaviour; hud_lane_box_1 / hud_lane_box_2 "x0 y0 x1 y1" set the position directly (cluster / HUD)
 
+</details>
+
 ## v0.8 (2026-11-27)
+
+**In short: a fix attempt for the HUD looking empty after a camera warning: CarPlay is drawn once more when the built-in navigation goes quiet.**
+
+<details><summary>Details (settings and development)</summary>
 
 - Fix for the HUD going blank after the bar reaches 0 (v0.7 log: the redraw right after 0 did not show on the HUD, and the stock nav kept writing HUD text for 4-6 s after 0)
 - Redraw right after 0 is kept (cluster)
@@ -142,7 +235,13 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - Log: "BMW texts quiet ... ms after the bar's 0 ... drawn once more" line
 - c07 (show panel) not added yet: to be tested next if the HUD is still blank
 
+</details>
+
 ## v0.7 (2026-11-27)
+
+**In short: nothing visible changed; more logging for finding problems.**
+
+<details><summary>Details (settings and development)</summary>
 
 - Same behaviour as v0.6; logging only (to find why the arrow stayed invisible for a while after 0 m)
 - Every line starts with a timestamp (seconds.milliseconds since head-unit start)
@@ -153,21 +252,43 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - The 3000-line limit for detailed lines can be changed with switch hud_log_lines (1000-100000)
 - The warning start line includes the first bar value (m)
 
+</details>
+
 ## v0.6 (2026-11-27)
+
+**In short: a new direction (a right turn, say) during a camera warning no longer covers the warning at once.**
+
+- While the same camera's warning goes on it stays up; the new direction is drawn when the warning is really over.
+
+<details><summary>Details (settings and development)</summary>
 
 - Camera warning takes priority (commute log: bar 225, 200 at a camera right after a right turn -> right turn -> a new CarPlay maneuver released the hold and the arrow covered the camera picture -> the same camera's bar continued 150..0)
 - A new CarPlay maneuver during a warning no longer releases the hold at once. It waits up to 60 s for bar signals: if the bar continues, it is treated as the same camera and kept; if no bar comes within 60 s, the new maneuver is drawn then
 - Wait time switch hud_bar_turn (5-600 s)
 - Log: added "new CarPlay maneuver ... waiting" and "bar went on ... ms after a new CarPlay maneuver" lines
 
+</details>
+
 ## v0.5 (2026-11-27)
+
+**In short: a camera warning no longer disappears under the CarPlay arrow while the car waits at a light.**
+
+- A warning ends only past the camera (distance 0), with a new direction, or at the route's end.
+
+<details><summary>Details (settings and development)</summary>
 
 - Only the hold logic changed from v0.4 (drive-home log: 4 of 11 warnings were released by "no bar signal for 10 s". While stopped there is no bar signal, and the stock nav draws the camera picture only once at the start, so once CarPlay's picture covers it, it does not come back)
 - The hold no longer times out: it is released when the bar reaches 0, a new CarPlay maneuver arrives, or the route ends
 - Safety timeout default 300 s (switch hud_bar_hold, 3-1800 s)
 - Added "the route is over" as an end reason in the log; start line is "personal build v0.5"
 
+</details>
+
 ## v0.4 (2026-11-27)
+
+**In short: during a camera warning a change of road (a left turn, say) shows the new direction at once, and the reason a warning ended is logged.**
+
+<details><summary>Details (settings and development)</summary>
 
 - v0.3 plus the three changes below
 - The log now records why a warning ended (bar reached 0 / new CarPlay maneuver / no bar signal within the hold time), the last bar value, the number of bar signals, the longest gap between signals, and the total warning time
@@ -175,11 +296,21 @@ Tested on: BMW F33 LCI, EVO iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver
 - The hold time (default 10 s) can be changed with the switch file hud_bar_hold (3-60 s, applied on the next CarPlay connection)
 - Every time the HUD starts, a "personal build v0.4" line is written to /var/iap/rghook.log (independent of the debug-log setting in the source; first checked in the car with this version)
 
+</details>
+
 ## v0.3 (2026-11-27)
+
+**In short: the first release. During a speed-camera warning CarPlay's directions pause, and are drawn again when it is over.**
+
+Upstream let the warning and CarPlay overwrite each other on the HUD, so the distance flipped between the two.
+
+<details><summary>Details (settings and development)</summary>
 
 - During a speed camera warning, CarPlay's distance texts and picture are not written (based on the stock nav's distance bar); when it is over, everything is drawn again
 - Debug log 600 -> 3000 lines; a "personal build v0.3" line when the debug log is on
 - Source on the branch release-v0.3 (main history starts at v0.4)
+
+</details>
 
 ## v0.2 (no release file)
 

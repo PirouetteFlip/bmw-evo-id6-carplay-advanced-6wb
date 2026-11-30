@@ -56,7 +56,9 @@ class CarClock(unittest.TestCase):
             t = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m, seconds=20)  # a few seconds late
             args += [str(t.hour), str(t.minute), str(t.second)]
         out = subprocess.run([str(self.exe)] + args, capture_output=True, text=True, timeout=30).stdout
-        return self.tz.read_text() or None, out
+        t = self.tz.read_text()
+        self.assertTrue(not t or t.endswith('\n'), repr(t))  # ksh's read needs the newline (car test 2026-12-01)
+        return t.strip() or None, out
 
     def test_offsets(self):
         self.assertEqual(self.tz_for(9 * 60)[0], 'CAR-9')       # Korea

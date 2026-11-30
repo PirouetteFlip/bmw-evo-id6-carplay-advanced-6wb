@@ -86,7 +86,7 @@ class Usb(unittest.TestCase):
             dead.wait()
             (r / 'dev/shmem/carplaymenu-usb.lock').mkdir()                 # v1.4's lock folder, its run gone
             (r / 'dev/shmem/carplaymenu-usb.lock/pid').write_text('%d\n' % dead.pid)
-            (r / 'dev/shmem/carplaymenu-tz').write_text('CAR-9\n')
+            (r / 'dev/shmem/carplaymenu-tz').write_text('CAR-9')  # as v1.5's first hud.h wrote it: no newline
             now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)
             res = self.run_usb(r, 'copy', path=b, LD_PRELOAD='')
             self.assertTrue(res.startswith('ok 2 files'), res)

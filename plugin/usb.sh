@@ -18,7 +18,8 @@ PATH=/bin:/usr/bin:/sbin:/usr/sbin:/proc/boot:$PATH
 export PATH
 TZF=/dev/shmem/carplaymenu-tz
 if [ -f $TZF ]; then
-  read -r TZ < $TZF && [ -n "$TZ" ] && export TZ
+  read -r TZ < $TZF   # a file without a final newline makes read return 1 though TZ is set
+  [ -n "$TZ" ] && export TZ
 fi
 SELF=/dev/shmem/carplaymenu-usb.sh
 case "$0" in

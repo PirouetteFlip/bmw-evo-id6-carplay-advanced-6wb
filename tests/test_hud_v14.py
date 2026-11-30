@@ -131,10 +131,14 @@ class HudV14(unittest.TestCase):
     def test_lane_row_off_cluster_boxes_in_the_picture(self):
         ps = self.polys(self.draw(self.LANES3, row=0), (0x1f, 0x20))
         self.assertFalse([p for i, *p in ps if i == 0 and p[0] == 2])                # v1.5: no separators in the picture
-        lanes = [(xs, ys) for i, c, xs, ys in ps if i == 0 and c in (3, 4, 5) and min(ys) >= 158 - 36]
+        # v1.5 car test: v1.3's picture again: the arrow 2/3 of 158 (105), three lanes in cells of min(53 * 11/12, 221 / 5) = 44
+        lanes = [(xs, ys) for i, c, xs, ys in ps if i == 0 and c in (3, 4, 5) and min(ys) >= 158 - 44]
         self.assertTrue(lanes)                                                       # the lanes at the box's foot
-        lx = sorted({min(xs) // 36 for xs, _ in lanes})
-        self.assertEqual(len(lx), 3)                                                 # three lanes, 221 / 6 each
+        lx = sorted({(min(xs) - 44) // 44 for xs, _ in lanes})                       # centred: (221 - 3 * 44) / 2 = 44
+        self.assertEqual(lx, [0, 1, 2])
+        arrow = [ys for i, c, xs, ys in ps if i == 0 and min(ys) < 158 - 44]
+        self.assertTrue(arrow)
+        self.assertLessEqual(max(y for ys in arrow for y in ys), 106)                # the arrow in the top 2/3
 
     def test_v15_lane_row_switch(self):
         hud = (ROOT / 'src' / 'hud.h').read_text()

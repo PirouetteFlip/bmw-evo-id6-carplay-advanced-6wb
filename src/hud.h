@@ -1635,6 +1635,18 @@ int laneBoxSide(const Box2 &b, int W) {
     c = c3;
   return c < 4 ? 4 : c;
 }
+// CPA_own v1.5 car test (2026-12-01, the owner's choice): the picture as v1.3 drew it. The arrow a square of 2/3 of the box's
+// height at its top, centred, whatever the lanes; the lanes in the rest under it, a cell min(11/12 of that height, W/5, W/n), so
+// fewer lanes are drawn larger (v1.4's fixed sixth of the width made them small). The boxes, colours and dots of v1.4 stay.
+int laneCellV13(const Box2 &b, int W, int nb) {
+  int bh = b.y1 - b.y0, side = (bh * 2 + 1) / 3;
+  int c = (bh - side) * 11 / 12, w5 = W / 5;
+  if (c > w5)
+    c = w5;
+  while (c > 4 && c * nb > W)
+    c--;
+  return c < 4 ? 4 : c;
+}
 void mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
   u16 it = (u16)(m[2] << 8 | m[3]);
   m[2] = 0;
@@ -1643,8 +1655,8 @@ void mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
   if (6 + 4 * k > n)
     return;
   int bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-  int c = laneBoxSide(b, W);
-  int side = bh - c - 1;
+  int c = laneBoxSide(b, W);  // the lane row's (v1.4); the picture's cells are laneCellV13, by the count
+  int side = (bh * 2 + 1) / 3;  // v1.5 car test: v1.3's arrow (v1.4 / first v1.5: bh - c - 1)
   if (side > bw)
     side = bw;
   int x0, y0, sx, sy;  // a point: x0 + (x * sx + d / 2) / d, d = 1600 (the arrow) or 38 * 16 (a lane cell, a lane's box)
@@ -1668,6 +1680,7 @@ void mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
       nb = i;
       i = j;
     }
+    c = laneCellV13(b, W, nb);
     int left = (W - c * nb) / 2 + i * c;
     if (box) {  // the box itself
       x0 = left;

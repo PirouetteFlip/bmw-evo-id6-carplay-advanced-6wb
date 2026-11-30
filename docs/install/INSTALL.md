@@ -35,10 +35,18 @@ sh carplay-advanced.sh uninstall    # 원래 상태로 되돌림
 sh carplay-advanced.sh restart      # 헤드유닛 재시작
 ```
 
-## 방법 2: USB와 휴대폰 SSH 앱으로 (컴퓨터 없이)
+## 방법 2: USB와 SSH로 (휴대폰 SSH 앱 또는 Windows)
 
 1. 푼 `CPA_own_v1.0` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
-2. 휴대폰을 ENET 케이블(이더넷 어댑터)로 차에 연결하고, SSH 앱으로 `root@169.254.199.99`에 접속합니다.
+2. 휴대폰 또는 Windows PC를 ENET 케이블(이더넷 어댑터)로 차에 연결하고 `root@169.254.199.99`에 SSH로 접속합니다.
+   - 휴대폰: SSH 앱으로 접속합니다.
+   - Windows 10·11: PowerShell에서 아래처럼 접속합니다. 헤드유닛 SSH가 오래된 방식(ssh-rsa)만 써서 옵션이 필요합니다.
+
+     ```
+     ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@169.254.199.99
+     ```
+
+   - 접속이 안 되면 SSH 앱이나 PC가 `ssh-rsa`를 허용하는지, 헤드유닛 SSH가 열려 있는지 확인하십시오.
 3. USB가 잡힌 경로를 확인합니다. 차마다 이름이 다를 수 있습니다.
 
    ```sh
@@ -116,10 +124,18 @@ sh carplay-advanced.sh install --hud              # install
 
 The installer logs in over SSH, checks the head unit, shows what it will do and asks **Proceed?**. Replaced files are also copied to `BACKUP/` on the computer. `status`, `uninstall` and `restart` are run the same way.
 
-### Way 2: USB stick and an SSH app on a phone (no computer)
+### Way 2: USB stick and SSH (an SSH app on a phone, or Windows)
 
 1. Copy the unzipped `CPA_own_v1.0` folder to the top of a USB stick and plug it into the car.
-2. Connect the phone to the car with the ENET cable (through an Ethernet adapter) and open an SSH session to `root@169.254.199.99`.
+2. Connect the phone or a Windows PC to the car with the ENET cable (through an Ethernet adapter) and open an SSH session to `root@169.254.199.99`.
+   - Phone: an SSH app.
+   - Windows 10 / 11: PowerShell's built-in SSH. The head unit offers only the old `ssh-rsa` host key, so allow it:
+
+     ```
+     ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@169.254.199.99
+     ```
+
+   - No connection: check that the app or PC allows `ssh-rsa` and that the head unit's SSH is open.
 3. Find where the stick is mounted (`ls /mnt`, a folder starting with `umass`) and use that name instead of `/mnt/umass01200t12` below.
 4. Copy the folder onto the head unit and install, one line at a time:
 

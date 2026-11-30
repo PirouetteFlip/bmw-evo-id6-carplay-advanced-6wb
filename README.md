@@ -68,7 +68,13 @@ BMW 6WB 디지털 계기판(+HUD) 차를 기준으로 만들었습니다. 6WA·M
 
 ## 설치
 
-릴리즈의 zip을 받아 풀고 설치 스크립트를 실행합니다. 컴퓨터(Mac, Linux)를 차에 연결해서 하는 방법과, USB와 휴대폰 SSH 앱으로 하는 방법 두 가지가 [docs/install/INSTALL.md](docs/install/INSTALL.md)에 있습니다. 설치 스크립트 자체의 설명(백업, 제거, 점검)은 [원본 README](docs/upstream/README-1.5.0.md)를 보십시오.
+릴리즈의 zip을 받아 풀고 설치 스크립트를 실행합니다. 두 가지 방법이 [docs/install/INSTALL.md](docs/install/INSTALL.md)에 있습니다.
+
+- **컴퓨터(Mac, Linux)에서 설치 스크립트로:** 컴퓨터를 ENET 케이블로 차에 연결하고 스크립트를 실행합니다.
+- **USB + SSH로 (휴대폰 SSH 앱 또는 Windows):** 압축 푼 폴더를 USB에 넣어 차에 꽂고, SSH로 접속해 헤드유닛에서 직접 설치합니다. Windows는 기본으로 들어 있는 SSH(PowerShell)로 됩니다.
+- **v1.4부터:** 다음 버전은 메뉴의 [Install update from USB](#usb-버튼-v14) 버튼으로 USB만 꽂아 설치합니다.
+
+어느 방법이든 먼저 헤드유닛 SSH가 열려 있어야 합니다 ([Bavarian SSH 클라이언트](https://ssh.bavarian-aa.uk/), Windows·Android·macOS·Linux). 설치 스크립트 자체의 설명(백업, 제거, 점검)은 [원본 README](docs/upstream/README-1.5.0.md)를 보십시오.
 
 이상하면 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치하면 됩니다.
 
@@ -260,7 +266,7 @@ Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep u
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
 
-**Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). From v1.4 on, later versions install from a USB stick with the menu row *Install update from USB*. The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
+**Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car, or from a USB stick over SSH (an SSH app on a phone, or Windows' built-in SSH in PowerShell); both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). From v1.4 on, later versions install from a USB stick with the menu row *Install update from USB*. The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 
 **Clusters without the new pictures.** A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on, and a wrong picture could not be checked. They keep the old pictures, as upstream 1.5.1; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). Up to 8 lanes are received and drawn in at most 6 boxes. On a car with one terminal only (a 6WA, a MINI, a 6WB without its HUD) the camera warning holds the whole CarPlay drawing until it is over (as up to v1.0), since there are no HUD copies to hold; untried on a 6WA, and only where its navigation answers the distance bar (227) as the 6WB's does (the MINI F54 has no bar). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rghook.log`; please send that and the log with a report.
 

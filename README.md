@@ -3,7 +3,7 @@
 BMW EVO iDrive 6 (6WB 계기판 + HUD)용 **CarPlay Advanced 개인 수정판**입니다.
 [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) ghackt 배포본(1.5.0에서 시작, 1.5.1까지 반영)을 바탕으로, 한국에서 순정 내비의 단속카메라 경고와 CarPlay 길 안내가 HUD·계기판에서 서로 덮어쓰지 않도록 고친 것입니다.
 
-**English summary is [below](#english).**
+[설치](#설치) · [USB 버튼](#usb-버튼-v14) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
 ## 원본에서 개선한 점
 
@@ -118,20 +118,22 @@ grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rgho
 
 ## 아직 안 되는 것
 
-- HUD의 차선 정보 줄 칸은 화면에 나오지 않습니다. v1.2부터 차선 정보를 그림 칸 안에 함께 그립니다 (아래 [HUD 차선 정보](#hud-차선-정보-확인한-것과-남은-것)).
+- HUD 자체의 차선 정보 줄은 화면에 나오지 않습니다. 그래서 HUD에서는 차선 정보를 화살표 밑, 그림 칸 안에 작게 그립니다 (아래 [HUD 차선 정보](#hud-차선-정보-확인한-것과-남은-것)).
 - CarPlay는 단속카메라 정보를 차로 보내지 않습니다. 카메라 경고는 순정 내비의 것을 그대로 씁니다.
 
 ## HUD 차선 정보: 확인한 것과 남은 것
 
-해결 방법을 아시는 분은 이슈나 PR로 알려 주십시오.
+HUD에서 순정 내비가 차선 정보를 띄우는 자리를 아직 찾지 못했습니다. 해결 방법을 아시는 분은 이슈나 PR로 알려 주십시오.
 
 **목표**
 
-순정 내비는 카메라 경고 때 HUD 그림 칸 바로 아래에 차선 정보 띠를 띄웁니다 (위 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표입니다 (아래, 합성 이미지).
+순정 내비는 카메라 경고 때 HUD 그림 칸 바로 아래에 차선 정보 띠를 띄웁니다 (아래 첫 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표입니다 (아래, 합성 이미지).
 
 ![순정 내비가 HUD에 띄운 차선 정보](docs/design/hud-lanes-stock.jpg)
 
 ![목표: 같은 자리에 CarPlay 차선 정보 (합성 이미지)](docs/design/hud-lanes-goal.jpg)
+
+<details><summary>지금 상태, 확인한 것, 아직 해 보지 않은 것 (개발용)</summary>
 
 **지금 상태**
 
@@ -155,9 +157,13 @@ grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rgho
 - C07로 38번 판 위의 다른 패널을 앞으로 꺼내 보기
 - 순정 내비가 쓰는 칸을 지워 보아 순정 차선 정보 띠가 어느 칸인지 가리기
 
+</details>
+
 ## 스위치
 
-`/var/opt/hmi/data/rw/carplaymenu/` 아래의 파일로 바꿉니다. 바꾼 뒤 아이폰을 다시 연결해야 적용됩니다.
+대부분은 바꿀 필요가 없습니다. 설정은 `/var/opt/hmi/data/rw/carplaymenu/` 아래의 파일로 바꾸고, 바꾼 뒤 아이폰을 다시 연결하면 적용됩니다.
+
+<details><summary>스위치 목록과 없앤 스위치</summary>
 
 | 파일 | 기본 | 뜻 |
 | --- | --- | --- |
@@ -196,6 +202,8 @@ grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rgho
 | `hud_log_after`, `hud_log_lines` | v1.2 | `hud_log_mb`가 대신함 |
 | `hud_panel_fix` | v1.2 | 동작은 항상 켜짐으로 고정 (경고 뒤 HUD 패널 되살리기) |
 | `hud_hide_marker` | v1.2 | 동작은 항상 켜짐으로 고정 (순정 차 위치 표시 숨김) |
+
+</details>
 
 ## 원본 반영 버전
 
@@ -252,17 +260,23 @@ Made for BMWs with the 6WB digital cluster (+ HUD); 6WA and MINI clusters keep u
 
 **Tested on one car only**: BMW F33 LCI, iDrive 6, 6WB + HUD, Korea, Naver Map over CarPlay. Nothing else has been tried. Use it on your own car, at your own risk, with no warranty.
 
-**Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
+**Install.** Unzip a release and run the installer, either from a computer (Mac, Linux) connected to the car or from a USB stick with an SSH app on a phone; both ways are in [docs/install/INSTALL.md](docs/install/INSTALL.md#english). From v1.4 on, later versions install from a USB stick with the menu row *Install update from USB*. The installer itself is described in the [upstream README](docs/upstream/README-1.5.0.md). To go back, install upstream 1.5.0 or an earlier release the same way.
 
 **Clusters without the new pictures.** A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on, and a wrong picture could not be checked. They keep the old pictures, as upstream 1.5.1; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). Up to 8 lanes are received and drawn in at most 6 boxes. On a car with one terminal only (a 6WA, a MINI, a 6WB without its HUD) the camera warning holds the whole CarPlay drawing until it is over (as up to v1.0), since there are no HUD copies to hold; untried on a 6WA, and only where its navigation answers the distance bar (227) as the 6WB's does (the MINI F54 has no bar). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.4:" -e "cluster layout" /var/iap/rghook.log`; please send that and the log with a report.
 
 **Pictures.** Old (v1.0, left) and new (v1.1, right), the same on the cluster and the HUD: [turn pictures](docs/design/compare-turn-by-turn-v1.0-v1.1.png), [lane arrows](docs/design/compare-lanes-v1.0-v1.1.png); v1.4's lane boxes (cluster arrow, cluster lane row, HUD; night colours, a computer preview): [lane boxes](docs/design/v1.4-lanes.png).
 
-**Not working yet.** The HUD's own lane row never shows. In the cluster the lanes show in the 6WB lane row (cells 35/36, 283 x 40), but the row's top fades into the cluster's background gradient, so arrow heads and the grey lanes are hard to see; v1.2 therefore draws the lanes inside the picture box (cells 31/32) under the turn arrow, on the cluster and the HUD alike (small on the HUD's 120 x 72). What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. The goal: CarPlay's lanes where the built-in navigation puts its own lane band on the HUD ([the built-in band](docs/design/hud-lanes-stock.jpg), [the goal, a composite](docs/design/hud-lanes-goal.jpg)). If you know how to put lanes there, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
+**Not working yet.** The HUD's own lane row never shows, so on the HUD the lanes are drawn small under the arrow; where the built-in navigation puts its lane band on the HUD is still being looked for (help welcome: an issue or a PR). CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
+
+<details><summary>Details (settings and development)</summary>
 
 **Differences from upstream 1.5.1** (this build: v1.4). v1.4: the lanes in boxes with separators (at most 6; from 7 lanes the inside of the longest run of like lanes becomes one "..." box), coloured by the iPhone's state (recommended 5 red, goes 4, does not and the way not taken 3, separators 2); the cluster's lanes in its lane row by default (`hud_lane_row` 1: boxes 40 x 28 at the row's foot, arrows `hud_lane_h` 26 high, the turn arrow filling the cluster's picture box), the HUD's under its arrow (20 x 20 boxes, the arrow 51); a straight maneuver whose description names a roundabout (Naver: "회전교차로에서 직진") drawn as a roundabout with the exit the text names; two menu rows under Restart CarPlay, Copy logs to USB and Install update from USB (the newest CPA_own_v folder on the stick, HUD-only installs; run by mm-ipod during a CarPlay session, else by the HMI). Since v1.2 the lane guidance goes into the picture box under the turn arrow, on the cluster and the HUD alike (the arrow keeps its size and place; `hud_lane_row` 1 puts the cluster's lanes in its lane row as before); shapes are filled without outlines; v1.1 redraws the 54 turn pictures and 35 lane arrows after Naver Map's proportions, sent at the cluster's own pixels (since v1.3 on every 6WB by default: the box is found by itself without `hud_box_1` and kept inside the plane, `hud_box_2` "full" and left-hand traffic (mirrored U-turns, roundabouts and ramps; exit numbers and lane order not mirrored) get them too, the removed `hud_fill`, `hud_blink` and `hud_convex` files are ignored, a cluster or HUD refusing them gets the old pictures for the session, an unknown lane kind is drawn as a plain grey lane, and the log says which pictures are used and why; the log keeps to half the free space); the log has timestamps, the screen each call went to, every byte and the reason a warning ended, and the two previous logs are kept; the HUD effects menu holds the two debug logs only (renamed Debug logs in v1.3), and Restart CarPlay is back in the menu (v1.2).
 
 **Removed switches** (ignored when the file is still there): `hud_fill`, `hud_blink`, `hud_colour`, `hud_convex` (v1.3: they kept the new pictures off), `hud_lane_swap`, `hud_lane_box_1/2`, `hud_outline`, `hud_log_all`, `hud_log_after`, `hud_log_lines`, `hud_panel_fix`, `hud_hide_marker` (v1.2). New: `hud_art` 0 (the old pictures, for comparing).
+
+**More on the HUD lanes.** What was tried on the HUD (82/02): it answers C04 for 42 cells, the lane cells 35/36 are 184 x 17; drawing lanes there (v0.9 to v1.1) is accepted but nothing shows; framing all 42 cells and showing them (204) shows only the picture cells 31-34 (120 x 72) and the vertical bar (14 x 54). The built-in navigation does show a perspective lane band under the HUD picture during a camera warning, so the place exists; in our logs (answers only) it never draws into 35/36, and it sends C07 `00 26 00 17 02` to the HUD when a warning starts. Not tried yet: showing the HUD's large cells (1, 16, 19, 20, 38, 44, 45), C07 with other panels. The goal: CarPlay's lanes where the built-in navigation puts its own lane band on the HUD ([the built-in band](docs/design/hud-lanes-stock.jpg), [the goal, a composite](docs/design/hud-lanes-goal.jpg)). If you know how to put lanes there, please open an issue or a PR. CarPlay sends no speed-camera data to the car, so the warning itself is still the built-in navigation's.
+
+</details>
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base, since v0.1) and 1.5.1 (since v1.3: outline width 6 -> 3 and the old lane strip's arrows 26 -> 30 wide; on a 6WB the new pictures have no outlines and size their lanes themselves, so this only changes the old pictures). A ghackt version not listed is not in yet. ghackt's installer app installs ghackt's build, not this one.
 

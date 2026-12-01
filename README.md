@@ -300,7 +300,7 @@ From v1.5 you **never need to connect a phone app or a laptop**: a USB stick and
 - **Copy logs**: the files are still being written for a few seconds after the tick. Wait a few seconds more before pulling the stick.
 - **Install**: press *Restart head unit* only after the tick.
 
-For a first install, or if you are on v1.4 or earlier, install once with a cable (*Install* below).\
+For a first install, or if you are on v1.4 or earlier, install once with a cable ([Install](docs/install/INSTALL.md#english)).\
 v1.4's update row did not work in the car.\
 From v1.5 on, later versions install from a USB stick alone.
 

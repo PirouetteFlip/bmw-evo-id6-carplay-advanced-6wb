@@ -8,7 +8,7 @@
 Checks: ids unique across actions, models, states and components; every component's action / model / textModel exists and has the
 right kind (checkbox and radiobutton: raAction + raBoolModel; button: hmiAction to an existing hmiState, or raAction); every
 textIdModel's textId is in texts.py; every raAction has a handler in cpm.cpp (g_options, kSens, kColours, kCars, kActRestart,
-kActRestartCarPlay, or the entry button's combined action) and every raBoolModel is set by cpm.cpp; every hmiState is reachable from the entry button."""
+kActRestartCarPlay, kActCopy / kActUpdate / kActReboot, or the entry button's combined action) and every raBoolModel is set by cpm.cpp; every hmiState is reachable from the entry button."""
 import ast
 import re
 import sys
@@ -59,6 +59,10 @@ def main():
     if usb:
         set_models |= {int(usb.group(2)), int(usb.group(4))}
     set_models |= {int(m) for m in re.findall(r'kModelRestartCarPlay = (\d+)', cpp)}  # CPA_own v1.5
+    reboot = re.search(r'kActReboot = (\d+), kModelReboot = (\d+)', cpp)  # CPA_own v1.5.02: Restart head unit (usb.sh reboot)
+    if reboot:
+        handled.add(int(reboot.group(1)))
+        set_models.add(int(reboot.group(2)))
     tst = re.search(r'kTestAct\[3\] = \{([\d, ]+)\}, kTestModel\[3\] = \{([\d, ]+)\}', cpp)  # CPA_own v1.5.01 test builds
     if tst:
         handled |= {int(x) for x in tst.group(1).split(',')}

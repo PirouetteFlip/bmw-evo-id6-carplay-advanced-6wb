@@ -114,6 +114,33 @@ class BootGuard(unittest.TestCase):
         self.assertFalse(self.safe())
         self.assertTrue(self.enabled())
 
+    def test_v1502_kept_logs_turn_at_boot(self):
+        # v1.5.02: the logs kept on the disk ($D/logs): at a boot x.log -> x.log.1 -> x.log.2 (two kept), boot.sh's lines also go to
+        # the new carplaymenu.log; a run while the HMI is up turns nothing
+        k = self.d / 'logs'
+        self.boot(good=True)
+        self.assertIn('boot.sh: start', (k / 'carplaymenu.log').read_text())
+        (k / 'carplaymenu-usb.log').write_text('usb 1\n')
+        (k / 'carplaymenu-update.log').write_text('update 1\n')
+        self.boot(good=True)
+        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 1\n')
+        self.assertFalse((k / 'carplaymenu-usb.log').exists())
+        (k / 'carplaymenu-usb.log').write_text('usb 2\n')
+        self.boot(good=True)
+        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 2\n')
+        self.assertEqual((k / 'carplaymenu-usb.log.2').read_text(), 'usb 1\n')
+        self.assertEqual((k / 'carplaymenu-update.log.2').read_text(), 'update 1\n')
+        (k / 'carplaymenu-usb.log').write_text('usb 3\n')
+        self.boot(good=True)
+        self.assertEqual((k / 'carplaymenu-usb.log.2').read_text(), 'usb 2\n')   # usb 1 gone: two kept
+        self.assertEqual(sorted(p.name for p in k.iterdir() if p.name.startswith('carplaymenu.log')),
+                         ['carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2'])
+        (k / 'carplaymenu-usb.log').write_text('usb 4\n')
+        self.boot(hmi_running=True)  # the installer's relink: nothing turned
+        self.assertEqual((k / 'carplaymenu-usb.log').read_text(), 'usb 4\n')
+        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 3\n')
+        self.assertIn('not a boot', (k / 'carplaymenu.log').read_text())
+
     def test_garbage_count(self):
         (self.d / 'boot_strikes').write_text('x\n')
         self.boot()

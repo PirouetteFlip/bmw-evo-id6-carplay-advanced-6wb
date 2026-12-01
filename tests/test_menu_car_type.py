@@ -67,13 +67,17 @@ class MenuCarType(unittest.TestCase):
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         comps = list(app.find("hmiStates/hmiState[@id='20']/components"))
         acts = [c.get('action') for c in comps]
+        # v1.5.02: Full-screen, directions in HUD, > Setup, Copy logs, Install update, Restart CarPlay, Restart head unit, > Tests,
+        # > iDrive control, Restart to apply
+        self.assertEqual(acts, ['5', '8', '161', '151', '155', '144', '196', '181', '40', '9'])
         k = acts.index('144')
-        self.assertEqual(acts[k - 2:k], ['8', '161'])        # v1.5 car test: under CarPlay directions in HUD and Setup >
-        self.assertEqual(acts[k + 1:k + 3], ['151', '155'])  # v1.4: Copy logs to USB, Install update from USB
         self.assertEqual(comps[k].tag, 'checkbox')           # v1.5 car test: a square like the USB rows (model 179, never ticked)
         self.assertEqual(comps[k].get('model'), '179')
+        r = comps[acts.index('196')]                         # v1.5.02: Restart head unit, a square like the USB rows
+        self.assertEqual((r.tag, r.get('id'), r.get('model'), r.get('textModel')), ('checkbox', '199', '197', '198'))
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
-        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '161', '144', '151', '155', '181'])  # v1.5.01 test builds: Tests >
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
+                         ['8', '161', '151', '155', '144', '196', '181'])  # v1.5.02: Restart head unit in both menus
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
                          ['120', '80', '167', '171', '175'])  # v1.5: Setup
         self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))
@@ -104,8 +108,24 @@ class MenuCarType(unittest.TestCase):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             app = app_of(ROOT / 'plugin' / f)
             rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, [('button', '120', '122'), ('button', '80', '82'), ('checkbox', '167', '168'),
-                                    ('checkbox', '171', '172'), ('checkbox', '175', '176')], f)
+            self.assertEqual(rows, [('button', '120', '205'), ('button', '80', '206'), ('checkbox', '167', '168'),
+                                    ('checkbox', '171', '172'), ('checkbox', '175', '176')], f)  # v1.5.02: "> " button texts
+
+    def test_folder_buttons_have_arrows(self):  # v1.5.02: "> Name" on the button, the page's title without it
+        app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
+        tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
+        texts = {}
+        exec(compile((ROOT / 'src' / 'texts.py').read_text().split('LANGS')[0], 'texts', 'exec'), texts)
+        T = texts['TEXTS']
+        for st in app.find('hmiStates'):
+            for c in st.find('components'):
+                if c.tag != 'button' or c.get('action') == '9':
+                    continue
+                target = app.find("actions/hmiAction[@id='%s']" % c.get('action')).get('target')
+                page = app.find("hmiStates/hmiState[@id='%s']" % target)
+                title = T[tid[int(page.get('textModel'))]]
+                self.assertEqual(T[tid[int(c.get('model'))]], '> ' + title, c.get('id'))
+                self.assertFalse(title.startswith('>'), title)
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertIn('{ "hud_lane_row", 175, 176, "Lanes in the cluster\'s lane row", false }', cpm)
 

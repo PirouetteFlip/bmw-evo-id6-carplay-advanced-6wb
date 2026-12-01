@@ -1827,7 +1827,7 @@ if [ -d "$SETTINGS" ]; then
     if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then
         # the turn-by-turn install starts the folder anew (an earlier full install's layouts, carplay.ini and Connectivity wrapper
         # would otherwise still be linked by boot.sh); until 1.3.3 this line said the switches stay, and the HUD ones were lost
-        say "  $SETTINGS -> <backup>/settings (moved: the turn-by-turn install starts it anew; its HUD settings, hud_*, kombi_* and debug_log, go into the new one)"
+        say "  $SETTINGS -> <backup>/settings (moved: the turn-by-turn install starts it anew; its HUD settings, hud_*, kombi_* and debug_log, and the kept logs go into the new one)"
         for f in "$SETTINGS"/*; do if [ -f "$f" ] && [ ! -L "$f" ]; then add_need "$f"; fi; done
     elif [ "$ACTION" = install ]; then
         say "  $SETTINGS: switches stay in place; a copy of its files goes to <backup>/settings-copy"
@@ -2141,6 +2141,16 @@ WRAP
                 kept="$kept $n"
             fi
         done
+        # v1.5.02: the kept logs (logs/, written by the plugin, boot.sh and usb.sh): copied as they are, not compared (the running
+        # plugin may add a line meanwhile), a failed copy only said; an empty one is left out (see "1. backups")
+        if [ -d "$SETTINGS/logs" ] && mkdir -p "$BACKUP/staged-settings/logs"; then
+            for f in "$SETTINGS"/logs/*; do
+                if [ -s "$f" ] && [ ! -L "$f" ]; then
+                    cp "$f" "$BACKUP/staged-settings/logs/${f##*/}" || say "Note: the kept log $f was not copied."
+                fi
+            done
+            kept="$kept logs/"
+        fi
     fi
     chmod 755 "$BACKUP/staged-settings"
     say 'Route-guidance wrapper (mm-ipod + librghook) staged (the turn-by-turn install).'

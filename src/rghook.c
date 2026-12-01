@@ -140,7 +140,8 @@ int rg_restart_due(const char *c, u32 start, u32 now) {
 /* v1.4: "Copy logs to USB" / "Install update from USB": the menu writes RG_USB_REQ, "USB1 <ms> copy|update", and this thread, which
    runs as mm-ipod (allowed to write the stick and to install, where the HMI may not be), starts usb.sh from the plugin folder in a
    process of its own (spawnl P_NOWAITO: it outlives this session) for a request under 10 s old, once (the request is removed first).
-   The menu starts usb.sh itself when nothing here took it within 3 s (no CarPlay session). 1 = due; act gets "copy" or "update". */
+   The menu starts usb.sh itself when nothing here took it within 3 s (no CarPlay session). 1 = due; act gets "copy" or "update"
+   (v1.5.02: or "reboot", the menu's "Restart head unit"). */
 #define RG_USB_REQ "/dev/shmem/carplaymenu-usbreq"
 #define RG_USB_SH "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh"
 int rg_usb_due(const char *c, u32 now, char *act, unsigned cap) {
@@ -159,6 +160,11 @@ int rg_usb_due(const char *c, u32 now, char *act, unsigned cap) {
   }
   if (q[0] == 'u' && q[1] == 'p' && q[2] == 'd' && q[3] == 'a' && q[4] == 't' && q[5] == 'e' && (q[6] == 0 || q[6] == '\n')) {
     act[0] = 'u', act[1] = 'p', act[2] = 'd', act[3] = 'a', act[4] = 't', act[5] = 'e', act[6] = 0;
+    return 1;
+  }
+  /* v1.5.02: "Restart head unit": usb.sh reboot (mm-ipod runs as root; the HMI's own sysmgr_reboot returned, 1.4.1) */
+  if (q[0] == 'r' && q[1] == 'e' && q[2] == 'b' && q[3] == 'o' && q[4] == 'o' && q[5] == 't' && (q[6] == 0 || q[6] == '\n')) {
+    act[0] = 'r', act[1] = 'e', act[2] = 'b', act[3] = 'o', act[4] = 'o', act[5] = 't', act[6] = 0;
     return 1;
   }
   return 0;

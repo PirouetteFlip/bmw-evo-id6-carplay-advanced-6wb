@@ -215,14 +215,14 @@ class HudIssue44(unittest.TestCase):
     def test_next_turn_before_the_street(self):
         self.route()
         self.assertEqual(self.road('guide'), ['서하남IC'])  # off: as before
-        (self.dir / 'hud_next').write_text('1\n')  # the menu writes "1"
-        self.assertEqual(self.road('guide'), ['↱ 2.0km 서하남IC'])
+        (self.dir / 'hud_next').write_text('1\n')  # the menu writes "1"; v1.5.02: the plain arrows by default
+        self.assertEqual(self.road('guide'), ['→ 2.0km 서하남IC'])
         self.route(next_type=1, step=450, step_s='450 m')
-        self.assertEqual(self.road('guide'), ['↰ 450m 서하남IC'])
+        self.assertEqual(self.road('guide'), ['← 450m 서하남IC'])
         self.route(next_type=1, step=0, step_s='')
-        self.assertEqual(self.road('guide'), ['↰ 서하남IC'])  # no step length: the arrow alone
+        self.assertEqual(self.road('guide'), ['← 서하남IC'])  # no step length: the arrow alone
         self.route(road='', next_type=2)
-        self.assertEqual(self.road('guide'), ['↱ 2.0km'])   # no street: the prefix alone
+        self.assertEqual(self.road('guide'), ['→ 2.0km'])   # no street: the prefix alone
         self.route(next_type=None)
         self.assertEqual(self.road('guide'), ['서하남IC'])  # no next maneuver sent
         self.route(next_type=12)
@@ -247,7 +247,16 @@ class HudIssue44(unittest.TestCase):
             self.route(next_type=t)
             self.assertEqual(self.road('guide'), [want + ' 2.0km 서하남IC'], t)
         out = self.run_h('switches')
-        self.assertTrue(any('plain arrows U+2190-2197 and U (switch hud_next basic)' in l for l in out), out)
+        self.assertTrue(any('plain arrows U+2190-2197 and U (switch hud_next;' in l for l in out), out)
+
+    def test_unicode_arrows(self):
+        # v1.5.02: the bent arrows only with "unicode" (the default "1" and "basic" are the plain ones)
+        (self.dir / 'hud_next').write_text('unicode\n')
+        for t, want in ((2, '\u21b1'), (1, '\u21b0'), (4, '\u21b6')):
+            self.route(next_type=t)
+            self.assertEqual(self.road('guide'), [want + ' 2.0km 서하남IC'], t)
+        out = self.run_h('switches')
+        self.assertTrue(any('as the bent arrows (switch hud_next unicode)' in l for l in out), out)
 
     def test_arrows_per_type(self):
         cases = [  # type, angle, left-hand traffic -> arrow
@@ -266,7 +275,7 @@ class HudIssue44(unittest.TestCase):
         self.assertEqual([l.split()[1] for l in out if l.startswith('ARROW')], ['3c', '3e', '5e', '55', '0'])
 
     def test_arrow_goes_as_utf16_on_6wa_and_6wb(self):
-        (self.dir / 'hud_next').write_text('1\n')
+        (self.dir / 'hud_next').write_text('unicode\n')
         self.route(road='Main St')
         for extra in ([], ['6wb']):
             out = self.run_h('switches', *extra, 'send')
@@ -296,7 +305,7 @@ class HudIssue44(unittest.TestCase):
         self.assertEqual(self.fit(6, 'A  B   (x) C'), (5, 'A B C'))
 
     def test_street_max_keeps_the_prefix(self):
-        (self.dir / 'hud_next').write_text('1\n')
+        (self.dir / 'hud_next').write_text('unicode\n')
         (self.dir / 'hud_street_max').write_text('18\n')
         self.route(road='서울외곽순환고속도로 판교방면')
         # prefix "↱ 2.0km " = 2 + 1 + 5 + 1 = 9; the street gets 9: "서울외곽" (8)

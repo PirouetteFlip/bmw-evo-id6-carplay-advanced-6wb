@@ -17,6 +17,7 @@ int main(void) {
   struct { const char *c; u32 now; } t[] = {
     {"USB1 5000 copy\n", 5200}, {"USB1 5000 update\n", 5200}, {"USB1 5000 copy\n", 16000}, {"USB1 5000 copy\n", 4000},
     {"USB1 5000 rm\n", 5200}, {"CPR1 5000\n", 5200}, {"USB1 copy\n", 5200}, {"USB1 4294967000 update", 200},
+    {"USB1 5000 reboot\n", 5200}, {"USB1 5000 reboot\n", 15001}, {"USB1 5000 rebootx\n", 5200},
   };
   char a[8];
   for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) { int d = rg_usb_due(t[i].c, t[i].now, a, sizeof a); printf("%d%s,", d, d ? a : ""); }
@@ -34,7 +35,7 @@ class Usb(unittest.TestCase):
             Path(d, 'm.c').write_text(MAIN)
             subprocess.run(['clang', '-w', '-I', str(ROOT / 'src'), '-o', str(Path(d, 'm')), str(Path(d, 'm.c'))], check=True)
             out = subprocess.run([str(Path(d, 'm'))], capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual(out, '1copy,1update,0,0,0,0,0,1update,')  # fresh, 11 s old, in the future, unknown, a restart, no time; across the wrap
+        self.assertEqual(out, '1copy,1update,0,0,0,0,0,1update,1reboot,0,0,')  # fresh, 11 s old, in the future, unknown, a restart, no time; across the wrap; v1.5.02: reboot, 10 s old, another word
 
     def test_both_sides_and_menus(self):
         s = (ROOT / 'src' / 'rghook.c').read_text()
@@ -89,7 +90,7 @@ class Usb(unittest.TestCase):
             (r / 'dev/shmem/carplaymenu-tz').write_text('CAR-9')  # as v1.5's first hud.h wrote it: no newline
             now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)
             res = self.run_usb(r, 'copy', path=b, LD_PRELOAD='')
-            self.assertTrue(res.startswith('ok 2 files'), res)
+            self.assertTrue(res.startswith('ok 3 files'), res)  # v1.5.02: + the kept usb.sh log
             self.assertFalse((r / 'dev/shmem/carplaymenu-usb.lock').exists())  # released, the old folder gone
             names = [f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_')]
             stamp = names[0][4:13]
@@ -125,10 +126,10 @@ class Usb(unittest.TestCase):
             r = Path(d)
             for p in ('dev/shmem', 'mnt/umassT', 'var/iap', 'var/opt/hmi/data/rw/Plugins/CarPlayMenu'):
                 (r / p).mkdir(parents=True)
-            self.assertTrue(self.run_usb(r, 'copy').startswith('ok 1 files'))           # usb.sh's own log only
+            self.assertTrue(self.run_usb(r, 'copy').startswith('ok 2 files'))           # usb.sh's own log only (and its kept copy)
             (r / 'var/iap/rghook.log').write_text('x')
             res = self.run_usb(r, 'copy')
-            self.assertTrue(res.startswith('ok 2 files'), res)                          # rghook.log and usb.sh's own log
+            self.assertTrue(res.startswith('ok 3 files'), res)                          # rghook.log and usb.sh's own log (and kept)
             self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_') and f.endswith('_rghook.log')])
             for v in ('CPA_own_v1.3', 'CPA_own_v1.4', 'CPA_own_v1.10/CPA_own_v1.10', 'CPA_own_v1.9', 'CPA_own_v2.0'):
                 f = r / 'mnt/umassT' / v
@@ -149,6 +150,71 @@ class Usb(unittest.TestCase):
                 (f / 'VERSION.txt').write_text('x')
                 (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
             self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restart the head unit')
+
+    def test_v1502_kept_logs_copied(self):
+        # v1.5.02: the logs kept on the disk (and their .1 / .2) go to the stick as cpa_<time>_kept_<name>; usb.sh's lines and the
+        # installer's output are kept there too
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            self.tree(r)
+            k = r / 'var/opt/hmi/data/rw/carplaymenu/logs'
+            k.mkdir(parents=True)
+            for n in ('carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2', 'carplaymenu-update.log.1'):
+                (k / n).write_text(n + '\n')
+            res = self.run_usb(r, 'copy')
+            self.assertTrue(res.startswith('ok 7 files'), res)  # rghook.log, usb.sh's log, 4 kept, the kept usb.sh log
+            names = sorted(f.split('_', 3)[3] for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
+            self.assertEqual(names, ['carplaymenu-usb.log', 'kept_carplaymenu-update.log.1', 'kept_carplaymenu-usb.log',
+                                     'kept_carplaymenu.log', 'kept_carplaymenu.log.1', 'kept_carplaymenu.log.2', 'rghook.log'])
+            self.assertIn('usb.sh (test): run copy', (k / 'carplaymenu-usb.log').read_text())
+            # the installer's output is added to the kept update log
+            f = r / 'mnt/umassT/CPA_own_v1.5.02'
+            (f / 'plugin').mkdir(parents=True)
+            (f / 'VERSION.txt').write_text('x')
+            (f / 'carplay-advanced.sh').write_text('echo installer-said-this; echo SUCCESS: install completed\n')
+            (r / 'var/opt/hmi/data/rw/Plugins/CarPlayMenu/hud_only').write_text('1')
+            self.assertTrue(self.run_usb(r, 'update').startswith('ok CPA_own_v1.5.02 installed'))
+            self.assertIn('installer-said-this', (k / 'carplaymenu-update.log').read_text())
+
+    def test_v1502_reboot(self):
+        # v1.5.02: "Restart head unit": OnOffDSICommander appreset, then (still running) libcpreboot.so; waits for another run, and
+        # gives up after the wait without a reboot
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            self.tree(r)
+            calls = r / 'calls'
+            onoff = r / 'OnOffDSICommander'
+            onoff.write_text('#!/bin/sh\necho "onoff $*" >> %s\nexit 0\n' % calls)
+            onoff.chmod(0o755)
+            env = dict(USB_ONOFF_BINS=str(onoff), USB_REBOOT_WAIT='0')
+            # neither: no reboot
+            self.assertEqual(self.run_usb(r, 'reboot', USB_ONOFF_BINS=str(r / 'none')),
+                             'fail neither OnOffDSICommander nor libcpreboot.so found: no reboot')
+            # appreset only, the unit still running, no library
+            self.assertEqual(self.run_usb(r, 'reboot', **env),
+                             'fail %s appreset did not restart the head unit, no libcpreboot.so' % onoff)
+            self.assertEqual(calls.read_text(), 'onoff appreset\n')
+            # with the library: appreset, then libcpreboot.so (which returns here: a file that is no library)
+            (r / 'var/opt/hmi/data/rw/Plugins/CarPlayMenu/libcpreboot.so').write_text('x')
+            self.assertEqual(self.run_usb(r, 'reboot', **env), 'fail the reboot did not happen (libcpreboot.so returned)')
+            log = (r / 'dev/shmem/carplaymenu-usb.log').read_text()
+            self.assertIn('ok rebooting (%s)' % onoff, log)
+            self.assertIn('reboot: still running: libcpreboot.so', log)
+            kept = (r / 'fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/carplaymenu-usb.log').read_text()
+            self.assertIn('reboot: the logs are kept in', kept)
+            # another live run: waited for, then given up (USB_WAIT_S 2 for the test)
+            (r / 'dev/shmem/carplaymenu-usb.lock').write_text('%d\n' % os.getpid())
+            calls.unlink()
+            self.assertEqual(self.run_usb(r, 'reboot', USB_WAIT_S='2', **env),
+                             'fail another run (%d) still going on after 2 minutes: no reboot' % os.getpid())
+            self.assertFalse(calls.exists())
+            # ... a run that ends while it waits: the reboot goes on
+            # (an orphan, so init reaps it: a zombie child of this process would still answer kill -0)
+            pid = int(subprocess.run(['sh', '-c', 'sleep 1 >/dev/null 2>&1 & echo $!'], capture_output=True, text=True).stdout)
+            (r / 'dev/shmem/carplaymenu-usb.lock').write_text('%d\n' % pid)
+            res = self.run_usb(r, 'reboot', USB_WAIT_S='10', **env)
+            self.assertEqual(res, 'fail the reboot did not happen (libcpreboot.so returned)')
+            self.assertEqual(calls.read_text(), 'onoff appreset\n')
 
 
 if __name__ == '__main__':

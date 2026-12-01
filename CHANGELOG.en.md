@@ -22,6 +22,32 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.5.02 (2026-12-01) — test build
+
+For the car test (not on GitHub); the tests go before the release.
+
+- **Bigger arrows.** Straight, left, right, U-turn, slight and sharp turns are 1.3 times larger and centred, drawn from 1.5 px below the top so the tip is not cut; only the straight arrow's stem is shortened. Keep lane and lane changes as large as they fit (1.12), exits 1.1. Roundabouts, the destination pin and the ferry stay as they were.
+- **Lanes centred under the arrow** (on the cluster they sat 5–6 px to the left).
+- **Up to 8 lanes, all drawn** under the arrow (no "..."; smaller the more there are). The cluster's lane row (*Lanes in cluster lane row*) keeps 6 and "...": it has no room for more.
+- **The notch in the lane arrows is gone** (a thin groove on the outside of each bend).
+- **U-turn lanes:** in a U-turn + left lane, the U-turn to take changes colour only, no bolder drawing.
+- **The next turn's arrow** (Setup → *Show the next turn*) is **← → ↖ ↗ ↑ U** by default; the bent arrows (↰ ↱ ↶), which the cluster showed as '?', only with `unicode` in the switch file `hud_next`.
+- **Menu:** the first page's order is *CarPlay directions in HUD*, **> Setup**, *Copy logs to USB*, *Install update from USB*, *Restart CarPlay*, the new **Restart head unit**, **> Tests**. Buttons that open a page start with `>`.
+- **Restart head unit** restarts the head unit from the menu. An install from USB that is still running is waited for (2 minutes at most); after that, no restart. Most reliable with CarPlay connected.
+- **Logs kept across restarts:** the menu's, the USB buttons' and the install's logs are also written to the head unit's storage, with the two restarts before. *Copy logs to USB* copies them too (`kept_` in the name).
+- **Tests folder:** **Show 6-8 lanes** (during a route, 6, 7 and 8 lanes for 10 s each) instead of *Arrow characters*; **HUD lane band colours** (colours 0–31 side by side in the HUD's lane band) instead of *HUD lane band*. *Colors + clear* stays.
+
+<details><summary>Details</summary>
+
+- Pictures: `tools/hud_art_fit.py` fits `src/hudart.h` (`python3 tools/hud_art.py src/hudart.h && python3 tools/hud_art_fit.py src/hudart.h`); lane arrows in `tools/art/lanes3.py` (a round joint at every seam).
+- `hud.h`: `mapFine` centres the lanes on the arrow's box (`b.x0 + b.x1`), kept on the plane; `kMaxBoxes` 8, `laneBoxes(..., max)`: the picture 8, the lane row (`drawLaneArt`) 6. `hud_next`: the file alone = basic, `unicode` the bent arrows, `ascii` `< > ^ U`.
+- Menu: action 196 / model 197 / text 45 *Restart head unit* (checkbox 199); folder buttons texts 46–52 / models 200–206; 196 in `build.sh`'s HUD-only menu too.
+- `rghook.c rg_usb_due` takes `USB1 <ms> reboot` (still 10 s). `usb.sh reboot`: waits for the lock up to 2 minutes, `OnOffDSICommander appreset` (`/opt/core/bin`, `/opt/car/bin`, else `on -f hu-jacinto`), `libcpreboot.so` if the unit still runs 20 s later.
+- Kept logs: `/var/opt/hmi/data/rw/carplaymenu/logs/` (at boot `/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/`), appended by `cpm.cpp logLine` (the menu's hud.h lines too; 512 KB a boot), `boot.sh` and `usb.sh`; `boot.sh` turns them into `.1` / `.2` at a boot (not at the installer's relink while the HMI runs); a turn-by-turn install carries `logs/` into the new settings folder.
+- Tests: `lanes678`, `lanebandcolors` (82/02 cells 0x23 / 0x24: C04, RemoveAll, rectangles in colours 0–31, SetVisibility 1); the `arrows` command is gone.
+
+</details>
+
 ## v1.5.01 (2026-12-01) — test build (not on GitHub)
 
 For the car test; the tests go before v1.5 is released.

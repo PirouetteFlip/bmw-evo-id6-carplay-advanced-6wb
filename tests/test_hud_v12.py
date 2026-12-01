@@ -106,19 +106,27 @@ class HudV12(unittest.TestCase):
         self.assertEqual(len(rm), 2)                       # v1.5: the picture buffers only (no map2 cells known), never 1..63
         self.assertTrue(all(i == 2 for i, _ in rm))
 
-    def test_v1501_laneband_and_arrows(self):
-        # v1.5.01 test builds (menu Tests > HUD lane band / Arrow characters)
-        out = self.run_h('layout6wb', 'art', 'cmd laneband')
+    def test_v1502_lanebandcolors_and_lanes678(self):
+        # v1.5.02 test builds (menu Tests > HUD lane band colours / Show 6-8 lanes)
+        out = self.run_h('layout6wb', 'art', 'cmd lanebandcolors')
         if 'NOSHMEM' in out:
             self.skipTest('/dev/shmem not writable')
         cs = [(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(out)]
         for h in (b'\x00\x23', b'\x00\x24'):
+            self.assertTrue([c for c in cs if c[0] == 2 and c[1] == 0xc04 and c[2][:2] == h])                 # size asked
             self.assertTrue([c for c in cs if c[0] == 2 and c[1] == 0x220 and c[2][:2] == h])                 # emptied
-            self.assertEqual(len([c for c in cs if c[0] == 2 and c[1] == 0x21d and c[2][:2] == h]), 12)        # 3 arrows of 4
+            cols = [c[2][2] for c in cs if c[0] == 2 and c[1] == 0x21b and c[2][:2] == h]
+            self.assertEqual(cols, list(range(32)))                                                            # colours 0..31
+            rects = [c[2] for c in cs if c[0] == 2 and c[1] == 0x21d and c[2][:2] == h]
+            self.assertEqual(len(rects), 32)                                                                   # one each
+            xs = [int.from_bytes(r[6:8], 'big') for r in rects]
+            self.assertEqual(xs, sorted(xs))                                                                   # side by side
             self.assertTrue([c for c in cs if c[0] == 2 and c[1] == 0x204 and c[2] == h + b'\x01'])           # shown
         self.assertFalse([c for c in cs if c[0] == 0 and c[1] in (0x21d, 0x220)])                              # not the cluster
-        out = self.run_h('layout6wb', 'cmd arrows')
-        self.assertTrue(any('test arrows: the street line shows' in l for l in out), out)
+        out = self.run_h('layout6wb', 'cmd lanes678')
+        self.assertTrue(any('test lanes678: 6, 7 and 8 made-up lanes' in l for l in out), out)
+        out = self.run_h('layout6wb', 'cmd arrows')                                                            # v1.5.01's: gone
+        self.assertFalse(any('test arrows' in l for l in out), out)
 
 
 if __name__ == '__main__':

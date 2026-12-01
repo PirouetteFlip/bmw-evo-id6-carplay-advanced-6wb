@@ -151,18 +151,57 @@ const char *const kSsmCommonFs = "/var/opt/hmi/data/rw/carplaymenu/Spec_State_Me
 const char *const kCfgDir = "/var/opt/hmi/data/rw/carplaymenu";  // one file per option, present = on
 const char *const kRestart = "/dev/shmem/carplaymenu-restart";   // restart request (when restart.sh cannot run)
 
+// v1.5.02: every line also goes to the same name in kCfgDir/logs (on the disk: /dev/shmem is gone after a reboot), at most kKeptMax
+// bytes a boot (boot.sh turns the file into .1 and .2 at every boot; usb.sh copies all three to the stick). Before /var is linked:
+// the disk's own path, as boot.sh.
+const char *const kKeptLogs[2] = { "/var/opt/hmi/data/rw/carplaymenu/logs", "/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs" };
+const long kKeptMax = 512 * 1024;
+long g_keptBytes = -1;  // -1: not opened yet; then the file's size, kKeptMax + 1 once full
+void writeLine(int fd, const char *s, int n) {
+  long w = write(fd, s, n);
+  (void)w;
+  w = write(fd, "\n", 1);
+  (void)w;
+}
+void keepLine(const char *s, int n) {
+  if (g_keptBytes > kKeptMax)
+    return;
+  int fd = -1;
+  for (int i = 0; i < 2 && fd < 0; i++) {
+    char p[96];
+    snprintf(p, sizeof p, "%s/carplaymenu.log", kKeptLogs[i]);
+    fd = open(p, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (fd < 0 && g_keptBytes < 0) {  // the first line: the folder may not be there yet
+      mkdir(kKeptLogs[i], 0777);
+      fd = open(p, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    }
+  }
+  if (fd < 0)
+    return;
+  if (g_keptBytes < 0) {
+    long sz = lseek(fd, 0, 2 /* SEEK_END */);
+    g_keptBytes = sz > 0 ? sz : 0;
+  }
+  if (g_keptBytes + n + 1 > kKeptMax) {
+    static const char full[] = "CarPlayMenu: kept log full (512 KB): nothing more in logs/carplaymenu.log this boot";
+    writeLine(fd, full, sizeof full - 1);
+    g_keptBytes = kKeptMax + 1;
+  } else {
+    writeLine(fd, s, n);
+    g_keptBytes += n + 1;
+  }
+  close(fd);
+}
 void logLine(const char *s) {
   int n = 0;
   while (s[n] && n < 240)
     n++;
   int fd = open(kLog, O_WRONLY | O_CREAT | O_APPEND, 0666);
   if (fd >= 0) {
-    long w = write(fd, s, n);
-    (void)w;
-    w = write(fd, "\n", 1);
-    (void)w;
+    writeLine(fd, s, n);
     close(fd);
   }
+  keepLine(s, n);
 }
 
 bool flagGet(const char *path) {
@@ -2090,7 +2129,8 @@ void *thread(void *a) {
     }
   } else
     logLine("CarPlayMenu: USB: usb.sh started by mm-ipod");
-  for (unsigned t = 0, end = up ? 9000u : 1200u; t < end; t++) {  // 15 min / 2 min, 100 ms a step
+  // 15 min / 2 min, 100 ms a step; v1.5.02: a reboot may first wait 2 min for another run: 3 min
+  for (unsigned t = 0, end = up ? 9000u : kind == 2 ? 1800u : 1200u; t < end; t++) {
     st = result(line, sizeof line);
     if (st >= 2)
       break;

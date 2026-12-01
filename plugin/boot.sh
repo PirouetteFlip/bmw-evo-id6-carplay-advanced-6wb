@@ -13,7 +13,18 @@ D=${CPM_DIR:-/var/opt/hmi/data/rw/carplaymenu}          # CPM_DIR, CPM_PLUGIN_DI
 [ -d $D ] || D=/fs/sda1/opt/hmi/data/ID5/carplaymenu
 PL=${CPM_PLUGIN_DIR:-${D%/carplaymenu}/Plugins/CarPlayMenu}
 LOG=${CPM_LOG:-/dev/shmem/carplaymenu.log}
-log() { echo "CarPlayMenu: boot.sh: $*" >> $LOG; }
+# v1.5.02: the logs kept on the disk ($D/logs): every line here, the plugin's (cpm.cpp) and usb.sh's go to the same name there too.
+# At a boot (not while the HMI runs: the installer's relink) each turns into .1, the .1 into .2: this boot and the two before.
+K=$D/logs
+BOOT=1
+[ "$(pidin -p HmiMain3D 2>/dev/null | grep -c HmiMain3D)" != 0 ] && BOOT=
+if [ -n "$BOOT" ] && mkdir -p $K 2>/dev/null; then
+  for b in carplaymenu.log carplaymenu-usb.log carplaymenu-update.log; do
+    [ -f $K/$b.1 ] && mv -f $K/$b.1 $K/$b.2
+    [ -f $K/$b ] && mv -f $K/$b $K/$b.1
+  done
+fi
+log() { echo "CarPlayMenu: boot.sh: $*" >> $LOG; echo "CarPlayMenu: boot.sh: $*" >> $K/carplaymenu.log 2>/dev/null; }
 on=; for f in fullscreen remap_knob remap_touchpad two_finger media_gestures hud_guidance; do [ -f $D/$f ] && on="$on $f"; done
 log "start, switches in $D:${on:- none}"
 
@@ -45,7 +56,7 @@ guard() {
 if [ -f $PL/hud_only ]; then
   # the HUD-only menu (turn-by-turn-only install) patches nothing and may never be started (a car not coded for apps): no guard
   rm -f $D/boot_pending $D/boot_strikes
-elif [ "$(pidin -p HmiMain3D 2>/dev/null | grep -c HmiMain3D)" != 0 ]; then
+elif [ -z "$BOOT" ]; then
   log "HMI running: not a boot, bootloop guard left as it is"
 else
   guard

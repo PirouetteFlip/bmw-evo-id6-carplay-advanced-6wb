@@ -1,6 +1,7 @@
 #!/bin/ksh
 # CarPlay Advanced Settings (plugin CarPlayMenu), v1.4: the menu's "Copy logs to USB" and "Install update from USB", without SSH.
 #   usb.sh copy   [who]   the logs to the USB stick's top folder, as cpa_<MMDD>_<HHMM>_<name> (no folder made on the stick)
+#   usb.sh reboot [who]   v1.5.02: restarts the head unit (the menu's "Restart head unit"), after any other run (2 minutes at most)
 #   usb.sh update [who]   the newest CPA_own_v<version> folder at the stick's top (or the same name inside it, as a zip unpacks), with
 #                         plugin/, VERSION.txt and carplay-advanced.sh in it: copied to /fs/sda1/opt/cpa-own and installed like the
 #                         manual install (install --mode hud --yes; the installer keeps its backup and rolls back on an error). Only
@@ -35,21 +36,50 @@ ULOG=/dev/shmem/carplaymenu-update.log
 LOCK=/dev/shmem/carplaymenu-usb.lock
 DEST=/fs/sda1/opt/cpa-own
 PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
-log() { echo "usb.sh ($WHO): $*" >> $LOG; }
+# v1.5.02: the logs kept on the disk (boot.sh keeps .1 and .2 of each): usb.sh's lines and the installer's output go there too
+KEEP=/var/opt/hmi/data/rw/carplaymenu/logs
+[ -d /var/opt/hmi/data/rw/carplaymenu ] || KEEP=/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs
+[ -d $KEEP ] || mkdir -p $KEEP 2>/dev/null
+log() { echo "usb.sh ($WHO): $*" >> $LOG; echo "usb.sh ($WHO): $*" >> $KEEP/carplaymenu-usb.log 2>/dev/null; }
 result() { echo "$*" > $RES; log "$*"; }
 
 # one at a time: the lock is a file holding the running script's pid, made only if it is not there (noclobber); v1.4's lock was a
 # folder, which /dev/shmem cannot hold. If the shell or /dev/shmem cannot do that, the run goes on without the lock (the menu and
 # librghook already start one at a time), and says so.
+# v1.5.02: "reboot" waits for another run up to 2 minutes (never a reboot in the middle of an install), then gives up without one.
 take_lock() { ( set -C; echo $$ > $LOCK ) 2>/dev/null; }
-if ! take_lock; then
+other_run() {  # the pid of another live run holding the lock, else nothing (a dead run's lock removed)
   op=$(cat $LOCK 2>/dev/null)
   if [ -n "$op" ] && [ "$op" != "$$" ] && kill -0 "$op" 2>/dev/null; then
+    echo "$op"
+  else
+    rm -rf $LOCK
+  fi
+}
+locked=
+take_lock && locked=1
+if [ -z "$locked" ]; then
+  op=$(other_run)
+  if [ -n "$op" ] && [ "$ACT" = reboot ]; then
+    log "reboot: another run ($op) is going on: waiting for it (2 minutes at most)"
+    echo "run reboot (waiting for $op)" > $RES  # the menu sees it was taken (else it starts usb.sh itself after 3 s)
+    w=0
+    while [ -n "$op" ] && [ $w -lt ${USB_WAIT_S:-120} ]; do  # USB_WAIT_S: tests only
+      sleep 2
+      w=$((w + 2))
+      if take_lock; then locked=1; op=; break; fi
+      op=$(other_run)
+    done
+    if [ -n "$op" ]; then
+      echo "fail another run ($op) still going on after 2 minutes: no reboot" > $RES
+      log "reboot: another run ($op) still going on after 2 minutes: no reboot"
+      exit 0
+    fi
+  elif [ -n "$op" ]; then
     log "$ACT: another run ($op) is going on"
     exit 0
   fi
-  rm -rf $LOCK
-  take_lock || log "$ACT: no lock ($LOCK cannot be made): going on without it"
+  [ -n "$locked" ] || take_lock || log "$ACT: no lock ($LOCK cannot be made): going on without it"
 fi
 trap 'rm -f $LOCK' 0
 result "run $ACT"
@@ -73,9 +103,14 @@ copy_logs() {
       continue
     fi
     rm -f "$u/.cpa_test"
-    for f in /var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /dev/shmem/carplaymenu.log $ULOG $LOG; do
+    # v1.5.02: and the kept ones (this boot's and the two before), as cpa_<time>_kept_<name>
+    for f in /var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /dev/shmem/carplaymenu.log $ULOG $LOG \
+             $KEEP/carplaymenu.log $KEEP/carplaymenu.log.1 $KEEP/carplaymenu.log.2 \
+             $KEEP/carplaymenu-usb.log $KEEP/carplaymenu-usb.log.1 $KEEP/carplaymenu-usb.log.2 \
+             $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2; do
       [ -f "$f" ] || continue
       b=${f##*/}
+      case "$f" in "$KEEP"/*) b=kept_$b ;; esac
       if cp "$f" "$u/cpa_${ts}_$b" 2>/dev/null; then
         n=$((n + 1))
       else
@@ -131,6 +166,8 @@ update() {
   echo "=== $(date 2>/dev/null) $name from $best ($WHO)" > $ULOG
   ( unset LD_PRELOAD; cd "$DEST/$name" && sh carplay-advanced.sh install --payload "$DEST/$name/plugin" --kind id6 --mode hud --yes ) >> $ULOG 2>&1
   rc=$?
+  [ -d $KEEP ] || mkdir -p $KEEP 2>/dev/null  # the install may have made the settings folder anew
+  [ -s $ULOG ] && cat $ULOG >> $KEEP/carplaymenu-update.log 2>/dev/null  # never an empty file (the phone app's backup copy)
   ts=$(stamp)
   u=${best%%/CPA_own_v*}
   cp $ULOG "$u/cpa_${ts}_update.log" 2>/dev/null
@@ -142,8 +179,50 @@ update() {
   return 1
 }
 
+# v1.5.02: the menu's "Restart head unit", as the installer's restart_unit: OnOffDSICommander appreset (hu-omap's own, else hu-jacinto's
+# through "on -f"), and if the unit still runs 20 s later, libcpreboot.so (sync + sysmgr_reboot). Asked through mm-ipod (root; the
+# HMI's own sysmgr_reboot returned in 1.4.1); started by the HMI only without a CarPlay session, where it may fail (then logged).
+ONOFF_BINS=${USB_ONOFF_BINS:-'/opt/core/bin/OnOffDSICommander /opt/car/bin/OnOffDSICommander'}  # USB_*: tests only
+ONOFF_JACINTO=/net/hu-jacinto/opt/car/bin/OnOffDSICommander
+REBOOT_WAIT=${USB_REBOOT_WAIT:-20}
+reboot_unit() {
+  lib=
+  for f in $PLUGIN/libcpreboot.so /fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu/libcpreboot.so; do
+    if [ -z "$lib" ] && [ -f "$f" ]; then lib=$f; fi
+  done
+  onoff= onoff_on=
+  for f in $ONOFF_BINS; do
+    if [ -z "$onoff" ] && [ -f "$f" ]; then onoff=$f; fi
+  done
+  if [ -z "$onoff" ] && [ -f $ONOFF_JACINTO ]; then onoff=/opt/car/bin/OnOffDSICommander; onoff_on=hu-jacinto; fi
+  if [ -z "$onoff" ] && [ -z "$lib" ]; then
+    result "fail neither OnOffDSICommander nor libcpreboot.so found: no reboot"
+    return 1
+  fi
+  log "reboot: the logs are kept in $KEEP (boot.sh keeps them as .1 and .2)"
+  result "ok rebooting (${onoff_on:+on -f $onoff_on }${onoff:-$lib})"
+  sync 2>/dev/null
+  if [ -n "$onoff" ]; then
+    rc=0
+    if [ -n "$onoff_on" ]; then on -f $onoff_on $onoff appreset || rc=$?
+    else $onoff appreset || rc=$?; fi
+    log "reboot: $onoff appreset returned $rc"
+    [ $rc -eq 0 ] && sleep $REBOOT_WAIT
+    if [ -z "$lib" ]; then
+      result "fail $onoff appreset did not restart the head unit, no libcpreboot.so"
+      return 1
+    fi
+    log "reboot: still running: libcpreboot.so"
+  fi
+  sync 2>/dev/null
+  LD_PRELOAD=$lib /bin/cat < /dev/null
+  result "fail the reboot did not happen (libcpreboot.so returned)"
+  return 1
+}
+
 case "$ACT" in
   copy) copy_logs ;;
   update) update ;;
+  reboot) reboot_unit ;;
   *) result "fail unknown action '$ACT'" ;;
 esac

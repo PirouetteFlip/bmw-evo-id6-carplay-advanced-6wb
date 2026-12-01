@@ -1166,11 +1166,12 @@ void readStreetSwitches() {
   g_nextOn = readSwitch("hud_next", 0, 0);
   readWord("hud_next", w, sizeof w);
   g_nextAscii = g_nextOn && wordIs(w, "ascii");
-  g_nextBasic = g_nextOn && wordIs(w, "basic");  // CPA_own v1.5 car test: the 6WB showed '?' for the turn arrows
+  // CPA_own v1.5 car test: the 6WB showed '?' for the bent arrows. v1.5.02: the plain arrows are the default, "unicode" the bent ones
+  g_nextBasic = g_nextOn && !g_nextAscii && !wordIs(w, "unicode");
   if (g_nextOn && g_log)
     g_log(g_nextAscii   ? "CarPlayMenu: HUD: the next turn in front of the street, as < > ^ U (switch hud_next ascii)"
-          : g_nextBasic ? "CarPlayMenu: HUD: the next turn in front of the street, as the plain arrows U+2190-2197 and U (switch hud_next basic)"
-                        : "CarPlayMenu: HUD: the next turn in front of the street (switch hud_next; \"basic\" for plain arrows, \"ascii\" for < > ^ U)");
+          : g_nextBasic ? "CarPlayMenu: HUD: the next turn in front of the street, as the plain arrows U+2190-2197 and U (switch hud_next; \"unicode\" for the bent arrows, \"ascii\" for < > ^ U)"
+                        : "CarPlayMenu: HUD: the next turn in front of the street, as the bent arrows (switch hud_next unicode)");
   u32 mx = 0;
   g_streetMax = 0;
   if (readNums("hud_street_max", &mx, 1) == 1) {
@@ -1296,7 +1297,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.5.01 (1.5.6 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.5.02 (1.5.6 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -1686,7 +1687,13 @@ void mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
       i = j;
     }
     c = laneCellV13(b, W, nb);
-    int left = (W - c * nb) / 2 + i * c;
+    // v1.5.02: centred under the arrow's box (hud_box_1 (37,0)-(195,158) put them 5-6 px left of it), kept on the plane
+    int lx = (b.x0 + b.x1 - c * nb) / 2;
+    if (lx + c * nb > W)
+      lx = W - c * nb;
+    if (lx < 0)
+      lx = 0;
+    int left = lx + i * c;
     if (box) {  // the box itself
       x0 = left;
       y0 = b.y1 - c;
@@ -2781,14 +2788,44 @@ u32 nextArrow(u32 t, int a, bool lht, bool ascii) {
   return k == kL ? 0x21B0 : k == kR ? 0x21B1 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : lht ? 0x21B7 : 0x21B6;
 }
 const char *const kRuler = "1234567890123456789012345678901";
-volatile u32 g_testStreetUntil;  // v1.5.01 test build: menu Tests > Arrow characters ("arrows" on the test channel), 30 s
-void composeStreet(Guide &g) {
-  if (g_testStreetUntil && (int)(g_testStreetUntil - nowMs()) > 0) {  // the street line shows the arrow characters, numbered
-    static const u32 kT[] = {'1', 0x2190, '2', 0x2192, '3', 0x2191, '4', 0x2196, '5', 0x2197, '6', 0x21B0, '7', 0x21B1, '8', 0x21B6};
-    utf8Enc(kT, 16, g.road, sizeof g.road);
+// v1.5.02 test build (menu Tests > Show 6-8 lanes, "lanes678" on the test channel): for 30 s the route's own arrow stays and its lanes
+// are replaced by made-up ones: 6 lanes for 10 s, then 7, then 8 (left turns, straight ones, a straight + right that goes and a
+// recommended right), each count drawn again; then the iPhone's lanes again. Without a route: only a log line.
+volatile u32 g_testLanesFrom;
+u32 g_testLanesPhase;
+void testLanes(Guide &g, bool got) {
+  u32 from = g_testLanesFrom;
+  if (!from)
+    return;
+  u32 el = nowMs() - from;
+  if (!got || !g.active) {
+    g_testLanesFrom = 0;
+    logf1("CarPlayMenu: HUD: test lanes678: no CarPlay route, nothing drawn (%u)", 0);
     return;
   }
-  g_testStreetUntil = 0;
+  if (el >= 30000) {
+    g_testLanesFrom = 0;
+    redrawSoon();
+    logf1("CarPlayMenu: HUD: test lanes678: over after %u s, the iPhone's lanes again", 30);
+    return;
+  }
+  u32 ph = el / 10000, n = 6 + ph;
+  // left to right: left turns (1, 2 from 7 lanes), straight ones, a straight + right that goes, a recommended right
+  u32 nl = 0, left = n >= 7 ? 2 : 1, right = 2, straight = n - left - right;
+  for (u32 i = 0; i < left; i++)
+    g.lanes[nl++] = {0, 1000, {-90, 0, 0, 0}, 1};
+  for (u32 i = 0; i < straight; i++)
+    g.lanes[nl++] = {0, 1000, {0, 0, 0, 0}, 1};
+  g.lanes[nl++] = {1, 1000, {0, 90, 0, 0}, 2};
+  g.lanes[nl++] = {2, 90, {90, 0, 0, 0}, 1};
+  g.nl = nl;
+  if (ph + 1 != g_testLanesPhase) {
+    g_testLanesPhase = ph + 1;
+    redrawSoon();
+    logf1("CarPlayMenu: HUD: test lanes678: %u made-up lanes under the route's arrow", n);
+  }
+}
+void composeStreet(Guide &g) {
   if (g_streetRuler) {
     copyS(g.road, sizeof g.road, kRuler);
     return;
@@ -2975,17 +3012,23 @@ void artRect(u16 buf, u16 idx, int x0, int y0, int x1, int y1, u16 flags = 0) {
   g_artSentMs = nowMs() ? nowMs() : 1;
   call(kAddPolygon, d, 22);
 }
-// v1.4: the lanes as boxes: at most 6; with 7 or more the inside of the longest run of like lanes (the same drawing and state) is one
+// v1.4: the lanes as boxes: at most max; with more the inside of the longest run of like lanes (the same drawing and state) is one
 // box of dots ("..."), else (no run long enough) the lanes 3 to n-3. A lane's colour by its state: 5 the iPhone's recommended (2),
 // 4 a lane that goes (1), 3 one that does not (0); a lane's way not taken (the grey of a lane with two ways) 3.
-const int kMaxBoxes = 6;
+// v1.5.02: the picture draws every lane, up to 8 (max 8, never dots); the cluster's lane row keeps 6 and the dots (40 px boxes:
+// 8 would be 320 px, wider than the row).
+const int kMaxBoxes = 8, kRowMaxBoxes = 6;
 struct LaneBox {
   int cell;    // hudart.h kLaneCell, -1: the dots
   u32 st;      // the lane's state (the dots: the highest of those left out)
 };
-u32 laneBoxes(const Guide &g, const int *cells, u32 nl, LaneBox *bx) {
+u32 laneBoxes(const Guide &g, const int *cells, u32 nl, LaneBox *bx, u32 max) {
   u32 nb = 0;
-  if (nl <= (u32)kMaxBoxes) {
+  if (max > (u32)kMaxBoxes)
+    max = kMaxBoxes;
+  if (nl > 8)
+    nl = 8;
+  if (nl <= max) {
     for (u32 i = 0; i < nl; i++)
       bx[nb++] = {cells[i], g.lanes[i].status};
     return nb;
@@ -3002,7 +3045,7 @@ u32 laneBoxes(const Guide &g, const int *cells, u32 nl, LaneBox *bx) {
     i = j;
   }
   u32 cut0, cut1;  // the lanes cut0..cut1-1 become the dots
-  if (bl >= 3 && nl - bl + 3 <= (u32)kMaxBoxes) {
+  if (bl >= 3 && nl - bl + 3 <= max) {
     cut0 = bs + 1;
     cut1 = bs + bl - 1;
   } else {
@@ -3021,7 +3064,8 @@ u32 laneBoxes(const Guide &g, const int *cells, u32 nl, LaneBox *bx) {
   return nb;
 }
 // a lane's item flags for mapFine: lane i of nb in its fields (i < nb); a box's separator or dots with the fields swapped (nb, i: the
-// first larger), so the item number keeps its 7 bits
+// first larger), so the item number keeps its 7 bits. 8 lanes fit (i 0..7, nb - 1 0..7); a box's own form needs nb <= 7, and the
+// picture (up to 8 lanes) sends no box of its own (no separators, no dots), only the lane row (6) does
 u16 laneItem(u32 i, u32 nb, bool box, u16 extra) {
   return (u16)(kArtLane | (box ? nb << 10 | i << 7 : i << 10 | (nb - 1) << 7) | extra);
 }
@@ -3142,7 +3186,7 @@ bool drawArt(u16 buf, const Guide &g) {
     }
   }
   LaneBox bx[kMaxBoxes];
-  u32 nb = laneBoxes(g, cells, nl, bx);
+  u32 nb = laneBoxes(g, cells, nl, bx, kMaxBoxes);  // v1.5.02: every lane, up to 8
   drawBoxes(buf, idx, bx, nb, true, lht, g_laneRow ? kArtCopyOnly : 0);  // v1.4
   g_artMx = false;
   return true;
@@ -3274,7 +3318,7 @@ bool drawLaneArt(const Guide &g) {
   callH(kRemoveAll, lb);
   callHB(kSetLineWidth, lb, 1);
   LaneBox bx[kMaxBoxes];
-  u32 nb = laneBoxes(g, cells, n, bx);
+  u32 nb = laneBoxes(g, cells, n, bx, kRowMaxBoxes);  // the lane row: 6 and the dots
   u16 idx = 0;
   drawBoxes(lb, idx, bx, nb, false, lht, 0);  // v1.4
   callHB(kSetVisibility, hLaneB, 0);
@@ -3550,13 +3594,14 @@ u32 testClear(u8 inst, const char *args) {
   redrawSoon();
   return n;
 }
-// v1.5.01 test build (menu Tests > HUD lane band, "laneband" on the test channel): the windscreen HUD's own lane band, cells 0x23 and
-// 0x24 of 82/02 (the BMW navigation's lanes went with "clear 35" / "clear 36", 184 x 17 in map2): their sizes asked again, then
-// three plain up arrows drawn in both (they swap like the picture's buffers) and shown. "@2 clear 35 36" takes them away.
-extern volatile u32 g_testStreetUntil;
+// v1.5.02 test build (menu Tests > HUD lane band colours, "lanebandcolors" on the test channel): the windscreen HUD's own lane band,
+// cells 0x23 and 0x24 of 82/02 (the BMW navigation's lanes went with "clear 35" / "clear 36", 184 x 17 in map2). v1.5.01 drew three
+// arrows there in colour kFill: taken (ResultAck) but not seen, and colour numbers have looked different per cell, so each cell gets
+// its size asked again (C04), emptied, the 32 colours 0..31 side by side (a rectangle each, a 32nd of the width, the whole height)
+// and shown. "@2 clear 35 36" takes them away.
 void testLaneBand() {
   if (!g_hostOf[1]) {
-    logf1("CarPlayMenu: HUD: test laneband: no HUDTerminal 82/02 (%u)", 0);
+    logf1("CarPlayMenu: HUD: test lanebandcolors: no HUDTerminal 82/02 (%u)", 0);
     return;
   }
   for (u16 h = 0x23; h <= 0x24; h++) {
@@ -3567,19 +3612,16 @@ void testLaneBand() {
   for (u16 h = 0x23; h <= 0x24; h++) {
     int w = g_cellW[1][h] ? g_cellW[1][h] : 184, ht = g_cellH[1][h] ? g_cellH[1][h] : 17;
     tHB(2, kRemoveAll, h, 0);
-    u8 c[3] = {0, (u8)h, kFill};
-    tSend(2, kSetFillColor, c, 3);
-    u16 idx = 1;
-    for (int k = -1; k <= 1; k++) {
-      int cx = w / 2 + k * 30, b = ht - 1;
-      tRect(2, h, idx++, cx - 1, 1, cx + 2, 3);    // the head, three steps
-      tRect(2, h, idx++, cx - 3, 3, cx + 4, 5);
-      tRect(2, h, idx++, cx - 5, 5, cx + 6, 7);
-      tRect(2, h, idx++, cx - 1, 7, cx + 2, b);    // the shaft
+    for (int k = 0; k < 32; k++) {
+      u8 c[3] = {0, (u8)h, (u8)k};
+      tSend(2, kSetFillColor, c, 3);
+      int x1 = (k + 1) * w / 32;
+      tRect(2, h, (u16)(k + 1), k * w / 32, 0, x1 < w ? x1 : w - 1, ht - 1);  // inside the cell (its last row and column)
     }
     tHB(2, kSetVisibility, h, 1);
-    char m[140];
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: test laneband: three up arrows in cell 0x%02x on 82/02 (%d x %d), shown", h, w, ht);
+    char m[160];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: test lanebandcolors: cell 0x%02x on 82/02 (%d x %d): RemoveAll, colours 0..31 left to right "
+             "(items 1..32), SetVisibility 1", h, w, ht);
     logT(m);
   }
 }
@@ -3626,13 +3668,13 @@ void runCmds() {
       else
         testMap2(inst);
       ran++;
-    } else if (lineIs(l, "arrows")) {  // v1.5.01 test build
-      u32 t = nowMs() + 30000;
-      g_testStreetUntil = t ? t : 1;
-      redrawSoon();
-      logf1("CarPlayMenu: HUD: test arrows: the street line shows 1<- 2-> 3^ 4\\ 5/ 6(U+21B0) 7(U+21B1) 8(U+21B6) for %u s (needs a CarPlay route)", 30);
+    } else if (lineIs(l, "lanes678")) {  // v1.5.02 test build
+      u32 t = nowMs();
+      g_testLanesPhase = 0;
+      g_testLanesFrom = t ? t : 1;
+      logf1("CarPlayMenu: HUD: test lanes678: 6, 7 and 8 made-up lanes, 10 s each, under the route's arrow (needs a CarPlay route; %u s)", 30);
       ran++;
-    } else if (lineIs(l, "laneband")) {  // v1.5.01 test build
+    } else if (lineIs(l, "lanebandcolors")) {  // v1.5.02 test build
       testLaneBand();
       ran++;
     } else if (*l == '@') {
@@ -4553,6 +4595,7 @@ void *worker(void *) {
     bool got = g_enabled && readGuide(g);
     if (got)
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
+    testLanes(g, got);   // v1.5.02 test build: Tests > Show 6-8 lanes
     bool have = got && g.active;
     // 1.4.6 (ghackt issue #5, G30 rghook.log: route state 1, 0, 3, 0, 3, 0, ... all through a route): No Route Set less than
     // kGuideGapMs after guidance or Loading keeps the picture, as the KOMBI has since 1.3.1 (NBT-AAD's grace_s). Until 1.4.6 every 0

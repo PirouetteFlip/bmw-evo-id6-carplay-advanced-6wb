@@ -22,6 +22,32 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 
 시험한 차: BMW F33 LCI, iDrive 6, 6WB 계기판 + HUD, 한국, 네이버지도. 다른 차에서는 확인하지 않았습니다.
 
+## v1.5.02 (2026-12-01) — 테스트 버전
+
+차량 테스트용입니다(GitHub에 올리지 않음). 확인이 끝나면 테스트 기능을 빼고 배포합니다.
+
+- **화살표가 커졌습니다.** 직진·좌회전·우회전·유턴·살짝 꺾기·크게 꺾기 화살표를 1.3배로 키우고 가운데에 맞췄습니다. 맨 위가 잘리지 않게 위에서 1.5칸 내려 그립니다. 직진 화살표만 줄기 아래를 조금 잘랐습니다. 차선 유지·차선 변경은 들어가는 만큼(1.12배), 출구는 1.1배로 키웠습니다. 회전교차로, 도착 핀, 페리는 그대로입니다.
+- **차선이 화살표 가운데 아래에 옵니다.** 지금까지는 계기판에서 5–6칸 왼쪽으로 치우쳐 있었습니다.
+- **8차선까지 그대로 그립니다.** 화살표 밑 차선은 "…"로 묶지 않고 8개까지 모두 보여 줍니다(차선이 많을수록 작아짐). *Lanes in cluster lane row*를 켰을 때의 계기판 아래 줄은 자리가 좁아 지금처럼 6칸 + "…"입니다.
+- **차선 화살표의 파인 자국을 없앴습니다.** 꺾이는 곳 바깥쪽에 보이던 가는 홈이 없어졌습니다.
+- **유턴 차선:** 유턴+좌회전 칸에서 유턴을 골라야 할 때, 화살표를 굵게 바꾸지 않고 색만 바꿉니다.
+- **다음 회전 미리 보기**(Setup → *Show the next turn*)의 화살표가 기본으로 **← → ↖ ↗ ↑ U** 모양입니다. 계기판에서 '?'로 나오던 꺾인 화살표(↰ ↱ ↶)는 스위치 파일 `hud_next`에 `unicode`라고 쓸 때만 씁니다.
+- **메뉴:** 첫 화면 순서를 바꿨습니다. *CarPlay directions in HUD* 다음에 **> Setup**, *Copy logs to USB*, *Install update from USB*, *Restart CarPlay*, 새 **Restart head unit**, **> Tests** 순서입니다. 폴더로 들어가는 버튼에는 앞에 `>`가 붙습니다.
+- **Restart head unit:** 메뉴에서 헤드유닛을 재부팅합니다. USB 설치가 진행 중이면 끝날 때까지(최대 2분) 기다리고, 그래도 안 끝나면 재부팅하지 않습니다. CarPlay가 연결된 상태에서 눌러야 가장 확실합니다.
+- **로그를 재부팅 뒤에도 남깁니다.** 메뉴 로그, USB 로그, 설치 로그를 헤드유닛 저장공간에도 적어 두고, 이전 부팅 2번 분량까지 보관합니다. *Copy logs to USB*를 누르면 이 로그들도 함께 복사됩니다(파일 이름에 `kept_`).
+- **Tests 폴더:** *Arrow characters* 대신 **Show 6-8 lanes**(길 안내 중 30초 동안 차선을 6, 7, 8개로 10초씩 바꿔 그림), *HUD lane band* 대신 **HUD lane band colours**(HUD 차선 칸에 색 0–31번을 나란히 칠함). *Colors + clear*는 그대로입니다.
+
+<details><summary>자세한 내용</summary>
+
+- 그림: `tools/hud_art_fit.py`가 `src/hudart.h`를 맞춤(`python3 tools/hud_art.py src/hudart.h && python3 tools/hud_art_fit.py src/hudart.h`). 차선 화살표는 `tools/art/lanes3.py`(이음매마다 둥근 조인트).
+- `hud.h`: `mapFine`의 차선 위치를 화살표 상자 가운데(`b.x0 + b.x1`)에 맞추고 그림판 안으로 제한. `kMaxBoxes` 8, `laneBoxes(..., max)`: 그림 8, 차선 줄(`drawLaneArt`) 6. `hud_next`: 파일만 있으면 basic, `unicode` 꺾인 화살표, `ascii` `< > ^ U`.
+- 메뉴: action 196 / model 197 / text 45 *Restart head unit*(checkbox 199), 폴더 버튼 text 46–52 / model 200–206. `build.sh`의 HUD 전용 메뉴에도 196.
+- `rghook.c rg_usb_due`가 `USB1 <ms> reboot`도 받음(10초 규칙 그대로). `usb.sh reboot`: 잠금 대기 최대 2분 → `OnOffDSICommander appreset`(`/opt/core/bin`, `/opt/car/bin`, 아니면 `on -f hu-jacinto`) → 20초 뒤에도 살아 있으면 `libcpreboot.so`.
+- 보관 로그: `/var/opt/hmi/data/rw/carplaymenu/logs/`(부팅 직후 `/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/`). `cpm.cpp logLine`(메뉴 쪽 hud.h 로그 포함, 한 부팅 512 KB까지), `boot.sh`, `usb.sh`가 덧붙임. `boot.sh`가 부팅 때 `.1`, `.2`로 돌림(HMI 실행 중 relink 때는 돌리지 않음). 턴바이턴 설치는 `logs/`를 새 설정 폴더로 옮겨 줌.
+- Tests: `lanes678`, `lanebandcolors`(82/02 칸 0x23, 0x24: C04, RemoveAll, 색 0–31 사각형, SetVisibility 1). `arrows` 명령은 지움.
+
+</details>
+
 ## v1.5.01 (2026-12-01) — 테스트 버전 (GitHub에 올리지 않음)
 
 차량 테스트용입니다. 확인이 끝나면 테스트 기능을 빼고 v1.5로 배포합니다.

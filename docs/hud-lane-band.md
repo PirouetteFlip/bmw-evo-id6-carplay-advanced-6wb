@@ -68,25 +68,25 @@ English: [below](#english)
 | 8 | 순정 차선이 떠 있을 때 HUD 35·36번 비우기 | v1.5 시험 버전 | **순정 차선이 사라짐** → 이 칸이 순정 띠 자리 (v1.4 때 같은 시험은 비우기 명령 고장으로 무효) |
 | 9 | 순정 내비 길 안내·카메라 경고 중 로그 | v0.7–v1.5 | 순정 내비가 HUD로 보낸 것: 글자(26–28, 41–43), 거리 막대(53), c06(37번 차 위치), c07. **다각형·비우기·장 바꾸기는 한 번도 없음** |
 | 10 | 계기판 35·36번에 CarPlay 차선 그리기 | v0.9–v1.4 | **잘 나옴** (위쪽이 계기판 효과로 흐려짐). v1.5에서 시인성 때문에 그림 칸 안으로 되돌림 |
+| 11 | 순정 차선 띠가 떠 있을 때 HUD 35·36번을 비우고 바로 우리 차선 그리기 | v1.5 시험 버전 | 순정 띠는 사라짐. **우리 그림은 안 나옴** |
 
 ## 결론
 
 1. HUD 35·36번은 순정 차선 띠 자리가 맞습니다 (시험 8).
 2. 하지만 순정 내비는 그 칸에 그리기 호출을 보내지 않습니다 (시험 9). 순정 HUD의 교차로 그림도 마찬가지입니다.
-3. 그래서 계기판이 **MOST HUDTerminal 그리기가 아닌 다른 경로로 차선 정보를 받아** 그 칸을 직접 채우는 것으로 봅니다. 우리가 같은 칸에 보낸 그림은 받아들여지지만 화면에 오르지 않습니다 (시험 1–7).
+3. 그래서 계기판이 **MOST HUDTerminal 그리기가 아닌 다른 경로로 차선 정보를 받아** 그 칸을 직접 채우는 것으로 봅니다. 우리가 같은 칸에 보낸 그림은 받아들여지지만 화면에 오르지 않습니다 (시험 1–7). 순정 띠가 보이는 순간에 그려도 마찬가지입니다 (시험 11). 비우기는 먹히지만 그리기는 먹히지 않는 칸입니다.
 4. 계기판 쪽 차선 줄(82/00의 35·36번)은 우리 그림이 그대로 나옵니다 (시험 10). HUD만 다릅니다.
 5. 참고로 G 시리즈(이더넷 계기판)는 헤드유닛이 회전·차선 같은 **안내 데이터**를 계기판에 보내고 그림은 계기판이 직접 그립니다 ([andytrofimov/bmw-idrive6-carplay-hud](https://github.com/andytrofimov/bmw-idrive6-carplay-hud), ghackt 설치 프로그램의 `kombi.h`). F 시리즈 HUD의 차선 띠도 같은 구조일 가능성이 큽니다.
 
 ## 안 해 본 것 (이어서 해 볼 수 있는 것)
 
-1. **순정 띠가 떠 있는 동안 우리 그림을 같은 칸에 그리기.** 띠가 보이는 조건을 계기판이 따로 쥐고 있다면, 그 순간에는 우리 그림도 보일 수 있습니다. 아직 해 보지 않았습니다.
-2. **계기판이 차선 정보를 받는 경로 찾기.** F 시리즈에서는 순정 내비 기능 블록(52번)이 후보입니다. 우리 MOST 클라이언트에 보이는 52번 메시지 가운데 확인한 것과 남은 것은 아래와 같습니다.
+1. **계기판이 차선 정보를 받는 경로 찾기.** F 시리즈에서는 순정 내비 기능 블록(52번)이 후보입니다. 우리 MOST 클라이언트에 보이는 52번 메시지 가운데 확인한 것과 남은 것은 아래와 같습니다.
    - 확인: `243` 차 위치(GPS), `c18` 위성 목록으로 보이는 값(12칸 × 3바이트, 1초마다 바뀜, 차선 모양 아님), `c53`·`cf9`·`ca6`·`27b` 장소·도로 글자, `467`·`d10` 목적지까지 남은 거리 요약으로 보이는 값(장치 204f 앞).
    - 후보 (모양만 보고 고름, 확인 안 됨): `ce6`·`ce7`(20바이트), `d85`(36바이트). 안내가 없을 때는 `ff`(없음)가 줄지어 있습니다.
    - 순정 안내로 차선이 나오는 교차로를 지나는 로그에서 이 값들이 차선 수·방향에 맞춰 바뀌는지 보면 됩니다.
    - 한계: 우리 클라이언트는 계기판(장치 0101) **앞으로 가는** 메시지를 볼 수 없습니다. 경로가 그쪽이면 로그로는 안 잡힙니다.
-3. **경로를 찾으면 그 메시지를 직접 보내 보기.** 순정 내비인 척하는 방식이라 계기판이 받아 줄지 모르고, 순정 내비와 충돌할 위험이 있습니다.
-4. **아시는 분의 정보.** F 시리즈 계기판 펌웨어나 MOST 내비 블록을 아시는 분은 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)로 알려 주십시오.
+2. **경로를 찾으면 그 메시지를 직접 보내 보기.** 순정 내비인 척하는 방식이라 계기판이 받아 줄지 모르고, 순정 내비와 충돌할 위험이 있습니다.
+3. **아시는 분의 정보.** F 시리즈 계기판 펌웨어나 MOST 내비 블록을 아시는 분은 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)로 알려 주십시오.
 
 ## 관련 기록
 
@@ -146,21 +146,21 @@ Cell sizes (c04 answers, this car): pictures 31–34 are 221 x 158 on the cluste
 | 8 | Emptying HUD cells 35/36 while the built-in lanes show | v1.5 test build | **the built-in lanes vanish**: that is the band's place (the v1.4 attempt was void: the clear command was broken) |
 | 9 | Logs during built-in guidance and camera warnings | v0.7–v1.5 | the navigation sent the HUD texts (26–28, 41–43), the bar (53), c06 (car marker 37) and c07 only; **never a polygon, clear or swap** |
 | 10 | CarPlay lanes into the cluster's lane cells 35/36 | v0.9–v1.4 | **shown** (the top fades under the cluster's effect); moved back into the picture in v1.5 for legibility |
+| 11 | Emptying HUD cells 35/36 while the built-in band shows, then drawing our lanes there at once | v1.5 test build | the built-in band vanishes; **our drawing does not show** |
 
 ## Conclusions
 
 1. HUD cells 35/36 are the built-in band's place (test 8).
 2. The built-in navigation sends no drawing calls there (test 9), nor for its junction pictures on the HUD.
-3. So the cluster appears to fill that cell itself from lane data reaching it **outside the MOST HUDTerminal drawing calls**; what we draw there is accepted but never put on screen (tests 1–7).
+3. So the cluster appears to fill that cell itself from lane data reaching it **outside the MOST HUDTerminal drawing calls**; what we draw there is accepted but never put on screen (tests 1–7), even while the built-in band is showing (test 11). The cell can be emptied but not drawn on.
 4. The cluster's own lane row shows our drawing (test 10); only the HUD differs.
 5. On G-series cars (Ethernet cluster) the head unit sends **guidance data** (turns, lanes) and the cluster draws ([andytrofimov/bmw-idrive6-carplay-hud](https://github.com/andytrofimov/bmw-idrive6-carplay-hud), `kombi.h` in ghackt's installer). The F-series HUD band is likely built the same way.
 
 ## Not tried yet
 
-1. **Drawing into the cell while the built-in band is showing.** If the cluster holds the band's visibility itself, our drawing might show at that moment.
-2. **Finding the path the lane data takes.** On F-series cars the navigation function block (0x52) is the candidate. Seen and ruled out on our MOST client: `243` car position, `c18` what looks like a satellite list (12 x 3 bytes, changes every second, not lane-shaped), `c53`/`cf9`/`ca6`/`27b` place and street texts, `467`/`d10` what looks like a remaining-distance summary (to device 204f). Candidates by shape only, unconfirmed: `ce6`/`ce7` (20 bytes) and `d85` (36 bytes), rows of `ff` (none) without guidance. A log of built-in guidance through a junction with lanes would show whether they follow the lanes. Limit: our client cannot see messages addressed **to** the cluster (device 0101).
-3. **Sending that data ourselves**, once found: it means acting as the navigation, the cluster may refuse it and it may clash with the built-in navigation.
-4. **Help.** If you know the F-series cluster firmware or the MOST navigation block, please open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues).
+1. **Finding the path the lane data takes.** On F-series cars the navigation function block (0x52) is the candidate. Seen and ruled out on our MOST client: `243` car position, `c18` what looks like a satellite list (12 x 3 bytes, changes every second, not lane-shaped), `c53`/`cf9`/`ca6`/`27b` place and street texts, `467`/`d10` what looks like a remaining-distance summary (to device 204f). Candidates by shape only, unconfirmed: `ce6`/`ce7` (20 bytes) and `d85` (36 bytes), rows of `ff` (none) without guidance. A log of built-in guidance through a junction with lanes would show whether they follow the lanes. Limit: our client cannot see messages addressed **to** the cluster (device 0101).
+2. **Sending that data ourselves**, once found: it means acting as the navigation, the cluster may refuse it and it may clash with the built-in navigation.
+3. **Help.** If you know the F-series cluster firmware or the MOST navigation block, please open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues).
 
 ## Related
 

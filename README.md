@@ -175,12 +175,12 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 
 ## 아직 안 되는 것
 
-- **HUD 자체의 차선 정보 띠에는 그릴 수 없습니다.** 그래서 HUD에서는 차선 정보를 화살표 밑에 그립니다. v1.5 시험으로 확인한 결과, 그 자리는 헤드유닛이 그리는 곳이 아니라 계기판이 직접 그리는 곳으로 보입니다 ([아래](#hud-차선-정보-띠-확인한-것-개발용)). 다른 방법을 아시는 분은 이슈나 PR로 알려 주십시오. 지금까지 해 본 시험과 분석 전체: [docs/hud-lane-band.md](docs/hud-lane-band.md)
+- **HUD 자체의 차선 안내 칸에는 그릴 수 없습니다.** 그래서 HUD에서는 차선 정보를 화살표 밑에 그립니다. v1.5 시험으로 확인한 결과, 그 자리는 헤드유닛이 그리는 곳이 아니라 계기판이 직접 그리는 곳으로 보입니다 ([아래](#hud-차선-안내-칸-확인한-것-개발용)). 다른 방법을 아시는 분은 이슈나 PR로 알려 주십시오. 지금까지 해 본 시험과 분석 전체: [docs/hud-lane-band.md](docs/hud-lane-band.md)
 - **CarPlay는 단속카메라 정보를 차로 보내지 않습니다.** 카메라 경고는 순정 내비의 것을 그대로 씁니다.
 
-### HUD 차선 정보 띠: 확인한 것 (개발용)
+### HUD 차선 안내 칸: 확인한 것 (개발용)
 
-**목표였던 것**: 순정 내비는 HUD 그림 칸 바로 아래에 차선 정보 띠를 띄웁니다 (첫 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표였습니다 (두 번째, 합성 이미지).
+**목표였던 것**: 순정 내비는 HUD 그림 칸 바로 아래의 차선 안내 칸에 차선 정보를 띄웁니다 (첫 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표였습니다 (두 번째, 합성 이미지).
 
 ![순정 내비가 HUD에 띄운 차선 정보](docs/design/hud-lanes-stock.jpg)
 
@@ -188,12 +188,12 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 
 **확인한 것** (칸 번호는 10진수, 82/00 = 계기판, 82/02 = HUD)
 
-- HUD(82/02)의 차선 칸 35, 36번(184×17)에 지우기(220), 색(21b), 다각형(21d) 32개, 보이기(204)를 보내면 HUD가 모두 "받았음"으로 답합니다. 그런데 화면에는 아무것도 나오지 않습니다 (v0.9–v1.1, v1.5 시험: 색 0–31번을 모두 칠해 봄).
+- HUD(82/02)의 차선 안내 칸 35, 36번(184×17)에 지우기(220), 색(21b), 다각형(21d) 32개, 보이기(204)를 보내면 HUD가 모두 "받았음"으로 답합니다. 그런데 화면에는 아무것도 나오지 않습니다 (v0.9–v1.1, v1.5 시험: 색 0–31번을 모두 칠해 봄).
 - 순정 내비가 차선을 보여 주는 중에 35, 36번을 지우면 순정 차선이 사라집니다. 그러니 이 칸이 순정 차선 자리인 것은 맞습니다.
 - 그런데 순정 내비가 길 안내 중 HUD(82/02)로 보낸 것은 글자(도로·거리·단위), 거리 막대, C07 한 가지뿐이었습니다 (2026-11-30, 12-01 로그 전체). 차선을 그리는 다각형 호출은 한 번도 없었습니다.
-- 그래서 순정 차선 띠는 헤드유닛이 MOST로 그리는 것이 아니라, 계기판이 다른 경로로 차선 정보를 받아 그 칸에 직접 그리는 것으로 보입니다. 같은 칸에 우리가 보낸 다각형은 받아들여지지만 그려지지 않습니다.
-- C07(순정이 보내는 `00 26 00 17 02`)을 흉내 내는 것도 해 보았지만 차선 띠는 나오지 않았습니다.
-- 시험 목록, 칸 구성, 아직 안 해 본 방법은 [HUD 차선 띠 분석](docs/hud-lane-band.md)에 정리해 두었습니다.
+- 그래서 순정 차선 안내 칸의 차선은 헤드유닛이 MOST로 그리는 것이 아니라, 계기판이 다른 경로로 차선 정보를 받아 그 칸에 직접 그리는 것으로 보입니다. 같은 칸에 우리가 보낸 다각형은 받아들여지지만 그려지지 않습니다.
+- C07(순정이 보내는 `00 26 00 17 02`)을 흉내 내는 것도 해 보았지만 차선은 나오지 않았습니다.
+- 시험 목록, 칸 구성, 아직 안 해 본 방법은 [HUD 차선 안내 칸 분석](docs/hud-lane-band.md)에 정리해 두었습니다.
 - HUD는 크기 질문(C04)에 42칸이 답합니다. 42칸 전부에 테두리를 그리고 보이게 켜 보았을 때 보인 것은 그림 칸(31–34번, 120×72)과 세로 막대(14×54)뿐이었습니다.
 
 ## 자세한 내용 (설정·개발용)
@@ -355,15 +355,15 @@ On the cluster and the HUD the lanes are drawn **right under the arrow, centred*
 
 **When something goes wrong.** Copy the logs to USB with the menu row (the four previous starts are kept too) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
 
-**Not working.** The HUD's own lane band cannot be drawn on, so on the HUD the lanes are under the arrow. The v1.5 tests point to the cluster drawing that band itself (details below). CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
+**Not working.** The HUD's own lane guidance cell cannot be drawn on, so on the HUD the lanes are under the arrow. The v1.5 tests point to the cluster drawing that cell itself (details below). CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
 
-### HUD lane band: what was found (development)
+### HUD lane guidance cell: what was found (development)
 
-![The built-in navigation's lane band on the HUD](docs/design/hud-lanes-stock.jpg)
+![The built-in navigation's lanes in the HUD's lane guidance cell](docs/design/hud-lanes-stock.jpg)
 
 ![The goal: CarPlay's lanes in the same place (composite)](docs/design/hud-lanes-goal.jpg)
 
-The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colours 0..31) and SetVisibility on its lane cells 35/36 (184 x 17) and answers every call with ResultAck, yet nothing shows (v0.9 to v1.1, and the v1.5 tests). Emptying those cells while the built-in navigation shows its lanes takes them away, so that is the band's place. But in every log of 2026-11-30 and 12-01 the built-in navigation sent the HUD only texts (street, distance, unit), the distance bar and one C07 during guidance, never a polygon: the cluster seems to draw the band itself from lane data that reaches it another way. Imitating its C07 (`00 26 00 17 02`) did not bring a band either. If you know a way, please open an issue or a PR. All tests, the cell layout and what is not tried yet: [docs/hud-lane-band.md](docs/hud-lane-band.md).
+The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colours 0..31) and SetVisibility on its lane guidance cell 35/36 (184 x 17) and answers every call with ResultAck, yet nothing shows (v0.9 to v1.1, and the v1.5 tests). Emptying those cells while the built-in navigation shows its lanes takes them away, so that is the lane guidance cell. But in every log of 2026-11-30 and 12-01 the built-in navigation sent the HUD only texts (street, distance, unit), the distance bar and one C07 during guidance, never a polygon: the cluster seems to fill that cell itself from lane data that reaches it another way. Imitating its C07 (`00 26 00 17 02`) did not bring the lanes either. If you know a way, please open an issue or a PR. All tests, the cell layout and what is not tried yet: [docs/hud-lane-band.md](docs/hud-lane-band.md).
 
 <details><summary>Details (settings and development)</summary>
 

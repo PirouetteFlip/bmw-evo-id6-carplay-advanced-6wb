@@ -1,4 +1,4 @@
-# HUD 차선 띠 분석: 왜 CarPlay 차선을 그 자리에 그릴 수 없는가
+# HUD 차선 안내 칸 분석: 왜 CarPlay 차선을 그 자리에 그릴 수 없는가
 
 English: [below](#english)
 
@@ -8,39 +8,39 @@ English: [below](#english)
 
 ## 한눈에 보기
 
-- **하고 싶었던 것**: 순정 내비는 HUD의 길 안내 그림 바로 아래에 가로로 긴 **차선 띠**를 띄웁니다. 그 자리에 CarPlay(네이버지도 등)의 차선 정보를 띄우고 싶었습니다.
+- **하고 싶었던 것**: 순정 내비는 HUD의 길 안내 그림 바로 아래, 가로로 긴 **차선 안내 칸**에 차선 정보를 띄웁니다. 그 자리에 CarPlay(네이버지도 등)의 차선 정보를 띄우고 싶었습니다.
 - **알아낸 것**: 그 자리는 찾았습니다. 하지만 이 수정판이 그 자리에 그림을 보내면, HUD는 "받았다"고 답만 하고 화면에는 아무것도 나오지 않습니다.
-- **이유(추정)**: 순정 내비도 그 띠를 직접 그리지 않습니다. 계기판이 다른 경로로 차선 정보를 받아 스스로 그리는 것으로 보입니다. 그래서 바깥에서 그림을 보내는 방식으로는 그 자리에 그릴 수 없습니다.
+- **이유(추정)**: 순정 내비도 그 칸에 직접 그리지 않습니다. 계기판이 다른 경로로 차선 정보를 받아 스스로 그리는 것으로 보입니다. 그래서 바깥에서 그림을 보내는 방식으로는 그 자리에 그릴 수 없습니다.
 - **그래서 지금은**: HUD에서는 차선을 길 안내 화살표 바로 밑에 함께 그립니다 (v1.5).
 
-![순정 내비가 HUD에 띄운 차선 띠 (노란 테두리)](design/hud-lanes-stock.jpg)
+![순정 내비가 HUD의 차선 안내 칸에 띄운 차선 정보 (노란 테두리)](design/hud-lanes-stock.jpg)
 
 ![하고 싶었던 것: 같은 자리에 CarPlay 차선 정보 (합성 이미지)](design/hud-lanes-goal.jpg)
 
 ## 배경: 계기판과 HUD 화면은 이렇게 그려집니다
 
 - 헤드유닛(가운데 화면 쪽 컴퓨터)은 계기판에 "이 칸에 이런 그림을 그려라", "이 칸에 이 글자를 써라" 하는 명령을 차량 통신(MOST)으로 보냅니다.
-- 계기판과 HUD 화면은 번호가 붙은 여러 **칸**으로 나뉘어 있습니다. 길 안내 그림 칸, 도로 이름 칸, 거리 칸, 차선 칸 같은 식입니다.
+- 계기판과 HUD 화면은 번호가 붙은 여러 **칸**으로 나뉘어 있습니다. 길 안내 그림 칸, 도로 이름 칸, 거리 칸, 차선 안내 칸 같은 식입니다.
 - HUD 화면도 계기판이 만들어서 앞유리에 비춥니다. 그래서 명령은 모두 계기판으로 갑니다. 다만 계기판 화면용과 HUD 화면용 명령 창구는 따로 있습니다.
 - 이 수정판(CarPlay Advanced 수정판)도 같은 방식으로 CarPlay 길 안내를 그립니다. 길 안내 화살표와 글자는 이 방식으로 계기판과 HUD 모두에 잘 나옵니다.
 
 ## 알아낸 것
 
-**1. 순정 차선 띠의 자리는 HUD의 35번·36번 칸입니다.**
-순정 내비가 차선 띠를 보여 줄 때 이 두 칸을 비우는 명령을 보냈더니 띠가 사라졌습니다.
+**1. HUD의 차선 안내 칸은 35번·36번 칸입니다.**
+순정 내비가 차선 안내 칸에 차선을 보여 줄 때 이 두 칸을 비우는 명령을 보냈더니 순정 차선이 사라졌습니다.
 
 **2. 그 칸에 그림을 보내면 HUD는 받기만 하고 보여 주지 않습니다.**
-차선 그림, 꽉 찬 네모, 32가지 색을 모두 보내 봤습니다. 순정 띠가 떠 있는 순간에 그려 보기도 했습니다. HUD는 매번 "받았다"고 답했지만, 화면에는 한 번도 나오지 않았습니다.
+차선 그림, 꽉 찬 네모, 32가지 색을 모두 보내 봤습니다. 순정 차선이 떠 있는 순간에 그려 보기도 했습니다. HUD는 매번 "받았다"고 답했지만, 화면에는 한 번도 나오지 않았습니다.
 
 **3. 순정 내비도 그 칸에 그리는 명령을 보내지 않습니다.**
-순정 내비로 길 안내를 받는 동안의 기록(로그)을 보면, 순정 내비가 HUD로 보낸 것은 글자(도로 이름·거리), 거리 막대, 차 위치 표시, 화면 전환 신호뿐이었습니다. 그림을 그리는 명령은 한 번도 없었습니다. 그런데도 화면에는 차선 띠와 교차로 그림이 나왔습니다.
+순정 내비로 길 안내를 받는 동안의 기록(로그)을 보면, 순정 내비가 HUD로 보낸 것은 글자(도로 이름·거리), 거리 막대, 차 위치 표시, 화면 전환 신호뿐이었습니다. 그림을 그리는 명령은 한 번도 없었습니다. 그런데도 화면에는 차선 안내 칸의 차선과 교차로 그림이 나왔습니다.
 
 **4. 계기판 화면 쪽의 같은 칸에는 그림이 잘 나옵니다.**
-계기판 아래쪽 차선 줄(계기판의 35·36번 칸)에는 이 수정판이 그린 차선이 그대로 나왔습니다 (v0.9–v1.4). HUD만 다릅니다.
+계기판 아래쪽의 차선 안내 칸(계기판의 35·36번 칸)에는 이 수정판이 그린 차선이 그대로 나왔습니다 (v0.9–v1.4). HUD만 다릅니다.
 
-**결론**: HUD 차선 띠는 계기판이 다른 경로로 받은 차선 정보로 직접 그리는 자리로 보입니다. 바깥에서 비울 수는 있지만 그릴 수는 없습니다.
+**결론**: HUD 차선 안내 칸은 계기판이 다른 경로로 받은 차선 정보로 직접 그리는 자리로 보입니다. 바깥에서 비울 수는 있지만 그릴 수는 없습니다.
 
-참고로 G 시리즈 BMW(이더넷으로 연결된 계기판)에서는 헤드유닛이 그림이 아니라 "다음 회전, 차선" 같은 **안내 정보**를 보내고, 그림은 계기판이 직접 그린다는 것이 알려져 있습니다 ([andytrofimov/bmw-idrive6-carplay-hud](https://github.com/andytrofimov/bmw-idrive6-carplay-hud)). F 시리즈 HUD의 차선 띠도 같은 구조일 가능성이 큽니다.
+참고로 G 시리즈 BMW(이더넷으로 연결된 계기판)에서는 헤드유닛이 그림이 아니라 "다음 회전, 차선" 같은 **안내 정보**를 보내고, 그림은 계기판이 직접 그린다는 것이 알려져 있습니다 ([andytrofimov/bmw-idrive6-carplay-hud](https://github.com/andytrofimov/bmw-idrive6-carplay-hud)). F 시리즈 HUD의 차선 안내 칸도 같은 구조일 가능성이 큽니다.
 
 ## 지금 이 수정판이 하는 것
 
@@ -50,17 +50,17 @@ HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안*
 
 | # | 시험 | 버전 | 결과 |
 | --- | --- | --- | --- |
-| 1 | HUD 차선 칸(35·36번)에 CarPlay 차선 그리기 | v0.9–v1.1 | HUD는 받았다고 답함. 화면에 안 나옴 |
-| 2 | HUD 차선 칸에 꽉 찬 네모 그리기 | v0.9–v1.0 | 안 나옴 |
-| 3 | HUD 차선 칸에 32가지 색을 모두 칠하기 | v1.5 시험 버전 | 안 나옴 |
-| 4 | HUD의 모든 칸(42개)에 테두리를 그리고 보이게 켜기 | v1.1 | 길 안내 그림 칸과 거리 막대만 보임. 차선 칸은 안 보임 |
+| 1 | HUD 차선 안내 칸(35·36번)에 CarPlay 차선 그리기 | v0.9–v1.1 | HUD는 받았다고 답함. 화면에 안 나옴 |
+| 2 | HUD 차선 안내 칸에 꽉 찬 네모 그리기 | v0.9–v1.0 | 안 나옴 |
+| 3 | HUD 차선 안내 칸에 32가지 색을 모두 칠하기 | v1.5 시험 버전 | 안 나옴 |
+| 4 | HUD의 모든 칸(42개)에 테두리를 그리고 보이게 켜기 | v1.1 | 길 안내 그림 칸과 거리 막대만 보임. 차선 안내 칸은 안 보임 |
 | 5 | 숨어 있는 큰 판(여러 칸을 담는 묶음)을 보이게 켜기 | v1.4 | 변화 없음 |
 | 6 | 화면 전환 신호 보내기 (순정 내비가 쓰는 것과 비슷한 값) | v1.4 | 변화 없음 |
 | 7 | 화면 전환 신호 보내기 (순정 내비가 쓰는 값 그대로) | v1.5 시험 버전 | 변화 없음 |
-| 8 | 순정 차선 띠가 떠 있을 때 HUD 차선 칸 비우기 | v1.5 시험 버전 | **순정 띠가 사라짐** → 이 칸이 띠 자리 (v1.4 때 한 같은 시험은 비우기 기능이 고장 나 있어 무효) |
+| 8 | 순정 차선이 떠 있을 때 HUD 차선 안내 칸 비우기 | v1.5 시험 버전 | **순정 차선이 사라짐** → 이 칸이 차선 안내 칸 (v1.4 때 한 같은 시험은 비우기 기능이 고장 나 있어 무효) |
 | 9 | 순정 내비 길 안내·단속카메라 경고 중 기록 살펴보기 | v0.7–v1.5 | 순정 내비가 HUD로 보낸 것은 글자, 거리 막대, 차 위치 표시, 화면 전환 신호뿐. **그림 명령 없음** |
-| 10 | 계기판 차선 줄(계기판 35·36번)에 CarPlay 차선 그리기 | v0.9–v1.4 | **잘 나옴**. 다만 위쪽이 계기판 효과로 흐려져서 v1.5에서는 화살표 밑으로 옮김 |
-| 11 | 순정 차선 띠가 떠 있을 때 HUD 차선 칸을 비우고 바로 CarPlay 차선 그리기 | v1.5 시험 버전 | 순정 띠는 사라짐. **CarPlay 차선은 안 나옴** |
+| 10 | 계기판 차선 안내 칸(계기판 35·36번)에 CarPlay 차선 그리기 | v0.9–v1.4 | **잘 나옴**. 다만 위쪽이 계기판 효과로 흐려져서 v1.5에서는 화살표 밑으로 옮김 |
+| 11 | 순정 차선이 떠 있을 때 HUD 차선 안내 칸을 비우고 바로 CarPlay 차선 그리기 | v1.5 시험 버전 | 순정 차선은 사라짐. **CarPlay 차선은 안 나옴** |
 
 ## 아직 남은 방법
 
@@ -110,14 +110,14 @@ HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안*
 | 칸 | 계기판 82/00 | HUD 82/02 |
 | --- | --- | --- |
 | 31–34 (길 안내 그림, 두 장씩) | 221×158 | 120×72 |
-| 35, 36 (차선 칸) | 283×40 | 184×17 |
+| 35, 36 (차선 안내 칸) | 283×40 | 184×17 |
 | 29, 30 | 145×44 | 화면에 안 나옴 |
 | 47–52 | 412×329 | – |
 | 거리 막대 | 28×113 (53번 유력) | 14×54 |
 
 - HUD는 `c04`에 42칸이 답합니다.
-- 다른 F31에서 잰 HUD 전체 틀은 250×116입니다. 표지 줄 27 + 그림 72 + 차선 17 = 116이어서 위에서부터 빈틈없이 쌓인 배치로 보입니다. 이 차에서 직접 잰 값은 아닙니다.
-- 다른 6WA 차의 기록(NBT-AAD)에서도 차선 칸은 184×17이었습니다.
+- 다른 F31에서 잰 HUD 전체 틀은 250×116입니다. 표지 줄 27 + 그림 72 + 차선 안내 칸 17 = 116이어서 위에서부터 빈틈없이 쌓인 배치로 보입니다. 이 차에서 직접 잰 값은 아닙니다.
+- 다른 6WA 차의 기록(NBT-AAD)에서도 차선 안내 칸은 184×17이었습니다.
 
 ### 차선 정보 경로 후보 (순정 내비 기능 블록 0x52)
 
@@ -140,7 +140,7 @@ HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안*
 
 ## English
 
-# HUD lane band: why CarPlay's lanes cannot be drawn there
+# HUD lane guidance cell: why CarPlay's lanes cannot be drawn there
 
 Car: BMW F33 LCI (iDrive 6, 6WB digital cluster + HUD)
 By PirouetteFlip · last compiled 2026-12-01
@@ -148,9 +148,9 @@ Status: **on hold**. Not possible with the method this build uses; other ways ar
 
 ## At a glance
 
-- **The goal**: the built-in navigation shows a long horizontal **lane band** right under its turn picture on the HUD. We wanted CarPlay's lanes (Naver Map and others) in that place.
+- **The goal**: the built-in navigation shows lanes in a long horizontal **lane guidance cell** right under its turn picture on the HUD. We wanted CarPlay's lanes (Naver Map and others) in that place.
 - **What we found**: the place was found, but when this build draws there, the HUD only answers "received" and shows nothing.
-- **Why (likely)**: the built-in navigation does not draw that band either. The cluster seems to draw it itself from lane data that reaches it another way, so it cannot be drawn on from outside.
+- **Why (likely)**: the built-in navigation does not draw into that cell either. The cluster seems to draw it itself from lane data that reaches it another way, so it cannot be drawn on from outside.
 - **So for now**: on the HUD the lanes are drawn right under the turn arrow (v1.5).
 
 ## Background: how the cluster and HUD pictures are drawn
@@ -162,17 +162,17 @@ Status: **on hold**. Not possible with the method this build uses; other ways ar
 
 ## What we found
 
-**1. The built-in lane band sits in HUD cells 35 and 36.** Emptying those two cells while the built-in band was showing made it vanish.
+**1. The HUD's lane guidance cell is cells 35 and 36.** Emptying those two cells while the built-in navigation showed its lanes there made them vanish.
 
-**2. What we draw there is accepted but not shown.** Lane drawings, a filled rectangle, all 32 colours, even drawing while the built-in band was showing: the HUD answered "received" every time and never showed any of it.
+**2. What we draw there is accepted but not shown.** Lane drawings, a filled rectangle, all 32 colours, even drawing while the built-in lanes were showing: the HUD answered "received" every time and never showed any of it.
 
-**3. The built-in navigation sends no drawing commands there either.** In logs of built-in guidance it sent the HUD only texts (street, distance), the distance bar, the car marker and a screen-change signal, never a drawing command, yet the lane band and junction pictures appeared.
+**3. The built-in navigation sends no drawing commands there either.** In logs of built-in guidance it sent the HUD only texts (street, distance), the distance bar, the car marker and a screen-change signal, never a drawing command, yet lanes in the lane guidance cell and junction pictures appeared.
 
-**4. The same cells on the cluster screen do show our drawing.** The cluster's lane row (its cells 35/36) showed this build's lanes (v0.9 to v1.4). Only the HUD differs.
+**4. The same cells on the cluster screen do show our drawing.** The cluster's own lane guidance cell (its cells 35/36) showed this build's lanes (v0.9 to v1.4). Only the HUD differs.
 
-**Conclusion**: the HUD lane band looks like a place the cluster draws itself from lane data it gets another way. It can be emptied from outside but not drawn on.
+**Conclusion**: the HUD lane guidance cell looks like a place the cluster draws itself from lane data it gets another way. It can be emptied from outside but not drawn on.
 
-On G-series cars (Ethernet cluster) the head unit is known to send **guidance data** ("next turn, lanes") rather than pictures, and the cluster draws ([andytrofimov/bmw-idrive6-carplay-hud](https://github.com/andytrofimov/bmw-idrive6-carplay-hud)). The F-series HUD band is likely built the same way.
+On G-series cars (Ethernet cluster) the head unit is known to send **guidance data** ("next turn, lanes") rather than pictures, and the cluster draws ([andytrofimov/bmw-idrive6-carplay-hud](https://github.com/andytrofimov/bmw-idrive6-carplay-hud)). The F-series HUD lane guidance cell is likely filled the same way.
 
 ## What this build does now
 
@@ -182,17 +182,17 @@ On the HUD the lanes go **right under the turn arrow, in the same picture cell**
 
 | # | Test | Version | Result |
 | --- | --- | --- | --- |
-| 1 | CarPlay lanes into the HUD lane cells (35/36) | v0.9–v1.1 | the HUD answers "received"; nothing shows |
-| 2 | A filled rectangle in the HUD lane cells | v0.9–v1.0 | nothing shows |
-| 3 | All 32 colours painted into the HUD lane cells | v1.5 test build | nothing shows |
-| 4 | A frame drawn and switched on in every HUD cell (42) | v1.1 | only the turn picture and the distance bar show; the lane cells do not |
+| 1 | CarPlay lanes into the HUD lane guidance cell (35/36) | v0.9–v1.1 | the HUD answers "received"; nothing shows |
+| 2 | A filled rectangle in the HUD lane guidance cell | v0.9–v1.0 | nothing shows |
+| 3 | All 32 colours painted into the HUD lane guidance cell | v1.5 test build | nothing shows |
+| 4 | A frame drawn and switched on in every HUD cell (42) | v1.1 | only the turn picture and the distance bar show; the lane guidance cell does not |
 | 5 | Hidden large frames (groups of cells) switched on | v1.4 | no change |
 | 6 | A screen-change signal (close to the navigation's) | v1.4 | no change |
 | 7 | The screen-change signal exactly as the navigation sends it | v1.5 test build | no change |
-| 8 | Emptying the HUD lane cells while the built-in band shows | v1.5 test build | **the built-in band vanishes**: that is its place (the same test in v1.4 was void: emptying was broken) |
+| 8 | Emptying the HUD lane guidance cell while the built-in lanes show | v1.5 test build | **the built-in lanes vanish**: that is the lane guidance cell (the same test in v1.4 was void: emptying was broken) |
 | 9 | Reading the logs during built-in guidance and camera warnings | v0.7–v1.5 | the navigation sent the HUD texts, the distance bar, the car marker and the screen-change signal only; **no drawing commands** |
-| 10 | CarPlay lanes into the cluster's lane row (cluster cells 35/36) | v0.9–v1.4 | **shown**; the top fades under the cluster's effect, so v1.5 moved the lanes under the arrow |
-| 11 | Emptying the HUD lane cells while the built-in band shows, then drawing CarPlay lanes at once | v1.5 test build | the built-in band vanishes; **the CarPlay lanes do not show** |
+| 10 | CarPlay lanes into the cluster's lane guidance cell (cluster cells 35/36) | v0.9–v1.4 | **shown**; the top fades under the cluster's effect, so v1.5 moved the lanes under the arrow |
+| 11 | Emptying the HUD lane guidance cell while the built-in lanes show, then drawing CarPlay lanes at once | v1.5 test build | the built-in lanes vanish; **the CarPlay lanes do not show** |
 
 ## Ways still open
 
@@ -240,12 +240,12 @@ Its set-up on the HUD (82/02) never showed in a log; the same numbers are confir
 | Cells | Cluster 82/00 | HUD 82/02 |
 | --- | --- | --- |
 | 31–34 (turn picture, two buffers each) | 221 x 158 | 120 x 72 |
-| 35, 36 (lane cells) | 283 x 40 | 184 x 17 |
+| 35, 36 (lane guidance cell) | 283 x 40 | 184 x 17 |
 | 29, 30 | 145 x 44 | never shown |
 | 47–52 | 412 x 329 | – |
 | distance bar | 28 x 113 (probably 53) | 14 x 54 |
 
-The HUD answers `c04` for 42 cells. Another F31's HUD frame was 250 x 116 = 27 (sign row) + 72 (picture) + 17 (lanes), stacked without gaps (not measured on this car). A 6WA record (NBT-AAD) also had 184 x 17 lane cells.
+The HUD answers `c04` for 42 cells. Another F31's HUD frame was 250 x 116 = 27 (sign row) + 72 (picture) + 17 (lane guidance cell), stacked without gaps (not measured on this car). A 6WA record (NBT-AAD) also had a 184 x 17 lane guidance cell.
 
 ### Lane data path candidates (navigation function block 0x52)
 

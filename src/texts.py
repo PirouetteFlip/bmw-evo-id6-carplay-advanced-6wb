@@ -13,6 +13,10 @@ TEXTS = {
     34: 'Copy logs to USB',  # v1.4
     35: 'Install update from USB',  # v1.4
     36: 'Setup',  # v1.5
+    41: 'Tests',  # v1.5.01 test builds only (the release leaves the folder out)
+    42: 'Arrow characters',
+    43: 'Colors + clear',
+    44: 'HUD lane band',
     18: 'Debug logs',  # v1.3: was 'HUD effects' (only the two debug logs left since v1.1)
     19: 'Fill toward the turn',
     20: 'Blink near the turn',

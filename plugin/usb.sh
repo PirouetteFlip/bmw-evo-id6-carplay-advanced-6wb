@@ -94,6 +94,10 @@ vkey() {  # CPA_own_v1.4.2 -> 1004002 (the version's three numbers, for comparin
   a=${v%%.*}; r=${v#"$a"}; r=${r#.}
   b=${r%%.*}; r=${r#"$b"}; r=${r#.}
   c=${r%%.*}
+  # v1.5.01: test builds are v1.5.01, v1.5.02, ...; ksh reads 08 / 09 as bad octal: the leading zeros go first
+  while [ "${a#0}" != "$a" ]; do a=${a#0}; done
+  while [ "${b#0}" != "$b" ]; do b=${b#0}; done
+  while [ "${c#0}" != "$c" ]; do c=${c#0}; done
   echo $(( ${a:-0} * 1000000 + ${b:-0} * 1000 + ${c:-0} ))
 }
 

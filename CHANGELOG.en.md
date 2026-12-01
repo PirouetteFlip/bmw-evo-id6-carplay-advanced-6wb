@@ -22,6 +22,18 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.5.01 (2026-12-01) — test build (not on GitHub)
+
+For the car test; the tests go before v1.5 is released.
+
+- Menu **Tests** (test builds only): Arrow characters (30 s on the street line), Colors + clear (10 s, then cleared), HUD lane band (test lanes in the HUD's own lane band, cells 35/36, 15 s)
+- The arrow left after Restart CarPlay: the watcher gets mm-ipod's library path; the path is logged when the library is not found
+- The picture sized as v1.3 (the arrow 2/3 of the height, fewer lanes drawn larger)
+- Menu: Setup above Restart CarPlay, a square in front of Restart CarPlay
+- Log file names in the car's clock (the newline fix)
+- `hud_next` basic for the next turn's arrows
+- USB install: versions like v1.5.08 / v1.5.09 compared right
+
 ## v1.5 (2026-12-01)
 
 **In one line: the lanes are back under the arrow, the menu has a Setup page, and the USB buttons (copy logs, update) now work in the car.**

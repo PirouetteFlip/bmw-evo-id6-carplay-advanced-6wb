@@ -50,6 +50,10 @@
       <raAction id="127"/>
       <raAction id="128"/>
       <raAction id="144"/>
+      <hmiAction id="181" target="180"/>
+      <raAction id="183"/>
+      <raAction id="186"/>
+      <raAction id="189"/>
       <raAction id="147"/>
       <raAction id="151"/>
       <raAction id="155"/>
@@ -115,6 +119,13 @@
       <textIdModel id="145" textId="32"><synonyms/></textIdModel>
       <raBoolModel id="152"/>
       <raBoolModel id="179"/>
+      <textIdModel id="182" textId="41"><synonyms/></textIdModel>
+      <raBoolModel id="184"/>
+      <textIdModel id="185" textId="42"><synonyms/></textIdModel>
+      <raBoolModel id="187"/>
+      <textIdModel id="188" textId="43"><synonyms/></textIdModel>
+      <raBoolModel id="190"/>
+      <textIdModel id="191" textId="44"><synonyms/></textIdModel>
       <textIdModel id="153" textId="34"><synonyms/></textIdModel>
       <raBoolModel id="156"/>
       <textIdModel id="157" textId="35"><synonyms/></textIdModel>
@@ -138,8 +149,16 @@
           <checkbox action="144" id="146" model="179" text="" textModel="145"/>
           <checkbox action="151" id="154" model="152" text="" textModel="153"/>
           <checkbox action="155" id="158" model="156" text="" textModel="157"/>
+          <button action="181" id="195" model="182" text=""/>
           <button action="40" id="70" model="42" text=""/>
           <button action="9" id="25" model="16" text=""/>
+        </components>
+      </hmiState>
+      <hmiState id="180" text="Tests" textModel="182">
+        <components>
+          <checkbox action="183" id="192" model="184" text="" textModel="185"/>
+          <checkbox action="186" id="193" model="187" text="" textModel="188"/>
+          <checkbox action="189" id="194" model="190" text="" textModel="191"/>
         </components>
       </hmiState>
       <hmiState id="41" text="iDrive control" textModel="42">

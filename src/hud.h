@@ -837,8 +837,13 @@ bool dsiOpen() {
   if (!lib)
     lib = dlopen("/opt/sys/lib/libsys_dsi_colibry.gpp.so.8", 2);
   if (!lib) {
-    if (g_log)
-      logT("CarPlayMenu: HUD: libsys_dsi_colibry.gpp.so.8 not found");
+    if (g_log) {  // v1.5.01: with the library path it was looked for in (the Restart CarPlay watcher had none)
+      const char *lp = getenv("LD_LIBRARY_PATH");
+      char m[300];
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: libsys_dsi_colibry.gpp.so.8 not found (LD_LIBRARY_PATH %s; /opt/sys/lib tried)",
+               lp && *lp ? lp : "none");
+      logT(m);
+    }
     return false;
   }
   S.connCtor = (FnConnCtor)dlsym(lib, "_ZN14CDSIConnectionC1Ev");
@@ -1291,7 +1296,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.5 (1.5.6 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.5.01 (1.5.6 + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2776,7 +2781,14 @@ u32 nextArrow(u32 t, int a, bool lht, bool ascii) {
   return k == kL ? 0x21B0 : k == kR ? 0x21B1 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : lht ? 0x21B7 : 0x21B6;
 }
 const char *const kRuler = "1234567890123456789012345678901";
+volatile u32 g_testStreetUntil;  // v1.5.01 test build: menu Tests > Arrow characters ("arrows" on the test channel), 30 s
 void composeStreet(Guide &g) {
+  if (g_testStreetUntil && (int)(g_testStreetUntil - nowMs()) > 0) {  // the street line shows the arrow characters, numbered
+    static const u32 kT[] = {'1', 0x2190, '2', 0x2192, '3', 0x2191, '4', 0x2196, '5', 0x2197, '6', 0x21B0, '7', 0x21B1, '8', 0x21B6};
+    utf8Enc(kT, 16, g.road, sizeof g.road);
+    return;
+  }
+  g_testStreetUntil = 0;
   if (g_streetRuler) {
     copyS(g.road, sizeof g.road, kRuler);
     return;
@@ -3538,6 +3550,39 @@ u32 testClear(u8 inst, const char *args) {
   redrawSoon();
   return n;
 }
+// v1.5.01 test build (menu Tests > HUD lane band, "laneband" on the test channel): the windscreen HUD's own lane band, cells 0x23 and
+// 0x24 of 82/02 (the BMW navigation's lanes went with "clear 35" / "clear 36", 184 x 17 in map2): their sizes asked again, then
+// three plain up arrows drawn in both (they swap like the picture's buffers) and shown. "@2 clear 35 36" takes them away.
+extern volatile u32 g_testStreetUntil;
+void testLaneBand() {
+  if (!g_hostOf[1]) {
+    logf1("CarPlayMenu: HUD: test laneband: no HUDTerminal 82/02 (%u)", 0);
+    return;
+  }
+  for (u16 h = 0x23; h <= 0x24; h++) {
+    u8 q[3] = {0, (u8)h, 1};
+    tSend(2, 0xC04, q, 3);
+  }
+  usleep(400000);  // the answers (cellSized logs "cell 0x23 on 82/02 is ...")
+  for (u16 h = 0x23; h <= 0x24; h++) {
+    int w = g_cellW[1][h] ? g_cellW[1][h] : 184, ht = g_cellH[1][h] ? g_cellH[1][h] : 17;
+    tHB(2, kRemoveAll, h, 0);
+    u8 c[3] = {0, (u8)h, kFill};
+    tSend(2, kSetFillColor, c, 3);
+    u16 idx = 1;
+    for (int k = -1; k <= 1; k++) {
+      int cx = w / 2 + k * 30, b = ht - 1;
+      tRect(2, h, idx++, cx - 1, 1, cx + 2, 3);    // the head, three steps
+      tRect(2, h, idx++, cx - 3, 3, cx + 4, 5);
+      tRect(2, h, idx++, cx - 5, 5, cx + 6, 7);
+      tRect(2, h, idx++, cx - 1, 7, cx + 2, b);    // the shaft
+    }
+    tHB(2, kSetVisibility, h, 1);
+    char m[140];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: test laneband: three up arrows in cell 0x%02x on 82/02 (%d x %d), shown", h, w, ht);
+    logT(m);
+  }
+}
 // Test channel: /dev/shmem/carplaymenu-hudcmd, one HUDTerminal call per line, "fkt hexbytes" (e.g. "21d 0005000003040070007800800078"),
 // a line "@2" sends the following calls to HUDTerminal 82/02 ("@0" back to 82/00; no copies to the other terminal here),
 // run once and the file deleted; to try a cluster's layout without rebuilding the plugin. Lines starting with # are skipped. Each
@@ -3580,6 +3625,15 @@ void runCmds() {
         testMap1(inst);
       else
         testMap2(inst);
+      ran++;
+    } else if (lineIs(l, "arrows")) {  // v1.5.01 test build
+      u32 t = nowMs() + 30000;
+      g_testStreetUntil = t ? t : 1;
+      redrawSoon();
+      logf1("CarPlayMenu: HUD: test arrows: the street line shows 1<- 2-> 3^ 4\\ 5/ 6(U+21B0) 7(U+21B1) 8(U+21B6) for %u s (needs a CarPlay route)", 30);
+      ran++;
+    } else if (lineIs(l, "laneband")) {  // v1.5.01 test build
+      testLaneBand();
       ran++;
     } else if (*l == '@') {
       inst = (u8)(l[1] == '2' ? 2 : 0);

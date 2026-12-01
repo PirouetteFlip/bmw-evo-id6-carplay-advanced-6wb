@@ -2125,6 +2125,93 @@ bool onUpdate(void *, const bmw::Parcel &) {
 }
 }  // namespace usb
 
+// v1.5.01 test builds only (menu Tests >, page 180; the release leaves it out): each row writes the HUD test channel
+// (/dev/shmem/carplaymenu-hudcmd, read by hud.h in mm-ipod, so a CarPlay session must be on) and ticks while its test runs:
+//   Arrow characters: "arrows" (the street line shows the numbered arrow characters for 30 s, during a CarPlay route);
+//   Colors + clear:   "colors" on both terminals, 10 s, then "clear" on both;
+//   HUD lane band:    "laneband" (three arrows in the HUD's own lane band, cells 35 / 36 of 82/02), 15 s, then "clear 35 36" there.
+namespace tests {
+const unsigned kTestAct[3] = {183, 186, 189}, kTestModel[3] = {184, 187, 190};
+const char *const kNames[3] = {"Arrow characters", "Colors + clear", "HUD lane band"};
+const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
+volatile int g_busy;
+bool taken() {  // the test channel's file gone = mm-ipod took the batch (5 s)
+  for (int t = 0; t < 50; t++) {
+    int fd = open(kHudCmd, 0);
+    if (fd < 0)
+      return true;
+    close(fd);
+    usleep(100000);
+  }
+  unlink(kHudCmd);
+  return false;
+}
+bool put(const char *s) {
+  if (!taken())
+    return false;
+  int fd = open(kHudCmd, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd < 0)
+    return false;
+  unsigned long n = 0;
+  while (s[n])
+    n++;
+  write(fd, s, n);
+  close(fd);
+  bool ok = taken();
+  if (!ok)
+    logLine("CarPlayMenu: Tests: the HUD did not take it (no CarPlay session? connect the iPhone first)");
+  return ok;
+}
+void *thread(void *a) {
+  int k = (int)(long)a;
+  char m[120];
+  snprintf(m, sizeof m, "CarPlayMenu: Tests: %s", kNames[k]);
+  logLine(m);
+  if (g_app)
+    g_app->updateModel(kTestModel[k], true);
+  if (k == 0) {
+    if (put("arrows\n"))
+      usleep(30000000);
+  } else if (k == 1) {
+    if (put("colors\n@2\ncolors\n")) {
+      usleep(10000000);
+      put("clear\n@2\nclear\n");
+    }
+  } else if (put("laneband\n")) {
+    usleep(15000000);
+    put("@2\nclear 35 36\n");
+  }
+  snprintf(m, sizeof m, "CarPlayMenu: Tests: %s done", kNames[k]);
+  logLine(m);
+  if (g_app)
+    g_app->updateModel(kTestModel[k], false);
+  g_busy = 0;
+  return 0;
+}
+bool start(int k) {
+  if (__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {
+    logLine("CarPlayMenu: Tests: busy with the last one");
+    return true;
+  }
+  int t;
+  if (pthread_create(&t, 0, thread, (void *)(long)k) != 0) {
+    g_busy = 0;
+    logLine("CarPlayMenu: Tests: thread failed");
+  } else
+    pthread_detach(t);
+  return true;
+}
+bool onArrows(void *, const bmw::Parcel &) {
+  return start(0);
+}
+bool onColors(void *, const bmw::Parcel &) {
+  return start(1);
+}
+bool onLanes(void *, const bmw::Parcel &) {
+  return start(2);
+}
+}  // namespace tests
+
 // own vtable: a copy of bmw::PluginApp's vtable with onInit replaced.
 enum {
   kSlotOnInit = 22,
@@ -2179,6 +2266,16 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = usb::onUpdate;
     self->addHandler(usb::kActUpdate, d);
   }
+  {  // v1.5.01 test builds: Tests >
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = tests::onArrows;
+    self->addHandler(tests::kTestAct[0], d);
+    d.stub = tests::onColors;
+    self->addHandler(tests::kTestAct[1], d);
+    d.stub = tests::onLanes;
+    self->addHandler(tests::kTestAct[2], d);
+  }
   if (!kHudOnly) {
     bmw::ActionDelegate r;
     r.object = self;
@@ -2199,6 +2296,8 @@ bool appOnInit(bmw::PluginApp *self) {
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
   self->updateModel(kModelRestartCarPlay, false);
+  for (int k = 0; k < 3; k++)
+    self->updateModel(tests::kTestModel[k], false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   logLine("CarPlayMenu: onInit, handlers registered");

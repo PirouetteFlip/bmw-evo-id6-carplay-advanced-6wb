@@ -1581,13 +1581,26 @@ void rg_watch_once(void) {
            "while kill -0 %d 2>/dev/null; do sleep 3; done; [ -f %s ] && CPM_CLEAR=%d CPM_KOMBI_MARKER=%s LD_PRELOAD=%s /bin/cat"
            " < /dev/null > /dev/null 2>&1",
            pid, lib, pid, mk && *mk ? mk : RG_KOMBI_MARKER, lib);
-  static char *const envp[] = {(char *)"PATH=/bin:/usr/bin:/proc/boot", 0};
-  char b[96];
+  /* CPA_own v1.5.01 (car test 2026-12-01): after Restart CarPlay the watcher's libcpprobe.so could not dlopen
+     libsys_dsi_colibry.gpp.so.8 ("not found", the arrow stayed): its environment had PATH only. mm-ipod's LD_LIBRARY_PATH goes
+     along now. */
+  static char ldp[640];
+  static char *envp[3];
+  const char *lp = getenv("LD_LIBRARY_PATH");
+  envp[0] = (char *)"PATH=/bin:/usr/bin:/proc/boot";
+  envp[1] = 0;
+  envp[2] = 0;
+  if (lp && *lp) {
+    snprintf(ldp, sizeof ldp, "LD_LIBRARY_PATH=%s", lp);
+    envp[1] = ldp;
+  }
+  char b[760];
   if (spawnle(3 /* P_NOWAITO */, "/bin/ksh", "ksh", "-c", sc, (char *)0, envp) == -1) {
     log_text("watcher not started: an arrow left when mm-ipod ends stays until the next session\n");
     return;
   }
-  snprintf(b, sizeof b, "watcher started for pid %d (clears an arrow left when mm-ipod ends)\n", pid);
+  snprintf(b, sizeof b, "watcher started for pid %d (clears an arrow left when mm-ipod ends; LD_LIBRARY_PATH %s)\n", pid,
+           lp && *lp ? lp : "(none)");
   log_text(b);
 }
 #endif

@@ -142,6 +142,13 @@ class Usb(unittest.TestCase):
             log = (r / 'dev/shmem/carplaymenu-update.log').read_text()
             self.assertIn('--payload %s/fs/sda1/opt/cpa-own/CPA_own_v1.10/plugin --kind id6 --mode hud --yes' % r, log)
             self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if f.endswith('_update.log')])
+            # v1.5.01: the test builds' numbers (08 / 09 were bad octal for ksh)
+            for v in ('CPA_own_v1.10.07', 'CPA_own_v1.10.08', 'CPA_own_v1.10.09'):
+                f = r / 'mnt/umassT' / v
+                (f / 'plugin').mkdir(parents=True)
+                (f / 'VERSION.txt').write_text('x')
+                (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
+            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restart the head unit')
 
 
 if __name__ == '__main__':

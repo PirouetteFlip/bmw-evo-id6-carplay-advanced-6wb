@@ -59,6 +59,10 @@ def main():
     if usb:
         set_models |= {int(usb.group(2)), int(usb.group(4))}
     set_models |= {int(m) for m in re.findall(r'kModelRestartCarPlay = (\d+)', cpp)}  # CPA_own v1.5
+    tst = re.search(r'kTestAct\[3\] = \{([\d, ]+)\}, kTestModel\[3\] = \{([\d, ]+)\}', cpp)  # CPA_own v1.5.01 test builds
+    if tst:
+        handled |= {int(x) for x in tst.group(1).split(',')}
+        set_models |= {int(x) for x in tst.group(2).split(',')}
 
     def text_of(model_id):
         m = models.get(model_id)

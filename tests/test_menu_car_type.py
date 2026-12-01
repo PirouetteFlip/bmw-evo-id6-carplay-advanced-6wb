@@ -73,7 +73,7 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual(comps[k].tag, 'checkbox')           # v1.5 car test: a square like the USB rows (model 179, never ticked)
         self.assertEqual(comps[k].get('model'), '179')
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
-        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '161', '144', '151', '155'])
+        self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")], ['8', '161', '144', '151', '155', '181'])  # v1.5.01 test builds: Tests >
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
                          ['120', '80', '167', '171', '175'])  # v1.5: Setup
         self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))

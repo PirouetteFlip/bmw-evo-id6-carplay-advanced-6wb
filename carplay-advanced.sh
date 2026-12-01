@@ -2278,10 +2278,26 @@ if [ "$ACTION" = install ] || [ "$ACTION" = uninstall ]; then
     pruned=0
     for b in "$BACKUPS"/[0-9]*; do
         if [ -d "$b" ] && [ "$b" != "$BACKUP" ] && [ "${b##*/}" != originals ]; then
-            if rm -r -f "$b"; then pruned=$((pruned + 1)); else say "Note: the earlier backup $b was not removed."; fi
+            if rm -r -f "$b"; then
+                pruned=$((pruned + 1))
+                say "  earlier backup removed: ${b##*/}"
+            else
+                say "Note: the earlier backup $b was not removed."
+            fi
         fi
     done
-    [ "$pruned" -eq 0 ] || say "Earlier backups removed: $pruned (only this one is kept; the system originals stay in $ORIG)."
+    if [ "$pruned" -gt 0 ]; then
+        say "Earlier backups removed: $pruned (only this one is kept; the system originals stay in $ORIG)."
+        df_out=$(df -k -P "${BACKUPS%/*}" 2>/dev/null) || df_out=
+        line_no=0
+        while read -r df_fs df_blocks df_used df_avail df_rest; do  # as the space check before the backups
+            line_no=$((line_no + 1))
+            [ "$line_no" -eq 2 ] || continue
+            case "$df_avail" in ''|*[!0-9]*) ;; *) say "Space on ${BACKUPS%/*} now: $df_avail KiB free." ;; esac
+        done <<EOF
+$df_out
+EOF
+    fi
 fi
 say "SUCCESS: $ACTION completed. Previous files: $BACKUP ; system originals: $ORIG"
 if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then

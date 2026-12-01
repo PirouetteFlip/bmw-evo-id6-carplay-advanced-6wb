@@ -62,10 +62,12 @@ class HudV11(unittest.TestCase):
 
     def test_new_pictures_mapped_into_both_boxes(self):
         Path(self.tmp.name, 'hud_lane_row').write_text('1\n')                # v1.2: the v1.1 way (lanes in the cluster's lane row)
+        Path(self.tmp.name, 'hud_box_1').write_text('37 0 195 158\n')       # v1.5.02: the car's box (the fitted arrows fill it)
         try:
             out = self.run_h('switches', 'layout6wb', 'art', 'size 23 283 40 0', 'drawt 2 0 3')
         finally:
             Path(self.tmp.name, 'hud_lane_row').unlink()
+            Path(self.tmp.name, 'hud_box_1').unlink()
         polys = [(i, d) for _, i, f, d in p6.Hud6wbPath.calls(out) if f == 0x21D]
         self.assertTrue([1 for i, d in polys if d[:2] == b'\x00\x1f'] and [1 for i, d in polys if d[:2] == b'\x00\x23'])
         for i, d in polys:

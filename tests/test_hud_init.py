@@ -181,7 +181,8 @@ class HudInit(unittest.TestCase):
     def test_a_set_up_on_82_02_starts_copies_with_its_handles(self):
         out = self.run_lines(['setup 0 ' + a for a in F54] + ['setup 2 ' + a for a in OTHER] + ['take', 'draw'])
         calls = self.calls(out)
-        self.assertIn('# CarPlayMenu: HUD: copies to HUDTerminal 82/02 (the navigation set it up; hud_inst "0" stops them)', out)
+        self.assertTrue([l for l in out if l.startswith('# ') and l.endswith(  # v1.5: the time in front
+            'CarPlayMenu: HUD: copies to HUDTerminal 82/02 (the navigation set it up; hud_inst "0" stops them)')], out)
         self.assertIn('00 210 00 02 00 00 4d 00 61 00 69 00 6e 00 20 00 53 00 74 00 00', calls)
         self.assertIn('02 210 00 0c 00 00 4d 00 61 00 69 00 6e 00 20 00 53 00 74 00 00', calls)   # its street: 0x0c
         self.assertIn('02 204 00 20 01', calls)                                                    # its frame: 0x20

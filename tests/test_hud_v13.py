@@ -125,8 +125,9 @@ class HudV13(unittest.TestCase):
         self.assertEqual(len(rp), len(lp))
         for (i, _, rx, ry), (j, _, lx, ly) in zip(rp, lp):                                   # each polygon point for point
             if i == 0:
-                self.assertTrue(all(abs(a + b - mid2) <= 2 for a, b in zip(rx, lx)), (rx, lx))
-                self.assertEqual(ry, ly)
+                # v1.5.02: the fitted U-turn's head is 1.3x; its clean-up rounds one corner on each side apart (<= 3 px)
+                self.assertTrue(all(abs(a + b - mid2) <= 3 for a, b in zip(rx, lx)), (rx, lx))
+                self.assertTrue(all(abs(a - b) <= 3 for a, b in zip(ry, ly)), (ry, ly))
         self.assertNotEqual(rp, lp)
         out = self.draw('37 0 195 158 1', t=1, side=1)                                       # a left turn stays a left turn
         self.assertEqual(self.polys(out), self.polys(self.draw('37 0 195 158 1', t=1)))

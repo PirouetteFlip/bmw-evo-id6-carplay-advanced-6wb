@@ -4,7 +4,7 @@
 
 [설치](#설치) · [메뉴](#메뉴) · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
-## 원본에서 개선한 점
+## 개선점과 특장점
 
 원본(ghackt)과 비교해 운전할 때 달라지는 점입니다. 누르면 그림과 설명으로 갑니다.
 

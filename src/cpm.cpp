@@ -2033,6 +2033,9 @@ bool onRestartCarPlay(void *, const bmw::Parcel &) {
 // on for 5 s after a success. Every step in /dev/shmem/carplaymenu.log, usb.sh's in /dev/shmem/carplaymenu-usb.log.
 namespace usb {
 const unsigned kActCopy = 151, kModelCopy = 152, kActUpdate = 155, kModelUpdate = 156;
+// v1.5.02: "Restart head unit" (action 196, model 197): usb.sh reboot (the logs kept, then appreset or libcpreboot.so as the
+// installer's restart). Asked of mm-ipod (root) first: the HMI's own reboot did not take (ghackt 1.4.1, "sysmgr_reboot returned").
+const unsigned kActReboot = 196, kModelReboot = 197;
 const char *const kScript = "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh";
 const char *const kReq = "/dev/shmem/carplaymenu-usbreq";      // rghook.c RG_USB_REQ
 const char *const kRes = "/dev/shmem/carplaymenu-usb.result";  // usb.sh: "run ...", then "ok ..." / "fail ..."
@@ -2052,10 +2055,13 @@ int result(char *line, unsigned cap) {
       line[i] = 0;
   return line[0] == 'r' ? 1 : line[0] == 'o' ? 2 : line[0] == 'f' ? 3 : 0;
 }
+const char *const kActs[3] = {"copy", "update", "reboot"};
+const unsigned kModels[3] = {kModelCopy, kModelUpdate, kModelReboot};
 void *thread(void *a) {
-  bool up = a != 0;
-  const char *act = up ? "update" : "copy";
-  unsigned model = up ? kModelUpdate : kModelCopy;
+  int kind = (int)(long)a;
+  bool up = kind == 1;
+  const char *act = kActs[kind];
+  unsigned model = kModels[kind];
   char m[200], line[160];
   unlink(kRes);
   char r[40];
@@ -2100,17 +2106,17 @@ void *thread(void *a) {
   g_busy = 0;
   return 0;
 }
-bool start(bool up) {
-  unsigned model = up ? kModelUpdate : kModelCopy;
+bool start(int kind) {
+  unsigned model = kModels[kind];
   if (g_app)
     g_app->updateModel(model, false);  // on the HMI's thread: the tick off until it worked
   if (__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {
     logLine("CarPlayMenu: USB: busy with the last one");
     return true;
   }
-  logLine(up ? "CarPlayMenu: Install update from USB" : "CarPlayMenu: Copy logs to USB");
+  logLine(kind == 1 ? "CarPlayMenu: Install update from USB" : kind == 2 ? "CarPlayMenu: Restart head unit" : "CarPlayMenu: Copy logs to USB");
   int t;
-  if (pthread_create(&t, 0, thread, up ? (void *)1 : 0) != 0) {
+  if (pthread_create(&t, 0, thread, (void *)(long)kind) != 0) {
     g_busy = 0;
     logLine("CarPlayMenu: USB: thread failed");
   } else
@@ -2118,21 +2124,25 @@ bool start(bool up) {
   return true;
 }
 bool onCopy(void *, const bmw::Parcel &) {
-  return start(false);
+  return start(0);
 }
 bool onUpdate(void *, const bmw::Parcel &) {
-  return start(true);
+  return start(1);
+}
+bool onReboot(void *, const bmw::Parcel &) {
+  return start(2);
 }
 }  // namespace usb
 
 // v1.5.01 test builds only (menu Tests >, page 180; the release leaves it out): each row writes the HUD test channel
 // (/dev/shmem/carplaymenu-hudcmd, read by hud.h in mm-ipod, so a CarPlay session must be on) and ticks while its test runs:
-//   Arrow characters: "arrows" (the street line shows the numbered arrow characters for 30 s, during a CarPlay route);
+//   Show 6-8 lanes:   "lanes678" (v1.5.02; during a route the picture's lanes become 6, 7 and 8 lanes, 10 s each);
 //   Colors + clear:   "colors" on both terminals, 10 s, then "clear" on both;
-//   HUD lane band:    "laneband" (three arrows in the HUD's own lane band, cells 35 / 36 of 82/02), 15 s, then "clear 35 36" there.
+//   HUD lane band colours: "lanebandcolors" (v1.5.02; colours 0..31 side by side in the HUD's own lane band, cells 35 / 36 of 82/02:
+//                     its polygons are taken but showed nothing in v1.5.01), 20 s, then "clear 35 36" there.
 namespace tests {
 const unsigned kTestAct[3] = {183, 186, 189}, kTestModel[3] = {184, 187, 190};
-const char *const kNames[3] = {"Arrow characters", "Colors + clear", "HUD lane band"};
+const char *const kNames[3] = {"Show 6-8 lanes", "Colors + clear", "HUD lane band colours"};
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
 volatile int g_busy;
 bool taken() {  // the test channel's file gone = mm-ipod took the batch (5 s)
@@ -2169,16 +2179,16 @@ void *thread(void *a) {
   logLine(m);
   if (g_app)
     g_app->updateModel(kTestModel[k], true);
-  if (k == 0) {
-    if (put("arrows\n"))
+  if (k == 0) {  // v1.5.02: 6, 7, 8 lanes under the arrow, 10 s each (hud.h "lanes678")
+    if (put("lanes678\n"))
       usleep(30000000);
   } else if (k == 1) {
     if (put("colors\n@2\ncolors\n")) {
       usleep(10000000);
       put("clear\n@2\nclear\n");
     }
-  } else if (put("laneband\n")) {
-    usleep(15000000);
+  } else if (put("lanebandcolors\n")) {  // v1.5.02: colours 0..31 in the HUD's lane band (cells 35 / 36 of 82/02), 20 s
+    usleep(20000000);
     put("@2\nclear 35 36\n");
   }
   snprintf(m, sizeof m, "CarPlayMenu: Tests: %s done", kNames[k]);
@@ -2265,6 +2275,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActCopy, d);
     d.stub = usb::onUpdate;
     self->addHandler(usb::kActUpdate, d);
+    d.stub = usb::onReboot;
+    self->addHandler(usb::kActReboot, d);  // v1.5.02
   }
   {  // v1.5.01 test builds: Tests >
     bmw::ActionDelegate d;
@@ -2296,6 +2308,7 @@ bool appOnInit(bmw::PluginApp *self) {
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
   self->updateModel(kModelRestartCarPlay, false);
+  self->updateModel(usb::kModelReboot, false);
   for (int k = 0; k < 3; k++)
     self->updateModel(tests::kTestModel[k], false);
   self->updateModel(usb::kModelCopy, false);

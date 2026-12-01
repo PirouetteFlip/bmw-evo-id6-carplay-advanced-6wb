@@ -36,6 +36,9 @@ def polys(t, st, hf=1.0, ext=0.0):  # the arrow along the turtle's path: stroke 
         nx, ny = -(y1 - y0) / L * w / 2, (x1 - x0) / L * w / 2
         if ext and i > 0: x0 -= (x1 - x0) / L * ext; y0 -= (y1 - y0) / L * ext   # overlap the piece before: no pin holes on a slant
         out.append([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)])
+    for i in range(1, len(p) - 1):   # v1.5.02 round joints: the pieces left slits on a bend's outer side (notches in the car)
+        cx, cy = p[i]; r = w / 2
+        out.append([(cx + r * math.cos(a * math.pi / 8), cy + r * math.sin(a * math.pi / 8)) for a in range(16)])
     dx, dy = t.d(); px, py = -dy, dx; ex, ey = t.x, t.y; hl, hw, sw = st.hl * hf, st.hw * hf, st.sw * hf
     tip = (ex + dx * (hl - sw), ey + dy * (hl - sw)); bx, by = tip[0] - dx * hl, tip[1] - dy * hl
     P = [tip, (bx + px * hw / 2, by + py * hw / 2), (ex + px * w / 2, ey + py * w / 2), (ex - px * w / 2, ey - py * w / 2), (bx - px * hw / 2, by - py * hw / 2)]
@@ -96,13 +99,14 @@ def way(kind, w, st, x0):  # one way of a glyph, the stem's foot at (x0, 0), y u
 WAYS = {'s': 's', 'l': 'l', 'u': 'u', 'x': 'x', 'ul': 'lu', 'us': 'su', 'ls': 'sl', 'uls': 'slu', 'lsr': 'slr', 'lr': 'lr', 'uls0': 'slu', 'lsr0': 'slr', 'lr0': 'lr', 'lsrT': 'slr'}
 CUR_GO = ''
 def layers(kind, go):  # -> [(tone, polys)] in cell coordinates: grey (1) first, the way to take (0, bold) last
+    # v1.5.02 (owner's choice): the U-turn of U + left and U + left + straight is only coloured when taken, not drawn bold
     mir = kind.endswith('~'); k = kind[:-1] if mir else kind
     if mir: go = {'l': 'r', 'r': 'l'}.get(go, go)
     global CUR_GO; CUR_GO = go
     out = []
     for w in WAYS[k]:
         if w != go: out.append((1, way(k, w, GREY, 0)))
-    if go: out.append((0, way(k, go, GREY, 0) if k == 'lr' or (k == 'lsr' and go in ('l', 'r')) else way(k, go, BOLD, 0.5)))
+    if go: out.append((0, way(k, go, GREY, 0) if k == 'lr' or (k == 'lsr' and go in ('l', 'r')) or (k in ('ul', 'uls') and go == 'u') else way(k, go, BOLD, 0.5)))
     xs = [x for _, ps in out for p in ps for x, _ in p]; ys = [y for _, ps in out for p in ps for _, y in p]
     dx = round((W - (min(xs) + max(xs))) / 2); dy = H - max(ys)
     if min(ys) + dy < 0: dy = round(-min(ys))   # too tall: the foot is cut

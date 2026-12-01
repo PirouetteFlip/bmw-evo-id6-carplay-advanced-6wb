@@ -767,8 +767,6 @@ inline void addLanesIn(Shape &s, const Lane *lanes, u32 n, bool lht, int bl, int
 inline void addLanes(Shape &s, const Lane *lanes, u32 n, bool lht = false) {
   addLanesIn(s, lanes, n, lht, kLaneLeft, kLaneRight, kLaneTop, kLaneBottom, kLaneMaxW, true);
 }
-// the lane row's design box (v0.9): 276 x 38, a lane at most 34 wide (as the F35 6WB patch laid them out on 283 x 40)
-const int kRowW = 276, kRowH = 38, kRowMaxW = 34;
 
 // ---- test switches (hud.h): progress fill, blink colour, whole polygons -----------------------------------------------------------------
 // tone 2 = the effect colour (hud.h: hud_fill / hud_blink). Effects touch only the maneuver (tone 0 pieces of shapeOf), never the lanes:

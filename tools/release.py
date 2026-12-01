@@ -129,7 +129,7 @@ def package(ver, prev, upstream, ko):
     base = re.search(r'^VERSION=(\S+)', (ROOT / 'carplay-advanced.sh').read_text(), re.M).group(1)
     sha = run(['git', 'rev-parse', '--short', 'HEAD'], capture=True).stdout.strip()
     head = ('CarPlay Advanced 개인용 수정판 (CPA_own) v%s\n기준: ghackt nbtevo-carplay-advanced %s\n만든 날: %s, 커밋 %s (그 뒤 고친 것 포함)\n'
-            '설치: INSTALL.md / USB만으로: 메뉴 "Install update from USB" (v1.4 이상 설치된 차)\n\n' % (ver, base, datetime.date.today(), sha))
+            '설치: INSTALL.md / USB만으로: 메뉴 "Install update from USB" → "Restart head unit" (v1.5 이상 설치된 차)\n\n' % (ver, base, datetime.date.today(), sha))
     (dst / 'VERSION.txt').write_text(head + ko, encoding='utf-8')
     if prev:
         paths = ['src', 'plugin/CarPlayMenu.xml', 'plugin/CarPlayMenu-hud.xml', 'plugin/boot.sh', 'plugin/restart.sh', 'plugin/usb.sh',

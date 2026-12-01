@@ -67,16 +67,16 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
    `--dry-run`이 붙은 줄은 점검만 합니다. 문제가 없다고 나오면 마지막 줄을 실행합니다.
 5. 아이폰을 다시 연결합니다.
 
-## 방법 3: USB만으로 (v1.4가 설치된 뒤의 업데이트)
+## 방법 3: USB만으로 (v1.5가 설치된 뒤의 업데이트)
 
-v1.4부터 메뉴에 **Install update from USB**가 있습니다. SSH도 컴퓨터도 필요 없습니다. HUD 전용 설치에서만 됩니다.
+v1.5부터는 메뉴만으로 업데이트합니다. **SSH도 컴퓨터도 휴대폰 앱도 필요 없습니다.** HUD 전용 설치에서만 됩니다. (v1.4에도 같은 버튼이 있었지만 실제 차에서 동작하지 않았습니다. v1.4에서 올라올 때는 방법 1이나 2로 한 번 설치하십시오.)
 
 1. 푼 `CPA_own_v…` 폴더를 USB 맨 위에 복사합니다 (zip을 풀어 생긴 같은 이름 이중 폴더 그대로여도 됩니다). 버전이 여러 개 있으면 가장 높은 버전을 설치합니다.
-2. USB를 차에 꽂고 Media/Radio → CarPlay Advanced Settings → **Install update from USB**를 누릅니다.
+2. CarPlay를 연결한 채로 USB를 차에 꽂고 Media/Radio → CarPlay Advanced Settings → **Install update from USB**를 누릅니다.
 3. 1–2분 뒤 체크 표시가 5초 켜지면 성공입니다. USB에 `cpa_…_update.log`(설치 기록)가 생깁니다.
-4. 헤드유닛을 재시작합니다.
+4. 같은 화면의 **Restart head unit**을 눌러 헤드유닛을 다시 시작합니다 (CarPlay가 연결되어 있어야 합니다).
 
-로그는 같은 화면의 **Copy logs to USB**로 USB 맨 위에 복사됩니다.
+로그는 같은 화면의 **Copy logs to USB**로 USB 맨 위에 복사됩니다. 이전 시동 4번 분량의 로그도 함께 들어갑니다.
 
 ## 설치 확인
 
@@ -91,7 +91,7 @@ grep -e "personal build" /var/iap/rghook.log
 ## 되돌리기
 
 - 방법 1로 설치했으면 `sh carplay-advanced.sh uninstall`.
-- 또는 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치합니다. 설치할 때마다 이전 파일은 헤드유닛의 `/var/opt/carplay-advanced-backups`에 백업됩니다.
+- 또는 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치합니다. 설치하는 동안 이전 파일은 헤드유닛의 `/var/opt/carplay-advanced-backups`에 백업되고, 설치가 실패하면 자동으로 되돌려집니다. v1.5부터는 마지막 설치의 백업 하나만 남깁니다.
 
 설치 스크립트의 자세한 설명은 [원본 README](../upstream/README-1.5.0.md)의 Prerequisites와 Install 절에 있습니다.
 
@@ -150,9 +150,9 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
    The `--dry-run` line only checks. Run the last line when it reports no problem.
 5. Reconnect the iPhone.
 
-### Way 3: the USB stick alone (updates once v1.4 is installed)
+### Way 3: the USB stick alone (updates once v1.5 is installed)
 
-From v1.4 the menu has **Install update from USB** (HUD-only installs): copy the unzipped `CPA_own_v...` folder to the top of a stick (the nested folder of the zip is fine; with several, the highest version is installed), plug it in, press Media/Radio -> CarPlay Advanced Settings -> Install update from USB, wait for the tick (5 s), then restart the head unit. The installer's output is on the stick as `cpa_..._update.log`. **Copy logs to USB** on the same page copies the logs to the stick.
+From v1.5 updates need only the car's menu: **no SSH, no computer, no phone app** (HUD-only installs). v1.4 had the same row but it did not work in the car: coming from v1.4, install once with way 1 or 2. Copy the unzipped `CPA_own_v...` folder to the top of a stick (the nested folder of the zip is fine; with several, the highest version is installed), plug it in with CarPlay connected, press Media/Radio -> CarPlay Advanced Settings -> Install update from USB, wait for the tick (5 s), then press **Restart head unit** on the same page (CarPlay connected). The installer's output is on the stick as `cpa_..._update.log`. **Copy logs to USB** copies the logs to the stick, the four previous starts' too.
 
 ### Check
 
@@ -166,6 +166,6 @@ A line with `personal build` and your version means it is running.
 
 ### Going back
 
-Run `sh carplay-advanced.sh uninstall` (way 1), or install upstream 1.5.0 or an earlier release the same way. Each install keeps a backup in `/var/opt/carplay-advanced-backups` on the head unit.
+Run `sh carplay-advanced.sh uninstall` (way 1), or install upstream 1.5.0 or an earlier release the same way. Each install backs up the previous files in `/var/opt/carplay-advanced-backups` on the head unit and puts them back if it fails; from v1.5 only the last install's backup is kept.
 
 The installer itself is described in the [upstream README](../upstream/README-1.5.0.md), sections Prerequisites and Install.

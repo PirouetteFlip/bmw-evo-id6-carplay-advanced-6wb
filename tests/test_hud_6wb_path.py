@@ -475,7 +475,7 @@ class Hud6wbPath(unittest.TestCase):
         self.assertTrue(self.line(out, 'LAYOUT')[-1].startswith('LAYOUT 6wb GUESS 0'))
         self.assertTrue([l for l in out if 'car type BMW 6WB cluster (menu' in l])
         self.assertFalse([1 for _, _, f, d in self.calls(out) if f == 0xC04 and d[:2] != bytes([0, 0x23])])  # no size question
-        # (v1.4: the lane row's own size is asked, hud_lane_row 1 by default)
+        # (v1.4 .. v1.5 test builds: the lane row's own size was asked too; the lane row is gone since v1.5)
 
     def test_car_6wb_hud_copies_to_82_02(self):
         out = self.with_car('6wb_hud', 'model 0', 'two', 'switches', 'detect', 'draw')

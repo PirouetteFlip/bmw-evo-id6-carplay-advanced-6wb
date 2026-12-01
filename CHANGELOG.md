@@ -22,115 +22,77 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 
 시험한 차: BMW F33 LCI, iDrive 6, 6WB 계기판 + HUD, 한국, 네이버지도. 다른 차에서는 확인하지 않았습니다.
 
-## v1.5.03 (작업 중) — 테스트 버전
-
-v1.5.02 차량 테스트(2026-12-01) 뒤에 고친 것입니다.
-
-- **Restart CarPlay를 메뉴에서 뺐습니다.** 차에서 눌러 보니 CarPlay가 꺼지기만 하고 새로 연결되지 않았습니다(무선 CarPlay, 다음 시동 때까지 연결 없음). 다시 시작은 **Restart head unit**으로 합니다.
-- **보관 로그를 더 많이 남깁니다.** 메뉴 로그는 한 부팅에 8 MB까지(512 KB는 HUD 디버그 로그를 켜면 5분 만에 찼습니다), 이전 부팅 **4번** 분량까지 보관합니다. HUD 로그(rghook.log)도 CarPlay 연결 **5번** 분량까지 남깁니다(무선 CarPlay는 시동 때 두 번 연결되기도 해서 바로 전 주행 로그가 밀려났습니다). *Copy logs to USB*가 모두 복사합니다.
-- **USB로 업데이트를 설치할 때 로그는 새 설정 폴더로만 옮겨집니다.** 설치할 때마다 남는 백업에는 로그를 넣지 않습니다(백업은 지워지지 않아서, 커진 로그가 쌓이면 저장공간이 찰 수 있음).
-- **설치 백업은 마지막 한 개만 남깁니다.** 설치(또는 제거)가 성공하면 그 전 설치들의 백업(한 번에 약 3.4 MB)을 지웁니다. 설치 중 실패했을 때 되돌리는 데 쓰는 이번 백업과, 제거할 때 필요한 원본 시스템 파일(`originals`)은 그대로 둡니다.
-- **Restart head unit은 CarPlay가 연결돼 있을 때만 됩니다.** 연결이 없을 때 누르면 재부팅하지 않고, 그 이유를 로그에 남깁니다.
-
-<details><summary>자세한 내용</summary>
-
-- 메뉴: action 144 / model 179 / text 32와 `onRestartCarPlay`를 뺌(번호는 비워 둠). `cprestart.h`는 저장소에 남아 있지만 쓰지 않음.
-- `cpm.cpp kKeptMax` 8 MB, `boot.sh`가 부팅 때 `.1`..`.4`로 돌림, `rghook.c`가 세션마다 `rghook.log.1`..`.4`로 돌림(한 세션 20 MB, 빈 공간 절반까지는 그대로), `usb.sh copy`가 전부 복사. /var 빈 공간 약 400 MB.
-
-</details>
-
-## v1.5.02 (2026-12-01) — 테스트 버전
-
-차량 테스트용입니다(GitHub에 올리지 않음). 확인이 끝나면 테스트 기능을 빼고 배포합니다.
-
-- **화살표가 커졌습니다.** 직진·좌회전·우회전·유턴·살짝 꺾기·크게 꺾기 화살표를 1.3배로 키우고 가운데에 맞췄습니다. 맨 위가 잘리지 않게 위에서 1.5칸 내려 그립니다. 직진 화살표만 줄기 아래를 조금 잘랐습니다. 차선 유지·차선 변경은 들어가는 만큼(1.12배), 출구는 1.1배로 키웠습니다. 회전교차로, 도착 핀, 페리는 그대로입니다.
-- **차선이 화살표 가운데 아래에 옵니다.** 지금까지는 계기판에서 5–6칸 왼쪽으로 치우쳐 있었습니다.
-- **8차선까지 그대로 그립니다.** 화살표 밑 차선은 "…"로 묶지 않고 8개까지 모두 보여 줍니다(차선이 많을수록 작아짐). *Lanes in cluster lane row*를 켰을 때의 계기판 아래 줄은 자리가 좁아 지금처럼 6칸 + "…"입니다.
-- **차선 화살표의 파인 자국을 없앴습니다.** 꺾이는 곳 바깥쪽에 보이던 가는 홈이 없어졌습니다.
-- **유턴 차선:** 유턴+좌회전 칸에서 유턴을 골라야 할 때, 화살표를 굵게 바꾸지 않고 색만 바꿉니다.
-- **다음 회전 미리 보기**(Setup → *Show the next turn*)의 화살표가 기본으로 **← → ↖ ↗ ↑ U** 모양입니다. 계기판에서 '?'로 나오던 꺾인 화살표(↰ ↱ ↶)는 스위치 파일 `hud_next`에 `unicode`라고 쓸 때만 씁니다.
-- **메뉴:** 첫 화면 순서를 바꿨습니다. *CarPlay directions in HUD* 다음에 **> Setup**, *Copy logs to USB*, *Install update from USB*, *Restart CarPlay*, 새 **Restart head unit**, **> Tests** 순서입니다. 폴더로 들어가는 버튼에는 앞에 `>`가 붙습니다.
-- **Restart head unit:** 메뉴에서 헤드유닛을 재부팅합니다. USB 설치가 진행 중이면 끝날 때까지(최대 2분) 기다리고, 그래도 안 끝나면 재부팅하지 않습니다. CarPlay가 연결된 상태에서 눌러야 가장 확실합니다.
-- **로그를 재부팅 뒤에도 남깁니다.** 메뉴 로그, USB 로그, 설치 로그를 헤드유닛 저장공간에도 적어 두고, 이전 부팅 2번 분량까지 보관합니다. *Copy logs to USB*를 누르면 이 로그들도 함께 복사됩니다(파일 이름에 `kept_`).
-- **Tests 폴더:** *Arrow characters* 대신 **Show 6-8 lanes**(길 안내 중 30초 동안 차선을 6, 7, 8개로 10초씩 바꿔 그림), *HUD lane band* 대신 **HUD lane band colours**(HUD 차선 칸에 색 0–31번을 나란히 칠함). *Colors + clear*는 그대로입니다.
-
-<details><summary>자세한 내용</summary>
-
-- 그림: `tools/hud_art_fit.py`가 `src/hudart.h`를 맞춤(`python3 tools/hud_art.py src/hudart.h && python3 tools/hud_art_fit.py src/hudart.h`). 차선 화살표는 `tools/art/lanes3.py`(이음매마다 둥근 조인트).
-- `hud.h`: `mapFine`의 차선 위치를 화살표 상자 가운데(`b.x0 + b.x1`)에 맞추고 그림판 안으로 제한. `kMaxBoxes` 8, `laneBoxes(..., max)`: 그림 8, 차선 줄(`drawLaneArt`) 6. `hud_next`: 파일만 있으면 basic, `unicode` 꺾인 화살표, `ascii` `< > ^ U`.
-- 메뉴: action 196 / model 197 / text 45 *Restart head unit*(checkbox 199), 폴더 버튼 text 46–52 / model 200–206. `build.sh`의 HUD 전용 메뉴에도 196.
-- `rghook.c rg_usb_due`가 `USB1 <ms> reboot`도 받음(10초 규칙 그대로). `usb.sh reboot`: 잠금 대기 최대 2분 → `OnOffDSICommander appreset`(`/opt/core/bin`, `/opt/car/bin`, 아니면 `on -f hu-jacinto`) → 20초 뒤에도 살아 있으면 `libcpreboot.so`.
-- 보관 로그: `/var/opt/hmi/data/rw/carplaymenu/logs/`(부팅 직후 `/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/`). `cpm.cpp logLine`(메뉴 쪽 hud.h 로그 포함, 한 부팅 512 KB까지), `boot.sh`, `usb.sh`가 덧붙임. `boot.sh`가 부팅 때 `.1`, `.2`로 돌림(HMI 실행 중 relink 때는 돌리지 않음). 턴바이턴 설치는 `logs/`를 새 설정 폴더로 옮겨 줌.
-- Tests: `lanes678`, `lanebandcolors`(82/02 칸 0x23, 0x24: C04, RemoveAll, 색 0–31 사각형, SetVisibility 1). `arrows` 명령은 지움.
-
-</details>
-
-## v1.5.01 (2026-12-01) — 테스트 버전 (GitHub에 올리지 않음)
-
-차량 테스트용입니다. 확인이 끝나면 테스트 기능을 빼고 v1.5로 배포합니다.
-
-- 메뉴 **Tests** 폴더(테스트 버전에만): Arrow characters(거리 줄에 화살표 글자 30초), Colors + clear(색 네모 10초 후 지움), HUD lane band(HUD 순정 차선 칸 35/36에 시험 차선 15초)
-- Restart CarPlay 뒤 화살표가 남던 문제: 정리 프로그램이 라이브러리를 찾도록 경로를 넘김, 찾지 못하면 경로를 로그에 남김
-- 턴바이턴 그림 크기를 v1.3 방식으로(화살표 높이의 2/3, 차선은 칸 수가 적을수록 크게)
-- 메뉴: Setup을 Restart CarPlay 위로, Restart CarPlay 앞에 사각형
-- 로그 파일 이름을 차 시계 시간으로(줄바꿈 문제 수정)
-- 다음 회전 화살표 `hud_next` basic 설정
-- USB 설치: v1.5.08, v1.5.09처럼 0이 붙은 번호도 비교
-
 ## v1.5 (2026-12-01)
 
-**한 줄 요약: 차선 정보가 다시 화살표 밑으로 돌아오고, 메뉴에 Setup이 생겼습니다. USB 버튼(로그 복사, 업데이트)이 실제 차에서 동작하도록 고쳤습니다.**
+**한 줄 요약: 휴대폰도 노트북도 없이, 차 메뉴와 USB 메모리만으로 업데이트·로그 복사·헤드유닛 재시작을 합니다. 차선은 화살표 바로 밑에 8차선까지 그립니다.**
 
-- **차선 정보가 화살표 밑으로 돌아왔습니다.** v1.4에서는 계기판 맨 아래 줄에 그렸는데, 다시 계기판·HUD 모두 큰 화살표 바로 밑에 그립니다. 칸 사이 세로선은 없앴고, 추천 차선 빨간색, 최대 6칸, "…"는 그대로입니다. 차선 자리는 6칸 기준으로 고정이라, 차선이 2–5개여도 크기가 같습니다.
-- **v1.4 방식도 고를 수 있습니다.** Setup → *Lanes in cluster lane row*를 켜면 계기판 차선이 v1.4처럼 아래 줄에 칸으로 나옵니다 (화살표 높이 기본 24). HUD는 어느 쪽이든 세로선 없이 그립니다.
-- **메뉴 정리:** 첫 화면에는 자주 쓰는 것만 둡니다 (CarPlay directions in HUD, Restart CarPlay, Copy logs to USB, Install update from USB, **Setup >**). *Car and HUD type*, *Debug logs*와 새 설정들은 **Setup** 안으로 옮겼습니다.
-- **다음 회전 미리 보기** (Setup → *Show the next turn*, 기본 꺼짐): 도로 이름 줄에 "↱ 2.0km 서하남IC"처럼 그다음 회전을 보여 줍니다. 단속카메라 경고 중에는 보이지 않습니다.
-- **긴 도로 이름 줄이기** (Setup → *Shorten long street names*, 기본 꺼짐): 긴 도로 이름을 괄호, 뒤쪽 이름, 끝부분 순서로 줄여 칸에 맞춥니다.
-- **USB 버튼 고침:** v1.4의 *Copy logs to USB*와 *Install update from USB*는 실제 차에서 동작하지 않았습니다 (아래 자세한 내용). 이제 버튼만으로 로그를 받고 업데이트할 수 있습니다. 업데이트가 중간에 실패해 설치 프로그램의 "작업 중" 표시가 남아도, 실제로 도는 설치가 없으면 버튼이 알아서 정리하고 다시 설치합니다.
-- **로그 파일 이름이 차 시계 시간으로** 찍힙니다 (전에는 세계 표준시라 한국에서는 9시간 이르게 찍혔습니다).
-- **원본 ghackt 1.5.2–1.5.6 반영:** 네이버지도처럼 차선을 한 번만 보내는 앱에서 차선이 1초 만에 사라지던 문제를 고쳤습니다. 이제 회전할 때까지 남아 있습니다. 긴 한글 도로 이름·안내 문구가 오면 CarPlay가 죽을 수 있던 문제를 고쳤습니다 (네이버지도에 바로 해당). MINI + HUD 차 지원, 설치 파일을 확실히 저장하는 수정, 계기판이 거절할 때 전송 방식을 바꾸는 수정도 들어왔습니다. 원본의 "큰 차선 화살표"는 이 수정판의 차선 방식과 겹쳐서 넣지 않았습니다.
+**길 안내 그림**
+- 길 안내 화살표의 시인성을 개선하기 위해 일부 비율과 위치를 수정하였습니다.
+- **차선이 화살표 가운데 밑에 옵니다.** 지금까지는 계기판에서 5–6칸 왼쪽으로 치우쳐 있었습니다.
+- **8차선까지 그대로 그립니다.** "…"로 묶지 않고 8개까지 모두 보여 줍니다. 차선이 많을수록 작아집니다.
+- **차선 화살표의 파인 자국을 없앴습니다.** 꺾이는 곳 바깥쪽에 보이던 가는 홈이 없어졌습니다.
+- **계기판 아래 차선 줄 방식(v1.4)은 없앴습니다.** 버전이 올라갈수록 손볼 곳이 갈라지고, 실제로도 화살표 밑이 더 잘 보였습니다. 꼭 필요하신 분은 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)로 남겨 주시면 다시 넣는 것을 검토하겠습니다.
+- 네이버지도에서 차선이 1초 만에 사라지던 문제를 고쳤습니다. 이제 회전할 때까지 남습니다. **(ghackt 버전 반영)**
 
-**설치할 때:** v1.4의 업데이트 버튼은 고장이므로 이번에는 **SSH로 설치**하세요. v1.5부터는 버튼으로 업데이트할 수 있습니다.
+**메뉴**
+- 첫 화면: CarPlay directions in HUD, > Setup, Copy logs to USB, Install update from USB, Restart head unit
+- 폴더 버튼 앞에 `>`가 붙고, Car and HUD type과 Debug logs는 Setup 안으로 옮겼습니다.
+- Setup → *Show the next turn* (기본 꺼짐): 도로 이름 줄에 그다음 회전을 보여 줍니다. **(ghackt 버전 반영)**
+- Setup → *Shorten long street names* (기본 꺼짐): 긴 도로 이름을 칸에 맞게 줄입니다. **(ghackt 버전 반영)**
+- Restart CarPlay(원본에 있던 기능)는 뺐습니다. 이 차에서는 CarPlay가 꺼지기만 하고 다시 연결되지 않았습니다.
+- **Restart head unit**(새 기능): 메뉴에서 헤드유닛을 재부팅합니다. CarPlay가 연결돼 있어야 동작합니다.
+
+**USB와 로그**
+- Copy logs to USB, Install update from USB가 실제 차에서 동작하도록 고쳤습니다.
+- 로그를 재부팅 뒤에도 남깁니다. 이전 부팅 4번 분량, HUD 로그는 CarPlay 연결 5번 분량입니다.
+- 로그 파일 이름이 차 시계 시간으로 찍힙니다.
+- 설치 백업은 마지막 1개만 남기고 예전 것은 자동으로 지웁니다.
+
+**그 밖에**
+- 긴 한글 도로 이름 때문에 CarPlay가 죽을 수 있던 문제를 고쳤습니다. **(ghackt 버전 반영)**
+- MINI + HUD 지원 등 다른 차종 관련 수정 **(ghackt 버전 반영)**
+
+**설치할 때:** v1.4의 업데이트 버튼은 고장이라, v1.4에서 올라올 때는 SSH로 설치해야 합니다. v1.5부터는 버튼으로 업데이트할 수 있습니다.
 
 <details><summary>자세한 내용 (설정·개발용)</summary>
 
-**차선 (v1.5)**
-- `hud_lane_row` 기본 0 (그림 칸 아래, 계기판·HUD). 메뉴 Setup → Lanes in cluster lane row가 이 파일을 만들고 지움 (있으면 1; v1.4 차에 남은 "0"이 든 파일은 꺼짐으로 보고 지움)
-- 칸 구분선(색 2)은 계기판 차선 줄 방식에서만. 그림 칸 안(계기판·HUD)에는 없음
-- `hud_lane_h` 기본 26 → 24 (차선 줄 방식만, 16–32)
-- 그림 칸 방식의 크기: 계기판 한 칸 36 (221/6), 화살표 121; HUD 한 칸 20, 화살표 51. 크기와 차선 그림 다시 그리기는 차에서 보고 정하기로 함
+**그림과 차선**
+- `tools/hud_art_fit.py`가 `src/hudart.h`를 맞춤(`python3 tools/hud_art.py src/hudart.h && python3 tools/hud_art_fit.py src/hudart.h`): 기본 화살표 1.3배, 위에서 1.5 px, 직진 줄기 아래 10 px만 남김, 차선 유지·고속도로 차선 변경 1.12배, 출구 1.1배. 차선 화살표(`tools/art/lanes3.py`)는 이음매마다 둥근 조인트.
+- `hud.h mapFine`: 차선을 화살표 상자 가운데(`b.x0 + b.x1`)에 맞추고 그림판 안으로 제한. `kMaxBoxes` 8(점 칸 없음). 칸 크기는 v1.3 방식(화살표 상자 높이의 2/3, 차선 칸은 1–5개 44 px, 6개 36, 7개 31, 8개 27; HUD 22/20/17/15).
+- 계기판 차선 줄(Lane_Guiding 0x23/0x24, `drawLaneRow`, `drawLaneArt`, `laneCall`, `laneSized`, 구분선, "…", `hud_lane_row`, `hud_lane_h`, 메뉴 175/176)을 지움. 남아 있는 `hud_lane_row` 파일은 메뉴가 지움.
+- `hud_next`: 파일만 있으면 ← → ↖ ↗ ↑ U(KS X 1001, 계기판 글꼴에 있음), `unicode`면 꺾인 화살표, `ascii`면 `< > ^ U`.
 
-**메뉴 (v1.5)**
-- 새 페이지 Setup (state 159, 버튼 161/162, 글자 36): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`), Lanes in cluster lane row (175/176, `hud_lane_row`)
-- 메뉴 이름 Restart CarPlay → **Restart CarPlay (Setup)** (Setup 설정이 이걸로 적용됨)
-- Car and HUD type에 MINI + HUD (163/164, `hud_car` `mini_hud`). 원본 1.5.3의 번호 147/148은 우리 CarPlay debug log와 겹쳐서 옮김. 원본 1.5.4의 151–158(다음 회전, 큰 차선)도 우리 USB 버튼과 겹쳐서 옮김
-- HUD 전용 메뉴(`build.sh`): 첫 화면 8, 144, 151, 155, 161 + Setup, Car and HUD type, Debug logs
-- `hud_street_fit`: `hud_street_max`가 없으면 반각 24자로 맞춤 (6WB 칸 폭은 아직 재지 않음: `hud_street_ruler`로 재서 `hud_street_max`에 넣으면 그 값)
-- 다음 회전: 단속카메라 경고(`held()`) 중에는 앞에 붙이지 않음
+**메뉴**
+- 새 페이지 Setup(state 159, 버튼 161/162): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`: `hud_street_max`가 없으면 반각 24자).
+- Restart head unit: action 196 / model 197 / text 45 (checkbox 199). 폴더 버튼 text 46–52 / model 200–206. Restart CarPlay(144/145/146/179, text 32), 차선 줄(175–178, text 40), 테스트 버전의 Tests 폴더(180–195, 201, text 41–44·47)는 지우고 번호는 비워 둠.
+- Car and HUD type에 MINI + HUD (163/164, `hud_car` `mini_hud`). 원본 1.5.3의 147/148과 1.5.4의 151–158은 우리 번호와 겹쳐서 옮김.
 
-**USB 버튼 (차에서 2026-11-30에 찾은 것)**
-- `/dev/shmem`에는 폴더를 만들 수 없음 (mkdir: Function not implemented) → 잠금이 늘 "fail cannot lock". 이제 잠금은 파일 (noclobber, 안 되면 잠금 없이 진행하고 기록)
-- hu-omap에는 `touch`가 없음 → USB 쓰기 확인이 늘 실패. 이제 `: >`
-- mm-ipod가 실행한 usb.sh가 LD_PRELOAD(librghook)를 물려받아, 업데이트가 그 파일을 옮긴 순간부터 모든 명령과 되돌리기가 "Could not preload library"로 실패 (플러그인 폴더가 사라지고 설치 잠금이 남음). 이제 맨 앞에서 `unset LD_PRELOAD`, 설치도 그 상태로
-- 업데이트 전에 `/var/opt/carplay-advanced.lock`이 남아 있고 그 pid가 살아 있지 않으면 지우고 진행 (살아 있으면 "fail another install")
+**USB 버튼과 재시작**
+- `/dev/shmem`에는 폴더를 만들 수 없음 → 잠금은 파일(noclobber). hu-omap에는 `touch`가 없음 → `: >`. mm-ipod가 실행한 usb.sh가 LD_PRELOAD를 물려받아 업데이트 중 명령이 실패 → 맨 앞에서 `unset LD_PRELOAD`. 살아 있지 않은 설치 잠금은 지우고 진행. 버전 비교는 `v1.5.08`처럼 0이 붙은 번호도.
+- `rghook.c rg_usb_due`가 `USB1 <ms> reboot`도 받음. `usb.sh reboot`: 다른 usb.sh 작업을 최대 2분 기다림 → `OnOffDSICommander appreset`(`/opt/core/bin`, `/opt/car/bin`, 아니면 `on -f hu-jacinto`) → 20초 뒤에도 살아 있으면 `libcpreboot.so`. 차에서 확인(2026-12-01).
+- CarPlay 연결이 없으면 HMI가 usb.sh를 시작하지 못함(pid -1): 그 이유("needs a CarPlay connection")를 로그에 남김.
+- Restart CarPlay(`cprestart.h`)는 mm-ipod를 정상으로 끝냈지만 무선 CarPlay가 다시 연결되지 않았음(1분 40초 동안 새 세션 없음, 다음 시동에 연결). `cprestart.h`는 저장소에 남아 있지만 쓰지 않음.
 
-**차 시계 (hud.h `carClock`)**
-- 헤드유닛 시계는 UTC. 계기판이 보내는 시각(e0/xx fkt 515, "00 00 05 시 분 초 …")과 비교해 15분 단위로 시차를 구해 `/dev/shmem/carplaymenu-tz`에 POSIX TZ로 (예: `CAR-9`). usb.sh가 읽어 `date`에 씀. 로그에 "v1.5: the car's clock ... is UTC+9:00"
+**로그**
+- 보관 로그 `/var/opt/hmi/data/rw/carplaymenu/logs/`(부팅 직후 `/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/`): `cpm.cpp logLine`(한 부팅 8 MB까지), `boot.sh`, `usb.sh`가 씀. `boot.sh`가 부팅 때 `.1`–`.4`로 돌림(HMI 실행 중 relink 때는 돌리지 않음). `rghook.log`는 CarPlay 세션마다 `.1`–`.4`(한 세션 20 MB, 남은 공간의 절반까지). `usb.sh copy`가 전부 복사(`kept_` 이름).
+- 차 시계(`hud.h carClock`): 헤드유닛 시계는 UTC. 계기판 시각(e0/xx fkt 515)과 비교해 시차를 `/dev/shmem/carplaymenu-tz`(`CAR-9`)에 씀. usb.sh가 파일 이름에 씀.
 
-**`clear` 시험 명령**
-- 칸을 비운 뒤(RemoveAll) 보이지 않게도 함(SetVisibility 0). 목록 없이 쓰면 그림 버퍼 두 개와 map2가 그린 칸만 (1..63 전부와 틀은 이제 건드리지 않음). 차에서 `colors` 뒤 `clear`가 색을 지우지 못한 것에 대한 수정 (원인은 확인 못 함)
+**설치 프로그램**
+- 턴바이턴 설치는 `logs/`를 새 설정 폴더로 옮기고, 성공한 뒤에는 백업에 로그를 남기지 않음.
+- 설치·제거가 성공하면 그 전 실행들의 백업(`/var/opt/carplay-advanced-backups/<시각>-...`)을 지우고 이번 것 하나만 남김. `originals/`는 지우지 않음. 지운 백업 이름과 남은 공간을 출력.
+
+**차량 시험으로 확인한 것** (테스트 버전 v1.5.01–v1.5.03, 메뉴 Tests)
+- 8차선까지 묶지 않고 그려도 보기에 충분함.
+- 색 번호표: [docs/design/colours.md](docs/design/colours.md). 낮과 밤은 다르고 주행 모드로는 바뀌지 않음.
+- HUD 순정 차선칸(82/02의 35, 36번)은 다각형을 받아들이지만 화면에 그리지 않음. 순정 내비도 그 칸을 MOST로 그리지 않음(길 안내 중 HUD로는 글자, 거리 막대, C07만): 계기판이 직접 그리는 것으로 보임.
 
 **원본 ghackt 1.5.2–1.5.6** (원본 기록: ghackt CHANGELOG)
 - 1.5.6: 이더넷 계기판(G 시리즈, 수프라)의 출구 이름 줄이기(`kombi.h` `fitExitRoad`). F 시리즈에는 영향 없음
-- 1.5.5 (ghackt issue #49, 네이버지도): 마지막 차선을 같은 회전 지점까지 붙잡아 둠(`rghook.c` `lanes_shown`). 다음 회전, 경로 재탐색, 50 m 넘게 멀어짐, 도착이면 끝. 스위치 `lanes_no_hold`: 예전처럼
-- 1.5.4: librghook의 디버그 줄이 600바이트를 넘으면 mm-ipod 스택에 썼던 문제 수정 (긴 한글). 다음 회전(`hud_next`, librghook이 다음 안내 공개), 도로 이름 맞추기(`hud_street_max`, `hud_street_ruler`). 큰 차선 화살표(`hud_lanes_large`)는 넣지 않음
-- 1.5.3: MINI + HUD, 응답 없는 계기판에 전송 방식 4 한 번 시도, 설치 때 `libcpprobe.so`로 파일 저장(`CPM_SYNC`, hu-omap에 sync 명령이 없어도)
+- 1.5.5 (ghackt issue #49, 네이버지도): 마지막 차선을 같은 회전 지점까지 붙잡아 둠(`rghook.c` `lanes_shown`). 스위치 `lanes_no_hold`: 예전처럼
+- 1.5.4: librghook의 디버그 줄이 600바이트를 넘으면 mm-ipod 스택에 썼던 문제 수정(긴 한글). 다음 회전(`hud_next`), 도로 이름 맞추기(`hud_street_max`, `hud_street_ruler`). 큰 차선 화살표(`hud_lanes_large`)는 넣지 않음
+- 1.5.3: MINI + HUD, 응답 없는 계기판에 전송 방식 4 한 번 시도, 설치 때 `libcpprobe.so`로 파일 저장(`CPM_SYNC`)
 - 1.5.2: 거절 코드 41이면 전송 방식 4 (`hud_tx`, `--hud-tx`). 6WB(0을 받는 차)는 바뀌지 않음
-- 설치 프로그램 1.5.4
-
-**시험**
-- 새로: tests/test_hud_issue41.py, test_hud_issue44.py, test_hud_issue45.py (원본, 우리 메뉴와 로그 형식에 맞춤), test_v15_car_clock.py
-- 고침: test_hud_v14.py (그림 칸에 구분선 없음, 기본값), test_menu_car_type.py (Setup), test_usb.py (파일 잠금, touch 없는 PATH, LD_PRELOAD, 설치 잠금, 차 시간)
+- 설치 프로그램 1.5.6
 
 </details>
 

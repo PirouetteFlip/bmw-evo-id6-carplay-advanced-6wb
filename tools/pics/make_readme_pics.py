@@ -2,23 +2,22 @@
 """Makes the README's pictures in docs/design from the code (hudsim.py draws what hud.h sends). Labels in English.
 
     python3 tools/pics/make_readme_pics.py              # all of them
-    python3 tools/pics/make_readme_pics.py lanes menu   # some: lanes, lanes_all, roundabout, camera, menu
+    python3 tools/pics/make_readme_pics.py lanes menu   # some: lanes, roundabout, camera, menu
 
-lanes       v1.4-lanes.png              the cluster (arrow + lane row) and the HUD for 3, 4 and 7 lanes, night colours
-lanes_all   lanes-all-v1.4-night.png    every lane arrow and the colours by state (lanes-all-v1.4-day.png with --day)
-roundabout  roundabout-straight-v1.4.png  upstream's straight arrow next to the roundabout drawn from the description
+lanes       v1.5-lanes.png              the cluster's picture and the HUD's for 3, 4 and 8 lanes, day colours (the owner's choice)
+roundabout  roundabout-straight-v1.5.png  upstream's straight arrow next to the roundabout drawn from the description
 camera      camera-warning-timeline.png what the HUD and the cluster show during a speed-camera warning (a drawing, not the code)
-menu        menu-usb-v1.4.png           an illustration of the menu with the two USB rows (not a screenshot)
+menu        menu-v1.5.png               an illustration of the menu: the USB rows and Restart head unit (not a screenshot)
 
 After a change to the pictures (src/hudart.h, hud.h's lanes), run it and look at the files before committing them. The picture names
-keep "v1.4" because the README links them; rename both together for a new look.
+carry the version the README links; rename both together for a new look. (v1.4's lane row pictures went with the lane row in v1.5.)
 """
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hudsim import draw, up, NIGHT, DAY  # noqa: E402
+from hudsim import draw, up, DAY  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'docs' / 'design'
@@ -41,89 +40,40 @@ def f(n, bold=False):
 def lanes():
     cases = [('Turn right, 3 lanes', 'take the right lane', '2 0 0/1000/-90;0/1000/0;2/90/0,90'),
              ('Straight on, 4 lanes', 'lanes 2 to 4 go straight; the 3rd is recommended', '3 0 0/1000/-90;1/0/0;2/0/0;1/0/0,90'),
-             ('Straight on, 7 lanes', 'the like lanes in the middle become one "…" box', '3 0 0/1000/-90;1/0/0;1/0/0;1/0/0;1/0/0;1/0/0;0/1000/90')]
+             ('Straight on, 8 lanes', 'every lane drawn, smaller', '3 0 0/1000/-90;0/1000/-90;1/0/0;2/0/0;2/0/0;1/0/0;1/0/0,90;0/1000/90')]
     C, H3 = 2, 3  # cluster x2, HUD x3
-    cw, hw, gap, pad = 283 * C, 120 * H3, 40, 36
+    cw, hw, gap, pad = 221 * C, 120 * H3, 40, 36
     W = pad + cw + gap + hw + pad
-    rowh = 80 + 158 * C + 14 + 40 * C + 50
+    rowh = 80 + 158 * C + 50
     S = Image.new('RGB', (W, 150 + len(cases) * rowh + 20), BG)
     d = ImageDraw.Draw(S)
-    d.text((pad, 24), 'CarPlay directions with lanes (v1.4, night colours)', font=f(34, True), fill=(255, 255, 255))
+    d.text((pad, 24), 'CarPlay directions with lanes (v1.5, day colours)', font=f(34, True), fill=(255, 255, 255))
     x, y = pad, 84
-    for col, t in [(NIGHT[5], 'recommended lane'), (NIGHT[4], 'can take'), (NIGHT[3], 'not this way')]:
+    for col, t in [(DAY[5], 'recommended lane'), (DAY[4], 'can take'), (DAY[3], 'not this way')]:
         d.rectangle((x, y + 4, x + 22, y + 26), fill=col)
         d.text((x + 32, y + 15), t, font=f(20), fill=SUB, anchor='lm')
         x += int(d.textlength(t, font=f(20))) + 80
     y = 150
     for title, sub, cmd in cases:
-        o = draw('drawl ' + cmd)
+        o = draw('drawl ' + cmd, colours=DAY)
         d.text((pad, y), title, font=f(26, True), fill=TXT)
         d.text((pad + int(d.textlength(title, font=f(26, True))) + 18, y + 16), sub, font=f(20), fill=SUB, anchor='lm')
         y0 = y + 80
-        d.rounded_rectangle((pad - 12, y0 - 28, pad + cw + 12, y0 + 158 * C + 14 + 40 * C + 12), 12, fill=PANEL)
-        d.text((pad, y0 - 14), 'Cluster: turn arrow and lane row', font=f(18, True), fill=SUB, anchor='lm')
-        S.paste(up(o[(0, 'pic')], C), (pad + (cw - 221 * C) // 2, y0 + 4))
-        if (0, 'lane') in o:
-            S.paste(up(o[(0, 'lane')], C), (pad, y0 + 158 * C + 14))
+        d.rounded_rectangle((pad - 12, y0 - 28, pad + cw + 12, y0 + 158 * C + 12), 12, fill=PANEL)
+        d.text((pad, y0 - 14), 'Cluster', font=f(18, True), fill=SUB, anchor='lm')
+        S.paste(up(o[(0, 'pic')], C), (pad, y0 + 4))
         hx = pad + cw + gap
         d.rounded_rectangle((hx - 12, y0 - 28, hx + hw + 12, y0 + 72 * H3 + 12), 12, fill=PANEL)
         d.text((hx, y0 - 14), 'HUD (enlarged)', font=f(18, True), fill=SUB, anchor='lm')
         if (2, 'pic') in o:
             S.paste(up(o[(2, 'pic')], H3), (hx, y0 + 4))
         y += rowh
-    S.crop((0, 0, W, y)).save(OUT / 'v1.4-lanes.png')
-
-
-NAMES = {0: 'U-turn', 1: 'U-turn', 2: 'Left', 3: 'Left', 4: 'Right', 5: 'Right', 6: 'Slight\nleft', 7: 'Slight\nleft',
-         8: 'Slight\nright', 9: 'Slight\nright', 10: 'Straight', 11: 'Straight', 12: 'U+L', 13: 'U+L\n→ U', 14: 'U+L\n→ L',
-         15: 'U+S', 16: 'U+S\n→ U', 17: 'U+S\n→ S', 18: 'U+L+S', 19: 'U+L+S\n→ U', 20: 'U+L+S\n→ L', 21: 'U+L+S\n→ S', 22: 'L+S',
-         23: 'L+S\n→ L', 24: 'L+S\n→ S', 25: 'S+R', 26: 'S+R\n→ S', 27: 'S+R\n→ R', 28: 'L+S+R', 29: 'L+S+R\n→ L', 30: 'L+S+R\n→ S',
-         31: 'L+S+R\n→ R', 32: 'L+R', 33: 'L+R\n→ L', 34: 'L+R\n→ R', 99: '…'}
-
-
-def lanes_all(day=False):
-    cols = DAY if day else NIGHT
-    groups = [('One way', [0, 2, 4, 6, 8, 10]), ('Two ways (the way to take highlighted)', [13, 14, 16, 17, 23, 24]), ('', [26, 27, 33, 34]),
-              ('Three ways (the way to take highlighted)', [19, 20, 21, 29, 30, 31]), ('Several ways, none highlighted', [12, 15, 18, 22, 25, 28]),
-              ('', [32])]
-    states = [('Recommended (red, 5)', 2, [10, 24, 27, 14]), ('Can take (4)', 1, [10, 24, 27, 14]), ('Not to take (3)', 0, [10, 22, 25, 12]),
-              ('7+ lanes: a "…" box (in the colour of the lanes it stands for)', 1, [2, 10, 99, 10, 4])]
-    rows = [(g, c, 1) for g, c in groups] + [('Colours by state', None, None)] + [(g, c, s) for g, s, c in states]
-    sc = 3
-    W = 283 * sc + 40
-    y, items = 80, []
-    for g, cells, st in rows:
-        if cells is None:
-            items.append(('hdr', g, y))
-            y += 50
-            continue
-        o = draw('cellrow %d %s' % (st, ' '.join(map(str, cells))), colours=cols)
-        items.append(('row', (g, cells, o.get((0, 'lane'))), y))
-        y += 40 * sc + (40 if g else 10) + 60
-    S = Image.new('RGB', (W, y + 20), (30, 34, 40))
-    d = ImageDraw.Draw(S)
-    d.text((20, 15), 'Cluster lane arrows (v1.4, %s)' % ('day' if day else 'night'), font=f(34), fill=(255, 255, 255))
-    d.text((W - 20, 28), 'U U-turn · L left · S straight · R right', font=f(18), fill=(180, 180, 180), anchor='ra')
-    for kind, v, yy in items:
-        if kind == 'hdr':
-            d.text((20, yy + 5), v, font=f(34), fill=(255, 220, 120))
-            continue
-        g, cells, im = v
-        if g:
-            d.text((20, yy), g, font=f(26), fill=(230, 230, 230))
-            yy += 36
-        if im:
-            S.paste(up(im, sc), (20, yy))
-        rx = (276 - 40 * len(cells)) // 2 + 3
-        for i, c in enumerate(cells):
-            d.multiline_text((20 + (rx + 40 * i + 20) * sc, yy + 40 * sc + 4), NAMES[c], font=f(18), fill=(200, 200, 200), anchor='ma',
-                             align='center', spacing=2)
-    S.save(OUT / ('lanes-all-v1.4-%s.png' % ('day' if day else 'night')))
+    S.crop((0, 0, W, y)).save(OUT / 'v1.5-lanes.png')
 
 
 def roundabout():
-    a = draw('drawl 3 0 ')[(0, 'pic')]  # what upstream shows: the straight maneuver Naver Map sends
-    b = draw('drawl 6 0 ')[(0, 'pic')]  # what v1.4 draws when the description says "회전교차로"
+    a = draw('drawl 3 0 ', colours=DAY)[(0, 'pic')]  # what upstream shows: the straight maneuver Naver Map sends
+    b = draw('drawl 6 0 ', colours=DAY)[(0, 'pic')]  # what this build draws when the description says "회전교차로" (v1.4)
     sc = 2
     W, H = 221 * sc, 158 * sc
     S = Image.new('RGB', (W * 2 + 60, H + 90), (30, 34, 40))
@@ -132,7 +82,7 @@ def roundabout():
         x = 20 + i * (W + 20)
         S.paste(up(im, sc), (x, 60))
         d.text((x + W // 2, 15), t, font=f(26, True), fill=(255, 255, 255), anchor='ma')
-    S.save(OUT / 'roundabout-straight-v1.4.png')
+    S.save(OUT / 'roundabout-straight-v1.5.png')
 
 
 def camera():
@@ -166,30 +116,31 @@ def camera():
 
 
 def menu():
-    W, H = 760, 520
+    W, H = 760, 560
     S = Image.new('RGB', (W, H), (22, 26, 32))
     d = ImageDraw.Draw(S)
     d.text((30, 20), 'CarPlay Advanced Settings', font=f(30, True), fill=(255, 255, 255))
-    rows = ['CarPlay directions in HUD', 'Debug logs  ›', 'Car and HUD type  ›', 'Restart CarPlay (Setup)', 'Copy logs to USB', 'Install update from USB']
+    rows = ['CarPlay directions in HUD', '> Setup', 'Copy logs to USB', 'Install update from USB', 'Restart head unit']
     for i, r in enumerate(rows):
-        y = 80 + i * 68
-        d.rounded_rectangle((25, y, W - 25, y + 58), 8, fill=(45, 60, 85) if i >= 4 else (36, 40, 48))
-        box = i in (0, 4, 5)
+        y = 80 + i * 72
+        d.rounded_rectangle((25, y, W - 25, y + 60), 8, fill=(45, 60, 85) if i >= 2 else (36, 40, 48))
+        box = i != 1
         if box:
-            d.rectangle((45, y + 17, 69, y + 41), outline=(220, 220, 220), width=2)
+            d.rectangle((45, y + 18, 69, y + 42), outline=(220, 220, 220), width=2)
         if i == 0:
-            d.line((49, y + 29, 56, y + 37, 66, y + 21), fill=(255, 255, 255), width=3)
-        d.text((90 if box else 50, y + 29), r, font=f(24), fill=(255, 255, 255), anchor='lm')
-    d.text((30, H - 28), 'Illustration (the car looks different). Bottom two rows: USB buttons, new in v1.4', font=f(18), fill=(180, 180, 180))
-    S.save(OUT / 'menu-usb-v1.4.png')
+            d.line((49, y + 30, 56, y + 38, 66, y + 22), fill=(255, 255, 255), width=3)
+        d.text((90 if box else 50, y + 30), r, font=f(24), fill=(255, 255, 255), anchor='lm')
+    d.text((30, H - 70), 'Blue rows: a USB stick and the head unit only (no phone app, no laptop).', font=f(19), fill=(220, 220, 220))
+    d.text((30, H - 36), 'Illustration (the car looks different). Restart head unit needs CarPlay connected.', font=f(18), fill=(180, 180, 180))
+    S.save(OUT / 'menu-v1.5.png')
 
 
-JOBS = {'lanes': lanes, 'lanes_all': lanes_all, 'roundabout': roundabout, 'camera': camera, 'menu': menu}
+JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu}
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     for name in args or JOBS:
         if name not in JOBS:
             sys.exit('unknown picture %s (%s)' % (name, ', '.join(JOBS)))
-        JOBS[name](True) if name == 'lanes_all' and '--day' in sys.argv else JOBS[name]()
+        JOBS[name]()
         print('made', name)

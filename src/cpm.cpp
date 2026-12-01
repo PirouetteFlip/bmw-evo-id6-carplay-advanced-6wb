@@ -25,7 +25,7 @@
 //                                           Blink (88 / 89) and Effect colour (96-98 / 99-101) stay defined, without a row (v1.1)
 //       167 / 168 Show the next turn        hud_next (ghackt 1.5.4, issue #44): the next turn's arrow and distance, then the street
 //       171 / 172 Shorten long street names hud_street_fit (v1.5): ghackt 1.5.4's street fitting (hud_street_max, else 24)
-//       175 / 176 Lanes in the cluster's lane row  hud_lane_row (v1.5: off = the lanes in the picture under the arrow)
+//       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
 //                                           (ghackt 1.5.4's "Large lane arrows" is left out: our own lanes on a 6WB)
 //     iDrive control
 //       6 / 17   Enable knob tilts          carplay_tilt patch (src/tilt_006.json) in the HMI's memory
@@ -258,7 +258,6 @@ enum {
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
   OPT_NEXT,     // v1.5 (ghackt 1.5.4, issue #44): Setup > Show the next turn
   OPT_FIT,      // v1.5: Setup > Shorten long street names (hud_street_fit; ghackt 1.5.4's hud_street_max with a default count)
-  OPT_LANEROW,  // v1.5: Setup > Lanes in the cluster's lane row (hud_lane_row; v1.4's default, the picture's lanes now)
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -275,7 +274,6 @@ Option g_options[OPT_N] = {
   { "debug_log", 147, 148, "CarPlay debug log", false },  // v1.1: read when the CarPlay session starts (rghook) / the HMI starts
   { "hud_next", 167, 168, "Show the next turn", false },   // v1.5: hud.h composeStreet, read when the HUD starts
   { "hud_street_fit", 171, 172, "Shorten long street names", false },  // v1.5: hud.h readStreetSwitches
-  { "hud_lane_row", 175, 176, "Lanes in the cluster's lane row", false },  // v1.5: hud.h, read when the HUD starts
 };
 const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -370,20 +368,8 @@ void loadOptions() {
     optPath(i, p, sizeof p);
     g_options[i].on = flagGet(p);
   }
-  if (g_options[OPT_LANEROW].on) {  // v1.5: a hud_lane_row of v1.4 holding 0 (the picture's lanes) is the checkbox off
-    optPath(OPT_LANEROW, p, sizeof p);
-    int fd = open(p, 0);
-    char c = 0;
-    if (fd >= 0) {
-      if (read(fd, &c, 1) != 1)
-        c = 0;
-      close(fd);
-    }
-    if (c == '0') {
-      unlink(p);
-      g_options[OPT_LANEROW].on = false;
-    }
-  }
+  snprintf(p, sizeof p, "%s/hud_lane_row", kCfgDir);  // v1.5: the cluster's lane row is gone (hud.h no longer reads it)
+  unlink(p);
   snprintf(p, sizeof p, "%s/media_gestures", kCfgDir);
   g_media = flagGet(p);
   snprintf(p, sizeof p, "%s/touchpad_tilts", kCfgDir);
@@ -1738,7 +1724,7 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_NEXT || i == OPT_FIT || i == OPT_LANEROW;  // v1.1: fill, blink
+  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_NEXT || i == OPT_FIT;  // v1.1: fill, blink
                                                                                                                  // and colour left
 }
 
@@ -1864,7 +1850,7 @@ bool toggle(int i) {
       routeGuidanceOff();
     hud::enable(on);
   }
-  if (i == OPT_FILL || i == OPT_BLINK || i == OPT_NEXT || i == OPT_FIT || i == OPT_LANEROW) {  // read when the HUD starts
+  if (i == OPT_FILL || i == OPT_BLINK || i == OPT_NEXT || i == OPT_FIT) {  // read when the HUD starts
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies after restart)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -2009,9 +1995,6 @@ bool onNext(void *, const bmw::Parcel &) {
 }
 bool onFit(void *, const bmw::Parcel &) {
   return toggle(OPT_FIT);
-}
-bool onLaneRow(void *, const bmw::Parcel &) {
-  return toggle(OPT_LANEROW);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2159,93 +2142,7 @@ bool onReboot(void *, const bmw::Parcel &) {
 }
 }  // namespace usb
 
-// v1.5.01 test builds only (menu Tests >, page 180; the release leaves it out): each row writes the HUD test channel
-// (/dev/shmem/carplaymenu-hudcmd, read by hud.h in mm-ipod, so a CarPlay session must be on) and ticks while its test runs:
-//   Show 6-8 lanes:   "lanes678" (v1.5.02; during a route the picture's lanes become 6, 7 and 8 lanes, 10 s each);
-//   Colors + clear:   "colors" on both terminals, 10 s, then "clear" on both;
-//   HUD lane band colours: "lanebandcolors" (v1.5.02; colours 0..31 side by side in the HUD's own lane band, cells 35 / 36 of 82/02:
-//                     its polygons are taken but showed nothing in v1.5.01), 20 s, then "clear 35 36" there.
-namespace tests {
-const unsigned kTestAct[3] = {183, 186, 189}, kTestModel[3] = {184, 187, 190};
-const char *const kNames[3] = {"Show 6-8 lanes", "Colors + clear", "HUD lane band colours"};
-const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
-volatile int g_busy;
-bool taken() {  // the test channel's file gone = mm-ipod took the batch (5 s)
-  for (int t = 0; t < 50; t++) {
-    int fd = open(kHudCmd, 0);
-    if (fd < 0)
-      return true;
-    close(fd);
-    usleep(100000);
-  }
-  unlink(kHudCmd);
-  return false;
-}
-bool put(const char *s) {
-  if (!taken())
-    return false;
-  int fd = open(kHudCmd, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  if (fd < 0)
-    return false;
-  unsigned long n = 0;
-  while (s[n])
-    n++;
-  write(fd, s, n);
-  close(fd);
-  bool ok = taken();
-  if (!ok)
-    logLine("CarPlayMenu: Tests: the HUD did not take it (no CarPlay session? connect the iPhone first)");
-  return ok;
-}
-void *thread(void *a) {
-  int k = (int)(long)a;
-  char m[120];
-  snprintf(m, sizeof m, "CarPlayMenu: Tests: %s", kNames[k]);
-  logLine(m);
-  if (g_app)
-    g_app->updateModel(kTestModel[k], true);
-  if (k == 0) {  // v1.5.02: 6, 7, 8 lanes under the arrow, 10 s each (hud.h "lanes678")
-    if (put("lanes678\n"))
-      usleep(30000000);
-  } else if (k == 1) {
-    if (put("colors\n@2\ncolors\n")) {
-      usleep(10000000);
-      put("clear\n@2\nclear\n");
-    }
-  } else if (put("lanebandcolors\n")) {  // v1.5.02: colours 0..31 in the HUD's lane band (cells 35 / 36 of 82/02), 20 s
-    usleep(20000000);
-    put("@2\nclear 35 36\n");
-  }
-  snprintf(m, sizeof m, "CarPlayMenu: Tests: %s done", kNames[k]);
-  logLine(m);
-  if (g_app)
-    g_app->updateModel(kTestModel[k], false);
-  g_busy = 0;
-  return 0;
-}
-bool start(int k) {
-  if (__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {
-    logLine("CarPlayMenu: Tests: busy with the last one");
-    return true;
-  }
-  int t;
-  if (pthread_create(&t, 0, thread, (void *)(long)k) != 0) {
-    g_busy = 0;
-    logLine("CarPlayMenu: Tests: thread failed");
-  } else
-    pthread_detach(t);
-  return true;
-}
-bool onArrows(void *, const bmw::Parcel &) {
-  return start(0);
-}
-bool onColors(void *, const bmw::Parcel &) {
-  return start(1);
-}
-bool onLanes(void *, const bmw::Parcel &) {
-  return start(2);
-}
-}  // namespace tests
+// (v1.5 test builds only: the Tests folder, actions 183 / 186 / 189, models 184 / 187 / 190; left out of the release, ids unused)
 
 // own vtable: a copy of bmw::PluginApp's vtable with onInit replaced.
 enum {
@@ -2257,7 +2154,7 @@ void *g_vtbl[2 + kVtblSlots];
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
   static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
-                                     onFill,       onBlink, onHudDbg, onDbg, onNext, onFit, onLaneRow };
+                                     onFill,       onBlink, onHudDbg, onDbg, onNext, onFit };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     if (kHudOnly && !inHudMenu(i))
@@ -2297,16 +2194,6 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = usb::onReboot;
     self->addHandler(usb::kActReboot, d);  // v1.5.02
   }
-  {  // v1.5.01 test builds: Tests >
-    bmw::ActionDelegate d;
-    d.object = self;
-    d.stub = tests::onArrows;
-    self->addHandler(tests::kTestAct[0], d);
-    d.stub = tests::onColors;
-    self->addHandler(tests::kTestAct[1], d);
-    d.stub = tests::onLanes;
-    self->addHandler(tests::kTestAct[2], d);
-  }
   if (!kHudOnly) {
     bmw::ActionDelegate r;
     r.object = self;
@@ -2327,8 +2214,6 @@ bool appOnInit(bmw::PluginApp *self) {
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
   self->updateModel(usb::kModelReboot, false);
-  for (int k = 0; k < 3; k++)
-    self->updateModel(tests::kTestModel[k], false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   logLine("CarPlayMenu: onInit, handlers registered");

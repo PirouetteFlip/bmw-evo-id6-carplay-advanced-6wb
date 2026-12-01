@@ -1,6 +1,5 @@
 """v1.2 (personal build) on test_hud_6wb_path.py's fake cluster: the lanes in the picture under the arrow on the cluster and the HUD
-(hud_lane_row 0, the default), the arrow's fixed place (hud_art_big), the cluster's lane row with hud_lane_row 1 (the HUD's lanes
-then in its picture only), and the test channel's "clear"."""
+(v1.5: the only place; the cluster's lane row is gone), the arrow's fixed place (hud_art_big), and the test channel's "clear"."""
 import importlib.util
 import shutil
 import subprocess
@@ -14,13 +13,13 @@ p6 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p6)
 EXTRA = r"""
     else if (!strcmp(cmd, "art")) { g_box1 = {37, 0, 195, 158}; g_box2 = {24, 0, 96, 72}; g_box2Mode = 1; g_hostOf[1] = 0x0102; g_mirror = 1; }
-    else if (!strcmp(cmd, "knobs")) { unsigned a = 0, b = 0; sscanf(line + 6, "%u %u", &a, &b); g_laneRow = a; g_artBig = b; }
+    else if (!strcmp(cmd, "knobs")) { unsigned a = 0, b = 0; sscanf(line + 6, "%u %u", &a, &b); g_artBig = b; }
     else if (!strcmp(cmd, "drawl")) { int t = 0, an = 0, off = 0; sscanf(line + 6, "%d %d %n", &t, &an, &off);
       static Guide g; memset(&g, 0, sizeof g); g.active = true; g.type = t; g.angle = an;
       char *q = line + 6 + off; int i = 0;
       while (*q && i < 8) { Lane &L = g.lanes[i]; L.status = (unsigned)strtol(q, &q, 10); q++; L.hl = (int)strtol(q, &q, 10); q++;
         L.na = 0; while (*q && *q != ';') { L.ang[L.na++] = (int)strtol(q, &q, 10); if (*q == ',') q++; } if (*q == ';') q++; i++; }
-      g.nl = i; drawPicture(0x1f, g, 0, false); drawLaneRow(g); printf("END\n"); }
+      g.nl = i; drawPicture(0x1f, g, 0, false); printf("END\n"); }
     else if (!strcmp(cmd, "cmd")) { FILE *f = fopen("/dev/shmem/carplaymenu-hudcmd", "w"); if (!f) { printf("NOSHMEM\n"); continue; }
       for (char *q = line + 4; *q; q++) fputc(*q == '|' ? '\n' : *q, f); fclose(f); runCmds(); }
 """
@@ -88,13 +87,6 @@ class HudV12(unittest.TestCase):
         big = [p for p in self.polys('0 1', 0) if p[0] == 0 and p[2] == 0][0]                # hud_art_big: the whole box
         self.assertGreater(max(big[4]), 120)
 
-    def test_lane_row_switch(self):
-        ps = self.polys('1 0', 3)
-        self.assertTrue([p for p in ps if p[0] == 0 and p[1] == b'\x00\x23'])                # the cluster's lanes in its row
-        self.assertFalse([p for p in ps if p[0] == 2 and p[1] == b'\x00\x23'])               # not copied to the HUD's row
-        self.assertEqual([p[2] for p in ps if p[0] == 0 and p[1] == b'\x00\x1f'], [0])       # the cluster's picture: the arrow
-        self.assertGreater(len([p for p in ps if p[0] == 2 and p[1] == b'\x00\x1f']), 1)     # the HUD's: arrow and lanes
-
     def test_clear(self):
         out = self.run_h('layout6wb', 'cmd clear 35 36')
         if 'NOSHMEM' in out:
@@ -106,27 +98,13 @@ class HudV12(unittest.TestCase):
         self.assertEqual(len(rm), 2)                       # v1.5: the picture buffers only (no map2 cells known), never 1..63
         self.assertTrue(all(i == 2 for i, _ in rm))
 
-    def test_v1502_lanebandcolors_and_lanes678(self):
-        # v1.5.02 test builds (menu Tests > HUD lane band colours / Show 6-8 lanes)
-        out = self.run_h('layout6wb', 'art', 'cmd lanebandcolors')
-        if 'NOSHMEM' in out:
-            self.skipTest('/dev/shmem not writable')
-        cs = [(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(out)]
-        for h in (b'\x00\x23', b'\x00\x24'):
-            self.assertTrue([c for c in cs if c[0] == 2 and c[1] == 0xc04 and c[2][:2] == h])                 # size asked
-            self.assertTrue([c for c in cs if c[0] == 2 and c[1] == 0x220 and c[2][:2] == h])                 # emptied
-            cols = [c[2][2] for c in cs if c[0] == 2 and c[1] == 0x21b and c[2][:2] == h]
-            self.assertEqual(cols, list(range(32)))                                                            # colours 0..31
-            rects = [c[2] for c in cs if c[0] == 2 and c[1] == 0x21d and c[2][:2] == h]
-            self.assertEqual(len(rects), 32)                                                                   # one each
-            xs = [int.from_bytes(r[6:8], 'big') for r in rects]
-            self.assertEqual(xs, sorted(xs))                                                                   # side by side
-            self.assertTrue([c for c in cs if c[0] == 2 and c[1] == 0x204 and c[2] == h + b'\x01'])           # shown
-        self.assertFalse([c for c in cs if c[0] == 0 and c[1] in (0x21d, 0x220)])                              # not the cluster
-        out = self.run_h('layout6wb', 'cmd lanes678')
-        self.assertTrue(any('test lanes678: 6, 7 and 8 made-up lanes' in l for l in out), out)
-        out = self.run_h('layout6wb', 'cmd arrows')                                                            # v1.5.01's: gone
-        self.assertFalse(any('test arrows' in l for l in out), out)
+    def test_v15_test_builds_commands_gone(self):
+        # the v1.5 test builds' Tests folder ("lanes678", "lanebandcolors"; v1.5.01's "arrows") is left out of the release
+        for c in ('lanes678', 'lanebandcolors', 'arrows'):
+            out = self.run_h('layout6wb', 'art', 'cmd ' + c)
+            if 'NOSHMEM' in out:
+                self.skipTest('/dev/shmem not writable')
+            self.assertFalse(any('test ' + c in l for l in out), out)
 
 
 if __name__ == '__main__':

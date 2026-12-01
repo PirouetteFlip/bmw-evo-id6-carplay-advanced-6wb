@@ -420,18 +420,13 @@ const u32 kLogAfterMs = 120000, g_dbgMax = 100000;
 struct Box2 {
   int x0, y0, x1, y1;
 };
-// v0.9: the lanes in the 6WB's own lane row (Lane_Guiding, handles 0x23/0x24: 283 x 40 on the cluster, JayJay3071 car 2026-11-08;
-// the HUD's size is asked, C04), fitted to the size the terminal answers, else these boxes. v1.2: hud_lane_row 1 only (the row's
-// top fades into the cluster's gradient, and the HUD never shows it): by default the lanes go into the picture under the arrow
-// (drawArt). hud_lane_box_1 / _2 and hud_lane_swap removed.
-const u16 hLaneA = 0x23, hLaneB = 0x24;
-volatile u32 g_laneH = 24;  // v1.4: hud_lane_h, the lane row's arrows' height (16..32 px; v1.5: 24 by default, was 26)
-volatile u32 g_laneRow, g_artBig;  // v1.2: hud_lane_row (v1.4: default 1; v1.5: default 0, the menu's checkbox), hud_art_big (default 0)
+// CPA_own v1.5: the lanes are drawn only in the picture under the arrow (drawArt), cluster and HUD. The cluster's own lane row
+// (Lane_Guiding, 0x23/0x24; v0.9 .. v1.5.02, hud_lane_row / hud_lane_h, the menu's "Lanes in cluster lane row") was taken out:
+// it drifted from the picture's lanes with every change and read worse in the car. In git history (tag v1.4) if it is wanted again.
+volatile u32 g_artBig;  // v1.2: hud_art_big (default 0)
 // v1.3: hud_art 0 = the old pictures (else the new ones on every 6WB); g_artOff: the cluster or the HUD refused the new pictures this
 // session (g_artRefused AddPolygon refusals against g_artTaken taken, counted within 3 s of a new picture's call), so the old ones
 volatile u32 g_artSwitch = 1, g_artOff, g_artRefused, g_artTaken, g_artSentMs;
-Box2 g_lane1 = { 4, 1, 280, 39 }, g_lane2 = { 37, 1, 146, 16 };  // 283 x 40 (measured, F35 6WB); the HUD: a guess for 184 x 17
-bool g_lane1Set, g_lane2Set, g_laneAsked, g_laneShown;
 bool camWindow();
 void dbgLine(const char *head, u16 fkt, u8 op, const u8 *d, u32 n, bool always = false) {
   if (g_dbg >= g_dbgMax || !g_log)
@@ -576,7 +571,6 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
 }
 
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
-void laneSized(u8 inst, const u8 *p, u32 len);  // v0.9, below
 void onData(void *, void *is) {
   if (!is)
     return;
@@ -706,7 +700,6 @@ void onData(void *, void *is) {
       mirrorAnswer((u16)(p[32] << 8 | p[33]), (u16)(a[0] << 8 | a[1]), (u16)(a[2] << 8 | a[3]));
     }
     if (dst == g_self && fkt == 0xC04 && op == kOpResultAck) {
-      laneSized(inst, p, len);  // v0.9
       cellSized(inst, p, len);  // v1.1: every cell's size, for the map test
     }
     if (dst == g_self && src != g_self && inst == g_inst && fkt == 0x210 && (op == 0xF || op == 9))
@@ -1249,15 +1242,6 @@ void chooseBox() {
     u32 bt = 0;
     if (readNums("hud_bar_turn", &bt, 1) == 1 && bt >= 5 && bt <= 600)
       g_barTurnMs = bt * 1000;
-    // v1.5: the lanes in the picture under the arrow by default again (v1.4: the cluster's lane row by default); the lane row is
-    // the menu's Setup > "Lanes in the cluster's lane row" (hud_lane_row present; a 0 in it still means the picture)
-    u32 lr = 1;
-    g_laneRow = readSwitch("hud_lane_row", &lr, 0) && lr ? 1 : 0;
-    u32 lh = 0;
-    if (readNums("hud_lane_h", &lh, 1) == 1 && lh >= 16 && lh <= 32) {
-      g_laneH = lh;
-      logf1("CarPlayMenu: HUD: v1.4: the lane row's arrows %u px high (hud_lane_h)", lh);
-    }
     u32 ab = 0;
     if (readNums("hud_art_big", &ab, 1) == 1)
       g_artBig = ab ? 1 : 0;
@@ -1268,9 +1252,8 @@ void chooseBox() {
     }
     if (g_log) {
       char m[220];
-      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.2: lanes %s (hud_lane_row %u); the arrow %s when there are no lanes (hud_art_big %u)",
-               g_laneRow ? "in the cluster's lane row, on the HUD in the picture under the arrow" : "in the picture under the arrow, cluster and HUD",
-               g_laneRow, g_artBig ? "fills the box" : "keeps its size and place", g_artBig);
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.5: lanes in the picture under the arrow, cluster and HUD; the arrow %s when there are "
+               "no lanes (hud_art_big %u)", g_artBig ? "fills the box" : "keeps its size and place", g_artBig);
       logT(m);
     }
     u32 lo = 1;
@@ -1618,12 +1601,9 @@ void mapPoints(u8 *m, u32 n, const Box2 &b) {
 // i and count n in the item number), and each terminal places them in its own box b and plane width W: the arrow a square of 2/3 of
 // the box's height at its top, centred (kArtBig: the whole box, hud_art_big with no lanes), the lanes in the rest under it across
 // the whole plane, a cell min(11/12 of that height, W/5, W/n), at the box's bottom. The item number left is the low 7 bits.
-const u16 kArtFine = 0x4000, kArtLane = 0x2000, kArtBig = 0x1000, kArtCopyOnly = 0x8000;
+const u16 kArtFine = 0x4000, kArtLane = 0x2000, kArtBig = 0x1000;
 bool fineMsg(const u8 *m, u32 n) {
   return n >= 6 && (m[2] & 0x40);
-}
-bool copyOnly(const u8 *m, u32 n) {
-  return fineMsg(m, n) && (m[2] & 0x80);
 }
 __attribute__((noinline)) u32 div608(u32 v) {  // rounded: v / 608 (a lane cell's 38 px in 1/16)
   return (v + 304) / 608;
@@ -1884,82 +1864,6 @@ void cellSized(u8 inst, const u8 *p, u32 len) {
     logT(m);
   }
 }
-// v0.9: the lane row's size on a terminal (the answer to our C04): the lanes' box fitted into it (276 : 38, 1 free around), unless a switch set it
-void laneSized(u8 inst, const u8 *p, u32 len) {
-  if (len < 32 || slotOf(inst) < 0)
-    return;
-  u32 dn = rd32(p + 28);
-  const u8 *dd = p + 32;
-  if (dn < 6 || 32 + dn > len || (u16)(dd[0] << 8 | dd[1]) != hLaneA)
-    return;
-  const u8 *z = dd + (dn >= 7 ? 3 : 2);
-  int w = z[0] << 8 | z[1], h = z[2] << 8 | z[3];
-  bool own = inst == g_inst;
-  char m[200];
-  if (w < 20 || h < 8 || w > 1023 || h > 1023 || (own ? g_lane1Set : g_lane2Set)) {
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v0.9 lane row %u on 82/%02x answers %d x %d: box left as it is", hLaneA, inst, w, h);
-    logT(m);
-    return;
-  }
-  int bh = h - 2, bw = bh * kRowW / kRowH;  // the row's design box (276 x 38) whole, as large as fits, centred
-  if (bw > w - 2) {
-    bw = w - 2;
-    bh = bw * kRowH / kRowW;
-  }
-  Box2 &b = own ? g_lane1 : g_lane2;
-  b.x0 = (w - bw) / 2;
-  b.x1 = b.x0 + bw;
-  b.y0 = (h - bh) / 2;
-  b.y1 = b.y0 + bh;
-  snprintf(m, sizeof m, "CarPlayMenu: HUD: v0.9 lane row %u on 82/%02x is %d x %d: lanes in (%d,%d)-(%d,%d)", hLaneA, inst, w, h, b.x0, b.y0, b.x1, b.y1);
-  logT(m);
-}
-// v0.9: one lane polygon (points in the lanes' design box, hudshapes.h kLaneLeft..kLaneBottom) to each terminal's lane row box
-void mapLane(u8 *m, u32 n, const Box2 &b) {
-  bool fine = fineMsg(m, n);  // v1.1: lane cells' points in 1/16 pixel of the row's design box
-  m[2] &= (u8)~0x40;
-  u32 k = m[5];
-  if (6 + 4 * k > n)
-    return;
-  for (u32 i = 0; i < k; i++) {
-    u8 *p = m + 6 + 4 * i;
-    int x = (s16)(p[0] << 8 | p[1]), y = (s16)(p[2] << 8 | p[3]);
-    if (fine) {
-      x = b.x0 + (x * (b.x1 - b.x0) + kRowW * 8) / (kRowW * 16);
-      y = b.y0 + (y * (b.y1 - b.y0) + kRowH * 8) / (kRowH * 16);
-    } else {
-      x = b.x0 + x * (b.x1 - b.x0) / kRowW;
-      y = b.y0 + y * (b.y1 - b.y0) / kRowH;
-    }
-    x = x < 0 ? 0 : x > 1023 ? 1023 : x;
-    y = y < 0 ? 0 : y > 1023 ? 1023 : y;
-    p[0] = (u8)(x >> 8);
-    p[1] = (u8)x;
-    p[2] = (u8)(y >> 8);
-    p[3] = (u8)y;
-  }
-}
-bool laneCall(const u8 *d, u32 n) {
-  static u8 a[kPolyMsg], m[kPolyMsg];
-  memcpy(a, d, n);
-  bool fine = fineMsg(d, n);
-  mapLane(a, n, g_lane1);
-  u32 an = fine ? cleanMapped(a, n) : n;  // v1.1: the cells' sub-pixel points, tidied once in pixels
-  dbgOut(kAddPolygonFkt, a, an, g_inst);
-  noteSent(kAddPolygonFkt, a, an);
-  bool ok = send(g_host, kFBlock, g_inst, kAddPolygonFkt, kOpStartResultAck, a, an, g_tx);
-  if (u16 mh = fine ? 0 : mirrorHost()) {  // v1.2: the new lanes reach the HUD in its picture, not its (unseen) lane row
-    memcpy(m, d, n);
-    mapLane(m, n, g_lane2);
-    u32 mn = fine ? cleanMapped(m, n) : n;
-    noteSent(kAddPolygonFkt, m, mn);
-    dbgOut(kAddPolygonFkt, m, mn, instOf(1 - slotOf(g_inst)));
-    usleep(5000);
-    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), kAddPolygonFkt, kOpStartResultAck, m, mn, g_tx);
-  }
-  usleep(20000);
-  return ok;
-}
 // tx: the transmission type, kTxInUse = g_tx (1.5.2, issue #41; the copies go with the same type).
 const u32 kTxInUse = ~0u;
 bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = kTxInUse) {
@@ -1967,9 +1871,6 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = kTxInUse) 
     return false;
   if (tx == kTxInUse)
     tx = g_tx;
-  if (fkt == kAddPolygonFkt && n >= 6 && n <= kPolyMsg && ((u16)(d[0] << 8 | d[1]) == hLaneA || (u16)(d[0] << 8 | d[1]) == hLaneB) && g_laneRow && g_6wb)
-    return laneCall(d, n);
-  bool skipOwn = false;
   const u8 *pd = d;  // what this terminal gets: the cluster's own box (hud_box_1, 6WB) moves its picture's points (1.4.7)
   u32 pn = n;
   if (fkt == kAddPolygonFkt && g_6wb && g_box1.x1 && n >= 6 && n <= kPolyMsg) {  // 1.5.0: up to the largest (was 300: 73 points)
@@ -1977,27 +1878,21 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = kTxInUse) 
     if (b0 == hBufA || b0 == hBufB) {
       static u8 own[kPolyMsg];
       memcpy(own, d, n);
-      if (fineMsg(own, n)) {
-        skipOwn = copyOnly(own, n);  // v1.2: hud_lane_row 1: the lanes in the picture on the HUD only
-        mapFine(own, n, g_box1, planeW1(), g_laneRow);  // v1.1; v1.4: the arrow fills the box above a lane row
-      }
+      if (fineMsg(own, n))
+        mapFine(own, n, g_box1, planeW1());  // v1.1
       else if (!g_box1Auto)
         mapPoints(own, n, g_box1);  // v1.3: the automatic box is for the new pictures only
       pn = cleanMapped(own, n);  // 1.5.0: no bumps from the scaling
       pd = own;
     }
   }
-  if (!skipOwn)
-    dbgOut(fkt, pd, pn, g_inst);
+  dbgOut(fkt, pd, pn, g_inst);
   if (fkt == 0x210 && slotOf(g_inst) >= 0) {
     g_txtPend[slotOf(g_inst)]++;
     g_txtSentMs[slotOf(g_inst)] = nowMs();
   }
-  bool ok = true;
-  if (!skipOwn) {
-    noteSent(fkt, pd, pn);
-    ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, pd, pn, tx);
-  }
+  noteSent(fkt, pd, pn);
+  bool ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, pd, pn, tx);
   u16 mh = primary || fkt == 0xC04 ? 0 : mirrorHost();
   if (mh && n >= 2 && n <= kPolyMsg) {
     static u8 m[kPolyMsg];
@@ -2788,43 +2683,6 @@ u32 nextArrow(u32 t, int a, bool lht, bool ascii) {
   return k == kL ? 0x21B0 : k == kR ? 0x21B1 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : lht ? 0x21B7 : 0x21B6;
 }
 const char *const kRuler = "1234567890123456789012345678901";
-// v1.5.02 test build (menu Tests > Show 6-8 lanes, "lanes678" on the test channel): for 30 s the route's own arrow stays and its lanes
-// are replaced by made-up ones: 6 lanes for 10 s, then 7, then 8 (left turns, straight ones, a straight + right that goes and a
-// recommended right), each count drawn again; then the iPhone's lanes again. Without a route: only a log line.
-volatile u32 g_testLanesFrom;
-u32 g_testLanesPhase;
-void testLanes(Guide &g, bool got) {
-  u32 from = g_testLanesFrom;
-  if (!from)
-    return;
-  u32 el = nowMs() - from;
-  if (!got || !g.active) {
-    g_testLanesFrom = 0;
-    logf1("CarPlayMenu: HUD: test lanes678: no CarPlay route, nothing drawn (%u)", 0);
-    return;
-  }
-  if (el >= 30000) {
-    g_testLanesFrom = 0;
-    redrawSoon();
-    logf1("CarPlayMenu: HUD: test lanes678: over after %u s, the iPhone's lanes again", 30);
-    return;
-  }
-  u32 ph = el / 10000, n = 6 + ph;
-  // left to right: left turns (1, 2 from 7 lanes), straight ones, a straight + right that goes, a recommended right
-  u32 nl = 0, left = n >= 7 ? 2 : 1, right = 2, straight = n - left - right;
-  for (u32 i = 0; i < left; i++)
-    g.lanes[nl++] = {0, 1000, {-90, 0, 0, 0}, 1};
-  for (u32 i = 0; i < straight; i++)
-    g.lanes[nl++] = {0, 1000, {0, 0, 0, 0}, 1};
-  g.lanes[nl++] = {1, 1000, {0, 90, 0, 0}, 2};
-  g.lanes[nl++] = {2, 90, {90, 0, 0, 0}, 1};
-  g.nl = nl;
-  if (ph + 1 != g_testLanesPhase) {
-    g_testLanesPhase = ph + 1;
-    redrawSoon();
-    logf1("CarPlayMenu: HUD: test lanes678: %u made-up lanes under the route's arrow", n);
-  }
-}
 void composeStreet(Guide &g) {
   if (g_streetRuler) {
     copyS(g.road, sizeof g.road, kRuler);
@@ -2997,27 +2855,11 @@ void artSend(u16 buf, u16 idx, const art::Poly &q, int dx, int dy, u16 flags = 0
   }
   call(kAddPolygon, d, 6 + 4 * k);
 }
-// v1.4: a rectangle in 1/16 pixel (a lane's separator, a dot of the "...")
-void artRect(u16 buf, u16 idx, int x0, int y0, int x1, int y1, u16 flags = 0) {
-  u8 d[6 + 16];
-  be16(d, buf);
-  be16(d + 2, (u16)(idx | kArtFine | flags));
-  d[4] = 3;
-  d[5] = 4;
-  int xs[4] = {x0, x1, x1, x0}, ys[4] = {y0, y0, y1, y1};
-  for (int i = 0; i < 4; i++) {
-    be16(d + 6 + 4 * i, (u16)(xs[i] < 0 ? 0 : xs[i]));
-    be16(d + 8 + 4 * i, (u16)(ys[i] < 0 ? 0 : ys[i]));
-  }
-  g_artSentMs = nowMs() ? nowMs() : 1;
-  call(kAddPolygon, d, 22);
-}
 // v1.4: the lanes as boxes: at most max; with more the inside of the longest run of like lanes (the same drawing and state) is one
 // box of dots ("..."), else (no run long enough) the lanes 3 to n-3. A lane's colour by its state: 5 the iPhone's recommended (2),
 // 4 a lane that goes (1), 3 one that does not (0); a lane's way not taken (the grey of a lane with two ways) 3.
-// v1.5.02: the picture draws every lane, up to 8 (max 8, never dots); the cluster's lane row keeps 6 and the dots (40 px boxes:
-// 8 would be 320 px, wider than the row).
-const int kMaxBoxes = 8, kRowMaxBoxes = 6;
+// v1.5.02: the picture draws every lane, up to 8 (max 8: never the dots; the lane row with 6 and the dots is gone, v1.5).
+const int kMaxBoxes = 8;
 struct LaneBox {
   int cell;    // hudart.h kLaneCell, -1: the dots
   u32 st;      // the lane's state (the dots: the highest of those left out)
@@ -3080,50 +2922,18 @@ u8 laneColourOf(const LaneBox &b, const art::Poly &q) {
     return laneColour(b.st);
   return 3;
 }
-// v1.4: the lane boxes into a buffer, colour by colour (2 the separators, then 3, 4 and 5): the picture's lanes (pic: through mapFine)
-// or the cluster's lane row (in its 276 x 38 pixels: boxes 40 wide, from y 11 to the foot, the arrows h high on the floor)
-const int kRowBoxW = 40, kRowBoxTop = 11;
-void drawBoxes(u16 buf, u16 &idx, const LaneBox *bx, u32 nb, bool pic, bool lht, u16 extra) {
-  const u8 order[4] = {2, 3, 4, 5};
-  int h = (int)g_laneH, rx = (kRowW - kRowBoxW * (int)nb) / 2;
-  const int F = art::kF, U = 38 * art::kF;  // the picture's boxes: 38 units a side (mapFine)
+// v1.4: the picture's lane boxes into a buffer, colour by colour (3, 4, then 5), through mapFine. v1.5: no separators (they were
+// the cluster's lane row's only, taken out) and no dots (up to 8 lanes, all drawn).
+void drawBoxes(u16 buf, u16 &idx, const LaneBox *bx, u32 nb, bool lht) {
+  const u8 order[3] = {3, 4, 5};
   u8 cur = 0;
-  for (int oc = 0; oc < 4; oc++) {
+  for (int oc = 0; oc < 3; oc++) {
     u8 col = order[oc];
     for (u32 i = 0; i < nb && idx < 128; i++) {
       const LaneBox &b = bx[i];
-      u16 fl = pic ? laneItem(i, nb, false, extra) : 0, fb = pic ? laneItem(i, nb, true, extra) : 0;
-      if (col == 2) {  // the box's left edge, and the last one's right edge: v1.5 only in the cluster's lane row (not in a picture)
-        if (pic)
-          continue;
-        for (int e = 0; e < (i + 1 == nb ? 2 : 1) && idx < 128; e++) {
-          if (cur != 2)
-            callHB(kSetFillColor, buf, cur = 2);
-          if (pic)
-            artRect(buf, idx++, e ? U - 2 * F : 0, 0, e ? U : 2 * F, U, fb);
-          else {
-            int ex = (rx + kRowBoxW * (int)(i + e)) * F;
-            artRect(buf, idx++, ex - F / 2, kRowBoxTop * F, ex + F / 2, kRowH * F);
-          }
-        }
+      if (b.cell < 0)
         continue;
-      }
-      if (b.cell < 0) {  // the dots, at the arrows' middle height
-        if (laneColour(b.st) != col)
-          continue;
-        if (cur != col)
-          callHB(kSetFillColor, buf, cur = col);
-        for (int j = 0; j < 3 && idx < 128; j++) {
-          if (pic) {
-            int cx = (9 + 10 * j) * F, cy = 39 * F / 2;
-            artRect(buf, idx++, cx - 3 * F / 2, cy - 3 * F / 2, cx + 3 * F / 2, cy + 3 * F / 2, fb);
-          } else {
-            int cx = (rx + kRowBoxW * (int)i + kRowBoxW / 2 + 8 * (j - 1)) * F, cy = kRowH * F - h * F / 2;
-            artRect(buf, idx++, cx - 3 * F / 2, cy - 3 * F / 2, cx + 3 * F / 2, cy + 3 * F / 2);
-          }
-        }
-        continue;
-      }
+      u16 fl = laneItem(i, nb, false, 0);
       const art::Pic &pc = art::kLaneCell[b.cell].pic;
       for (u32 j = 0; j < pc.n && idx < 128; j++) {
         const art::Poly &q = art::kPolys[pc.at + j];
@@ -3132,12 +2942,7 @@ void drawBoxes(u16 buf, u16 &idx, const LaneBox *bx, u32 nb, bool pic, bool lht,
         if (cur != col)
           callHB(kSetFillColor, buf, cur = col);
         g_artMx = lht;  // v1.3: left-hand traffic: each lane is the right-hand lane of the mirrored angles, mirrored back (laneCellOf)
-        if (pic)
-          artSend(buf, idx++, q, 0, 0, fl);
-        else {
-          int cw = art::kLaneW * h;  // the cell's width in 1/38 px
-          artSend(buf, idx++, q, (rx + kRowBoxW * (int)i) * F + (kRowBoxW * 38 - cw) * F / 76, (kRowH - h) * F, 0, h);
-        }
+        artSend(buf, idx++, q, 0, 0, fl);
         g_artMx = false;
       }
     }
@@ -3152,7 +2957,6 @@ void hideMarker() {  // v1.0: the navigation's position marker, at most every 5 
   }
 }
 // v1.2: the arrow at the top of the picture and the iPhone's lanes under it, in the same buffer (mapFine places both per terminal).
-// hud_lane_row 1: the cluster's lanes go to its lane row (drawLaneRow), these only to the HUD (kArtCopyOnly), if there is one.
 bool drawArt(u16 buf, const Guide &g) {
   art::Pic p, num;
   int cx = 0, cy = 0;
@@ -3163,8 +2967,6 @@ bool drawArt(u16 buf, const Guide &g) {
   int cells[8];
   for (u32 i = 0; i < nl; i++)
     cells[i] = laneCellOf(g.lanes[i], lht);  // v1.3: an unknown lane is a plain one, the others stay
-  if (g_laneRow && !mirrorHost())
-    nl = 0;
   callH(kRemoveAll, buf);
   callHB(kSetLineWidth, buf, (u8)g_lw);
   hideMarker();
@@ -3187,7 +2989,7 @@ bool drawArt(u16 buf, const Guide &g) {
   }
   LaneBox bx[kMaxBoxes];
   u32 nb = laneBoxes(g, cells, nl, bx, kMaxBoxes);  // v1.5.02: every lane, up to 8
-  drawBoxes(buf, idx, bx, nb, true, lht, g_laneRow ? kArtCopyOnly : 0);  // v1.4
+  drawBoxes(buf, idx, bx, nb, lht);  // v1.4
   g_artMx = false;
   return true;
 }
@@ -3200,8 +3002,7 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
     allTone(s, 0, 2);
   else
     applyFill(s, level);
-  if (!(g_6wb && g_laneRow))
-    addLanes(s, g.lanes, g.nl, g.side == 1);  // the iPhone's lanes under the arrow, while it shows them
+  addLanes(s, g.lanes, g.nl, g.side == 1);  // the iPhone's lanes under the arrow, while it shows them
   callH(kRemoveAll, buf);
   callHB(kSetLineWidth, buf, g_6wb ? (u8)g_lw : 0);  // 6WB: the outlines (polygon); JayJay: 6 looks right, 0x16 far too thick
   callHB(kSetFillColor, buf, kFill);          // as the BMW navigation does
@@ -3227,16 +3028,6 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
       polygon(buf, (u16)i, s.p[i], s.k[i]);
     }
   }
-}
-// v0.9: the lanes in the cluster's lane row (handle 0x23), drawn whole with every picture; no lanes = the row emptied and hidden
-Shape g_laneShape;
-Polys g_lanePolys;
-void laneRowOff() {
-  if (!g_laneShown)
-    return;
-  callH(kRemoveAll, hLaneA);
-  callHB(kSetVisibility, hLaneA, 0);
-  g_laneShown = false;
 }
 // v1.1: a lane's cell (hudart.h kLaneCell): its ways (u U-turn, l left, x slight left, s straight, r right, y slight right; the
 // thresholds of laneKind) to one of the drawn kinds, the way to take ("go") from the highlight, else its only way, none if not good
@@ -3307,77 +3098,6 @@ int laneCellOf(const Lane &L0, bool lht) {
     }
   return -1;
 }
-bool drawLaneArt(const Guide &g) {
-  u32 n = g.nl > 8 ? 8 : g.nl;
-  bool lht = g.side == 1;
-  int cells[8];
-  for (u32 i = 0; i < n; i++)
-    if ((cells[i] = laneCellOf(g.lanes[i], lht)) < 0)
-      return false;
-  const u16 lb = hLaneA;
-  callH(kRemoveAll, lb);
-  callHB(kSetLineWidth, lb, 1);
-  LaneBox bx[kMaxBoxes];
-  u32 nb = laneBoxes(g, cells, n, bx, kRowMaxBoxes);  // the lane row: 6 and the dots
-  u16 idx = 0;
-  drawBoxes(lb, idx, bx, nb, false, lht, 0);  // v1.4
-  callHB(kSetVisibility, hLaneB, 0);
-  callHB(kSetVisibility, hLaneA, 1);
-  g_laneShown = true;
-  return true;
-}
-void drawLaneRow(const Guide &g) {
-  if (!(g_6wb && g_laneRow))
-    return;
-  if (!g_laneAsked) {  // the row's size, both terminals (C04 only reads); the answers set the boxes
-    g_laneAsked = true;
-    u8 q[3] = {(u8)(hLaneA >> 8), (u8)hLaneA, 1};
-    call(0xC04, q, 3);
-    if (u16 mh = mirrorHost()) {
-      dbgOut(0xC04, q, 3, instOf(1 - slotOf(g_inst)));
-      send(mh, kFBlock, instOf(1 - slotOf(g_inst)), 0xC04, kOpStartResultAck, q, 3, g_tx);
-    }
-  }
-  if (!g.nl) {
-    laneRowOff();
-    return;
-  }
-  if (artOn(g) && drawLaneArt(g))  // v1.1
-    return;
-  Shape &s = g_laneShape;
-  s.n = 0;
-  s.tone = 0;
-  addLanesIn(s, g.lanes, g.nl, g.side == 1, 0, kRowW, 0, kRowH, kRowMaxW, false);
-  mergePieces(s, g_lanePolys);
-  const u16 lb = hLaneA;
-  callH(kRemoveAll, lb);
-  callHB(kSetLineWidth, lb, 1);
-  u32 tone = 99;
-  static u8 d[kPolyMsg];
-  for (u32 i = 0; i < g_lanePolys.n; i++) {
-    const Poly &q = g_lanePolys.q[i];
-    u32 k = q.n;
-    if (k < 3 || k + 1 > kPolyPts)
-      continue;
-    if (q.t != tone) {
-      tone = q.t;
-      callHB(kSetFillColor, lb, toneColour(tone));
-    }
-    be16(d, lb);
-    be16(d + 2, (u16)i);
-    d[4] = 3;
-    d[5] = (u8)k;
-    for (u32 j = 0; j <= k; j++) {
-      const Pt &p = q.p[j < k ? j : 0];
-      be16(d + 6 + 4 * j, (u16)p.x);
-      be16(d + 8 + 4 * j, (u16)p.y);
-    }
-    call(kAddPolygon, d, 6 + 4 * k);
-  }
-  callHB(kSetVisibility, hLaneB, 0);
-  callHB(kSetVisibility, hLaneA, 1);
-  g_laneShown = true;
-}
 // The buffer now shown: SwitchVisibility, as the navigation does; on a 6WB also SetVisibility of both planes (1.3.2), as
 // nbt-android-auto's car-verified 6WB sender does (it shows 0x1F with 204 and hides 0x20 itself, and never relies on the swap).
 void showBuf(u16 old, u16 now) {
@@ -3395,7 +3115,6 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
   showBuf(g_visible, hidden);
   callH(kRemoveAll, g_visible);
   g_visible = hidden;
-  drawLaneRow(g);
   if (!g_firstDone && !g_firstMs) {
     u32 t = nowMs();
     g_firstMs = t ? t : 1;
@@ -3420,7 +3139,6 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
 }
 void drawClear() {  // the state the BMW navigation leaves the terminal in at the end of a route
   callHB(kSetVisibility, hFrame, 0);
-  laneRowOff();
   callH(kRemoveAll, hBufA);
   callH(kRemoveAll, hBufB);
   if (g_visible != hBufB) {
@@ -3594,37 +3312,6 @@ u32 testClear(u8 inst, const char *args) {
   redrawSoon();
   return n;
 }
-// v1.5.02 test build (menu Tests > HUD lane band colours, "lanebandcolors" on the test channel): the windscreen HUD's own lane band,
-// cells 0x23 and 0x24 of 82/02 (the BMW navigation's lanes went with "clear 35" / "clear 36", 184 x 17 in map2). v1.5.01 drew three
-// arrows there in colour kFill: taken (ResultAck) but not seen, and colour numbers have looked different per cell, so each cell gets
-// its size asked again (C04), emptied, the 32 colours 0..31 side by side (a rectangle each, a 32nd of the width, the whole height)
-// and shown. "@2 clear 35 36" takes them away.
-void testLaneBand() {
-  if (!g_hostOf[1]) {
-    logf1("CarPlayMenu: HUD: test lanebandcolors: no HUDTerminal 82/02 (%u)", 0);
-    return;
-  }
-  for (u16 h = 0x23; h <= 0x24; h++) {
-    u8 q[3] = {0, (u8)h, 1};
-    tSend(2, 0xC04, q, 3);
-  }
-  usleep(400000);  // the answers (cellSized logs "cell 0x23 on 82/02 is ...")
-  for (u16 h = 0x23; h <= 0x24; h++) {
-    int w = g_cellW[1][h] ? g_cellW[1][h] : 184, ht = g_cellH[1][h] ? g_cellH[1][h] : 17;
-    tHB(2, kRemoveAll, h, 0);
-    for (int k = 0; k < 32; k++) {
-      u8 c[3] = {0, (u8)h, (u8)k};
-      tSend(2, kSetFillColor, c, 3);
-      int x1 = (k + 1) * w / 32;
-      tRect(2, h, (u16)(k + 1), k * w / 32, 0, x1 < w ? x1 : w - 1, ht - 1);  // inside the cell (its last row and column)
-    }
-    tHB(2, kSetVisibility, h, 1);
-    char m[160];
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: test lanebandcolors: cell 0x%02x on 82/02 (%d x %d): RemoveAll, colours 0..31 left to right "
-             "(items 1..32), SetVisibility 1", h, w, ht);
-    logT(m);
-  }
-}
 // Test channel: /dev/shmem/carplaymenu-hudcmd, one HUDTerminal call per line, "fkt hexbytes" (e.g. "21d 0005000003040070007800800078"),
 // a line "@2" sends the following calls to HUDTerminal 82/02 ("@0" back to 82/00; no copies to the other terminal here),
 // run once and the file deleted; to try a cluster's layout without rebuilding the plugin. Lines starting with # are skipped. Each
@@ -3667,15 +3354,6 @@ void runCmds() {
         testMap1(inst);
       else
         testMap2(inst);
-      ran++;
-    } else if (lineIs(l, "lanes678")) {  // v1.5.02 test build
-      u32 t = nowMs();
-      g_testLanesPhase = 0;
-      g_testLanesFrom = t ? t : 1;
-      logf1("CarPlayMenu: HUD: test lanes678: 6, 7 and 8 made-up lanes, 10 s each, under the route's arrow (needs a CarPlay route; %u s)", 30);
-      ran++;
-    } else if (lineIs(l, "lanebandcolors")) {  // v1.5.02 test build
-      testLaneBand();
       ran++;
     } else if (*l == '@') {
       inst = (u8)(l[1] == '2' ? 2 : 0);
@@ -4595,7 +4273,6 @@ void *worker(void *) {
     bool got = g_enabled && readGuide(g);
     if (got)
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
-    testLanes(g, got);   // v1.5.02 test build: Tests > Show 6-8 lanes
     bool have = got && g.active;
     // 1.4.6 (ghackt issue #5, G30 rghook.log: route state 1, 0, 3, 0, 3, 0, ... all through a route): No Route Set less than
     // kGuideGapMs after guidance or Loading keeps the picture, as the KOMBI has since 1.3.1 (NBT-AAD's grace_s). Until 1.4.6 every 0

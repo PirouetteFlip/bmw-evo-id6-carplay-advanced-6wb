@@ -15,11 +15,7 @@ TEXTS = {
     35: 'Install update from USB',  # v1.4
     # 32: 'Restart CarPlay (Setup)': taken out in v1.5.03 (car 2026-12-01: no new CarPlay session after it; id kept unused)
     45: 'Restart head unit',  # v1.5.02 (usb.sh reboot, through mm-ipod)
-    47: '> Tests',
-    41: 'Tests',  # v1.5.01 test builds only (the release leaves the folder out)
-    42: 'Show 6-8 lanes',  # v1.5.02 (v1.5.01: Arrow characters)
-    43: 'Colors + clear',
-    44: 'HUD lane band colours',  # v1.5.02 (v1.5.01: HUD lane band)
+    # 41-44, 47: the v1.5 test builds' Tests folder (left out of the release; ids kept unused)
     52: '> Debug logs',
     18: 'Debug logs',  # v1.3: was 'HUD effects' (only the two debug logs left since v1.1)
     19: 'Fill toward the turn',
@@ -40,7 +36,7 @@ TEXTS = {
     37: 'MINI + HUD',  # v1.5 (ghackt 1.5.3)
     38: 'Show the next turn',  # v1.5 (ghackt 1.5.4)
     39: 'Shorten long street names',  # v1.5
-    40: 'Lanes in cluster lane row',  # v1.5
+    # 40: 'Lanes in cluster lane row': v1.5 test builds only (the lane row taken out; id kept unused)
     48: '> iDrive control',
     9: 'iDrive control',
     3: 'Enable knob tilts',

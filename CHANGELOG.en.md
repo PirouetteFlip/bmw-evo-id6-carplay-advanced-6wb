@@ -22,115 +22,77 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
-## v1.5.03 (in progress) — test build
-
-What changed after the v1.5.02 car test (2026-12-01).
-
-- **Restart CarPlay is out of the menu.** In the car it only ended CarPlay: no new connection came (wireless CarPlay, none until the next start). **Restart head unit** is the way to restart.
-- **More logs are kept.** The menu's log up to 8 MB a boot (512 KB filled in 5 minutes with the HUD debug log on), and the **four** boots before. The HUD log (rghook.log) keeps **five** CarPlay sessions (wireless CarPlay may connect twice at a start, which pushed the drive before out). *Copy logs to USB* copies them all.
-- **An update from USB carries the logs into the new settings folder only**: the backup each install leaves keeps no copy of them (backups are never removed, and the bigger logs would pile up).
-- **Only the last install backup is kept.** After an install (or uninstall) succeeds, the earlier runs' backups (about 3.4 MB each) are removed. This run's backup (what a failed install rolls back from) and the system originals (`originals`, needed to uninstall) stay.
-- **Restart head unit needs a CarPlay connection.** Pressed without one, it does not restart and the log says why.
-
-<details><summary>Details</summary>
-
-- Menu: action 144 / model 179 / text 32 and `onRestartCarPlay` removed (the ids stay unused); `cprestart.h` stays in the tree, unused.
-- `cpm.cpp kKeptMax` 8 MB; `boot.sh` turns the kept logs into `.1`..`.4` at a boot; `rghook.c` turns `rghook.log` into `.1`..`.4` per session (20 MB a session, at most half the free space, as before); `usb.sh copy` takes them all. About 400 MB are free on /var.
-
-</details>
-
-## v1.5.02 (2026-12-01) — test build
-
-For the car test (not on GitHub); the tests go before the release.
-
-- **Bigger arrows.** Straight, left, right, U-turn, slight and sharp turns are 1.3 times larger and centred, drawn from 1.5 px below the top so the tip is not cut; only the straight arrow's stem is shortened. Keep lane and lane changes as large as they fit (1.12), exits 1.1. Roundabouts, the destination pin and the ferry stay as they were.
-- **Lanes centred under the arrow** (on the cluster they sat 5–6 px to the left).
-- **Up to 8 lanes, all drawn** under the arrow (no "..."; smaller the more there are). The cluster's lane row (*Lanes in cluster lane row*) keeps 6 and "...": it has no room for more.
-- **The notch in the lane arrows is gone** (a thin groove on the outside of each bend).
-- **U-turn lanes:** in a U-turn + left lane, the U-turn to take changes colour only, no bolder drawing.
-- **The next turn's arrow** (Setup → *Show the next turn*) is **← → ↖ ↗ ↑ U** by default; the bent arrows (↰ ↱ ↶), which the cluster showed as '?', only with `unicode` in the switch file `hud_next`.
-- **Menu:** the first page's order is *CarPlay directions in HUD*, **> Setup**, *Copy logs to USB*, *Install update from USB*, *Restart CarPlay*, the new **Restart head unit**, **> Tests**. Buttons that open a page start with `>`.
-- **Restart head unit** restarts the head unit from the menu. An install from USB that is still running is waited for (2 minutes at most); after that, no restart. Most reliable with CarPlay connected.
-- **Logs kept across restarts:** the menu's, the USB buttons' and the install's logs are also written to the head unit's storage, with the two restarts before. *Copy logs to USB* copies them too (`kept_` in the name).
-- **Tests folder:** **Show 6-8 lanes** (during a route, 6, 7 and 8 lanes for 10 s each) instead of *Arrow characters*; **HUD lane band colours** (colours 0–31 side by side in the HUD's lane band) instead of *HUD lane band*. *Colors + clear* stays.
-
-<details><summary>Details</summary>
-
-- Pictures: `tools/hud_art_fit.py` fits `src/hudart.h` (`python3 tools/hud_art.py src/hudart.h && python3 tools/hud_art_fit.py src/hudart.h`); lane arrows in `tools/art/lanes3.py` (a round joint at every seam).
-- `hud.h`: `mapFine` centres the lanes on the arrow's box (`b.x0 + b.x1`), kept on the plane; `kMaxBoxes` 8, `laneBoxes(..., max)`: the picture 8, the lane row (`drawLaneArt`) 6. `hud_next`: the file alone = basic, `unicode` the bent arrows, `ascii` `< > ^ U`.
-- Menu: action 196 / model 197 / text 45 *Restart head unit* (checkbox 199); folder buttons texts 46–52 / models 200–206; 196 in `build.sh`'s HUD-only menu too.
-- `rghook.c rg_usb_due` takes `USB1 <ms> reboot` (still 10 s). `usb.sh reboot`: waits for the lock up to 2 minutes, `OnOffDSICommander appreset` (`/opt/core/bin`, `/opt/car/bin`, else `on -f hu-jacinto`), `libcpreboot.so` if the unit still runs 20 s later.
-- Kept logs: `/var/opt/hmi/data/rw/carplaymenu/logs/` (at boot `/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/`), appended by `cpm.cpp logLine` (the menu's hud.h lines too; 512 KB a boot), `boot.sh` and `usb.sh`; `boot.sh` turns them into `.1` / `.2` at a boot (not at the installer's relink while the HMI runs); a turn-by-turn install carries `logs/` into the new settings folder.
-- Tests: `lanes678`, `lanebandcolors` (82/02 cells 0x23 / 0x24: C04, RemoveAll, rectangles in colours 0–31, SetVisibility 1); the `arrows` command is gone.
-
-</details>
-
-## v1.5.01 (2026-12-01) — test build (not on GitHub)
-
-For the car test; the tests go before v1.5 is released.
-
-- Menu **Tests** (test builds only): Arrow characters (30 s on the street line), Colors + clear (10 s, then cleared), HUD lane band (test lanes in the HUD's own lane band, cells 35/36, 15 s)
-- The arrow left after Restart CarPlay: the watcher gets mm-ipod's library path; the path is logged when the library is not found
-- The picture sized as v1.3 (the arrow 2/3 of the height, fewer lanes drawn larger)
-- Menu: Setup above Restart CarPlay, a square in front of Restart CarPlay
-- Log file names in the car's clock (the newline fix)
-- `hud_next` basic for the next turn's arrows
-- USB install: versions like v1.5.08 / v1.5.09 compared right
-
 ## v1.5 (2026-12-01)
 
-**In one line: the lanes are back under the arrow, the menu has a Setup page, and the USB buttons (copy logs, update) now work in the car.**
+**In one line: no phone and no laptop: updates, log copies and head unit restarts from the car's menu with a USB stick. The lanes are drawn right under the arrow, up to 8.**
 
-- **The lanes are back under the arrow.** v1.4 drew the cluster's lanes in its bottom row; now they are under the big arrow again, on the cluster and the HUD. No lines between the lanes; the recommended lane in red, at most 6 lanes and the "…" stay. The lanes' places are those of 6 lanes, so 2–5 lanes keep the same size.
-- **v1.4's way is a choice.** Setup → *Lanes in cluster lane row* puts the cluster's lanes in its bottom row in boxes, as v1.4 did (arrows 24 high by default). The HUD has no lines between the lanes either way.
-- **The menu:** the first page keeps what is used often (CarPlay directions in HUD, Restart CarPlay, Copy logs to USB, Install update from USB, **Setup >**). *Car and HUD type*, *Debug logs* and the new settings are in **Setup**.
-- **The next turn** (Setup → *Show the next turn*, off by default): the street line shows the turn after the next one, like "↱ 2.0km Seohanam IC". Not during a speed camera warning.
-- **Long street names shortened** (Setup → *Shorten long street names*, off by default): brackets, trailing names, then the end go first, to fit the field.
-- **The USB buttons fixed:** v1.4's *Copy logs to USB* and *Install update from USB* did not work in the car (details below). Now the logs and the updates need only the buttons. If an update stops halfway and leaves the installer's "in progress" mark behind, the button clears it (when no install is really running) and installs again.
-- **Log file names in the car's clock time** (they were in UTC: 9 hours early in Korea).
-- **ghackt 1.5.2–1.5.6 merged:** with apps that send a junction's lanes once (Naver Map) the lanes went after a second; they now stay until the turn. A long Hangul street name or instruction could crash CarPlay (exactly what Naver Map sends); MINI + HUD; the install's files flushed for sure; the transmission type switched when a cluster refuses. Upstream's "Large lane arrows" is left out: it overlaps this build's lanes.
+**Directions**
+- Some proportions and positions of the turn arrows were adjusted for readability.
+- **The lanes are centred under the arrow.** On the cluster they sat 5–6 px to the left.
+- **Up to 8 lanes, all drawn** (no "..."; smaller the more there are).
+- **The notch in the lane arrows is gone** (a thin groove on the outside of each bend).
+- **The cluster's bottom lane row (v1.4) is gone.** It drifted from the arrow's lanes with every version, and in the car the lanes under the arrow read better. If you need it, open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) and bringing it back will be considered.
+- With Naver Map the lanes no longer vanish after a second: they stay until the turn. **(from ghackt's release)**
 
-**Installing:** v1.4's update button is broken, so install this one **over SSH**. From v1.5 on, the button can update.
+**Menu**
+- First page: CarPlay directions in HUD, > Setup, Copy logs to USB, Install update from USB, Restart head unit
+- Folder buttons start with `>`; Car and HUD type and Debug logs moved into Setup.
+- Setup -> *Show the next turn* (off by default): the next turn on the street line. **(from ghackt's release)**
+- Setup -> *Shorten long street names* (off by default): long street names fitted to the field. **(from ghackt's release)**
+- Restart CarPlay (an upstream row) is left out: in this car CarPlay only ended and did not connect again.
+- **Restart head unit** (new): restarts the head unit from the menu, while CarPlay is connected.
+
+**USB and logs**
+- Copy logs to USB and Install update from USB fixed for the car.
+- Logs kept across restarts: the four previous starts, and the HUD log of five CarPlay sessions.
+- Log file names in the car's clock time.
+- Only the last install backup is kept; older ones are removed by themselves.
+
+**Other**
+- A crash of CarPlay on long Hangul street names fixed. **(from ghackt's release)**
+- MINI + HUD and other cars' fixes. **(from ghackt's release)**
+
+**Installing:** v1.4's update row does not work, so coming from v1.4 install over SSH. From v1.5 on, updates install from the menu.
 
 <details><summary>Details (settings and development)</summary>
 
-**Lanes (v1.5)**
-- `hud_lane_row` defaults to 0 (in the picture under the arrow, cluster and HUD). Setup → Lanes in cluster lane row makes and removes the file (present = 1; a file holding "0" left by v1.4 counts as off and is removed)
-- The separators (colour 2) only in the cluster's lane row, never in a picture (cluster or HUD)
-- `hud_lane_h` 26 -> 24 by default (lane row only, 16–32)
-- In the picture: the cluster's lane cell 36 (221 / 6), arrow 121; the HUD's cell 20, arrow 51. Sizes and redrawing the lane arrows: to be decided after seeing them in the car
+**Pictures and lanes**
+- `tools/hud_art_fit.py` fits `src/hudart.h` (`python3 tools/hud_art.py src/hudart.h && python3 tools/hud_art_fit.py src/hudart.h`): basic arrows 1.3x from 1.5 px down, the straight stem cut to a 10 px foot, keep / highway lane change 1.12x, exits 1.1x. Lane arrows (`tools/art/lanes3.py`) with round joints.
+- `hud.h mapFine`: the lanes centred on the arrow's box (`b.x0 + b.x1`) and kept inside the plane. `kMaxBoxes` 8 (no dots). Cell sizes as v1.3 (the arrow 2/3 of the box height; lane cells 44 px for 1–5, 36, 31, 27 for 6–8; the HUD 22/20/17/15).
+- The cluster's lane row (Lane_Guiding 0x23/0x24, `drawLaneRow`, `drawLaneArt`, `laneCall`, `laneSized`, separators, "...", `hud_lane_row`, `hud_lane_h`, menu 175/176) removed; a left-over `hud_lane_row` file is deleted by the menu.
+- `hud_next`: the file alone gives ← → ↖ ↗ ↑ U (KS X 1001, in the cluster's font), `unicode` the bent arrows, `ascii` `< > ^ U`.
 
-**Menu (v1.5)**
-- New page Setup (state 159, button 161/162, text 36): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`), Lanes in cluster lane row (175/176, `hud_lane_row`)
-- Menu: Restart CarPlay renamed **Restart CarPlay (Setup)** (Setup's rows take effect with it)
-- MINI + HUD in Car and HUD type (163/164, `hud_car` `mini_hud`): upstream 1.5.3's 147/148 are our CarPlay debug log, upstream 1.5.4's 151–158 our USB buttons, so they moved
-- The HUD-only menu (`build.sh`): first page 8, 144, 151, 155, 161 + Setup, Car and HUD type, Debug logs
-- `hud_street_fit`: 24 half-width characters when `hud_street_max` has no number (the 6WB field is not measured: `hud_street_ruler`, then the count into `hud_street_max`)
-- The next turn is not put in front during a speed camera warning (`held()`)
+**Menu**
+- New page Setup (state 159, button 161/162): Car and HUD type > (120), Debug logs > (80), Show the next turn (167/168, `hud_next`), Shorten long street names (171/172, `hud_street_fit`: 24 half-width characters unless `hud_street_max`).
+- Restart head unit: action 196 / model 197 / text 45 (checkbox 199). Folder buttons texts 46–52 / models 200–206. Restart CarPlay (144/145/146/179, text 32), the lane row (175–178, text 40) and the test builds' Tests folder (180–195, 201, texts 41–44, 47) removed, their ids left unused.
+- Car and HUD type: MINI + HUD (163/164, `hud_car` `mini_hud`); upstream 1.5.3's 147/148 and 1.5.4's 151–158 moved, they clashed with ours.
 
-**USB buttons (found in the car, 2026-11-30)**
-- `/dev/shmem` takes no folders (mkdir: Function not implemented), so the lock always failed ("fail cannot lock"). The lock is a file now (noclobber; if that cannot be made the run goes on and logs it)
-- hu-omap has no `touch`, so the stick never counted as writable. Now `: >`
-- Started by mm-ipod, usb.sh inherited its LD_PRELOAD (librghook); once the update moved that library away, every command and the installer's rollback failed with "Could not preload library" (the plugin folder gone, the installer's lock left). Now `unset LD_PRELOAD` first, and the installer runs without it
-- Before an update, `/var/opt/carplay-advanced.lock` whose pid is not running is removed (a live one: "fail another install")
+**USB rows and restart**
+- `/dev/shmem` takes no folders: the lock is a file (noclobber). No `touch` on hu-omap: `: >`. usb.sh run by mm-ipod inherited LD_PRELOAD and failed mid-update: `unset LD_PRELOAD` first. A dead installer lock is removed. Versions with leading zeros (`v1.5.08`) compare.
+- `rghook.c rg_usb_due` takes `USB1 <ms> reboot` too. `usb.sh reboot`: waits up to 2 min for another usb.sh run, then `OnOffDSICommander appreset` (`/opt/core/bin`, `/opt/car/bin`, else `on -f hu-jacinto`), `libcpreboot.so` if the unit still runs 20 s later. Car-verified 2026-12-01.
+- Without a CarPlay session the HMI cannot start usb.sh (pid -1): the log says it needs a CarPlay connection.
+- Restart CarPlay (`cprestart.h`) ended mm-ipod as meant, but wireless CarPlay did not connect again (no session for 1 min 40 s, connected at the next start). `cprestart.h` stays in the tree, unused.
 
-**The car's clock (hud.h `carClock`)**
-- The head unit's clock runs in UTC. The time the cluster sends (e0/xx fkt 515, "00 00 05 hh mm ss ...") gives the offset in quarter hours, written to `/dev/shmem/carplaymenu-tz` as a POSIX TZ (e.g. `CAR-9`) for usb.sh's `date`. Logged: "v1.5: the car's clock ... is UTC+9:00"
+**Logs**
+- Kept logs in `/var/opt/hmi/data/rw/carplaymenu/logs/` (at boot `/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/`): `cpm.cpp logLine` (8 MB a start), `boot.sh`, `usb.sh`. `boot.sh` turns them into `.1`–`.4` at a boot (not at a relink while the HMI runs). `rghook.log` turns into `.1`–`.4` per CarPlay session (20 MB a session, at most half the free space). `usb.sh copy` takes them all (`kept_` names).
+- The car's clock (`hud.h carClock`): the head unit runs on UTC; the cluster's time (e0/xx fkt 515) gives the offset, written to `/dev/shmem/carplaymenu-tz` (`CAR-9`) for usb.sh's file names.
 
-**The `clear` test command**
-- Each cell is also hidden (SetVisibility 0) after its RemoveAll; without a list, only the two picture buffers and the cells map2 drew (no longer 1..63 and never the frame). In the car `clear` after `colors` left the colours up (cause not proven)
+**Installer**
+- A turn-by-turn install carries `logs/` into the new settings folder and, once committed, keeps no copy in the backup.
+- After a successful install or uninstall the earlier runs' backups (`/var/opt/carplay-advanced-backups/<time>-...`) are removed, this one kept; `originals/` never. The removed names and the free space are printed.
 
-**ghackt 1.5.2–1.5.6** (upstream's changelog has the full story)
-- 1.5.6: exit names fitted on Ethernet KOMBI cars (G series, Supra; `kombi.h` `fitExitRoad`). No effect on F-series cars
-- 1.5.5 (ghackt issue #49, Naver Map): the last lanes held up to the same maneuver (`rghook.c` `lanes_shown`); ended by another maneuver, a reroute, driving more than 50 m away, arrival. Switch `lanes_no_hold`: as before
-- 1.5.4: librghook's debug line past 600 bytes was written onto mm-ipod's stack (long Hangul); the next turn (`hud_next`, the next maneuver published by librghook), street fitting (`hud_street_max`, `hud_street_ruler`). Not taken: `hud_lanes_large`
-- 1.5.3: MINI + HUD, transmission type 4 tried once on a silent terminal, the install flushed through `libcpprobe.so` (`CPM_SYNC`, even without a sync command)
-- 1.5.2: refusal code 41 switches to transmission type 4 (`hud_tx`, `--hud-tx`); a 6WB that takes 0 is never switched
-- Installer 1.5.4
+**Found in the car** (test builds v1.5.01–v1.5.03, menu Tests)
+- Up to 8 lanes undivided read well enough.
+- The colour numbers: [docs/design/colours.md](docs/design/colours.md); day and night differ, the driving mode changes nothing.
+- The HUD's own lane cells (82/02, 35 and 36) take polygons but draw none, and the built-in navigation never draws them over MOST either (to the HUD during guidance: texts, the distance bar, C07 only): the cluster seems to draw that band itself.
 
-**Tests**
-- New: tests/test_hud_issue41.py, test_hud_issue44.py, test_hud_issue45.py (upstream's, adapted to our menu and log format), test_v15_car_clock.py
-- Changed: test_hud_v14.py (no separators in the picture, the defaults), test_menu_car_type.py (Setup), test_usb.py (file lock, a PATH without touch, LD_PRELOAD, the installer's lock, the car's time)
+**Upstream ghackt 1.5.2–1.5.6** (upstream's own record: ghackt CHANGELOG)
+- 1.5.6: exit names on Ethernet KOMBIs (G series, Supra; `kombi.h` `fitExitRoad`). No effect on F series
+- 1.5.5 (ghackt issue #49, Naver Map): the last lanes held until the turn (`rghook.c` `lanes_shown`); switch `lanes_no_hold` for the old way
+- 1.5.4: librghook's debug line overran mm-ipod's stack beyond 600 bytes (long Hangul). The next turn (`hud_next`), street fitting (`hud_street_max`, `hud_street_ruler`). Large lane arrows (`hud_lanes_large`) not taken
+- 1.5.3: MINI + HUD, transmission type 4 tried once on a silent cluster, the install flushed through `libcpprobe.so` (`CPM_SYNC`)
+- 1.5.2: code 41 refusals switch to transmission type 4 (`hud_tx`, `--hud-tx`). A 6WB (taking 0) is unchanged
+- Installer 1.5.6
 
 </details>
 

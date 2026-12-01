@@ -51,7 +51,10 @@ class Usb(unittest.TestCase):
             x = (ROOT / 'plugin' / xml).read_text()
             self.assertIn('action="151"', x)
             self.assertIn('action="155"', x)
-            self.assertLess(x.index('action="144"'), x.index('action="151"'))   # under Restart CarPlay
+            # v1.5.02 order: Copy logs, Install update, Restart CarPlay, Restart head unit
+            self.assertLess(x.index('action="151"'), x.index('action="155"'))
+            self.assertLess(x.index('action="155"'), x.index('action="144"'))
+            self.assertLess(x.index('action="144"'), x.index('action="196"'))
         i = (ROOT / 'carplay-advanced.sh').read_text()
         for line in i.splitlines():
             if line.startswith('FILES_FULL=') or line.startswith('FILES_HUD='):

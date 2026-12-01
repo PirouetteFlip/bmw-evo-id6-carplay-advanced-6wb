@@ -1827,7 +1827,7 @@ if [ -d "$SETTINGS" ]; then
     if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then
         # the turn-by-turn install starts the folder anew (an earlier full install's layouts, carplay.ini and Connectivity wrapper
         # would otherwise still be linked by boot.sh); until 1.3.3 this line said the switches stay, and the HUD ones were lost
-        say "  $SETTINGS -> <backup>/settings (moved: the turn-by-turn install starts it anew; its HUD settings, hud_*, kombi_* and debug_log, and the kept logs go into the new one)"
+        say "  $SETTINGS -> <backup>/settings (moved: the turn-by-turn install starts it anew; its HUD settings, hud_*, kombi_* and debug_log, and the kept logs go into the new one, the logs not kept in the backup)"
         for f in "$SETTINGS"/*; do if [ -f "$f" ] && [ ! -L "$f" ]; then add_need "$f"; fi; done
     elif [ "$ACTION" = install ]; then
         say "  $SETTINGS: switches stay in place; a copy of its files goes to <backup>/settings-copy"
@@ -2254,6 +2254,11 @@ ACTIVE=0
 
 # 4. after the commit ---------------------------------------------------------------------------------------------
 if [ "$ACTION" = install ]; then
+    # v1.5.03: the kept logs went on into the new $SETTINGS (staged above): the backup does not keep a second copy (up to 40 MB a
+    # boot set, and backups are never removed). boot.sh still drops the oldest past four boots. Before the commit a rollback had them.
+    if [ "$MODE" = hud ] && [ -d "$SETTINGS/logs" ] && [ -d "$BACKUP/settings/logs" ]; then
+        rm -r -f "$BACKUP/settings/logs" && say 'Kept logs carried on in the new settings folder (not kept in the backup).'
+    fi
     relink
     say 'Links for the switched-on options made with the new boot.sh.'
     { make_dirs "$SETTINGS" && echo "$CLUSTER_KIND" > "$SETTINGS/cluster"; } \

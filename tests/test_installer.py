@@ -294,6 +294,25 @@ class InstallTest(Base):
         self.assertFalse((s / 'fullscreen').exists())
         self.assertEqual((new[0] / 'settings' / 'fullscreen').read_text(), '1')
 
+    def test_v1503_kept_logs_go_on_not_into_the_backup(self):
+        # v1.5.02 carried the kept logs (settings/logs) into the new folder; v1.5.03 keeps no second copy in the backup (up to 40 MB a
+        # set since the logs grew, and backups are never removed); boot.sh drops the oldest
+        self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        k = self.p['SETTINGS'] / 'logs'
+        k.mkdir(parents=True, exist_ok=True)
+        (k / 'carplaymenu.log').write_text('this boot\n')
+        (k / 'carplaymenu.log.3').write_text('three boots ago\n')
+        before = set(self.p['BACKUPS'].glob('*'))
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertIn('SUCCESS: install completed', out)
+        self.assertIn('not kept in the backup', out)
+        self.assertEqual((k / 'carplaymenu.log').read_text(), 'this boot\n')
+        self.assertEqual((k / 'carplaymenu.log.3').read_text(), 'three boots ago\n')
+        new = [b for b in self.p['BACKUPS'].glob('*') if b not in before and b.is_dir()]
+        self.assertEqual(len(new), 1)
+        self.assertTrue((new[0] / 'settings').is_dir())
+        self.assertFalse((new[0] / 'settings' / 'logs').exists())
+
     def test_full_update_and_uninstall_leave_no_empty_file(self):
         # the same empty hud_guidance in a full install's settings: copied to <backup>/settings-copy by an update, moved to
         # <backup>/settings by an uninstall; the phone app copies both backups

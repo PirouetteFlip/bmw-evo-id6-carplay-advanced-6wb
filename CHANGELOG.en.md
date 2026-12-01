@@ -28,6 +28,8 @@ What changed after the v1.5.02 car test (2026-12-01).
 
 - **Restart CarPlay is out of the menu.** In the car it only ended CarPlay: no new connection came (wireless CarPlay, none until the next start). **Restart head unit** is the way to restart.
 - **More logs are kept.** The menu's log up to 8 MB a boot (512 KB filled in 5 minutes with the HUD debug log on), and the **four** boots before. The HUD log (rghook.log) keeps **five** CarPlay sessions (wireless CarPlay may connect twice at a start, which pushed the drive before out). *Copy logs to USB* copies them all.
+- **An update from USB carries the logs into the new settings folder only**: the backup each install leaves keeps no copy of them (backups are never removed, and the bigger logs would pile up).
+- **Restart head unit needs a CarPlay connection.** Pressed without one, it does not restart and the log says why.
 
 <details><summary>Details</summary>
 

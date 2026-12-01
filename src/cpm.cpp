@@ -2105,6 +2105,10 @@ void *thread(void *a) {
     logLine(m);
     if (pid == -1) {
       logLine(flagGet(kScript) ? "CarPlayMenu: USB: usb.sh could not be started" : "CarPlayMenu: USB: usb.sh is not in the plugin folder");
+      if (flagGet(kScript))  // v1.5.03: the HMI may not start it (car 2026-12-01, pid -1): say what works instead
+        logLine(kind == 2 ? "CarPlayMenu: Restart head unit: not done: it needs a CarPlay connection (mm-ipod runs usb.sh); connect "
+                            "CarPlay and press it again"
+                          : "CarPlayMenu: USB: it needs a CarPlay connection (mm-ipod runs usb.sh); connect CarPlay and press it again");
       g_busy = 0;
       return 0;
     }

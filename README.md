@@ -23,7 +23,9 @@ v1.5부터는 **휴대폰 앱이나 노트북을 연결할 일이 없습니다.*
 - **Install update from USB**: [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases)의 zip을 풀어 나온 `CPA_own_v…` 폴더를 USB 맨 위에 넣고 누르면, 그중 가장 높은 버전을 설치합니다.
 - **Restart head unit**: 설치가 끝나면 이 버튼으로 헤드유닛을 다시 시작합니다. 볼륨 버튼을 길게 누르거나 시동을 껐다 켤 필요가 없습니다. (CarPlay가 연결되어 있을 때 동작합니다.)
 - **Copy logs to USB**: 문제가 생겼을 때 누르면 로그를 USB 맨 위에 복사합니다. 재시작 뒤에도 이전 시동 4번 분량의 로그가 남아 있어서, 문제가 생긴 뒤 바로 꺼내지 못해도 됩니다. 그 파일을 이슈에 올려 주시면 됩니다.
-- 성공하면 체크 표시가 5초 동안 켜집니다.
+- **완료 표시**: 누른 줄 옆 네모 상자에 **체크 표시가 떠야 완료**된 것입니다. 체크 표시는 5초 뒤 사라집니다.
+- **로그 복사**는 체크 표시가 뜬 뒤에도 USB에 파일을 다 쓰기까지 몇 초 걸립니다. 체크 표시를 보고 몇 초 더 기다렸다가 USB를 빼 주세요.
+- **설치**도 체크 표시가 뜬 뒤에 Restart head unit을 눌러 주세요.
 
 v1.4에서 올라올 때는 한 번 SSH로 설치해야 합니다([설치](#설치)). v1.4의 업데이트 버튼은 실제 차에서 동작하지 않았기 때문입니다. v1.5부터는 다음 버전도 USB만으로 됩니다.
 
@@ -154,7 +156,7 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 | Install update from USB | USB 맨 위의 `CPA_own_v…` 폴더 중 가장 높은 버전 설치 |
 | Restart head unit | 헤드유닛 재시작 (CarPlay 연결 중에만) |
 
-Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버튼은 성공하면 체크 표시가 5초 동안 켜집니다.
+Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버튼은 줄 옆 네모 상자에 체크 표시가 떠야 완료된 것이고, 체크 표시는 5초 뒤 사라집니다. 로그 복사는 체크 표시가 뜬 뒤 몇 초 더 기다렸다가 USB를 빼 주세요.
 
 <details><summary>USB 버튼 자세히</summary>
 
@@ -173,7 +175,7 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 
 ## 아직 안 되는 것
 
-- **HUD 자체의 차선 정보 띠에는 그릴 수 없습니다.** 그래서 HUD에서는 차선 정보를 화살표 밑에 그립니다. v1.5 시험으로 확인한 결과, 그 자리는 헤드유닛이 그리는 곳이 아니라 계기판이 직접 그리는 곳으로 보입니다 ([아래](#hud-차선-정보-띠-확인한-것-개발용)). 다른 방법을 아시는 분은 이슈나 PR로 알려 주십시오.
+- **HUD 자체의 차선 정보 띠에는 그릴 수 없습니다.** 그래서 HUD에서는 차선 정보를 화살표 밑에 그립니다. v1.5 시험으로 확인한 결과, 그 자리는 헤드유닛이 그리는 곳이 아니라 계기판이 직접 그리는 곳으로 보입니다 ([아래](#hud-차선-정보-띠-확인한-것-개발용)). 다른 방법을 아시는 분은 이슈나 PR로 알려 주십시오. 지금까지 해 본 시험과 분석 전체: [docs/hud-lane-band.md](docs/hud-lane-band.md)
 - **CarPlay는 단속카메라 정보를 차로 보내지 않습니다.** 카메라 경고는 순정 내비의 것을 그대로 씁니다.
 
 ### HUD 차선 정보 띠: 확인한 것 (개발용)
@@ -191,6 +193,7 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 - 그런데 순정 내비가 길 안내 중 HUD(82/02)로 보낸 것은 글자(도로·거리·단위), 거리 막대, C07 한 가지뿐이었습니다 (2026-11-30, 12-01 로그 전체). 차선을 그리는 다각형 호출은 한 번도 없었습니다.
 - 그래서 순정 차선 띠는 헤드유닛이 MOST로 그리는 것이 아니라, 계기판이 다른 경로로 차선 정보를 받아 그 칸에 직접 그리는 것으로 보입니다. 같은 칸에 우리가 보낸 다각형은 받아들여지지만 그려지지 않습니다.
 - C07(순정이 보내는 `00 26 00 17 02`)을 흉내 내는 것도 해 보았지만 차선 띠는 나오지 않았습니다.
+- 시험 목록, 칸 구성, 아직 안 해 본 방법은 [HUD 차선 정보 띠 분석](docs/hud-lane-band.md)에 정리해 두었습니다.
 - HUD는 크기 질문(C04)에 42칸이 답합니다. 42칸 전부에 테두리를 그리고 보이게 켜 보았을 때 보인 것은 그림 칸(31–34번, 120×72)과 세로 막대(14×54)뿐이었습니다.
 
 ## 자세한 내용 (설정·개발용)
@@ -291,7 +294,9 @@ From v1.5 you **never need to connect a phone app or a laptop**: a USB stick and
 - **Install update from USB**: unzip a [release](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases), put its `CPA_own_v…` folder at the top of the stick and press the row: the highest version there is installed.
 - **Restart head unit**: restarts the head unit when the install is done, no ignition cycle needed (works while CarPlay is connected).
 - **Copy logs to USB**: copies the logs to the top of the stick, including those of the four previous starts, for an issue report.
-- The tick lights for 5 s on success.
+- **Done** when the row's box shows a **tick**; the tick goes off after 5 s.
+- **Copy logs**: the files are still being written for a few seconds after the tick. Wait a few seconds more before pulling the stick.
+- **Install**: press *Restart head unit* only after the tick.
 
 Coming from v1.4, install v1.5 once over SSH (*Install* below): v1.4's update row did not work in the car. From v1.5 on, later versions install from USB.
 
@@ -358,7 +363,7 @@ On the cluster and the HUD the lanes are drawn **right under the arrow, centred*
 
 ![The goal: CarPlay's lanes in the same place (composite)](docs/design/hud-lanes-goal.jpg)
 
-The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colours 0..31) and SetVisibility on its lane cells 35/36 (184 x 17) and answers every call with ResultAck, yet nothing shows (v0.9 to v1.1, and the v1.5 tests). Emptying those cells while the built-in navigation shows its lanes takes them away, so that is the band's place. But in every log of 2026-11-30 and 12-01 the built-in navigation sent the HUD only texts (street, distance, unit), the distance bar and one C07 during guidance, never a polygon: the cluster seems to draw the band itself from lane data that reaches it another way. Imitating its C07 (`00 26 00 17 02`) did not bring a band either. If you know a way, please open an issue or a PR.
+The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colours 0..31) and SetVisibility on its lane cells 35/36 (184 x 17) and answers every call with ResultAck, yet nothing shows (v0.9 to v1.1, and the v1.5 tests). Emptying those cells while the built-in navigation shows its lanes takes them away, so that is the band's place. But in every log of 2026-11-30 and 12-01 the built-in navigation sent the HUD only texts (street, distance, unit), the distance bar and one C07 during guidance, never a polygon: the cluster seems to draw the band itself from lane data that reaches it another way. Imitating its C07 (`00 26 00 17 02`) did not bring a band either. If you know a way, please open an issue or a PR. All tests, the cell layout and what is not tried yet: [docs/hud-lane-band.md](docs/hud-lane-band.md).
 
 <details><summary>Details (settings and development)</summary>
 

@@ -115,30 +115,26 @@ class BootGuard(unittest.TestCase):
         self.assertTrue(self.enabled())
 
     def test_v1502_kept_logs_turn_at_boot(self):
-        # v1.5.02: the logs kept on the disk ($D/logs): at a boot x.log -> x.log.1 -> x.log.2 (two kept), boot.sh's lines also go to
-        # the new carplaymenu.log; a run while the HMI is up turns nothing
+        # v1.5.02: the logs kept on the disk ($D/logs): at a boot x.log -> x.log.1 -> ... -> x.log.4 (four kept), boot.sh's lines also
+        # go to the new carplaymenu.log; a run while the HMI is up turns nothing
         k = self.d / 'logs'
         self.boot(good=True)
         self.assertIn('boot.sh: start', (k / 'carplaymenu.log').read_text())
-        (k / 'carplaymenu-usb.log').write_text('usb 1\n')
         (k / 'carplaymenu-update.log').write_text('update 1\n')
-        self.boot(good=True)
-        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 1\n')
-        self.assertFalse((k / 'carplaymenu-usb.log').exists())
-        (k / 'carplaymenu-usb.log').write_text('usb 2\n')
-        self.boot(good=True)
-        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 2\n')
-        self.assertEqual((k / 'carplaymenu-usb.log.2').read_text(), 'usb 1\n')
-        self.assertEqual((k / 'carplaymenu-update.log.2').read_text(), 'update 1\n')
-        (k / 'carplaymenu-usb.log').write_text('usb 3\n')
-        self.boot(good=True)
-        self.assertEqual((k / 'carplaymenu-usb.log.2').read_text(), 'usb 2\n')   # usb 1 gone: two kept
+        for i in range(1, 7):
+            (k / 'carplaymenu-usb.log').write_text('usb %d\n' % i)
+            self.boot(good=True)
+            self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb %d\n' % i)
+            self.assertFalse((k / 'carplaymenu-usb.log').exists())
+        self.assertEqual([(k / ('carplaymenu-usb.log.%d' % n)).read_text() for n in (1, 2, 3, 4)],
+                         ['usb 6\n', 'usb 5\n', 'usb 4\n', 'usb 3\n'])                 # usb 1, 2 gone: four kept
+        self.assertEqual((k / 'carplaymenu-update.log.4').read_text(), 'update 1\n')
         self.assertEqual(sorted(p.name for p in k.iterdir() if p.name.startswith('carplaymenu.log')),
-                         ['carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2'])
+                         ['carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2', 'carplaymenu.log.3', 'carplaymenu.log.4'])
         (k / 'carplaymenu-usb.log').write_text('usb 4\n')
         self.boot(hmi_running=True)  # the installer's relink: nothing turned
         self.assertEqual((k / 'carplaymenu-usb.log').read_text(), 'usb 4\n')
-        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 3\n')
+        self.assertEqual((k / 'carplaymenu-usb.log.1').read_text(), 'usb 6\n')
         self.assertIn('not a boot', (k / 'carplaymenu.log').read_text())
 
     def test_garbage_count(self):

@@ -271,12 +271,19 @@ static void log_text(const char *s) {
       const char *p = getenv("RGHOOK_LOG");
       const char *lp = p ? p : "/var/iap/rghook.log";
       /* personal v0.9: the last session's log is kept as rghook.log.1 (a new CarPlay session starts a new mm-ipod, which used to
-         wipe the log of the drive before it); v1.1: the one before as rghook.log.2 */
+         wipe the log of the drive before it); v1.1: the one before as rghook.log.2; v1.5.03: up to .4 (wireless CarPlay may connect
+         twice at a start, which pushed the drive before out) */
       int (*rn)(const char *, const char *) = (int (*)(const char *, const char *))libc("rename");
-      char old[160], older[160];
-      if (rn && snprintf(old, sizeof old, "%s.1", lp) < (int)sizeof old && snprintf(older, sizeof older, "%s.2", lp) < (int)sizeof older) {
-        rn(old, older);
-        rn(lp, old);
+      char a[160], b[160];
+      if (rn && strlen(lp) < sizeof a - 4) {
+        for (int k = 3; k >= 0; k--) {
+          if (k)
+            snprintf(a, sizeof a, "%s.%d", lp, k);
+          else
+            snprintf(a, sizeof a, "%s", lp);
+          snprintf(b, sizeof b, "%s.%d", lp, k + 1);
+          rn(a, b);
+        }
       }
       logfd = r_open(lp, 0x301, 0644);
     }

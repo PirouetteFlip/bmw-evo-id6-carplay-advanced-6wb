@@ -14,13 +14,13 @@ D=${CPM_DIR:-/var/opt/hmi/data/rw/carplaymenu}          # CPM_DIR, CPM_PLUGIN_DI
 PL=${CPM_PLUGIN_DIR:-${D%/carplaymenu}/Plugins/CarPlayMenu}
 LOG=${CPM_LOG:-/dev/shmem/carplaymenu.log}
 # v1.5.02: the logs kept on the disk ($D/logs): every line here, the plugin's (cpm.cpp) and usb.sh's go to the same name there too.
-# At a boot (not while the HMI runs: the installer's relink) each turns into .1, the .1 into .2: this boot and the two before.
+# At a boot (not while the HMI runs: the installer's relink) each turns into .1, the .1 into .2 ... .4: this boot and the four before.
 K=$D/logs
 BOOT=1
 [ "$(pidin -p HmiMain3D 2>/dev/null | grep -c HmiMain3D)" != 0 ] && BOOT=
 if [ -n "$BOOT" ] && mkdir -p $K 2>/dev/null; then
   for b in carplaymenu.log carplaymenu-usb.log carplaymenu-update.log; do
-    [ -f $K/$b.1 ] && mv -f $K/$b.1 $K/$b.2
+    for n in 3 2 1; do [ -f $K/$b.$n ] && mv -f $K/$b.$n $K/$b.$((n + 1)); done
     [ -f $K/$b ] && mv -f $K/$b $K/$b.1
   done
 fi

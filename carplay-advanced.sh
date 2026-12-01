@@ -1887,7 +1887,7 @@ if [ "$ACTION" = install ]; then
     esac
     if [ "$MODE" = hud ] && [ "$CLUSTER_KIND" != kombi ]; then
         say '  Drawn on MOST from mm-ipod (without the full plugin): seen working on 6WA clusters (BMW F25 X3, F31) and a 6WB with HUD (F11).'
-        say '  On a MINI choose Car and HUD type > MINI, or MINI + HUD with a head-up display (1.5.3), then Restart CarPlay. The HUD finds'
+        say '  On a MINI choose Car and HUD type > MINI, or MINI + HUD with a head-up display (1.5.3), then reconnect CarPlay. The HUD finds'
         say '  its MOST transmission type itself (0, or 4 on the MINI F56 of issue #41); --hud-tx 0|4 fixes it.'
         say '  The HUD-only menu learns the BMW navigation'"'"'s HUD set-up when the HMI starts (1.4.9): after this install, restart the'
         say '  head unit once (or wait for the next start of the car) before judging the cluster and the HUD.'

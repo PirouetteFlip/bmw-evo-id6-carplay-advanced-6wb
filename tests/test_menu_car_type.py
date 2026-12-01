@@ -49,42 +49,38 @@ class MenuCarType(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 for n in z.namelist():
                     body = z.read(n).decode('utf-8')
-                    for i in list(range(26, 34)) + [36, 37, 38, 39, 40]:
+                    for i in list(range(26, 32)) + [33, 36, 37, 38, 39, 40, 45]:  # v1.5.03: 32 (Restart CarPlay) gone
                         self.assertRegex(body, r'(?m)^%d=.+$' % i, n)
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
         radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
         self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31, 37])
 
-    def test_restart_carplay_row(self):
-        # 1.4.4: "Restart CarPlay" in the main menu right under "Car and HUD type >"; v1.1 (personal build) took it out of the HUD-only
-        # menu, v1.2 put it back (both menus again); one Media/Radio entry only
+    def test_main_page_rows(self):
+        # one Media/Radio entry only; v1.5.03: "Restart CarPlay" (144) taken out (car: it ended CarPlay, no new session came)
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             t = (ROOT / 'plugin' / f).read_text()
             apps = ET.fromstring(t[t.index('<pluginApps'):]).findall('pluginApp')
             self.assertEqual(len(apps), 1, f)
             self.assertIsNone(apps[0].get('entryButtonFocusID'), f)
+            self.assertNotIn('action="144"', t, f)
+            self.assertNotIn('id="179"', t, f)
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         comps = list(app.find("hmiStates/hmiState[@id='20']/components"))
         acts = [c.get('action') for c in comps]
-        # v1.5.02: Full-screen, directions in HUD, > Setup, Copy logs, Install update, Restart CarPlay, Restart head unit, > Tests,
+        # v1.5.02: Full-screen, directions in HUD, > Setup, Copy logs, Install update, Restart head unit, > Tests,
         # > iDrive control, Restart to apply
-        self.assertEqual(acts, ['5', '8', '161', '151', '155', '144', '196', '181', '40', '9'])
-        k = acts.index('144')
-        self.assertEqual(comps[k].tag, 'checkbox')           # v1.5 car test: a square like the USB rows (model 179, never ticked)
-        self.assertEqual(comps[k].get('model'), '179')
+        self.assertEqual(acts, ['5', '8', '161', '151', '155', '196', '181', '40', '9'])
         r = comps[acts.index('196')]                         # v1.5.02: Restart head unit, a square like the USB rows
         self.assertEqual((r.tag, r.get('id'), r.get('model'), r.get('textModel')), ('checkbox', '199', '197', '198'))
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
-                         ['8', '161', '151', '155', '144', '196', '181'])  # v1.5.02: Restart head unit in both menus
+                         ['8', '161', '151', '155', '196', '181'])  # v1.5.02: Restart head unit in both menus
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
                          ['120', '80', '167', '171', '175'])  # v1.5: Setup
-        self.assertIsNotNone(hud.find("actions/raAction[@id='144']"))
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        self.assertIn('const unsigned kActRestartCarPlay = 144, kModelRestartCarPlay = 179;', cpm)
-        self.assertIn('updateModel(kModelRestartCarPlay, false)', cpm)
-        self.assertIn('v1.2: back, by the owner\'s choice', cpm)
+        self.assertNotIn('onRestartCarPlay', cpm)
+        self.assertNotIn('kModelRestartCarPlay', cpm)
 
     def test_hud_effects_debug_logs_only(self):
         # v1.1 (personal build): HUD effects holds the two debug logs, CarPlay debug log (debug_log) first, in both menus

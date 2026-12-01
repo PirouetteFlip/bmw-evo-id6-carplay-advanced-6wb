@@ -51,10 +51,9 @@ class Usb(unittest.TestCase):
             x = (ROOT / 'plugin' / xml).read_text()
             self.assertIn('action="151"', x)
             self.assertIn('action="155"', x)
-            # v1.5.02 order: Copy logs, Install update, Restart CarPlay, Restart head unit
+            # v1.5.02 order: Copy logs, Install update, Restart head unit
             self.assertLess(x.index('action="151"'), x.index('action="155"'))
-            self.assertLess(x.index('action="155"'), x.index('action="144"'))
-            self.assertLess(x.index('action="144"'), x.index('action="196"'))
+            self.assertLess(x.index('action="155"'), x.index('action="196"'))
         i = (ROOT / 'carplay-advanced.sh').read_text()
         for line in i.splitlines():
             if line.startswith('FILES_FULL=') or line.startswith('FILES_HUD='):
@@ -155,20 +154,21 @@ class Usb(unittest.TestCase):
             self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restart the head unit')
 
     def test_v1502_kept_logs_copied(self):
-        # v1.5.02: the logs kept on the disk (and their .1 / .2) go to the stick as cpa_<time>_kept_<name>; usb.sh's lines and the
+        # v1.5.02: the logs kept on the disk (and their .1 .. .4) go to the stick as cpa_<time>_kept_<name>; usb.sh's lines and the
         # installer's output are kept there too
         with tempfile.TemporaryDirectory() as d:
             r = Path(d)
             self.tree(r)
             k = r / 'var/opt/hmi/data/rw/carplaymenu/logs'
             k.mkdir(parents=True)
-            for n in ('carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2', 'carplaymenu-update.log.1'):
+            for n in ('carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2', 'carplaymenu.log.4', 'carplaymenu-update.log.1'):
                 (k / n).write_text(n + '\n')
             res = self.run_usb(r, 'copy')
-            self.assertTrue(res.startswith('ok 7 files'), res)  # rghook.log, usb.sh's log, 4 kept, the kept usb.sh log
+            self.assertTrue(res.startswith('ok 8 files'), res)  # rghook.log, usb.sh's log, 5 kept, the kept usb.sh log
             names = sorted(f.split('_', 3)[3] for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
             self.assertEqual(names, ['carplaymenu-usb.log', 'kept_carplaymenu-update.log.1', 'kept_carplaymenu-usb.log',
-                                     'kept_carplaymenu.log', 'kept_carplaymenu.log.1', 'kept_carplaymenu.log.2', 'rghook.log'])
+                                     'kept_carplaymenu.log', 'kept_carplaymenu.log.1', 'kept_carplaymenu.log.2',
+                                     'kept_carplaymenu.log.4', 'rghook.log'])
             self.assertIn('usb.sh (test): run copy', (k / 'carplaymenu-usb.log').read_text())
             # the installer's output is added to the kept update log
             f = r / 'mnt/umassT/CPA_own_v1.5.02'

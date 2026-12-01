@@ -22,6 +22,20 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.5.03 (in progress) — test build
+
+What changed after the v1.5.02 car test (2026-12-01).
+
+- **Restart CarPlay is out of the menu.** In the car it only ended CarPlay: no new connection came (wireless CarPlay, none until the next start). **Restart head unit** is the way to restart.
+- **More logs are kept.** The menu's log up to 8 MB a boot (512 KB filled in 5 minutes with the HUD debug log on), and the **four** boots before. The HUD log (rghook.log) keeps **five** CarPlay sessions (wireless CarPlay may connect twice at a start, which pushed the drive before out). *Copy logs to USB* copies them all.
+
+<details><summary>Details</summary>
+
+- Menu: action 144 / model 179 / text 32 and `onRestartCarPlay` removed (the ids stay unused); `cprestart.h` stays in the tree, unused.
+- `cpm.cpp kKeptMax` 8 MB; `boot.sh` turns the kept logs into `.1`..`.4` at a boot; `rghook.c` turns `rghook.log` into `.1`..`.4` per session (20 MB a session, at most half the free space, as before); `usb.sh copy` takes them all. About 400 MB are free on /var.
+
+</details>
+
 ## v1.5.02 (2026-12-01) — test build
 
 For the car test (not on GitHub); the tests go before the release.

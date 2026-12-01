@@ -52,8 +52,8 @@ import xml.etree.ElementTree as ET
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
 app = ET.fromstring(text[text.index('<pluginApps'):]).find('pluginApp')
-keep_states, keep_rows = {20, 81, 121, 159, 180}, {8, 144, 151, 155, 161, 181, 196}  # state 20: "CarPlay directions in HUD" (8), "Restart CarPlay"
-                                                          # (144), v1.4: "Copy logs to USB" (151), "Install update from USB" (155),
+keep_states, keep_rows = {20, 81, 121, 159, 180}, {8, 151, 155, 161, 181, 196}  # state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
+                                                          # "Restart CarPlay", 144), v1.4: "Copy logs to USB" (151), "Install update from USB" (155),
                                                           # v1.5: "Setup >" (161; Car and HUD type, Debug logs and the HUD options)
                                                           # v1.5.01 test builds: "Tests >" (181, page 180); v1.5.02: "Restart head unit" (196)
 states = app.find('hmiStates')

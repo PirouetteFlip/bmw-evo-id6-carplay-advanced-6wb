@@ -22,6 +22,20 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 
 시험한 차: BMW F33 LCI, iDrive 6, 6WB 계기판 + HUD, 한국, 네이버지도. 다른 차에서는 확인하지 않았습니다.
 
+## v1.5.03 (작업 중) — 테스트 버전
+
+v1.5.02 차량 테스트(2026-12-01) 뒤에 고친 것입니다.
+
+- **Restart CarPlay를 메뉴에서 뺐습니다.** 차에서 눌러 보니 CarPlay가 꺼지기만 하고 새로 연결되지 않았습니다(무선 CarPlay, 다음 시동 때까지 연결 없음). 다시 시작은 **Restart head unit**으로 합니다.
+- **보관 로그를 더 많이 남깁니다.** 메뉴 로그는 한 부팅에 8 MB까지(512 KB는 HUD 디버그 로그를 켜면 5분 만에 찼습니다), 이전 부팅 **4번** 분량까지 보관합니다. HUD 로그(rghook.log)도 CarPlay 연결 **5번** 분량까지 남깁니다(무선 CarPlay는 시동 때 두 번 연결되기도 해서 바로 전 주행 로그가 밀려났습니다). *Copy logs to USB*가 모두 복사합니다.
+
+<details><summary>자세한 내용</summary>
+
+- 메뉴: action 144 / model 179 / text 32와 `onRestartCarPlay`를 뺌(번호는 비워 둠). `cprestart.h`는 저장소에 남아 있지만 쓰지 않음.
+- `cpm.cpp kKeptMax` 8 MB, `boot.sh`가 부팅 때 `.1`..`.4`로 돌림, `rghook.c`가 세션마다 `rghook.log.1`..`.4`로 돌림(한 세션 20 MB, 빈 공간 절반까지는 그대로), `usb.sh copy`가 전부 복사. /var 빈 공간 약 400 MB.
+
+</details>
+
 ## v1.5.02 (2026-12-01) — 테스트 버전
 
 차량 테스트용입니다(GitHub에 올리지 않음). 확인이 끝나면 테스트 기능을 빼고 배포합니다.

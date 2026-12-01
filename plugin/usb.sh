@@ -36,7 +36,7 @@ ULOG=/dev/shmem/carplaymenu-update.log
 LOCK=/dev/shmem/carplaymenu-usb.lock
 DEST=/fs/sda1/opt/cpa-own
 PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
-# v1.5.02: the logs kept on the disk (boot.sh keeps .1 and .2 of each): usb.sh's lines and the installer's output go there too
+# v1.5.02: the logs kept on the disk (boot.sh keeps .1 .. .4 of each): usb.sh's lines and the installer's output go there too
 KEEP=/var/opt/hmi/data/rw/carplaymenu/logs
 [ -d /var/opt/hmi/data/rw/carplaymenu ] || KEEP=/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs
 [ -d $KEEP ] || mkdir -p $KEEP 2>/dev/null
@@ -103,11 +103,14 @@ copy_logs() {
       continue
     fi
     rm -f "$u/.cpa_test"
-    # v1.5.02: and the kept ones (this boot's and the two before), as cpa_<time>_kept_<name>
-    for f in /var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /dev/shmem/carplaymenu.log $ULOG $LOG \
-             $KEEP/carplaymenu.log $KEEP/carplaymenu.log.1 $KEEP/carplaymenu.log.2 \
+    # v1.5.02: and the kept ones (this boot's and the four before), as cpa_<time>_kept_<name>; rghook.log: five CarPlay sessions
+    for f in /var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /var/iap/rghook.log.3 /var/iap/rghook.log.4 \
+             /dev/shmem/carplaymenu.log $ULOG $LOG \
+             $KEEP/carplaymenu.log $KEEP/carplaymenu.log.1 $KEEP/carplaymenu.log.2 $KEEP/carplaymenu.log.3 $KEEP/carplaymenu.log.4 \
              $KEEP/carplaymenu-usb.log $KEEP/carplaymenu-usb.log.1 $KEEP/carplaymenu-usb.log.2 \
-             $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2; do
+             $KEEP/carplaymenu-usb.log.3 $KEEP/carplaymenu-usb.log.4 \
+             $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2 \
+             $KEEP/carplaymenu-update.log.3 $KEEP/carplaymenu-update.log.4; do
       [ -f "$f" ] || continue
       b=${f##*/}
       case "$f" in "$KEEP"/*) b=kept_$b ;; esac
@@ -199,7 +202,7 @@ reboot_unit() {
     result "fail neither OnOffDSICommander nor libcpreboot.so found: no reboot"
     return 1
   fi
-  log "reboot: the logs are kept in $KEEP (boot.sh keeps them as .1 and .2)"
+  log "reboot: the logs are kept in $KEEP (boot.sh keeps them as .1 .. .4)"
   result "ok rebooting (${onoff_on:+on -f $onoff_on }${onoff:-$lib})"
   sync 2>/dev/null
   if [ -n "$onoff" ]; then

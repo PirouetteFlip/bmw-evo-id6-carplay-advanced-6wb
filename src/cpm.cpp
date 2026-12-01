@@ -13,9 +13,8 @@
 //                                           (BMW: the HMI's common layout, the whole screen; brandMini)
 //     8 / 19   CarPlay directions in HUD    CarPlay maneuver (librghook) drawn on the cluster's HUDTerminal over MOST (hud.h)
 //                                           (on an Ethernet KOMBI, G-series / J29: sent by librghook-kombi.so itself, src/rgkombi.cpp)
-//     144        Restart CarPlay            1.4.3 (1.4.1 / 1.4.2: Restart head unit, a reboot): main menu, both menus;
-//                                           NBT-AAD's process restart aimed at CarPlay (cprestart.h): mm-ipod stopped, Connectivity starts
-//                                           a fresh CarPlay session
+//     (144       Restart CarPlay            1.4.3 .. v1.5.01; taken out in v1.5.03: it ended CarPlay without a new session)
+//     196 / 197  Restart head unit          v1.5.02: usb.sh reboot (by mm-ipod)
 //     151 / 152, 155 / 156 Copy logs to USB, Install update from USB (v1.4; usb.sh)
 //     Setup (v1.5: state 159; "Car and HUD type" and "Debug logs" moved in from the main menu)
 //       120 > Car and HUD type (1.4.2)      124-128 / 129-133: Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD /
@@ -152,10 +151,11 @@ const char *const kCfgDir = "/var/opt/hmi/data/rw/carplaymenu";  // one file per
 const char *const kRestart = "/dev/shmem/carplaymenu-restart";   // restart request (when restart.sh cannot run)
 
 // v1.5.02: every line also goes to the same name in kCfgDir/logs (on the disk: /dev/shmem is gone after a reboot), at most kKeptMax
-// bytes a boot (boot.sh turns the file into .1 and .2 at every boot; usb.sh copies all three to the stick). Before /var is linked:
-// the disk's own path, as boot.sh.
+// bytes a boot (boot.sh turns the file into .1 .. .4 at every boot; usb.sh copies all five to the stick). Before /var is linked:
+// the disk's own path, as boot.sh. 8 MB (512 KB at first: the HUD debug log's lines filled it in 5 minutes, car 2026-12-01; v1.5.03); five
+// boots at most 40 MB of the ~400 MB free on /var.
 const char *const kKeptLogs[2] = { "/var/opt/hmi/data/rw/carplaymenu/logs", "/fs/sda1/opt/hmi/data/ID5/carplaymenu/logs" };
-const long kKeptMax = 512 * 1024;
+const long kKeptMax = 8L * 1024 * 1024;
 long g_keptBytes = -1;  // -1: not opened yet; then the file's size, kKeptMax + 1 once full
 void writeLine(int fd, const char *s, int n) {
   long w = write(fd, s, n);
@@ -183,7 +183,7 @@ void keepLine(const char *s, int n) {
     g_keptBytes = sz > 0 ? sz : 0;
   }
   if (g_keptBytes + n + 1 > kKeptMax) {
-    static const char full[] = "CarPlayMenu: kept log full (512 KB): nothing more in logs/carplaymenu.log this boot";
+    static const char full[] = "CarPlayMenu: kept log full (8 MB): nothing more in logs/carplaymenu.log this boot";
     writeLine(fd, full, sizeof full - 1);
     g_keptBytes = kKeptMax + 1;
   } else {
@@ -1167,7 +1167,7 @@ bool installTouchHook() {
 #include "pbwpatch.h"
 #include "iniwide.h"
 #include "hud.h"
-#include "cprestart.h"
+extern "C" int pthread_detach(int);  // v1.5.03: was declared by cprestart.h (Restart CarPlay, taken out)
 namespace {
 
 bool touchAny() {
@@ -1949,7 +1949,7 @@ bool setCar(int k) {
     g_app->updateModel(kCars[j].model, j == k);
   char b[160];
   snprintf(b, sizeof b, "CarPlayMenu: Car and HUD type -> %s (hud_car %s; %s)", kCars[k].label, kCars[k].word,
-           kHudOnly ? "applies at the next CarPlay connection, or Restart CarPlay" : "applies after Restart to apply");
+           kHudOnly ? "applies at the next CarPlay connection, or Restart head unit" : "applies after Restart to apply");
   logLine(b);
   return true;
 }
@@ -2041,31 +2041,12 @@ bool onRestart(void *, const bmw::Parcel &) {
   return true;
 }
 
-// "Restart CarPlay" (action 144, in the main menu right under "Car and HUD type >", both menus; 1.4.1 / 1.4.2 "Restart head unit",
-// which rebooted the unit): NBT-AAD's process restart aimed at CarPlay (cprestart.h): the CarPlay session process mm-ipod is stopped (SIGTERM, then
-// SIGKILL) and Connectivity starts a fresh session, which reads the HUD-only install's switches again. Never Connectivity. In a
-// thread of its own, one at a time; every step in /dev/shmem/carplaymenu.log ("Restart CarPlay: ..."). The head unit itself is
-// restarted by "Restart to apply" (full menu, restart.sh).
-const unsigned kActRestartCarPlay = 144, kModelRestartCarPlay = 179;  // v1.5 car test: a checkbox (a square like the USB rows), never ticked
-bool onRestartCarPlay(void *, const bmw::Parcel &) {
-  logLine("CarPlayMenu: Restart CarPlay");
-  if (__atomic_exchange_n(&cpr::g_busy, 1, __ATOMIC_ACQ_REL)) {
-    logLine("CarPlayMenu: Restart CarPlay: already restarting");
-    return true;
-  }
-  cpr::g_log = logLine;
-  int t;
-  if (pthread_create(&t, 0, cpr::restartThread, 0) != 0) {
-    cpr::g_busy = 0;
-    logLine("CarPlayMenu: Restart CarPlay: thread failed: not restarted");
-  } else {
-    pthread_detach(t);  // nobody joins it: its slot goes when it ends
-  }
-  return true;
-}
+// "Restart CarPlay" (action 144 / model 179 / text 32, 1.4.3, cprestart.h): taken out of the menu in v1.5.03. In the car (F33, wireless
+// CarPlay, 2026-12-01) mm-ipod stopped as meant, but no new CarPlay session came in the next minutes (Connectivity waits for the
+// iPhone to connect again): it only ended CarPlay. "Restart head unit" (196) does what it was for. The ids stay unused.
 
-// v1.4: "Copy logs to USB" (action 151, model 152) and "Install update from USB" (action 155, model 156), right under "Restart
-// CarPlay" in both menus: usb.sh in the plugin folder does the work (the logs to the stick's top folder; the newest CPA_own_v...
+// v1.4: "Copy logs to USB" (action 151, model 152) and "Install update from USB" (action 155, model 156), right under "> Setup"
+// in both menus: usb.sh in the plugin folder does the work (the logs to the stick's top folder; the newest CPA_own_v...
 // folder on the stick installed, HUD-only). Asked of librghook in mm-ipod first (/dev/shmem/carplaymenu-usbreq, rghook.c
 // usb_watch_step: mm-ipod may write the stick and install where the HMI may not); when nothing there takes it within 3 s (no
 // CarPlay session) the plugin starts usb.sh itself. In a thread of its own, one at a time; usb.sh's result file decides the tick:
@@ -2302,12 +2283,6 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cars[k];
     self->addHandler(kCars[k].action, d);
   }
-  {  // v1.1 took it out of the HUD-only menu (it ended the guidance and the SSH session); v1.2: back, by the owner's choice
-    bmw::ActionDelegate d;
-    d.object = self;
-    d.stub = onRestartCarPlay;
-    self->addHandler(kActRestartCarPlay, d);
-  }
   {  // v1.4: both menus
     bmw::ActionDelegate d;
     d.object = self;
@@ -2347,7 +2322,6 @@ bool appOnInit(bmw::PluginApp *self) {
   int ct = carLevel();
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
-  self->updateModel(kModelRestartCarPlay, false);
   self->updateModel(usb::kModelReboot, false);
   for (int k = 0; k < 3; k++)
     self->updateModel(tests::kTestModel[k], false);

@@ -13,7 +13,7 @@ TEXTS = {
     36: 'Setup',  # v1.5
     34: 'Copy logs to USB',  # v1.4
     35: 'Install update from USB',  # v1.4
-    32: 'Restart CarPlay (Setup)',  # v1.5: Setup's rows take effect with it
+    # 32: 'Restart CarPlay (Setup)': taken out in v1.5.03 (car 2026-12-01: no new CarPlay session after it; id kept unused)
     45: 'Restart head unit',  # v1.5.02 (usb.sh reboot, through mm-ipod)
     47: '> Tests',
     41: 'Tests',  # v1.5.01 test builds only (the release leaves the folder out)

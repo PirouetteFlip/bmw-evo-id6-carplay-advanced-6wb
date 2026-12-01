@@ -2272,6 +2272,17 @@ if [ "$ACTION" = install ]; then
     esac
 
 fi
+# v1.5.03 (CPA_own): only this run's backup is kept; the earlier runs' go (each about 3.4 MB, and nothing ever removed them; the
+# owner reinstalls a version instead of restoring one). Never originals/ (uninstall needs it), only folders named by their time.
+if [ "$ACTION" = install ] || [ "$ACTION" = uninstall ]; then
+    pruned=0
+    for b in "$BACKUPS"/[0-9]*; do
+        if [ -d "$b" ] && [ "$b" != "$BACKUP" ] && [ "${b##*/}" != originals ]; then
+            if rm -r -f "$b"; then pruned=$((pruned + 1)); else say "Note: the earlier backup $b was not removed."; fi
+        fi
+    done
+    [ "$pruned" -eq 0 ] || say "Earlier backups removed: $pruned (only this one is kept; the system originals stay in $ORIG)."
+fi
 say "SUCCESS: $ACTION completed. Previous files: $BACKUP ; system originals: $ORIG"
 if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then
     say 'Turn-by-turn HUD route guidance installed. It loads into mm-ipod, which is started per CarPlay session: reconnect the phone'

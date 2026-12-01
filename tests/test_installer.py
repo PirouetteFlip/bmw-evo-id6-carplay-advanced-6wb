@@ -313,6 +313,23 @@ class InstallTest(Base):
         self.assertTrue((new[0] / 'settings').is_dir())
         self.assertFalse((new[0] / 'settings' / 'logs').exists())
 
+    def test_v1503_only_the_last_backup_is_kept(self):
+        # CPA_own v1.5.03: every install left a backup (about 3.4 MB) and nothing removed them; now only this run's stays, and the
+        # system originals always
+        for _ in range(3):
+            out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+            self.assertIn('SUCCESS: install completed', out)
+        runs = [b for b in self.p['BACKUPS'].iterdir() if b.is_dir() and b.name != 'originals']
+        self.assertEqual(len(runs), 1, runs)
+        self.assertIn('Earlier backups removed: 1', out)
+        self.assertTrue((self.p['BACKUPS'] / 'originals').is_dir())
+        self.assertTrue(any((self.p['BACKUPS'] / 'originals').iterdir()))
+        out = self.run_script('uninstall')
+        self.assertIn('SUCCESS: uninstall completed', out)
+        runs = [b for b in self.p['BACKUPS'].iterdir() if b.is_dir() and b.name != 'originals']
+        self.assertEqual(len(runs), 1, runs)
+        self.assertTrue(runs[0].name.endswith('uninstall'), runs)
+
     def test_full_update_and_uninstall_leave_no_empty_file(self):
         # the same empty hud_guidance in a full install's settings: copied to <backup>/settings-copy by an update, moved to
         # <backup>/settings by an uninstall; the phone app copies both backups

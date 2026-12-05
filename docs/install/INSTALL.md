@@ -2,7 +2,7 @@
 
 **English is [below](#english).**
 
-릴리즈의 zip 하나(예: `CPA_own_v1.0.zip`)를 받아 풉니다. 풀면 `CPA_own_v1.0` 폴더가 나오고, 그 안에 설치 스크립트 `carplay-advanced.sh`와 설치 파일 폴더 `plugin/`이 있습니다. 아래에서 `v1.0`은 받은 버전으로 바꿔 읽으십시오.
+릴리즈의 zip 하나(예: `CPA_own_v1.7.zip`)를 받아 풉니다. 풀면 `CPA_own_v1.7` 폴더가 나오고, 그 안에 설치 스크립트 `carplay-advanced.sh`와 설치 파일 폴더 `plugin/`이 있습니다. 아래에서 `v1.7`은 받은 버전으로 바꿔 읽으십시오.
 
 ## 준비
 
@@ -20,7 +20,7 @@ ENET 케이블로 컴퓨터와 차를 연결합니다. macOS는 케이블에 `16
 푼 폴더 안에서 실행합니다.
 
 ```bash
-cd CPA_own_v1.0
+cd CPA_own_v1.7
 sh carplay-advanced.sh install --hud --dry-run    # 점검과 계획만 보여 주고 아무것도 바꾸지 않음
 sh carplay-advanced.sh install --hud              # 설치
 ```
@@ -37,7 +37,7 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
 
 ## 방법 2: USB와 SSH로 (휴대폰 SSH 앱 또는 Windows)
 
-1. 푼 `CPA_own_v1.0` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
+1. 푼 `CPA_own_v1.7` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
 2. 휴대폰 또는 Windows PC를 ENET 케이블(이더넷 어댑터)로 차에 연결하고 `root@169.254.199.99`에 SSH로 접속합니다.
    - 휴대폰: SSH 앱으로 접속합니다.
    - Windows 10·11: PowerShell에서 아래처럼 접속합니다. 헤드유닛 SSH가 오래된 방식(ssh-rsa)만 써서 옵션이 필요합니다.
@@ -58,10 +58,10 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
 
    ```sh
    mkdir -p /fs/sda1/opt/cpa-own
-   cp -r /mnt/umass01200t12/CPA_own_v1.0 /fs/sda1/opt/cpa-own/
-   cd /fs/sda1/opt/cpa-own/CPA_own_v1.0
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud --dry-run
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud
+   cp -r /mnt/umass01200t12/CPA_own_v1.7 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v1.7
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud --dry-run
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud
    ```
 
    `--dry-run`이 붙은 줄은 점검만 합니다. 문제가 없다고 나오면 마지막 줄을 실행합니다.
@@ -101,7 +101,7 @@ grep -e "personal build" /var/iap/rghook.log
 
 ## English
 
-Download one release zip (for example `CPA_own_v1.0.zip`) and unzip it. The `CPA_own_v1.0` folder holds the installer `carplay-advanced.sh` and the payload folder `plugin/`. Read `v1.0` below as the version you downloaded.
+Download one release zip (for example `CPA_own_v1.7.zip`) and unzip it. The `CPA_own_v1.7` folder holds the installer `carplay-advanced.sh` and the payload folder `plugin/`. Read `v1.7` below as the version you downloaded.
 
 ### Before you start
 
@@ -117,7 +117,7 @@ The installer backs up every file before it replaces it. This build installs as 
 Connect the computer to the car with the ENET cable. macOS picks a `169.254.x.x` address by itself; on Linux set the wired connection's IPv4 method to "Link-Local Only".
 
 ```bash
-cd CPA_own_v1.0
+cd CPA_own_v1.7
 sh carplay-advanced.sh install --hud --dry-run    # every check and the plan, nothing changed
 sh carplay-advanced.sh install --hud              # install
 ```
@@ -126,7 +126,7 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 
 ### Way 2: USB stick and SSH (an SSH app on a phone, or Windows)
 
-1. Copy the unzipped `CPA_own_v1.0` folder to the top of a USB stick and plug it into the car.
+1. Copy the unzipped `CPA_own_v1.7` folder to the top of a USB stick and plug it into the car.
 2. Connect the phone or a Windows PC to the car with the ENET cable (through an Ethernet adapter) and open an SSH session to `root@169.254.199.99`.
    - Phone: an SSH app.
    - Windows 10 / 11: PowerShell's built-in SSH. The head unit offers only the old `ssh-rsa` host key, so allow it:
@@ -141,10 +141,10 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 
    ```sh
    mkdir -p /fs/sda1/opt/cpa-own
-   cp -r /mnt/umass01200t12/CPA_own_v1.0 /fs/sda1/opt/cpa-own/
-   cd /fs/sda1/opt/cpa-own/CPA_own_v1.0
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud --dry-run
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.0/plugin --kind id6 --mode hud
+   cp -r /mnt/umass01200t12/CPA_own_v1.7 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v1.7
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud --dry-run
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud
    ```
 
    The `--dry-run` line only checks. Run the last line when it reports no problem.

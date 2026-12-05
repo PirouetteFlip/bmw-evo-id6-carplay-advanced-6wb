@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""v1.6: the owner's menu: plugin/CarPlayMenu.xml (or the HUD-only one) with the Tests folder added -> CarPlayMenu-tests.xml.
+
+    python3 tools/tests_menu.py plugin/CarPlayMenu.xml plugin/CarPlayMenu-tests.xml
+
+The installer puts it in place of CarPlayMenu.xml only where the owner's key matched (carplay-advanced.sh); every other car gets
+the menu without it. Added: on the main page (state 20), before the version row, "> Tests" (hmiAction 211 -> state 212); state 212
+"Tests" with its rows: v1.6.07 "Test: bar range" (raAction 216, model 217, text model 218). Texts 54..56 (src/texts.py). (The ids
+180-195 / 201 of v1.5's test builds are not used again.)"""
+import re
+import sys
+
+
+def main(src, dst):
+    s = open(src).read()
+
+    def put(before, new):
+        nonlocal s
+        i = re.search(before, s).start()
+        ls = s.rfind('\n', 0, i) + 1
+        ind = s[ls:i]
+        assert not ind.strip(), before
+        s = s[:ls] + ''.join(ind + l + '\n' for l in new) + s[ls:]
+
+    assert not re.search(r'id="21[1-9]"|id="22[1-5]"', s)
+    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="216"/>'])
+    put(r'<raBoolModel id="209" ?/>', ['<textIdModel id="213" textId="55"><synonyms/></textIdModel>',
+                                       '<textIdModel id="215" textId="54"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="217"/>', '<textIdModel id="218" textId="56"><synonyms/></textIdModel>'])
+    put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" text=""/>'])
+    i = s.index('<hmiState id="20"')
+    e = s.index('</hmiState>', i) + len('</hmiState>')
+    ls = s.rfind('\n', 0, i) + 1
+    ind = s[ls:i]
+    step = '  '
+    st = ['<hmiState id="212" text="Tests" textModel="213">', step + '<components>',
+          step * 2 + '<checkbox action="216" id="219" model="217" text="" textModel="218"/>', step + '</components>', '</hmiState>']
+    s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: bar range (v1.6.07) -->', 1)
+    open(dst, 'w').write(s)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])

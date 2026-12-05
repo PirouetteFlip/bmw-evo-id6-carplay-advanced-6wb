@@ -45,11 +45,12 @@ extern void *dlopen(const char *, int);
 extern void *dlsym(void *, const char *);
 #endif
 
+static int g_sayfd = 2;  /* v1.6: libcpdiag.so's callers from the plugin pass their log */
 static void say(const char *s) {
   unsigned long n = 0;
   while (s[n])
     n++;
-  write(2, s, n);
+  write(g_sayfd, s, n);
 }
 
 static const char *const kFlush[] = {
@@ -204,12 +205,17 @@ static int recv_exact(int f, u8 *p, unsigned n, unsigned *tries) {
   return 1;
 }
 enum { kTester = 0xF4, kHeadUnit = 0x63, kPort = 6801 };
+/* v1.6: the control asked and the room for its answer (libcpdiag.so, src/cpdiag.c, includes this file; here the head unit, 8 bytes) */
+static u8 g_tgt = kHeadUnit;
+static unsigned g_outcap = 8;
 static int hsfz_send(int f, const u8 *uds, unsigned n) {
   u8 m[16];
+  if (n > 8)
+    return 0;
   unsigned len = n + 2;
   m[0] = (u8)(len >> 24); m[1] = (u8)(len >> 16); m[2] = (u8)(len >> 8); m[3] = (u8)len;
   m[4] = 0; m[5] = 1;  /* control 0x0001: diagnostic message */
-  m[6] = kTester; m[7] = kHeadUnit;
+  m[6] = kTester; m[7] = g_tgt;
   for (unsigned i = 0; i < n; i++)
     m[8 + i] = uds[i];
   return send_all(f, m, 8 + n);
@@ -229,7 +235,7 @@ static int hsfz_answer(int f, u8 sid, u8 *out, unsigned *outn, unsigned secs, u8
     static u8 b[8192];
     if (len && !recv_exact(f, b, len, &tries))
       return 0;
-    if (ctl != 1 || len < 3 || b[0] != kHeadUnit || b[1] != kTester)
+    if (ctl != 1 || len < 3 || b[0] != g_tgt || b[1] != kTester)
       continue;  /* the gateway's echo (0x0002) and the like */
     const u8 *u = b + 2;
     unsigned un = len - 2;
@@ -240,7 +246,7 @@ static int hsfz_answer(int f, u8 sid, u8 *out, unsigned *outn, unsigned secs, u8
       return -1;
     }
     if (u[0] == (u8)(sid + 0x40)) {
-      unsigned k = un < 8 ? un : 8;
+      unsigned k = un < g_outcap ? un : g_outcap;
       for (unsigned i = 0; i < k; i++)
         out[i] = u[i];
       *outn = k;
@@ -271,6 +277,7 @@ static unsigned env_num(const char *name, unsigned def) {
   return v;
 }
 /* 2 acknowledged, 1 sent without an acknowledgement, 0 not sent */
+#ifndef CPDIAG /* libcpdiag.so sends no reset, and has no reboot constructor */
 static int hsfz_reset(void) {
   if (!load_socket()) {
     say("CarPlayMenu: ECU reset: no socket library\n");
@@ -385,3 +392,4 @@ __attribute__((constructor)) static void cp_reboot(void) {
   say("CarPlayMenu: sysmgr_reboot returned: not rebooted\n");
   _exit(1);
 }
+#endif

@@ -1676,4 +1676,57 @@ inline u32 toWidePoly(Pt *p, u32 k) {
   return tidy(p, k);
 }
 
+// ---- a valid outline for the cluster's renderer (bugfinderx 1.6.2, in CPA_own v1.6) ------------------------------------------------------------------------
+// st1ng issue #46 (MINI F56, 6WB digital cluster, no windscreen HUD, 82/00): the cluster went blank and restarted ("COLD", then
+// "OK") on the bench's first lane picture (IMG-1221) even with 5 s between pictures (videos with 1.5.5 and 1.6.0): not the traffic,
+// the picture. Whole polygons are made at the 6WA box's size; the MINI box halves them (toMiniPoly) and the 6WB stretches the
+// height by 5/4 (toWidePoly), both rounding to whole pixels, and a lane arrow is only a few pixels there. In 8000 lane pictures
+// through the MINI 6WB's path 5 % had an outline that crossed itself and 1.3 % one with no area, besides points doubling back on a
+// line (20 %); none of the 216 pictures without lanes (the kind the bench drew fine) had either, and none at the 6WA box's size. A
+// renderer that triangulates the outline can fail on those. So after the rounding: no repeated point next to another, no point on
+// a line with its neighbours (one doubling back included), nothing sent without 3 points and a square pixel, and an outline that
+// still crosses itself goes as its convex hull (a lane arrow's notch of a pixel or two filled). n: its points; the result: the
+// points left, 0 = do not send it. Tests: tests/test_hud_valid_poly.py.
+inline bool segsCross(const Pt &a, const Pt &b, const Pt &c, const Pt &d) {  // a proper crossing (not touching, not overlapping)
+  s64 d1 = (s64)(d.x - c.x) * (a.y - c.y) - (s64)(d.y - c.y) * (a.x - c.x);
+  s64 d2 = (s64)(d.x - c.x) * (b.y - c.y) - (s64)(d.y - c.y) * (b.x - c.x);
+  s64 d3 = (s64)(b.x - a.x) * (c.y - a.y) - (s64)(b.y - a.y) * (c.x - a.x);
+  s64 d4 = (s64)(b.x - a.x) * (d.y - a.y) - (s64)(b.y - a.y) * (d.x - a.x);
+  return d1 && d2 && d3 && d4 && (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0);
+}
+inline bool selfCrosses(const Pt *p, u32 n) {
+  for (u32 i = 0; i < n; i++)
+    for (u32 j = i + 2; j < n; j++) {
+      if (i == 0 && j == n - 1)
+        continue;  // neighbours through the wrap
+      if (segsCross(p[i], p[i + 1 < n ? i + 1 : 0], p[j], p[j + 1 < n ? j + 1 : 0]))
+        return true;
+    }
+  return false;
+}
+inline u32 validPoly(Pt *p, u32 n) {
+  for (bool ch = true; ch && n >= 3;) {
+    ch = false;
+    for (u32 i = 0; i < n && n >= 3; i++) {
+      const Pt &a = p[i ? i - 1 : n - 1], &b = p[i], &c = p[i + 1 < n ? i + 1 : 0];
+      s64 cr = (s64)(b.x - a.x) * (c.y - b.y) - (s64)(b.y - a.y) * (c.x - b.x);
+      if (samePt(a, b) || cr == 0) {  // a repeat, or on the line through its neighbours (also doubling back)
+        dropPt(p, n, i);
+        ch = true;
+        break;
+      }
+    }
+  }
+  s64 a = n >= 3 ? area2(p, n) : 0;
+  if (a > -2 && a < 2)  // under one square pixel: a sliver (and invisible)
+    return 0;
+  if (selfCrosses(p, n)) {
+    n = hull(p, n);
+    a = n >= 3 ? area2(p, n) : 0;
+    if (a > -2 && a < 2)
+      return 0;
+  }
+  return n;
+}
+
 }  // namespace hud

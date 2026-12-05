@@ -4,6 +4,9 @@ language, lines "id=text"; 100000 is the language name. The ids are the textId o
 every language. Run by build.sh."""
 import sys, zipfile
 
+from pathlib import Path as _P
+_VER = (_P(globals().get('__file__', 'src/texts.py')).resolve().parent.parent / 'VERSION').read_text().strip()
+
 TEXTS = {
     1: 'CarPlay Advanced Settings',
     # rows, in menu order (submenus indented)
@@ -51,8 +54,11 @@ TEXTS = {
     15: 'High',
     7: 'Two fingers tap to back',
     16: 'Enable rotation as zoom',
-    6: 'Restart to apply',
+    # 54-57: the Tests folder (v1.6-v1.6.04: '> Tests', 'Tests', the pixel pattern, the distance bar; out in v1.6.05; v1.6.06-v1.6.08:
+    # '> Tests', 'Tests', the bar scale / bar range test; out in v1.6.09). A new test takes them again (tools/tests_menu.py)
+    53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
+TEXTS[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']
 
 

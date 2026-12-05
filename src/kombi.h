@@ -93,13 +93,36 @@ enum {
   kLaneMax = 8
 };
 
+// a turn by its exit angle alone (positive = right), with the MOST HUD's limits (hudshapes.h byAngle): straight, half, turn, tight,
+// U-turn to the driving side's side
+inline int byAngle(int a, bool lht) {
+  int m = a < 0 ? -a : a;
+  bool left = a < 0;
+  if (m <= 20)
+    return kStraight;
+  if (m <= 65)
+    return left ? kHalfLeft : kHalfRight;
+  if (m <= 125)
+    return left ? kLeft : kRight;
+  if (m <= 165)
+    return left ? kTightLeft : kTightRight;
+  return lht ? kUturnRight : kUturnLeft;
+}
 // iAP2 maneuver type (RouteGuidanceManeuverUpdate 0x5202, as hudshapes.h draws them) -> KOMBI direction. side: 1 = left-hand traffic.
 // angle: the exit angle, positive = right; ramps without a side in the type go by it, else by the traffic side.
+// 1.6.3 (J29 / A90 Supra, Google Maps and Apple Maps: "wrong directional arrows"): no turn (0), straight ahead (3), follow road (5)
+// and types newer than this list go by the exit angle, as the MOST HUD has always drawn them (hudshapes.h shapeOf); until 1.6.2 the
+// KOMBI showed straight on for them whatever the angle (or the clock direction of the description, rghook.c exit_fallback) said.
 inline int direction(u32 type, int angle, u32 side) {
   bool lht = side == 1;
   int uturn = lht ? kUturnRight : kUturnLeft, round = lht ? kRoundaboutCw : kRoundaboutCcw;
   bool rampLeft = angle != 0 ? angle < 0 : lht;
+  int a = angle < -180 ? -180 : angle > 180 ? 180 : angle;
   switch (type) {
+    case 0:
+    case 3:
+    case 5:
+      return byAngle(a, lht);
     case 1:
     case 20:
       return kLeft;
@@ -142,8 +165,8 @@ inline int direction(u32 type, int angle, u32 side) {
       return kLaneChangeLeft;
     case 53:
       return kLaneChangeRight;
-    default:
-      return type >= 28 && type <= 46 ? round : kStraight;  // 28..46 roundabout exits; straight, follow, ferry, start, unknown
+    default:  // 28..46 roundabout exits; types after 53 by the angle; ferry, start, change highway (51): straight on
+      return type >= 28 && type <= 46 ? round : type > 53 ? byAngle(a, lht) : kStraight;
   }
 }
 // a lane's direction (degrees, positive = right) -> KOMBI lane arrow
@@ -1076,6 +1099,7 @@ struct Client {
 // ---- what the cluster shows: NBT-AAD's display driver (j29_display.cpp) for the iPhone's guidance ---------------------------
 struct Man {
   int dir;
+  u32 index;  // the iPhone's maneuver index (1.6.3: another arrow or street on the same maneuver waits for kManTicks ticks)
   int unit;
   char road[96];
   char dist[16];
@@ -1287,28 +1311,71 @@ inline void roadOut(const char *t, u32 n, char *out, u32 cap) {
     out[i] = t[i];
   out[n] = 0;
 }
+// 1.5.10 (bugfinderx issue #2, G30 6WB + HUD in Korea, TMAP, KakaoNavi and Naver Map): Korean signs name several places, "유덕IC /
+// 나주,무안" or "여성발전센터, 5.18 자유공원 방면". A Hangul syllable is a full em, nearly two digits, so such a name rarely fits the
+// field, and the words went from the end: "유덕IC /" and "여성발전센터," came out, ending on the separator, while "나주,무안" (no
+// space after the comma) went as one word. Now the cut may also fall inside a word after a '/', a '·' or a comma (not one between
+// digits: "1,200"), a trailing "방면" / "방향" ("toward") goes first when the line is too wide, and the line never ends on a
+// separator ('/', ',', '-', '|', '·') or a space: "유덕IC / 나주", "여성발전센터", "유덕IC/나주".
+inline bool sepByte(char c) {
+  return c == ' ' || c == '/' || c == ',' || c == '-' || c == '|';
+}
+inline u32 trimSeps(const char *t, u32 n) {  // no separator or space at the end ('·' is c2 b7)
+  for (;;) {
+    if (n && sepByte(t[n - 1]))
+      n--;
+    else if (n >= 2 && (u8)t[n - 2] == 0xc2 && (u8)t[n - 1] == 0xb7)
+      n -= 2;
+    else
+      return n;
+  }
+}
+inline bool isToward(const char *w, u32 n) {  // 방면, 방향
+  static const char a[] = "\xeb\xb0\xa9\xeb\xa9\xb4", b[] = "\xeb\xb0\xa9\xed\x96\xa5";
+  if (n != 6)
+    return false;
+  bool ea = true, eb = true;
+  for (u32 i = 0; i < 6; i++) {
+    ea = ea && w[i] == a[i];
+    eb = eb && w[i] == b[i];
+  }
+  return ea || eb;
+}
 inline void fitRoad(const char *in, char *out, u32 cap, u32 width) {
   const char *w[24], *rep[24];
   u32 wl[24], ends[24], nw = splitWords(in, false, w, wl, rep);
   char t[128];
   u32 n = joinWords(w, wl, rep, nw, t, sizeof t, ends);
   if (textW(t, n) > width || n >= cap) {
+    if (nw > 1 && isToward(w[nw - 1], wl[nw - 1]))  // 1.5.10: "... 방면": the places say it
+      nw--;
     int suf;
     n = shortForms(w, wl, rep, nw, t, sizeof t, ends, width, &suf);
-    u32 first = 1, keep = nw;
+    u32 first = 1;
     while (first < nw && isDirection(w[first - 1], wl[first - 1]))
       first++;
-    while (keep > first && textW(t, ends[keep - 1]) > width)
-      keep--;
-    n = keep ? ends[keep - 1] : 0;
-    u32 sum = 0, i = 0;
-    for (; i < n; i++) {  // a continuation byte adds 0: the cut falls before a character, never inside one
-      u32 cw = leadW((u8)t[i]);
-      if (sum + cw > width)
-        break;
-      sum += cw;
+    u32 least = first > 1 ? ends[first - 2] : 0, best = 0;  // past the leading directions ("N"), which stay with the first word
+    // the longest cut that fits: after a word, or (1.5.10) inside one after a '/', a '·' or a comma not between digits
+    for (u32 i = least; i <= n; i++) {
+      bool word = i == n || t[i] == ' ';
+      bool digits = i >= 2 && t[i - 2] >= '0' && t[i - 2] <= '9' && t[i] >= '0' && t[i] <= '9';  // "1,200"
+      bool inner = i > 0 && i < n && t[i] != ' ' &&
+                   ((t[i - 1] == ',' && !digits) || t[i - 1] == '/' || (i >= 2 && (u8)t[i - 2] == 0xc2 && (u8)t[i - 1] == 0xb7));
+      if ((word || inner) && trimSeps(t, i) > least && textW(t, i) <= width)
+        best = i;
     }
-    n = i;
+    if (best) {
+      n = trimSeps(t, best);
+    } else {  // not even the first word: cut by width, never inside a character
+      u32 sum = 0, i = 0;
+      for (; i < n; i++) {  // a continuation byte adds 0: the cut falls before a character, never inside one
+        u32 cw = leadW((u8)t[i]);
+        if (sum + cw > width)
+          break;
+        sum += cw;
+      }
+      n = trimSeps(t, i);
+    }
   }
   roadOut(t, n, out, cap);
 }
@@ -1407,12 +1474,46 @@ inline void fitExitRoad(const char *in, char *out, u32 cap, u32 width) {
 inline bool exitManeuver(u32 type) {
   return type == 8 || type == 13 || type == 14 || type == 22 || type == 23 || (type >= 49 && type <= 53);
 }
+// Metres from the distance as shown, the number and the KOMBI unit ("190" m, "0.3" km, "1,200" ft), for a view that has no metres
+// (1.5.7): the lane row's position feed (Output::feed) would otherwise put the car at the turn. Whole units and one decimal; a comma
+// before three digits groups thousands, else it is the decimal point. No division (ft and yd by a shift).
+inline u32 metresOfText(const char *num, int unit) {
+  u32 w = 0, t = 0;
+  const char *p = num;
+  for (;;) {
+    if (*p >= '0' && *p <= '9') {
+      if (w < 1000000)
+        w = w * 10 + (u32)(*p - '0');
+      p++;
+    } else if (*p == ',' && p[1] >= '0' && p[1] <= '9' && p[2] >= '0' && p[2] <= '9' && p[3] >= '0' && p[3] <= '9' &&
+               !(p[4] >= '0' && p[4] <= '9'))
+      p++;
+    else
+      break;
+  }
+  if ((*p == '.' || *p == ',') && p[1] >= '0' && p[1] <= '9')
+    t = (u32)(p[1] - '0');
+  switch (unit) {
+    case kUnitKm:
+      return w * 1000 + t * 100;
+    case kUnitMi:
+      return w * 1609 + t * 161;
+    case kUnitYd:
+      return (w * 937) >> 10;  // 0.915 m
+    case kUnitFt:
+      return (w * 312) >> 10;  // 0.305 m
+    default:
+      return w;
+  }
+}
+
 // the iPhone's guidance (rgview.h) -> the KOMBI's maneuver: direction, street (fitRoad; never "": the template's own street would
 // stay; an exit's number in front), distance number + unit from the iPhone's text ("450 m"; without text whole metres, "0 m"
 // with nothing), lanes (none rather than a lane the KOMBI cannot draw)
 inline void manOf(const rg_view &v, Man &m) {
   memset(&m, 0, sizeof m);
   m.dir = direction(v.type, v.angle, v.side);
+  m.index = v.index;
   m.roadFb = v.roadfb != 0;
   u32 width = roadWidth();
   {
@@ -1481,7 +1582,7 @@ inline void manOf(const rg_view &v, Man &m) {
   if (g_ruler)  // kombi_road_ruler: the row of digits whatever the maneuver, to read the HUD's width off it
     copyText(m.road, sizeof m.road, kRuler);
   m.hasStep = true;
-  m.metres = v.dist;
+  m.metres = v.dist ? v.dist : metresOfText(m.dist, m.unit);  // 1.5.7: the lane row's position never at the turn for want of it
   if (v.nl && v.nl <= kLaneMax) {
     m.lanes.n = v.nl;
     for (u32 i = 0; i < v.nl; i++) {
@@ -1501,19 +1602,44 @@ inline void manOf(const rg_view &v, Man &m) {
 // arrives, LaneGuidanceShowing off between two lane events) and a row that went was sent again when it came back, each change at
 // most every 3 s: on the cluster the row went off and on. A row that goes now stays kLaneGapMs, and a new row is sent once it has
 // been the same on two ticks in a row (500 ms apart).
+// 1.6.1 (bugfinderx issue #3, G-series HUD, TMAP: "the lane markings keep moving up and down whenever the car is moving"; a video:
+// at 1.6-1.8 km from a left turn the row went off for 0.5-3 s and grew back in, again and again, and stayed while the car stood).
+// Far from the turn TMAP's lanes are those of the junctions on the way, which change as the car drives, and each new row is sent
+// again, which the KOMBI shows by taking the row away and drawing it in. Now:
+//   * the row only within g_lanesWithin metres of the turn (800; switch kombi_lanes_within, 0 = at any distance as before), and
+//     once shown until kLanesSlackM further (GPS jumps): no row from the iPhone's lanes further away;
+//   * a new row on the same maneuver only after kCandTicks ticks the same (1.5 s; was 2) and kLaneChangeMs after the last graph
+//     (5 s; was 3).
+// rghook.c's hold (LANE_HOLD_BACK) gives way to a GPS jump of up to 250 m (was 50).
 const u32 kLaneGapMs = 2500;
+const u32 kLanesSlackM = 200, kCandTicks = 3, kLaneChangeMs = 5000;
+// 1.6.3 (J29 / A90 Supra, Google Maps and Apple Maps: "the turn-by-turn shows wrong directional arrows and constant flickering"):
+// every new arrow or street is a maneuver block on the KOMBI (a whole graph when in-place updates are refused), which redraws the
+// arrow. A maneuver whose arrow or street went back and forth (an update of it without its type, rghook.c, read as straight on;
+// a street with two spellings) was drawn again on each change, 4 s apart for a street. Now another arrow or street on the maneuver
+// already shown (the same index) is drawn once it has been the same on kManTicks ticks in a row (1 s); a new maneuver at once.
+const u32 kManTicks = 2;
+inline u32 &lanesWithin() {  // g_lanesWithin (rgkombi.cpp: kombi_lanes_within), header-only
+  static u32 v = 800;
+  return v;
+}
 struct Output {
   Graph g;
   Client c;
   Batch b, all;
-  bool shown, inplaceOk, failed, posValid, clearFailed;
+  bool shown, inplaceOk, failed, clearFailed;
   int lastDir, lastUnit;
   char lastRoad[96], lastDist[16];
   Lanes lastLanes;
-  u32 tGraph, tPos, lastPos, retryAt;
+  u32 tGraph, tPos, retryAt;
   Lanes candLanes;  // a new lane row seen once
-  bool candValid, lanesGone;
-  u32 tLanesGone;
+  bool candValid, lanesGone, lanesNear;
+  u32 tLanesGone, candTicks;
+  u32 lastIndex;  // the maneuver shown (1.6.3)
+  bool candManValid;  // another arrow / street for it, seen candManTicks ticks in a row
+  int candDir;
+  char candRoad[96];
+  u32 candManTicks;
 
   void init() {
     g.init();
@@ -1525,14 +1651,18 @@ struct Output {
   void reset() {
     shown = false;
     inplaceOk = true;
-    posValid = false;
     lastDir = lastUnit = -1;
     lastRoad[0] = lastDist[0] = 0;
     lastLanes.n = 0;
-    tGraph = tPos = lastPos = 0;
-    candValid = lanesGone = false;
+    tGraph = tPos = 0;
+    candValid = lanesGone = lanesNear = false;
     candLanes.n = 0;
-    tLanesGone = 0;
+    tLanesGone = candTicks = 0;
+    lastIndex = 0;
+    candManValid = false;
+    candDir = -1;
+    candRoad[0] = 0;
+    candManTicks = 0;
   }
   void log(const char *fmt, const char *a = "", const char *b2 = "") {
     if (!g_log)
@@ -1613,11 +1743,20 @@ struct Output {
         linkLost(now);
         return false;
       }
+      // 1.6.3 (J29 / A90 Supra, USA: "randomly changes to the European speed limit sign on the cluster and the HUD, then back to
+      // the US one"): a whole graph is a route start for the KOMBI (guidance state 1, then 2) and the clear its end (7, 5, 0), as
+      // the BMW navigation's own. None of the fields sent names a country or a sign style that is known, and the template is a US
+      // car's (miles and feet); but whether the KOMBI's sign follows the guidance state is not known either. So both are logged
+      // without the debug log, with the time of day (rgkombi.cpp), to be lined up with the sign changes. Every in-place update ends
+      // in guidance state 2 as well: since 1.6.3 there are fewer (no redraw for a maneuver without its data, or for an arrow or
+      // street going back and forth).
+      log("CarPlayMenu: KOMBI: route start (the whole graph)");
     }
     shown = true;
     tGraph = now;
-    posValid = false;
     lastDir = m.dir;
+    lastIndex = m.index;
+    candManValid = false;
     lastUnit = m.unit;
     cpy(lastRoad, m.road, sizeof lastRoad);
     cpy(lastDist, m.dist, sizeof lastDist);
@@ -1626,14 +1765,16 @@ struct Output {
       feed(m, now, true);
     return true;
   }
-  // the lane row's position feed: at most once a second and only when it moved, so the KOMBI keeps the row on
+  // the lane row's position feed: once a second while a row is shown, so the KOMBI keeps the row on. 1.5.7 (ghackt issue #49,
+  // G30: the row went about a second after it came, 190 m before the turn): also when the position has not moved. Until 1.5.6 (as
+  // NBT-AAD) only a moved one went; the position stays at the section's span (180 m) while the turn is further away, and stays
+  // while the car stands, so there nothing followed the update that drew the row. If the G30's KOMBI drops a row whose position
+  // has gone stale (not proven: no log of it yet), this keeps it; a KOMBI that does not gets the same position again.
   void feed(const Man &m, u32 now, bool force) {
     if (!force && now - tPos < 1000)
       return;
     u32 pos;
     if (!g.feedPosition(m.hasStep, m.metres, pos))
-      return;
-    if (!force && posValid && pos == lastPos)
       return;
     if (!g.position(pos, b))
       return;
@@ -1642,8 +1783,6 @@ struct Output {
       return;
     }
     tPos = now;
-    posValid = true;
-    lastPos = pos;
   }
   void clear() {
     if (shown) {
@@ -1667,21 +1806,49 @@ struct Output {
       return;
     retryAt = 0;
     // A new street alone redraws the whole graph (the cluster blinks): only the maneuver's own street does, and not within 4 s of
-    // the last graph; the car's current road (the maneuver names none) changes as it drives and redraws nothing.
-    bool same = shown && m.dir == lastDir && (eq(m.road, lastRoad) || m.roadFb || now - tGraph < 4000);
-    static Man mm;  // m with the lane row as it is to be shown (kLaneGapMs, two ticks)
+    // the last graph; the car's current road (the maneuver names none) changes as it drives and redraws nothing. 1.6.3: on the
+    // maneuver already shown, another arrow or street only once it has stayed kManTicks ticks (steadyMan); a new maneuver at once.
+    bool roadSame = eq(m.road, lastRoad) || m.roadFb, sameIdx = shown && m.index == lastIndex;
+    bool same = shown && m.dir == lastDir && (roadSame || now - tGraph < 4000);
+    if (!same && sameIdx && !steadyMan(m))
+      same = true;
+    else if (same || !sameIdx)
+      candManValid = false;
+    static Man mm;  // m with the lane row as it is to be shown (kLaneGapMs, kCandTicks ticks)
     mm = m;
+    if (same && shown) {  // what is shown stays (a change not yet steady, or a street within 4 s of the last graph)
+      mm.dir = lastDir;
+      if (!roadSame)
+        cpy(mm.road, lastRoad, sizeof mm.road);
+    }
+    if (!same)
+      lanesNear = false;
+    if (lanesWithin() && m.metres) {  // 1.6.1: near the turn only (unknown metres: as before)
+      lanesNear = m.metres <= lanesWithin() + (lanesNear ? kLanesSlackM : 0);
+      if (!lanesNear)
+        mm.lanes.n = 0;
+    }
     if (same)
       steadyLanes(mm, now);
     else
       candValid = lanesGone = false;
-    if (!same || (!sameLanes(mm.lanes, lastLanes) && now - tGraph >= 3000)) {
+    if (!same || (!sameLanes(mm.lanes, lastLanes) && now - tGraph >= kLaneChangeMs)) {
       if (showManeuver(mm, now) && g_debug && g_debug()) {
-        char d[24];
-        d[0] = '0' + (char)(m.dir / 10 % 10);
-        d[1] = '0' + (char)(m.dir % 10);
-        d[2] = 0;
-        log("CarPlayMenu: KOMBI: maneuver direction %s, %s", d, m.dist);
+        char d[48];  // "02, 190 (2 lanes)": the lane row as sent (1.5.7)
+        u32 k = 0;
+        d[k++] = '0' + (char)(m.dir / 10 % 10);
+        d[k++] = '0' + (char)(m.dir % 10);
+        d[k++] = ',';
+        d[k++] = ' ';
+        for (const char *q = m.dist; *q && k < 30; q++)
+          d[k++] = *q;
+        for (const char *q = " ("; *q; q++)
+          d[k++] = *q;
+        d[k++] = (char)('0' + mm.lanes.n % 10);
+        for (const char *q = " lanes)"; *q; q++)
+          d[k++] = *q;
+        d[k] = 0;
+        log("CarPlayMenu: KOMBI: maneuver direction %s", d);
       }
       return;
     }
@@ -1707,8 +1874,18 @@ struct Output {
     if (lastLanes.n)
       feed(m, now, false);
   }
+  // another arrow or street for the maneuver shown: true once it has been the same kManTicks ticks in a row (1.6.3)
+  bool steadyMan(const Man &m) {
+    if (candManValid && candDir == m.dir && eq(candRoad, m.road))
+      return ++candManTicks >= kManTicks;
+    candManValid = true;
+    candDir = m.dir;
+    cpy(candRoad, m.road, sizeof candRoad);
+    candManTicks = 1;
+    return kManTicks <= 1;
+  }
   // the lane row to show for the maneuver already shown: the last one through a gap shorter than kLaneGapMs, a new one only when
-  // seen on two ticks in a row (until then the last one)
+  // seen on kCandTicks ticks in a row (until then the last one)
   void steadyLanes(Man &m, u32 now) {
     if (!m.lanes.n) {
       candValid = false;
@@ -1727,10 +1904,15 @@ struct Output {
       candValid = false;
       return;
     }
-    if (candValid && sameLanes(m.lanes, candLanes))
-      return;  // seen twice: the new row goes out (at most every 3 s, tick)
+    if (candValid && sameLanes(m.lanes, candLanes)) {
+      if (++candTicks >= kCandTicks)
+        return;  // seen kCandTicks times in a row: the new row goes out (at most every kLaneChangeMs, tick)
+      m.lanes = lastLanes;
+      return;
+    }
     candLanes = m.lanes;
     candValid = true;
+    candTicks = 1;
     m.lanes = lastLanes;
   }
 };

@@ -109,33 +109,22 @@ static void *next_sym(const char *n, void *self) {
   }
   return libc(n);
 }
-/* ---- "Restart CarPlay" asked from the menu (1.4.4) -----------------------------------------------------------------------------------
-   The menu plugin runs in HmiMain3D, which may not be allowed to signal mm-ipod (EPERM: in the car the button restarted nothing, and
-   1.4.1's reboot from the HMI did nothing either). This library is inside mm-ipod (with "CarPlay directions in HUD"), and a process
-   may always signal itself. So the plugin also writes RG_RESTART_REQ, "CPR1 <ms>" (CLOCK_MONOTONIC, the same clock in every process),
-   and a thread here, started with the iAP2 link, looks at it every 300 ms: a request made after this mm-ipod started and less than
-   10 s old ends it (SIGTERM, SIGKILL 2 s later if it is still there), and Connectivity starts the next session. Everything is looked up
-   in libc at run time (nothing new is linked); without it (the computer's tests) there is no thread. */
-#define RG_RESTART_REQ "/dev/shmem/carplaymenu-cprestart"
+/* ---- the menu's requests, read in mm-ipod ------------------------------------------------------------------------------------------
+   The menu plugin runs in HmiMain3D, which may not be allowed to do what mm-ipod may (signal it, write the stick, install, reboot).
+   This library is inside mm-ipod (with "CarPlay directions in HUD"): a thread here, started with the iAP2 link, looks at the menu's
+   request file every 300 ms (usb_watch_step). 1.4.4-v1.5 it also took "Restart CarPlay" (RG_RESTART_REQ, "CPR1 <ms>": ended this
+   mm-ipod); v1.6 (as bugfinderx 1.6.0) took that out with the button, gone since v1.5. The thread stays for the USB rows and
+   "Restart head unit". Everything is looked up in libc at run time (nothing new is linked); without it (the computer's tests) there
+   is no thread. */
 struct rg_ts {
   long sec, nsec;
 };
 static int (*r_clock)(int, struct rg_ts *);
-static u32 rg_start_ms;
 static u32 rg_now_ms(void) {
   struct rg_ts t = { 0, 0 };
   if (!r_clock || r_clock(2 /* CLOCK_MONOTONIC */, &t) != 0)
     return 0;
   return (u32)(t.sec * 1000 + t.nsec / 1000000);
-}
-/* 1 = the request text c asks this mm-ipod (started at start, now = now) to end */
-int rg_restart_due(const char *c, u32 start, u32 now) {
-  if (!c || c[0] != 'C' || c[1] != 'P' || c[2] != 'R' || c[3] != '1' || c[4] != ' ')
-    return 0;
-  u32 ms = 0, nd = 0;
-  for (const char *q = c + 5; *q >= '0' && *q <= '9' && nd < 10; q++, nd++)
-    ms = ms * 10 + (u32)(*q - '0');
-  return nd && (int)(ms - start) > 0 && (int)(now - ms) >= 0 && (int)(now - ms) < 10000;
 }
 /* v1.4: "Copy logs to USB" / "Install update from USB": the menu writes RG_USB_REQ, "USB1 <ms> copy|update", and this thread, which
    runs as mm-ipod (allowed to write the stick and to install, where the HMI may not be), starts usb.sh from the plugin folder in a
@@ -181,35 +170,38 @@ static void usb_watch_step(void) {
   if (!ul)
     ul = (int (*)(const char *))libc("unlink");
   if (!sp)
-    sp = (int (*)(int, const char *, const char *, ...))libc("spawnl");
+    sp = (int (*)(int, const char *, const char *, ...))libc("spawnle");
   if (!ul || ul(RG_USB_REQ) != 0)
     return;  // another reader took it
+  /* v1.6.01 car log 2026-12-03: started with mm-ipod's environment, ksh loaded librghook (LD_PRELOAD) before usb.sh could unset it,
+     and its init() removed the route guidance file (rg_clear): the HUD went blank until the iPhone's data changed (27 s parked).
+     usb.sh now starts with mm-ipod's environment without LD_PRELOAD. */
+  static char *envp[64];
+  char ***envv = (char ***)libc("environ");
+  unsigned ne = 0;
+  for (char **e = envv ? *envv : 0; e && *e && ne + 1 < sizeof envp / sizeof envp[0]; e++) {
+    const char *k = "LD_PRELOAD=";
+    unsigned i = 0;
+    while (k[i] && (*e)[i] == k[i])
+      i++;
+    if (k[i])
+      envp[ne++] = *e;
+  }
+  envp[ne] = 0;
   char m[120];
-  int pid = sp ? sp(3 /* P_NOWAITO */, "/bin/ksh", "ksh", RG_USB_SH, act, "mm-ipod", (char *)0) : -1;
+  int pid = sp ? sp(3 /* P_NOWAITO */, "/bin/ksh", "ksh", RG_USB_SH, act, "mm-ipod", (char *)0, envp) : -1;
   snprintf(m, sizeof m, "usb: asked by the menu: usb.sh %s started (pid %d)\n", act, pid);
   log_text(m);
 }
 static void *restart_watch(void *a) {
   (void)a;
   rg_lower_priority(10);
-  int (*k)(int, int) = (int (*)(int, int))libc("kill");
-  int (*gp)(void) = (int (*)(void))libc("getpid");
   int (*sl)(unsigned) = (int (*)(unsigned))libc("usleep");
-  if (!k || !gp || !sl)
+  if (!sl)
     return 0;
   for (;;) {
     sl(300000);
     usb_watch_step();  // v1.4
-    char b[48];
-    if (rg_file_read(RG_RESTART_REQ, b, sizeof b) > 0 && rg_restart_due(b, rg_start_ms, rg_now_ms())) {
-      char m[96];
-      snprintf(m, sizeof m, "restart: asked by the menu (Restart CarPlay): mm-ipod pid %d ends (SIGTERM)\n", gp());
-      log_text(m);
-      k(gp(), 15);
-      sl(2000000);
-      log_text("restart: still running 2 s after SIGTERM: SIGKILL\n");
-      k(gp(), 9);
-    }
   }
   return 0;
 }
@@ -221,7 +213,7 @@ static void restart_watch_once(void) {
       "pthread_create");
   int t;
   if (!pc || !r_clock || pc(&t, 0, restart_watch, 0) != 0)
-    log_text("restart: no watcher thread: Restart CarPlay works only where the HMI may signal mm-ipod\n");
+    log_text("usb: no watcher thread: the menu starts usb.sh itself\n");
 }
 
 static void rg_clear(void);
@@ -235,7 +227,6 @@ static void init(void) {
   r_close = libc("close");
   r_unlink = libc("unlink");
   r_clock = (int (*)(int, struct rg_ts *))libc("clock_gettime");
-  rg_start_ms = rg_now_ms();
   rg_clear();
 }
 static volatile int log_opening;
@@ -1058,12 +1049,33 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   if (mid == 0x5204 && idx != 0xffffffff)
     on_lanes(idx, p, n);
   if (mid == 0x5202 && idx != 0xffffffff) {
-    int slot = key_slot(st.man, RG_MANS, sizeof st.man[0], idx, st.has_cur, st.cur_idx, st.has_next, st.next_idx);
+    /* v1.6 (bugfinderx 1.6.3; J29 / A90 Supra, Google Maps and Apple Maps: wrong arrows, flickering): a maneuver already kept that
+       comes again without its ManeuverType (field 3) is an update of some of its fields: those are taken and the rest kept. Until
+       v1.5 it replaced the maneuver, whose type became 0 (straight on) and its street empty until the whole maneuver came again.
+       One with its type replaces it, as before (a new route numbers its maneuvers from the start again). */
+    int typed = 0;
+    for (u32 q = 0; q + 4 <= n;) {
+      u32 ln = be16(p + q);
+      if (ln < 4 || q + ln > n)
+        break;
+      if (be16(p + q + 2) == 3)
+        typed = 1;
+      q += ln;
+    }
+    int kept = key_find(st.man, RG_MANS, sizeof st.man[0], idx);
+    int merge = !typed && kept >= 0;
+    int slot = merge ? kept : key_slot(st.man, RG_MANS, sizeof st.man[0], idx, st.has_cur, st.cur_idx, st.has_next, st.next_idx);
     static struct rgs_man spare; /* one not kept */
     struct rgs_man *M = slot >= 0 ? &st.man[slot] : &spare;
-    memset(M, 0, sizeof *M);
+    if (!merge)
+      memset(M, 0, sizeof *M);
     M->used = slot >= 0;
     M->idx = idx;
+    if (merge && rg_debug_log()) {
+      char mb[64];
+      snprintf(mb, sizeof mb, "RG maneuver %u updated without its type: the rest kept\n", idx);
+      log_text(mb);
+    }
     if (slot < 0 && rg_debug_log()) {
       char nb[64];
       snprintf(nb, sizeof nb, "RG maneuver %u not kept (store full)\n", idx);
@@ -1084,13 +1096,16 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
         cpstr(M->road, sizeof M->road, d, dn);
       else if (id == 5)
         M->dist = uint_be(d, dn);
-      else if (id == 11)
+      else if (id == 11) {
         M->exit_angle = (s16)uint_be(d, dn);
-      else if (id == 9)
+        M->angle_src = 0;
+      } else if (id == 9)
         M->jtype = uint_be(d, dn);
-      else if (id == 10)
+      else if (id == 10) {
+        M->nang = 0; /* an update brings them all again */
         for (u32 q = 0; q + 2 <= dn && M->nang < 8; q += 2)
           M->ang[M->nang++] = (s16)be16(d + q); /* JunctionElementAngle, one per road */
+      }
       else if (id == 8)
         M->side = uint_be(d, dn); /* DrivingSide: 0 right-hand traffic, 1 left-hand */
       else if (id != 1 && id != 6 && id != 7 && dn >= 2 && dn <= 18 && M->exit[0] == 0) {

@@ -36,7 +36,7 @@
 //         Touchpad sensitivity              52-54 / 55-57: Low / Medium / High = touchpad_mm 100 / 175 / 250 (how far a slide moves)
 //         30 / 32  Two fingers tap to back  a short two-finger tap = back, two-finger slides = tilts
 //       61 / 62  Enable rotation as zoom    knob rotation = a pinch on a hidden two-finger CarPlay touchscreen (libcppinch.so, pinch.c)
-//     9        Restart to apply             restart.sh: makes the links again and restarts the HMI and the CarPlay drivers / Connectivity
+//     (9       Restart to apply             taken out in v1.6: Restart head unit leaves safe mode and reboots)
 // Test switches without a menu row (files in kCfgDir): media_gestures (two fingers: volume over MOST, hud.h, and track, iAP2PlaybackControl;
 // only with "Enable touchpad" and without "Two fingers"), touchpad_tilts (one finger = tilts every kStep, as before 2026-11-12).
 // The options are stored in kCfgDir (they survive an HMI restart). Addresses: per HmiMain3D build (kBuilds); every word is checked before
@@ -275,7 +275,6 @@ Option g_options[OPT_N] = {
   { "hud_next", 167, 168, "Show the next turn", false },   // v1.5: hud.h composeStreet, read when the HUD starts
   { "hud_street_fit", 171, 172, "Shorten long street names", false },  // v1.5: hud.h readStreetSwitches
 };
-const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
 // "Touchpad sensitivity": radio buttons for the touchpad's size in Connectivity's carplay.ini (touchpad_mm, iniwide.h kConnPad); the
@@ -2005,24 +2004,9 @@ bool onSensMid(void *, const bmw::Parcel &) {
 bool onSensHigh(void *, const bmw::Parcel &) {
   return setSens(2);
 }
-// "Restart to apply": restart.sh (in the plugin folder) in a process of its own, which outlives the HMI. It makes the links again (boot.sh)
-// and restarts the HMI and the CarPlay drivers through the system starter (starterPackageCtrl), which does not start them again by
-// itself. Without restart.sh the HMI is stopped directly.
-const char *const kRestartSh = "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/restart.sh";
-bool onRestart(void *, const bmw::Parcel &) {
-  logLine("CarPlayMenu: Restart to apply -> restart.sh");
-  unlink(kBootPending);  // a reboot asked for, not a failed boot (bootloop guard)
-  if (g_safe) {
-    unlink(kSafeMode);
-    logLine("CarPlayMenu: leaving safe mode: the switches apply after the restart");
-  }
-  if (flagGet(kRestartSh) && spawnl(3 /* P_NOWAITO */, "/bin/ksh", "ksh", kRestartSh, (char *)0) != -1)
-    return true;
-  logLine("CarPlayMenu: restart.sh not started: stopping the HMI directly");
-  flagSet(kRestart, true);
-  kill(getpid(), 15);
-  return true;
-}
+// "Restart to apply" (action 9, restart.sh): taken out in v1.6; "Restart head unit" (196) leaves safe mode now and reboots by mm-ipod
+// (usb.sh reboot, as in v1.5.02; no second way: bugfinderx 1.6.3's appreset followed by an ECU reset 5 s later was reported to
+// reset the head unit's settings). The id stays unused.
 
 // "Restart CarPlay" (action 144 / model 179 / text 32, 1.4.3, cprestart.h): taken out of the menu in v1.5.03. In the car (F33, wireless
 // CarPlay, 2026-12-01) mm-ipod stopped as meant, but no new CarPlay session came in the next minutes (Connectivity waits for the
@@ -2039,10 +2023,16 @@ const unsigned kActCopy = 151, kModelCopy = 152, kActUpdate = 155, kModelUpdate 
 // v1.5.02: "Restart head unit" (action 196, model 197): usb.sh reboot (the logs kept, then appreset or libcpreboot.so as the
 // installer's restart). Asked of mm-ipod (root) first: the HMI's own reboot did not take (ghackt 1.4.1, "sysmgr_reboot returned").
 const unsigned kActReboot = 196, kModelReboot = 197;
+const char *const kOwnerKey = "/var/opt/hmi/data/rw/carplaymenu/owner.key";  // kept by the installer when the key matched
+// v1.6.05: the Tests folder (pixel pattern 216/217, distance bar 221/222) taken out, its tests done; tools/tests_menu.py adds it again
+// 216 / 217: v1.6.06-v1.6.08 Tests > Test: bar scale / bar range (the owner's menu only; out in v1.6.09: done, the bar's range is 229)
+const unsigned kActVersion = 207, kModelVersion = 209;  // v1.6: the main page's last row, the version (text 53 from VERSION); a press logs it
 const char *const kScript = "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh";
 const char *const kReq = "/dev/shmem/carplaymenu-usbreq";      // rghook.c RG_USB_REQ
 const char *const kRes = "/dev/shmem/carplaymenu-usb.result";  // usb.sh: "run ...", then "ok ..." / "fail ..."
 volatile int g_busy;
+volatile int g_rebootQueued;  // v1.6: "Restart head unit" pressed while another one runs: done right after it
+volatile unsigned g_runs;      // v1.6: runs started, so a finished run's tick is not taken off by an older one
 // 0 nothing yet, 1 running, 2 ok, 3 failed; the line in line
 int result(char *line, unsigned cap) {
   int fd = open(kRes, 0);
@@ -2062,6 +2052,16 @@ const char *const kActs[3] = {"copy", "update", "reboot"};
 const unsigned kModels[3] = {kModelCopy, kModelUpdate, kModelReboot};
 void *thread(void *a) {
   int kind = (int)(long)a;
+again:
+  unsigned run = __atomic_add_fetch(&g_runs, 1, __ATOMIC_ACQ_REL);
+  if (kind == 2) {  // v1.6: "Restart to apply" is gone: a reboot asked for, not a failed boot, and out of safe mode
+    g_rebootQueued = 0;
+    unlink(kBootPending);
+    if (g_safe) {
+      unlink(kSafeMode);
+      logLine("CarPlayMenu: leaving safe mode: the switches apply after the restart");
+    }
+  }
   bool up = kind == 1;
   const char *act = kActs[kind];
   unsigned model = kModels[kind];
@@ -2092,13 +2092,16 @@ void *thread(void *a) {
         logLine(kind == 2 ? "CarPlayMenu: Restart head unit: not done: it needs a CarPlay connection (mm-ipod runs usb.sh); connect "
                             "CarPlay and press it again"
                           : "CarPlayMenu: USB: it needs a CarPlay connection (mm-ipod runs usb.sh); connect CarPlay and press it again");
+      g_rebootQueued = 0;
       g_busy = 0;
       return 0;
     }
   } else
     logLine("CarPlayMenu: USB: usb.sh started by mm-ipod");
-  // 15 min / 2 min, 100 ms a step; v1.5.02: a reboot may first wait 2 min for another run: 3 min
-  for (unsigned t = 0, end = up ? 9000u : kind == 2 ? 1800u : 1200u; t < end; t++) {
+  // 100 ms a step. v1.6 (car, 2026-12-03: an update stuck at "installing" kept every row "busy" for 15 minutes): an update 3 min
+  // (an install takes well under one; usb.sh goes on by itself and its log tells the rest), a copy 2 min, a reboot 3 min (it may
+  // first wait 2 min for another run)
+  for (unsigned t = 0, end = kind == 0 ? 1200u : 1800u; t < end; t++) {
     st = result(line, sizeof line);
     if (st >= 2)
       break;
@@ -2106,12 +2109,27 @@ void *thread(void *a) {
   }
   snprintf(m, sizeof m, "CarPlayMenu: USB %s: %s", act, st >= 2 ? line : "no answer from usb.sh");
   logLine(m);
+  if (st < 2 && up)
+    logLine("CarPlayMenu: USB update: the menu waits no longer; if usb.sh is stuck, \"Copy logs to USB\" still copies what it wrote "
+            "and \"Restart head unit\" restarts after 2 more minutes without a line from it");
+  if (kind != 2 && __atomic_exchange_n(&g_rebootQueued, 0, __ATOMIC_ACQ_REL)) {  // v1.6: the restart asked for meanwhile, now
+    logLine("CarPlayMenu: Restart head unit: the one asked for meanwhile, now");
+    kind = 2;
+    goto again;
+  }
+  g_busy = 0;  // v1.6: the next press is taken at once (the tick's 5 s held every row "busy")
+  if (kind != 2 && g_rebootQueued && !__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {  // asked for just as this one ended
+    g_rebootQueued = 0;
+    logLine("CarPlayMenu: Restart head unit: the one asked for meanwhile, now");
+    kind = 2;
+    goto again;
+  }
   if (st == 2 && g_app) {
     g_app->updateModel(model, true);
     usleep(5000000);
-    g_app->updateModel(model, false);
+    if (g_runs == run)
+      g_app->updateModel(model, false);
   }
-  g_busy = 0;
   return 0;
 }
 bool start(int kind) {
@@ -2119,9 +2137,19 @@ bool start(int kind) {
   if (g_app)
     g_app->updateModel(model, false);  // on the HMI's thread: the tick off until it worked
   if (__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {
+    if (kind == 2) {  // v1.6: never lost: done as soon as the running one ends
+      g_rebootQueued = 1;
+      logLine("CarPlayMenu: Restart head unit: another one is running: the restart follows it");
+      if (!__atomic_exchange_n(&g_busy, 1, __ATOMIC_ACQ_REL)) {  // it ended just now: started here
+        g_rebootQueued = 0;
+        goto go;
+      }
+      return true;
+    }
     logLine("CarPlayMenu: USB: busy with the last one");
     return true;
   }
+go:
   logLine(kind == 1 ? "CarPlayMenu: Install update from USB" : kind == 2 ? "CarPlayMenu: Restart head unit" : "CarPlayMenu: Copy logs to USB");
   int t;
   if (pthread_create(&t, 0, thread, (void *)(long)kind) != 0) {
@@ -2140,6 +2168,13 @@ bool onUpdate(void *, const bmw::Parcel &) {
 bool onReboot(void *, const bmw::Parcel &) {
   return start(2);
 }
+bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
+  if (g_app)
+    g_app->updateModel(kModelVersion, false);
+  logLine("CarPlayMenu: version CPA_own v" CPA_VERSION);
+  return true;
+}
+
 }  // namespace usb
 
 // (v1.5 test builds only: the Tests folder, actions 183 / 186 / 189, models 184 / 187 / 190; left out of the release, ids unused)
@@ -2193,12 +2228,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActUpdate, d);
     d.stub = usb::onReboot;
     self->addHandler(usb::kActReboot, d);  // v1.5.02
-  }
-  if (!kHudOnly) {
-    bmw::ActionDelegate r;
-    r.object = self;
-    r.stub = onRestart;
-    self->addHandler(kActRestart, r);
+    d.stub = usb::onVersion;
+    self->addHandler(usb::kActVersion, d);  // v1.6
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2216,6 +2247,7 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelReboot, false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
+  self->updateModel(usb::kModelVersion, false);
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

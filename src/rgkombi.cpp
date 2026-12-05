@@ -13,7 +13,8 @@
 //     a route (mib2q-carplay-rgi: "periodically during active navigation"); each one cleared the KOMBI and drew the whole graph again,
 //     the arrow and lane row going off and on. Now the arrow stays up to kGapMs, as NBT-AAD's grace_s (car-proven, 8 s), before the
 //     cancel; Arrived (2), "CarPlay directions in HUD" off and a new session still end it at once. A maneuver whose own data has not
-//     arrived yet (0x5201 names it before its 0x5202) is waited for up to kUnknownMs instead of drawing a straight arrow for it.
+//     arrived yet (0x5201 names it before its 0x5202) is waited for up to kUnknownMs instead of drawing a straight arrow for it
+//     (1.6.3: kUnknownHoldMs while an arrow is shown, which stays).
 //   * the worker runs at priority 10 at most (it inherits the iAP2 reader thread's, and so did sloginfo): KOMBI frames are not urgent.
 //   * mm-ipod lives for one CarPlay session (Connectivity starts it per session). A session that ends with an arrow shown would leave
 //     it on the cluster, so while one is shown the file kMarker holds this process's pid, and a watcher (rg_watch_once in rghook.c,
@@ -85,6 +86,10 @@ kombi::Output g_out;
 volatile int g_started;
 const u32 kGapMs = 8000;      // guidance gap kept on the KOMBI (NBT-AAD grace_s)
 const u32 kUnknownMs = 3000;  // a current maneuver without its data waited for
+// 1.6.3 (J29 / A90 Supra, Google Maps and Apple Maps: wrong arrows, flickering): with an arrow shown, a maneuver without its data
+// is waited for up to kUnknownHoldMs and the arrow shown stays meanwhile; until 1.6.2 it became straight on after kUnknownMs and
+// the real arrow came back when the data did (straight on, then the turn: the wrong arrow, and a redraw more)
+const u32 kUnknownHoldMs = 8000;
 
 #ifdef KOMBI_HOST
 u32 nowMs() {
@@ -92,13 +97,31 @@ u32 nowMs() {
   clock_gettime(CLOCK_MONOTONIC, &t);
   return (u32)(t.tv_sec * 1000 + t.tv_nsec / 1000000);
 }
+u32 daySec() {
+  struct timespec t;
+  clock_gettime(CLOCK_REALTIME, &t);
+  return (u32)(t.tv_sec % 86400);
+}
 #else
 u32 nowMs() {
   rgk_timespec t;
   clock_gettime(2 /* CLOCK_MONOTONIC */, &t);
   return (u32)(t.sec * 1000 + t.nsec / 1000000);
 }
+u32 daySec() {
+  rgk_timespec t;
+  clock_gettime(0 /* CLOCK_REALTIME */, &t);
+  return (u32)t.sec % 86400;
+}
 #endif
+// 1.6.3: the KOMBI's lines carry the head unit's time of day (UTC), so that what the cluster and the HUD showed can be lined up
+// with what was sent (the J29 / A90 Supra's speed limit sign: see Output::showManeuver)
+void stampLog(const char *s) {
+  char b[260];
+  u32 d = daySec();
+  snprintf(b, sizeof b, "%02u:%02u:%02u UTC %s", d / 3600, d / 60 % 60, d % 60, s);
+  rg_log_line(b);
+}
 
 const char *env(const char *n) {
   const char *v = getenv(n);
@@ -111,7 +134,7 @@ bool exists(const char *path) {
 void logLine(const char *fmt, const char *a = "", int n = 0) {
   char b[200];
   snprintf(b, sizeof b, fmt, a, n);
-  rg_log_line(b);
+  stampLog(b);
 }
 
 // ---- the BMW navigation's routes, from the system log -------------------------------------------------------------------------
@@ -213,7 +236,7 @@ struct Slog {
     }
 #ifdef KOMBI_HOST
     if (!noted) {
-      rg_log_line("kombi: no system log on this host: no BMW-route yield");
+      stampLog("kombi: no system log on this host: no BMW-route yield");
       noted = true;
     }
     nextTry = now + 60000;
@@ -237,7 +260,7 @@ struct Slog {
     if (pid == -1) {
       close(p[0]);
       if (!noted) {
-        rg_log_line("kombi: sloginfo not started: no BMW-route yield (do not start a BMW route while CarPlay guides)");
+        stampLog("kombi: sloginfo not started: no BMW-route yield (do not start a BMW route while CarPlay guides)");
         noted = true;
       }
       nextTry = now + 60000;
@@ -263,7 +286,7 @@ struct Slog {
         fd = -1;
         nextTry = now + 10000;
         w.haveFirst = false;
-        rg_log_line("kombi: sloginfo ended: the BMW-route watch restarts in 10 s");
+        stampLog("kombi: sloginfo ended: the BMW-route watch restarts in 10 s");
         return;
       }
       if (r <= 0)
@@ -281,7 +304,7 @@ struct Slog {
 };
 
 void *worker(void *) {
-  kombi::g_log = rg_log_line;
+  kombi::g_log = stampLog;
   kombi::g_debug = rg_debug_log;
   {
     int was = rg_lower_priority(10);
@@ -299,7 +322,7 @@ void *worker(void *) {
     marker = kMarker;
   char enabled[160];
   snprintf(enabled, sizeof enabled, "%s/hud_guidance", cfg ? cfg : kCfg);
-  rg_log_line("kombi: CarPlay directions to the Ethernet KOMBI (SOME/IP 0xB006), from mm-ipod");
+  stampLog("kombi: CarPlay directions to the Ethernet KOMBI (SOME/IP 0xB006), from mm-ipod");
   {  // The street's width in the windscreen HUD (kombi.h fitRoad), read once per CarPlay session. kombi_road_ruler: a row of digits
      // instead of every street; kombi_road_max: how many of them the HUD showed whole, 8..60 (else kombi::kRoadDigits)
     char p[170], nb[16];
@@ -311,10 +334,23 @@ void *worker(void *) {
     kombi::g_roadDigits = val >= 8 && val <= 60 ? val : 0;
     if (kombi::g_roadDigits)
       logLine("kombi: street at most %s%d digits wide (kombi_road_max)", "", (int)val);
+    // 1.6.1 (bugfinderx issue #3): kombi_lanes_within, the metres from the turn within which the lane row shows (0 = at any
+    // distance, as until 1.6.0; else 100..5000; default 800)
+    snprintf(p, sizeof p, "%s/kombi_lanes_within", cfg ? cfg : kCfg);
+    n = rg_file_read(p, nb, sizeof nb);
+    val = 0;
+    int digits = 0;
+    for (int q = 0; q < n && q < 4 && nb[q] >= '0' && nb[q] <= '9'; q++, digits++)
+      val = val * 10 + (u32)(nb[q] - '0');
+    if (digits && (val == 0 || (val >= 100 && val <= 5000))) {
+      kombi::lanesWithin() = val;
+      logLine("kombi: lane row %s%d m from the turn at most, 0 = any (kombi_lanes_within)", "", (int)val);
+    }
     snprintf(p, sizeof p, "%s/kombi_road_ruler", cfg ? cfg : kCfg);
     kombi::g_ruler = exists(p);
     if (kombi::g_ruler)
-      rg_log_line("kombi: digits instead of the street (kombi_road_ruler): the count of whole ones in the HUD goes into kombi_road_max");
+      stampLog("kombi: digits instead of the street (kombi_road_ruler): the count of whole ones in the HUD goes into "
+               "kombi_road_max");
   }
   char mine[16];
   snprintf(mine, sizeof mine, "%d\n", (int)getpid());
@@ -358,11 +394,11 @@ void *worker(void *) {
     prevHave = have;
     if (slog.w.active && started) {
       slog.w.release();
-      rg_log_line("kombi: BMW-route yield released: a new CarPlay route");
+      stampLog("kombi: BMW-route yield released: a new CarPlay route");
     }
     if (slog.w.active) {  // the BMW navigation guides: its graph replaces ours, no cancel
       if (!yielded) {
-        rg_log_line("kombi: BMW navigation route: CarPlay arrows step aside");
+        stampLog("kombi: BMW navigation route: CarPlay arrows step aside");
         g_out.reset();
         g_out.c.closeFd();
         rg_file_unlink(marker);
@@ -371,7 +407,7 @@ void *worker(void *) {
       continue;
     }
     if (yielded) {
-      rg_log_line("kombi: BMW route ended: CarPlay arrows back");
+      stampLog("kombi: BMW route ended: CarPlay arrows back");
       yielded = false;
     }
     if (!have && !within && got && v.hold && g_out.shown)
@@ -384,7 +420,7 @@ void *worker(void *) {
         continue;  // nothing to update (or no distance: never a "0 m" from a no-route message): the KOMBI keeps what it shows
     } else {
       if (inGap && !active && g_out.shown)
-        rg_log_line("kombi: guidance gap longer than 8 s: route ended");
+        stampLog("kombi: guidance gap longer than 8 s: route ended");
       inGap = false;
     }
     if (active && !v.known) {  // the maneuver named before its data: wait a little rather than draw a straight arrow for it
@@ -393,7 +429,7 @@ void *worker(void *) {
         waitIdx = v.index;
         waitSince = now;
       }
-      if (now - waitSince < kUnknownMs)
+      if (now - waitSince < (g_out.shown ? kUnknownHoldMs : kUnknownMs))
         continue;
     } else
       waiting = false;
@@ -415,7 +451,7 @@ void *worker(void *) {
     if (!g_out.shown && was && !g_out.clearFailed)
       rg_file_unlink(marker);
     if (g_out.failed) {
-      rg_log_line("kombi: output off for this session");
+      stampLog("kombi: output off for this session");
       return 0;
     }
   }
@@ -430,10 +466,10 @@ extern "C" void rgk_kick(void) {
 #ifdef KOMBI_HOST
   pthread_t t;
   if (pthread_create(&t, 0, worker, 0) != 0)
-    rg_log_line("kombi: worker thread failed");
+    stampLog("kombi: worker thread failed");
 #else
   int t;
   if (pthread_create(&t, 0, worker, 0) != 0)
-    rg_log_line("kombi: worker thread failed");
+    stampLog("kombi: worker thread failed");
 #endif
 }

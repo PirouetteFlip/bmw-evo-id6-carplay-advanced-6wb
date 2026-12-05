@@ -22,6 +22,186 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7 (2026-12-05)
+
+**In one line: the public release after v1.5. The turn arrows and lanes are redrawn at the cluster's and the HUD's own pixels, and the distance to the next turn shows on the distance bar from 500 m. The arrows no longer vanish after the built-in navigation rebuilds the cluster, and the USB buttons no longer stop responding.** (v1.6 and the test builds v1.6.02–v1.6.10 were not published; all of them are in here.)
+
+**Directions**
+- **Pictures drawn per screen.** One drawing scaled in the car left uneven arrow heads, dents at bends and stray dots on the HUD. Now each screen gets pictures drawn at its own pixels; sizes and places as in v1.5.
+- **Lane arrows** reshaped for the small cells: one head size, blunt tips, square back corners, a 1 px gap where arrows overlap; one stroke width, told apart by colour only.
+- The HUD's roundabout exit numbers are sharper.
+- A new street name alone rewrites only the street name. **(from bugfinderx's release)**
+
+**Distance bar (new)**
+- From **500 m** before the next turn, CarPlay's distance shows on the distance bar the built-in navigation uses for speed cameras: on the cluster right of the picture, on the HUD next to the speed (in the km/h place while it shows).
+- Full at 500 m, shrinking smoothly, gone at 0 m or at the end of the route.
+- **During a speed-camera warning** the HUD bar is the navigation's camera bar and the cluster keeps CarPlay's distance; after the warning the HUD comes back to CarPlay's.
+- Only with the menu's car type BMW 6WB or 6WB + HUD.
+
+**Fixed**
+- **Arrows and lanes gone** after the built-in navigation rebuilt the cluster's screen (night switch and so on). With car type 6WB the fixed cells measured in this car are used, and while the navigation rebuilds the screen nothing is drawn; then everything is drawn again.
+- **USB buttons not responding** for 15 minutes after a stuck update: now 3 minutes; logs can be copied and the unit restarted even with a stuck update.
+- Pressing a USB button while parked no longer blanks the HUD's directions for tens of seconds.
+
+**Menu and USB**
+- "Restart to apply" is gone; **"Restart head unit"** does both.
+- The **version** shows at the bottom of the first page (e.g. "Version: CPA_own v1.7").
+- **Log names** on the stick say what they are: rghook_now / rghook_prev1–4 (per CarPlay connection), menu / usb / update _now (this boot) / _boot0–4 (kept).
+- After a good USB update the **copies of earlier versions** on the head unit are removed (about 2.4 MB each).
+
+<details><summary>Details (settings and development)</summary>
+
+**Pictures**
+- `tools/art/turn_px.py` and `tools/art/lanes_px.py` draw the bitmaps per size, `tools/hud_art_px.py` turns them into `src/hudartpx.h` (polygons with corners on whole pixels). Used only where the arrow square is 105 / 48 px and the lane cells 43 / 21 px high (`hud.h mapFine`); 6–8 lanes and other sizes are scaled from `hudart.h` as before. Switch file `hud_px` 0: all as before.
+- One AddPolygon serves both screens (slots per picture); a repeated polygon is not sent. At most 96 points a polygon (the car takes about 400 bytes a message); MOST message buffer 1280 bytes.
+- Seen in the car: edge pixels and zero-area polygons are filled.
+
+**Distance bar**
+- Cell 0x35 (53). PotentiometerSetRange (fkt 229, range 0–500) once when the bar is shown, then PotentiometerSetValue (fkt 227, metres, ending byte 02) whenever it moved 5 m or more. The range stays until set again (0–255 with nothing set), the cluster and the HUD apart. A refused 229: values scaled to 0–255.
+- The end of a camera warning redraws everything, the 229 included (the navigation sets its own range for each warning).
+- Told apart from the navigation's: a bar answer ending in 02 or matching what we sent is ours. The navigation's c07 "00 26 00 17 02" also means it uses the HUD: we yield.
+
+**Cells**
+- Car type 6WB / 6WB + HUD: fixed cells (panel 23, street 26, distance 27, unit 28, pictures 31/32, bar 53); the navigation's cells are neither learnt nor kept, and the installer removes a kept `hud_handles` / `hud_handles_2`. Automatic and the other types learn them as upstream does.
+- Rebuild seen (another client's fkt 203/200/22B answers): nothing drawn until 6 s quiet (at most 120 s).
+
+**USB**
+- /dev/shmem has no rename: the request file is written in place. The menu waits 3 minutes instead of 15 (copy 2), copy runs beside another run, an update during another run fails at once, reboot waits 2 minutes and restarts a stuck run, an unfinished update's log is kept.
+- After a good update the other `CPA_own_v*` folders in /fs/sda1/opt/cpa-own are removed and logged (none after a failed one).
+
+**Owner's menu**
+- At install the owner key (cpa_owner.key) and the VIN are checked; only a car whose key matched gets the Tests folder (libcpdiag.so, only the key's SHA-256 in the code). The folder exists only when there is a test; v1.7 has none.
+
+**Upstream**
+- bugfinderx checked up to 1.6.4, parts taken: 1.5.9 street-only update and the picture log, 1.6.2 polygon clean-up (validPoly, self-crossing split), 1.6.0 without the Restart CarPlay watch, 1.6.3 0x5202 merge, the G-series KOMBI part. Not in: 1.5.9 ① ③, 1.6.3's answer wait, 1.5.7's lane hold change, 1.6.1 LANE_HOLD_BACK, bugfinderx's ECU reset 5 s after appreset, 1.6.4's lane set kept with its own turn (Naver Map changes the lanes before the maneuver: the next turn's lanes could go) and the rest of 1.6.4 (G-series KOMBI).
+
+</details>
+
+## v1.6.10 (2026-12-05, test build)
+
+- The same code as v1.6.09. A USB update runs the installed version's usb.sh, so v1.6.09's removal of earlier copies runs first with this update: the usb log should list "earlier copy removed".
+- The log's first line: bugfinderx checked up to 1.6.4, parts of 1.6.3 in.
+
+## v1.6.09 (2026-12-05, test build)
+
+- **Lane arrows:** square back corners on the heads (the cluster: all 35 cells; the HUD: the four 45-degree ones, its heads were never cut).
+- **Earlier copies removed:** after a good USB install only the installed version's copy stays in /fs/sda1/opt/cpa-own (each copy about 2.4 MB, nothing removed them); a failed install removes nothing; usb.sh logs each one.
+- **Tests > Test: bar range removed** (done: 229 sets the range, all good in the car 2026-12-05); no test left, so no Tests folder.
+
+## v1.6.08 (2026-12-04, test build)
+
+- **Distance bar range once:** 229 (range 0..500) is sent once when the bar is shown, which includes after every speed camera warning (its end redraws everything), instead of before every value (v1.6.07). Test: bar range showed on the HUD that the range stays until it is set again.
+- Tests > Test: bar range kept (the cluster not checked yet).
+
+## v1.6.07 (2026-12-04, test build)
+
+- **Distance bar (driving):** before every value, PotentiometerSetRange (fkt 229, never sent by anyone before) with the range 0..500. Once a 229 is answered the bar gets metres; before that, and if every form is refused, the value is scaled to 0..255 (500 m = 255). A refused form makes the next value try the next one (three forms), all logged.
+- **Removed:** v1.6.06's 0 and 500 ending 00 on showing (no effect in the car).
+- **Tests > Test: bar range** (about 28 s) replaces Test: bar scale (done: the bar is 0..255 with nothing set). The guidance panel (0x17) is shown first, then one step every 4 s.
+
+## v1.6.06 (2026-12-04, test build)
+
+**In one line: a provisional fix for the distance bar staying full down to about 300 m at first, and a test button to find out what sets the bar's scale.**
+
+- **Distance bar, provisional (not yet confirmed).** When the bar is shown anew it is hidden and shown, gets 0 and 500 the way the navigation's camera sends them (ending 00), then the distance. The bar seemed to take its first value as full (a camera from 200 m showed 200 full); this aims at a 500 m scale. Not during a camera warning.
+- **Tests > Test: bar scale (new, about 55 s).** Values in a fixed order (a step every 4 s, 14 steps) to find out what sets the scale. Parked, CarPlay on, no route; film the cluster and the HUD.
+
+<details><summary>Details</summary>
+
+- Car log 2026-12-04: the first bars after the start (411 m, 494 m) stayed full to about 300 m; the bar after a camera warning (from 492 m) went down from 494 at once. We sent the same in both; the difference was the navigation's camera values (ending 00) in between.
+- Steps: 500(00)->250(02), 200(00)->100(02), 300(00)->150(02), 0 and 200(00)->100(02), hidden, shown with 200(00)->100(02), the HUD alone 400(00) then both 100(02), hidden. Each logged as "barscale step".
+- The answers to our 0 and 500 (ending 00) match what we sent and are not taken for a camera warning.
+- Menu ids: the Tests folder 211-219, texts 54-56 (as in v1.6).
+
+</details>
+
+## v1.6.05 (2026-12-04, test build)
+
+**In one line: the distance to the next maneuver is shown on the distance bar from 500 m, polygons are no longer sent twice, and the Tests folder is gone (its tests done).**
+
+- **Distance bar.** From 500 m before the next maneuver, CarPlay's distance on the bar the BMW navigation uses for speed cameras: right of the picture in the cluster, next to the speed on the HUD (in the km/h place while it shows). It moves smoothly (every 5 m) and goes at 0 m, beyond 500 m and at the route's end.
+- **With speed cameras.** During a warning the HUD's bar is the navigation's camera bar and the cluster's goes on with CarPlay's distance; afterwards the HUD shows CarPlay's distance again.
+- **Fewer calls per picture.** The per-screen pictures no longer send the last polygon again to the screen with fewer pieces; the same pixels.
+- **Tests folder removed.** Test: pixel pattern (thin lines and one-pixel shapes are filled; about 96 corners a polygon at most) and Test: distance bar (the bar shows) did their job. The folder comes back with the next test.
+
+<details><summary>Details</summary>
+
+- Only with the menu's car type BMW 6WB or 6WB + HUD (cell 53, measured in this car). 500 m is a full bar; fkt 227 [00 35][metres, 4 bytes][02].
+- Telling ours from the navigation's: the HUD sends every answer to the navigation too, so a bar answer ending in 02, or with the bytes of a call of ours, is ours (the navigation's camera ends in 00). The navigation's panel switch c07 "00 26 00 17 02" (each camera warning's start, also seen in its own guidance) is taken as the navigation using the HUD, and ours yields. The ends for a camera left aside (150 m driven, 60 s after a new maneuver, 300 s) stay, and our bar answers do not count there.
+- With the fixed 6WB handles the bar cell is no longer hidden at every drawing (the distance alone shows and hides it).
+- The Tests menu (actions 216/221, texts 54-57) is out; `tools/tests_menu.py` stays for the next time. The test channel's pxtest and bartest stay.
+
+</details>
+
+## v1.6.04 (2026-12-04, test build)
+
+**In one line: the per-screen pixel pictures (v1.6) are the default again, and the pixel test has two large circles more. (v1.6.03 was not installed; this one follows it.)**
+
+- **The per-screen pixel pictures are the default again.** v1.6.02 turned them off on a wrong cause; the v1.6 pictures drawn at the cluster's and the HUD's own pixels are used again (switch file `hud_px` 0: scaled as before).
+- **Test: pixel pattern has two more scenes (11, 55 s):** 10 a circle of 120 corners, 11 one of 240. The pictures keep a polygon to 96 corners; if larger ones draw, fewer split polygons are needed.
+
+<details><summary>Details</summary>
+
+- The MOST message buffer grew from 512 to 1280 bytes (512 held about 118 corners); the pictures (96 at most) are not affected.
+
+</details>
+
+## v1.6.03 (2026-12-04, test build)
+
+**In one line: the real reason the arrows and lanes went missing since v1.6 (wrongly kept handles) is fixed, the Tests buttons now work, and a distance bar test is added.**
+
+- **Why the arrows and lanes went missing.** At the night switch the BMW navigation rebuilt the cluster layout with new handles, and v1.6.01 learnt and kept them. Every start after that drew into a 0 x 0 picture. The "too many polygon points" of v1.6.02 was not the cause. Now, with a 6WB car type, only the fixed handles measured cell by cell in this car are used (panel 23, street 26, distance 27, unit 28, pictures 31/32, bar 53); the navigation's handles are neither learnt nor kept, and the installer removes a kept map.
+- **Tests buttons did nothing.** /dev/shmem on the head unit takes no rename, and the request was passed on by a rename, so v1.6.02's pixel test never drew. It is written in place now.
+- **Tests > Test: distance bar (new).** Can CarPlay's distance use the bar the navigation shows during a speed camera warning (cell 53)? On the cluster and the HUD the bar is shown, set from 500 m to 0 m in 50 m steps a second, twice (ending byte 00, then 02), and hidden again: 24 s. Press it parked, with CarPlay connected and no route.
+- **Log names on the USB stick** all end in .log and say what they are: rghook_now / rghook_prev1-4 (per CarPlay session), menu, usb and update as _now (this boot, in RAM) and _boot0-4 (kept on the disk: 0 this boot, 1-4 the boots before).
+
+<details><summary>Details</summary>
+
+- The fixed handles apply only with the menu's car type BMW 6WB or 6WB + HUD; Automatic and the other types learn the handles from the navigation's set-up as upstream does. Log: "fixed handles (v1.6.03)", "the navigation's set-up seen, not followed".
+- The wait while the navigation deletes and rebuilds its layout (v1.6) stays; the picture is then drawn again on the fixed handles.
+- Install (carplay-advanced.sh install, also from USB): with hud_car starting with 6wb, hud_handles and hud_handles_2 are removed.
+- Distance bar test: fkt 227 [0035][value, 4 bytes][00 or 02], visibility 204; calls and answers in the HUD debug log. Test channel command "bartest".
+- Menu ids: action 221, models 222/223, row 224, text 57.
+
+</details>
+
+## v1.6.02 (2026-12-04, test build)
+
+**In short: v1.6's new pictures did not show in the car, so the scaled drawing is the default again; the pixel test now runs in scenes.**
+
+- v1.6's per-screen pixel pictures were answered by the cluster and the HUD but not shown (polygons of up to 94 corners, some of no area). The default is the scaled drawing again; the switch file `hud_px` 1 tries the pixel pictures.
+- Tests > Test: pixel pattern did nothing in v1.6 (with the HUD-only menu mm-ipod draws, and the request stayed in the menu). It now goes through the test channel and shows 9 scenes, 5 s each: 1 edge pixels (lines, abutting blocks, width ladder), 2-6 circles of 20 / 30 / 40 / 60 / 80 corners, 7 a 20- and an 80-corner circle together, 8 a polygon of no area with a 20-corner circle, 9 v1.6's pixel straight arrow and lanes. The small squares top left count the scene.
+
+## v1.6 (2026-12-03)
+
+**In short: the turn arrows and lane arrows are drawn anew for the cluster and for the HUD, each at its own pixels. The HUD no longer freezes after the BMW navigation rebuilds the cluster's picture, the USB rows no longer stop answering, and "Restart to apply" is merged into "Restart head unit".**
+
+- **Pictures drawn per screen.** One drawing used to be scaled in the car to the cluster's and the HUD's size, and the rounding left a straight arrow's head lopsided, notches at bends and, on the HUD, the gaps between arrows as dots. Now the cluster (arrow 105 px, lane cell 43 px) and the HUD (arrow 48 px, lane cell 21 px) each get pictures drawn for exactly that size. Sizes and places are v1.5's.
+  - Turn arrows: the same shapes (the navigation app's look), stems and edges on whole pixels, heads mirror images of themselves. The roundabout exit numbers on the HUD are legible.
+  - Lane arrows: reshaped for their small cells: one head size everywhere (21 px on the cluster, 10 px on the HUD), blunt tips, a 1 px gap where arrows meet. The HUD's stems are 4 px.
+  - 6 to 8 lanes, and cars whose picture box has another size, are scaled as before (switch file `hud_px` 0: everything as before).
+- **USB rows that did not answer.** A stuck update kept every USB row busy for 15 minutes. The menu now waits 3 minutes, and no longer ignores presses for 5 s after a run. "Restart head unit" pressed during another run follows it. With an update stuck, "Copy logs to USB" still copies the logs, and "Restart head unit" restarts once the stuck run has written nothing for 2 minutes (an install that is still writing is never interrupted). The stuck update's log is kept before the restart.
+
+- While the BMW navigation deletes and re-creates its cluster instances we wait, then draw the whole picture again.
+- Lane arrows: one stroke for all, told apart by colour only.
+- A street change alone rewrites only the street.
+- Pressing a USB row (copy logs, update, restart) while parked no longer blanks the HUD for tens of seconds: usb.sh, started from mm-ipod, inherited librghook through LD_PRELOAD, and its start removed the route guidance file (rghook.c init → rg_clear); it is now started without LD_PRELOAD, and hud.h keeps the picture through a missing file for up to 8 s.
+- The main page's last row shows the installed version ("Version: CPA_own v1.6"), so an update can be checked in the menu.
+- "Restart to apply" is gone: "Restart head unit" also leaves safe mode. The restart itself is v1.5.02's (with CarPlay, appreset); no other way is added (bugfinderx 1.6.3's appreset followed by an ECU reset 5 s later was reported to reset the head unit's settings).
+- An owner check: the installer checks the owner's key file (cpa_owner.key) against this car's VIN and keeps it. Only a car whose key matched gets the "Tests" folder in its menu (for now one row, "Test: pixel pattern": how the screens fill a polygon's edge pixels, to be read off a photo). Other cars do not see it.
+
+<details><summary>Details</summary>
+
+- From bugfinderx 1.6.3, in part: 1.5.9 street-only update (2) and picture log (4), 1.6.2 polygon clean-up (validPoly, self-crossing split), 1.6.0 Restart CarPlay watcher removed (the USB request watcher stays), 1.6.3 0x5202 merge (an update without its type keeps the rest), the G-series KOMBI parts. Left out: 1.5.9 (1)(3), 1.6.3's per-answer wait, 1.5.7's lane-hold change, 1.6.1's LANE_HOLD_BACK 250 (1.5.5's hold stays). 1.5.8's st1ng 1.5.0 features: v1.6.02.
+- Rebuild detection: another client's fkt 203 / 200 / 22B answers pause our drawing until 6 s quiet (120 s at most), then the cover state is reset and the whole picture drawn.
+- TZ file newline fix in the log.
+- Per-screen pictures: `tools/art/turn_px.py` and `tools/art/lanes_px.py` draw the bitmaps of each size, `tools/hud_art_px.py` turns them into `src/hudartpx.h` (polygons with corners on whole pixels, the outline's pixels included). `hud.h mapFine` sends them only to a terminal whose arrow square is 105 / 48 px and whose lane cells are 43 / 21 px high (without cleanMapped); everything else scales `hudart.h`'s drawing as before. So that one AddPolygon call serves both terminals, each picture has the same number of slots in every set (the shorter repeats a polygon). `tests/test_hud_v16_px.py` draws the polygons sent to the car back and compares them with the bitmaps, pixel by pixel. Whether the car fills the edge pixels is what "Test: pixel pattern" is for (not confirmed yet).
+- USB: the menu's wait 15 min -> 3 min (copy 2 min), the next press taken during the 5 s tick, a queued restart (g_rebootQueued). usb.sh: copy runs beside another run (no lock), an update beside another run fails at once, reboot waits 2 minutes and restarts if the other run's logs did not grow in that time, and keeps an unfinished update's log.
+- The owner's menu: `tools/tests_menu.py` makes `CarPlayMenu-tests.xml` / `CarPlayMenu-hud-tests.xml`; the installer puts one in place of `CarPlayMenu.xml` only where the key matched. The row works only with owner.key on the unit.
+- New libcpdiag.so (src/cpdiag.c): the owner check only (only the SHA-256 of the key's secret is in the code; the one question sent to the car is the VIN; VIN unreadable: allowed on the key and logged). The installer keeps the key as owner.key. No coding read or write and no reboot tests (FEM coding needs a signature).
+
+</details>
+
 ## v1.5 (2026-12-01)
 
 **In one line: no phone and no laptop: updates, log copies and head unit restarts from the car's menu with a USB stick. The lanes are drawn right under the arrow, up to 8.**

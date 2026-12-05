@@ -80,12 +80,12 @@ KIND=id5
 MODE=
 MODE_REQ=
 RGHOOKS='librghook.so librghook-kombi.so librghook-most.so librghook-both.so'   # one goes in as librghook.so (see "the cluster")
-FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so boot.sh restart.sh usb.sh"
-LIBS_FULL="libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so"
+FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so libcpdiag.so boot.sh restart.sh usb.sh"
+LIBS_FULL="libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so libcpdiag.so"
 # HUD-only: the route guidance, and the HUD-only menu (libCarPlayMenu-hud.so / CarPlayMenu-hud.xml, installed as libCarPlayMenu.so /
 # CarPlayMenu.xml; the HMI shows it where the car is coded for apps). The mm-ipod wrapper is built on the unit.
-FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so usb.sh"
-LIBS_HUD="$RGHOOKS libcpprobe.so libcpreboot.so libCarPlayMenu-hud.so"     # libcpreboot.so: "restart" where there is no OnOffDSICommander
+FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so libcpdiag.so boot.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so usb.sh"
+LIBS_HUD="$RGHOOKS libcpprobe.so libcpreboot.so libcpdiag.so libCarPlayMenu-hud.so"     # libcpreboot.so: "restart" where there is no OnOffDSICommander
 FILES=$FILES_FULL
 LIBS=$LIBS_FULL
 apply_mode() {    # set FILES/LIBS from $MODE (default full)
@@ -2096,6 +2096,35 @@ if [ "$ACTION" = install ]; then
         echo 1 > "$BACKUP/staged-plugin/hud_only" || die 'Cannot stage the HUD-only marker.'
     fi
     say 'Plugin files staged and compared with the originals.'
+    # CPA_own v1.6: the owner's key (cpa_owner.key next to plugin/, in plugin/, on a USB stick's top, or the one an earlier install
+    # kept), checked by the staged libcpdiag.so against this car's VIN, kept as owner.key for owner-only features; never fatal
+    OWNER_KEY=
+    for k in "${PAYLOAD%/*}/cpa_owner.key" "$PAYLOAD/cpa_owner.key" "$SETTINGS/owner.key" /mnt/umass*/cpa_owner.key; do
+        [ -z "$OWNER_KEY" ] && [ -f "$k" ] || continue
+        if CPDIAG_ACT=owner CPDIAG_KEY=$k LD_PRELOAD="$BACKUP/staged-plugin/libcpdiag.so" $PROBE_HOST < /dev/null; then
+            OWNER_KEY=$k
+        else
+            rc=$?
+            if [ "$rc" -eq 2 ]; then OWNER_KEY=$k; fi
+        fi
+    done
+    if [ -n "$OWNER_KEY" ]; then
+        say "Owner's key: matches ($OWNER_KEY)."
+        # v1.6: the owner's menu (the same menu with the Tests folder), where this package has it; never fatal: on any doubt the
+        # usual menu stays staged
+        tests_xml=CarPlayMenu-tests.xml; [ "$MODE" = hud ] && tests_xml=CarPlayMenu-hud-tests.xml
+        if [ -f "$PAYLOAD/$tests_xml" ] && [ ! -L "$PAYLOAD/$tests_xml" ] && grep 'pluginApp' "$PAYLOAD/$tests_xml" >/dev/null 2>&1; then
+            if cp "$PAYLOAD/$tests_xml" "$BACKUP/staged-plugin/CarPlayMenu.xml.tests" 2>/dev/null &&
+               diff "$PAYLOAD/$tests_xml" "$BACKUP/staged-plugin/CarPlayMenu.xml.tests" >/dev/null 2>&1 &&
+               chmod 644 "$BACKUP/staged-plugin/CarPlayMenu.xml.tests" &&
+               mv "$BACKUP/staged-plugin/CarPlayMenu.xml.tests" "$BACKUP/staged-plugin/CarPlayMenu.xml"; then
+                say "Owner's key: the Tests folder is in the menu."
+            else
+                rm -f "$BACKUP/staged-plugin/CarPlayMenu.xml.tests"
+                say 'Note: the Tests folder could not be staged; the menu is the usual one.'
+            fi
+        fi
+    fi
 fi
 
 # id6: the route-guidance wrapper the menu plugin would build at runtime (there is no menu plugin on id6). The original mm-ipod is copied
@@ -2133,7 +2162,7 @@ WRAP
     # turn-by-turn install.
     kept=
     if [ -d "$SETTINGS" ]; then
-        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log; do
+        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key; do
             n=${f##*/}
             [ "$n" != hud_guidance ] || continue
             if [ -f "$f" ] && [ ! -L "$f" ]; then
@@ -2232,6 +2261,16 @@ if [ "$ACTION" = install ]; then
 elif [ "$KEEP_CONFIG" -eq 0 ] && exists "$SETTINGS"; then
     mv "$SETTINGS" "$BACKUP/settings"
 fi
+if [ "$ACTION" = install ]; then  # CPA_own v1.6: the owner's key kept (not fatal)
+    if [ -n "$OWNER_KEY" ]; then
+        if [ "$OWNER_KEY" != "$SETTINGS/owner.key" ]; then
+            make_dirs "$SETTINGS"
+            cp "$OWNER_KEY" "$SETTINGS/owner.key" 2>/dev/null || say "Note: the owner key could not be kept in $SETTINGS."
+        fi
+    elif [ -f "$SETTINGS/owner.key" ]; then
+        rm -f "$SETTINGS/owner.key"
+    fi
+fi
 if [ -n "$NEW_SS" ]; then
     mv -f "$SS_TEMP" "$START_SCREEN"
     SS_TEMP=
@@ -2261,6 +2300,13 @@ if [ "$ACTION" = install ]; then
     fi
     relink
     say 'Links for the switched-on options made with the new boot.sh.'
+    # CPA_own v1.6.03: a 6WB car type draws on the fixed 6WB handles; a map kept from the navigation's set-up (hud_handles, _2) is
+    # not read any more, and one learnt from a layout rebuild (v1.6.01) is removed here
+    case "$(cat "$SETTINGS/hud_car" 2>/dev/null)" in
+        6wb*) if [ -f "$SETTINGS/hud_handles" ] || [ -f "$SETTINGS/hud_handles_2" ]; then
+                  rm -f "$SETTINGS/hud_handles" "$SETTINGS/hud_handles_2" && say 'Kept handles (hud_handles) removed: the 6WB draws on its fixed handles.'
+              fi ;;
+    esac
     { make_dirs "$SETTINGS" && echo "$CLUSTER_KIND" > "$SETTINGS/cluster"; } \
         || say "Note: $SETTINGS/cluster not written: the menu plugin draws on MOST (as with most)."
     # 1.5.2 (issue #41): --hud-tx writes the switch hud_tx (0 / 4), or removes it (auto); without it the switch stays as it is

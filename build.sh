@@ -25,7 +25,7 @@ for var, path in zip(sys.argv[1::2], sys.argv[2::2]):
 ' kTilt006 src/tilt_006.json kTilt1703 src/tilt_1703.json kTilt1607 src/tilt_1607.json kTilt1903 src/tilt_1903.json kTilt1807 src/tilt_1807.json > out/tilt.inc
 
 # the plugin (loaded by the HMI)
-clang "${CF[@]}" -I. -c src/cpm.cpp -o out/cpm.o
+clang "${CF[@]}" -I. -DCPA_VERSION="\"$(cat VERSION)\"" -c src/cpm.cpp -o out/cpm.o
 
 # soname stand-ins for QNX libc and the HMI's two frameworks. Two details make the outputs byte-identical to a link against the real
 # libraries: the frameworks define _end/_edata/__bss_start/__exidx_* (lld then adds its own to libCarPlayMenu.so, in this order), and their bmw:: functions are typed
@@ -44,7 +44,7 @@ LIBS=(-Lout/stubs -l:libc.so.3)
 "${LD[@]}" -soname libCarPlayMenu.so -o $OUT/libCarPlayMenu.so out/cpm.o -Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so "${LIBS[@]}"
 # the HUD-only menu (the turn-by-turn-only install, --hud): the same plugin with only the HUD rows, installed as libCarPlayMenu.so /
 # CarPlayMenu.xml; its XML is the main one cut down to states 20 (four rows), 81, 93 and 121
-clang "${CF[@]}" -I. -DCPM_HUD_ONLY -c src/cpm.cpp -o out/cpm-hud.o
+clang "${CF[@]}" -I. -DCPM_HUD_ONLY -DCPA_VERSION="\"$(cat VERSION)\"" -c src/cpm.cpp -o out/cpm-hud.o
 "${LD[@]}" -soname libCarPlayMenu.so -o $OUT/libCarPlayMenu-hud.so out/cpm-hud.o -Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so "${LIBS[@]}"
 python3 - $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-hud.xml <<'HUDXML'
 import re, sys
@@ -52,10 +52,10 @@ import xml.etree.ElementTree as ET
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
 app = ET.fromstring(text[text.index('<pluginApps'):]).find('pluginApp')
-keep_states, keep_rows = {20, 81, 121, 159}, {8, 151, 155, 161, 196}  # state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
+keep_states, keep_rows = {20, 81, 121, 159}, {8, 151, 155, 161, 196, 207}  # state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
                                                           # "Restart CarPlay", 144), v1.4: "Copy logs to USB" (151), "Install update from USB" (155),
                                                           # v1.5: "Setup >" (161; Car and HUD type, Debug logs and the HUD options)
-                                                          # v1.5: "Restart head unit" (196)
+                                                          # v1.5: "Restart head unit" (196), v1.6: the version row (207, last)
 states = app.find('hmiStates')
 for st in list(states):
     if int(st.get('id')) not in keep_states:
@@ -85,12 +85,19 @@ head = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- CarPlay Advanced Settings,
         '       81     Debug logs: CarPlay debug log, HUD debug log -->\n')
 open(dst, 'w').write(head + '<pluginApps>\n  ' + ET.tostring(app, encoding='unicode').rstrip() + '\n</pluginApps>\n')
 HUDXML
+# v1.6: the owner's menus: the same two with the Tests folder; the installer uses one only where the owner's key matched
+# the owner's Tests folder: no test to run since v1.6.09 (v1.6.06-v1.6.08: Test: bar scale / bar range), so no folder; a new test
+# brings back: python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml (and -hud)
+rm -f $OUT/CarPlayMenu-tests.xml $OUT/CarPlayMenu-hud-tests.xml
 # touchpad / knob / pinch hook preloaded into Connectivity
 clang "${CF[@]}" -x c -c src/pinch.c -o out/pinch.o
 "${LD[@]}" -soname libcppinch.so -o $OUT/libcppinch.so out/pinch.o "${LIBS[@]}"
 # "Restart to apply": reboots the head unit (LD_PRELOAD=... /bin/cat, see src/reboot.c)
 clang "${CF[@]}" -x c -c src/reboot.c -o out/reboot.o
 "${LD[@]}" -soname libcpreboot.so -o $OUT/libcpreboot.so out/reboot.o "${LIBS[@]}"
+# v1.6: the owner check (key file + this car's VIN; read only: one VIN question), for owner-only features later (src/cpdiag.c)
+clang "${CF[@]}" -x c -c src/cpdiag.c -o out/cpdiag.o
+"${LD[@]}" -soname libcpdiag.so -o $OUT/libcpdiag.so out/cpdiag.o "${LIBS[@]}"
 # installer probe: which cluster output the car has (Ethernet KOMBI or MOST); LD_PRELOAD=libcpprobe.so /bin/cat (see src/probe.cpp; also clears a left-over KOMBI arrow for librghook-kombi.so)
 clang "${CF[@]}" -c src/probe.cpp -o out/probe.o
 "${LD[@]}" -soname libcpprobe.so -o $OUT/libcpprobe.so out/probe.o "${LIBS[@]}"

@@ -49,8 +49,7 @@ def main():
     opt = [(int(a), int(m), f) for f, a, m in re.findall(r'\{ "(\w+)", (\d+), (\d+), "[^"]*", false \}', cpp)]
     sens = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), \d+, "\w+"(?:, 0)? \}', cpp)]  # kSens, kColours
     cars = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), "\w+", "[^"]*" \}', cpp)]  # kCars (Car and HUD type)
-    restart = int(re.search(r'kActRestart = (\d+)', cpp).group(1))
-    commands = {restart} | {int(a) for a in re.findall(r'kActRestartCarPlay = (\d+)', cpp)}
+    commands = {int(a) for a in re.findall(r'kActRestart(?:CarPlay)? = (\d+)', cpp)}  # v1.6: Restart to apply gone
     usb = re.search(r'kActCopy = (\d+), kModelCopy = (\d+), kActUpdate = (\d+), kModelUpdate = (\d+)', cpp)  # CPA_own v1.4
     if usb:
         commands |= {int(usb.group(1)), int(usb.group(3))}
@@ -63,6 +62,10 @@ def main():
     if reboot:
         handled.add(int(reboot.group(1)))
         set_models.add(int(reboot.group(2)))
+    ver = re.search(r'kActVersion = (\d+), kModelVersion = (\d+)', cpp)  # CPA_own v1.6: Setup's version row
+    if ver:
+        handled.add(int(ver.group(1)))
+        set_models.add(int(ver.group(2)))
     tst = re.search(r'kTestAct\[3\] = \{([\d, ]+)\}, kTestModel\[3\] = \{([\d, ]+)\}', cpp)  # CPA_own v1.5.01 test builds
     if tst:
         handled |= {int(x) for x in tst.group(1).split(',')}

@@ -4,7 +4,8 @@
      + insertAfterFocusID. Options are checkboxes (raAction + raBoolModel), submenus are buttons with an hmiAction, the sensitivity
      levels radio buttons (raBoolModel, set by the plugin). Texts in CarPlayMenu_ALL_Texts.zip (src/texts.py).
        20 CarPlay Advanced Settings: Full-screen CarPlay, CarPlay directions in HUD, > Setup, Copy logs to USB, Install update from USB,
-          Restart head unit (v1.5), > iDrive control, Restart to apply
+          Restart head unit (v1.5; v1.6: also leaves safe mode), > iDrive control
+          (v1.6: "Restart to apply", action 9 / button 25 / model 16 / text 6, taken out; the ids stay unused)
           (v1.5: the folder buttons have texts of their own with a leading "> ", models 200-206; the pages' titles keep theirs.
           Unused since v1.5, never to be reused: 144/145/146/179 Restart CarPlay, 175-178 lane row, 180-195/201 the test builds' Tests)
       159   Setup (v1.5): Car and HUD type >, Debug logs >, Show the next turn, Shorten long street names
@@ -26,7 +27,6 @@
       <raAction id="5"/>
       <hmiAction id="40" target="41"/>
       <raAction id="8"/>
-      <raAction id="9"/>
       <raAction id="6"/>
       <hmiAction id="43" target="44"/>
       <raAction id="61"/>
@@ -59,6 +59,7 @@
       <raAction id="167"/>
       <raAction id="171"/>
       <raAction id="196"/>
+      <raAction id="207"/>
     </actions>
     <models>
       <textIdModel id="10" textId="1"><synonyms/></textIdModel>
@@ -67,7 +68,6 @@
       <textIdModel id="42" textId="9"><synonyms/></textIdModel>
       <textIdModel id="15" textId="5"><synonyms/></textIdModel>
       <raBoolModel id="19"/>
-      <textIdModel id="16" textId="6"><synonyms/></textIdModel>
       <textIdModel id="13" textId="3"><synonyms/></textIdModel>
       <raBoolModel id="17"/>
       <textIdModel id="45" textId="10"><synonyms/></textIdModel>
@@ -126,6 +126,8 @@
       <textIdModel id="173" textId="39"><synonyms/></textIdModel>
       <raBoolModel id="197"/>
       <textIdModel id="198" textId="45"><synonyms/></textIdModel>
+      <raBoolModel id="209"/>
+      <textIdModel id="210" textId="53"><synonyms/></textIdModel>
       <textIdModel id="200" textId="46"><synonyms/></textIdModel>
       <textIdModel id="202" textId="48"><synonyms/></textIdModel>
       <textIdModel id="203" textId="49"><synonyms/></textIdModel>
@@ -144,7 +146,7 @@
           <checkbox action="155" id="158" model="156" text="" textModel="157"/>
           <checkbox action="196" id="199" model="197" text="" textModel="198"/>
           <button action="40" id="70" model="202" text=""/>
-          <button action="9" id="25" model="16" text=""/>
+          <checkbox action="207" id="208" model="209" text="" textModel="210"/>
         </components>
       </hmiState>
       <hmiState id="41" text="iDrive control" textModel="42">

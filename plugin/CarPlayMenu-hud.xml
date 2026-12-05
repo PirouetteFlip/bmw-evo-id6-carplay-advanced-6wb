@@ -32,6 +32,7 @@
     <raAction id="167" />
     <raAction id="171" />
     <raAction id="196" />
+    <raAction id="207" />
   </actions>
   <models>
     <textIdModel id="10" textId="1">
@@ -102,6 +103,10 @@
     <textIdModel id="198" textId="45">
       <synonyms />
     </textIdModel>
+    <raBoolModel id="209" />
+    <textIdModel id="210" textId="53">
+      <synonyms />
+    </textIdModel>
     <textIdModel id="200" textId="46">
       <synonyms />
     </textIdModel>
@@ -121,6 +126,7 @@
         <checkbox action="151" id="154" model="152" text="" textModel="153" />
         <checkbox action="155" id="158" model="156" text="" textModel="157" />
         <checkbox action="196" id="199" model="197" text="" textModel="198" />
+        <checkbox action="207" id="208" model="209" text="" textModel="210" />
       </components>
     </hmiState>
     <hmiState id="159" text="Setup" textModel="160">

@@ -1,6 +1,6 @@
 #!/bin/ksh
 # CarPlay Advanced Settings (plugin CarPlayMenu), v1.4: the menu's "Copy logs to USB" and "Install update from USB", without SSH.
-#   usb.sh copy   [who]   the logs to the USB stick's top folder, as cpa_<MMDD>_<HHMM>_<name> (no folder made on the stick)
+#   usb.sh copy   [who]   the logs to the USB stick's top folder, as cpa_<MMDD>_<HHMM>_<what>.log (log_name; no folder made)
 #   usb.sh reboot [who]   v1.5.02: restarts the head unit (the menu's "Restart head unit"), after any other run (2 minutes at most)
 #   usb.sh update [who]   the newest CPA_own_v<version> folder at the stick's top (or the same name inside it, as a zip unpacks), with
 #                         plugin/, VERSION.txt and carplay-advanced.sh in it: copied to /fs/sda1/opt/cpa-own and installed like the
@@ -47,6 +47,11 @@ result() { echo "$*" > $RES; log "$*"; }
 # folder, which /dev/shmem cannot hold. If the shell or /dev/shmem cannot do that, the run goes on without the lock (the menu and
 # librghook already start one at a time), and says so.
 # v1.5.02: "reboot" waits for another run up to 2 minutes (never a reboot in the middle of an install), then gives up without one.
+# v1.6 (car, 2026-12-03: an update stuck at "installing" held the lock, and neither "Copy logs to USB" nor "Restart head unit" did
+# anything): "copy" only reads, so it goes on beside another run, without the lock; "reboot" still waits 2 minutes, and if the other
+# run wrote nothing to its logs in that time it is taken as stuck: the unfinished update log is kept and the unit restarted. A run
+# that is still writing is never interrupted.
+logsize() { cat $ULOG $LOG 2>/dev/null | wc -c 2>/dev/null | tr -d ' '; }
 take_lock() { ( set -C; echo $$ > $LOCK ) 2>/dev/null; }
 other_run() {  # the pid of another live run holding the lock, else nothing (a dead run's lock removed)
   op=$(cat $LOCK 2>/dev/null)
@@ -56,13 +61,14 @@ other_run() {  # the pid of another live run holding the lock, else nothing (a d
     rm -rf $LOCK
   fi
 }
-locked=
+locked= stuck= beside=
 take_lock && locked=1
 if [ -z "$locked" ]; then
   op=$(other_run)
   if [ -n "$op" ] && [ "$ACT" = reboot ]; then
     log "reboot: another run ($op) is going on: waiting for it (2 minutes at most)"
     echo "run reboot (waiting for $op)" > $RES  # the menu sees it was taken (else it starts usb.sh itself after 3 s)
+    size0=$(logsize)
     w=0
     while [ -n "$op" ] && [ $w -lt ${USB_WAIT_S:-120} ]; do  # USB_WAIT_S: tests only
       sleep 2
@@ -71,17 +77,27 @@ if [ -z "$locked" ]; then
       op=$(other_run)
     done
     if [ -n "$op" ]; then
-      echo "fail another run ($op) still going on after 2 minutes: no reboot" > $RES
-      log "reboot: another run ($op) still going on after 2 minutes: no reboot"
-      exit 0
+      size1=$(logsize)
+      if [ -n "$size0" ] && [ "$size0" = "$size1" ]; then
+        log "reboot: another run ($op) wrote nothing in that time: taken as stuck, restarting the head unit anyway"
+        stuck=1
+      else
+        echo "fail another run ($op) still going on after 2 minutes: no reboot" > $RES
+        log "reboot: another run ($op) still going on after 2 minutes: no reboot"
+        exit 0
+      fi
     fi
+  elif [ -n "$op" ] && [ "$ACT" = copy ]; then
+    log "copy: another run ($op) is going on: the logs are copied beside it"
+    beside=1
   elif [ -n "$op" ]; then
     log "$ACT: another run ($op) is going on"
+    echo "fail another run ($op) is going on" > $RES
     exit 0
   fi
-  [ -n "$locked" ] || take_lock || log "$ACT: no lock ($LOCK cannot be made): going on without it"
+  [ -n "$locked" ] || [ -n "$stuck$beside" ] || take_lock || log "$ACT: no lock ($LOCK cannot be made): going on without it"
 fi
-trap 'rm -f $LOCK' 0
+[ -n "$stuck$beside" ] || trap 'rm -f $LOCK' 0
 result "run $ACT"
 
 usb_dirs() {  # the mounted sticks: /mnt/umass... (one folder per partition)
@@ -94,6 +110,34 @@ stamp() {
   [ -n "$s" ] && echo "$s" || echo "x$$"
 }
 
+# v1.6.03: each copy's name says what it is and ends in .log (one file sent alone is still clear): rghook_now (this CarPlay session),
+# rghook_prev1..4 (the sessions before), menu_now / usb_now / update_now (this boot, in RAM), menu_boot0..4 / usb_boot0..4 /
+# update_boot0..4 (kept on the disk: 0 this boot, 1..4 the boots before). The same content may be in a _now and a _boot0 file.
+log_name() {
+  n=${1##*/}
+  case "$1" in
+    "$KEEP"/*) w=boot ;;
+    /var/iap/*) w=prev ;;
+    *) w=now ;;
+  esac
+  case "$n" in
+    rghook*) k=rghook ;;
+    carplaymenu-usb*) k=usb ;;
+    carplaymenu-update*) k=update ;;
+    *) k=menu ;;
+  esac
+  case "$n" in
+    *.log.[1-4]) i=${n##*.} ;;
+    *) i= ;;
+  esac
+  if [ "$k" = rghook ]; then
+    if [ -n "$i" ]; then echo "rghook_prev$i.log"; else echo "rghook_now.log"; fi
+  elif [ "$w" = boot ]; then
+    echo "${k}_boot${i:-0}.log"
+  else
+    echo "${k}_now.log"
+  fi
+}
 copy_logs() {
   ts=$(stamp)
   n=0
@@ -103,7 +147,7 @@ copy_logs() {
       continue
     fi
     rm -f "$u/.cpa_test"
-    # v1.5.02: and the kept ones (this boot's and the four before), as cpa_<time>_kept_<name>; rghook.log: five CarPlay sessions
+    # v1.5.02: and the kept ones (this boot's and the four before); rghook.log: five CarPlay sessions (names: log_name)
     for f in /var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /var/iap/rghook.log.3 /var/iap/rghook.log.4 \
              /dev/shmem/carplaymenu.log $ULOG $LOG \
              $KEEP/carplaymenu.log $KEEP/carplaymenu.log.1 $KEEP/carplaymenu.log.2 $KEEP/carplaymenu.log.3 $KEEP/carplaymenu.log.4 \
@@ -112,8 +156,7 @@ copy_logs() {
              $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2 \
              $KEEP/carplaymenu-update.log.3 $KEEP/carplaymenu-update.log.4; do
       [ -f "$f" ] || continue
-      b=${f##*/}
-      case "$f" in "$KEEP"/*) b=kept_$b ;; esac
+      b=$(log_name "$f")
       if cp "$f" "$u/cpa_${ts}_$b" 2>/dev/null; then
         n=$((n + 1))
       else
@@ -166,15 +209,31 @@ update() {
   rm -rf "$DEST/$name"
   cp -r "$best" "$DEST/" || { result "fail cannot copy $best to $DEST"; return 1; }
   log "update: installing $name"
+  rm -f $ULOG.kept
   echo "=== $(date 2>/dev/null) $name from $best ($WHO)" > $ULOG
   ( unset LD_PRELOAD; cd "$DEST/$name" && sh carplay-advanced.sh install --payload "$DEST/$name/plugin" --kind id6 --mode hud --yes ) >> $ULOG 2>&1
   rc=$?
   [ -d $KEEP ] || mkdir -p $KEEP 2>/dev/null  # the install may have made the settings folder anew
   [ -s $ULOG ] && cat $ULOG >> $KEEP/carplaymenu-update.log 2>/dev/null  # never an empty file (the phone app's backup copy)
+  echo 1 > $ULOG.kept 2>/dev/null  # v1.6: this run's log is in the kept one (reboot_unit keeps an unfinished run's)
   ts=$(stamp)
   u=${best%%/CPA_own_v*}
   cp $ULOG "$u/cpa_${ts}_update.log" 2>/dev/null
   if [ $rc -eq 0 ] && grep -q 'SUCCESS' $ULOG; then
+    # v1.6.09: the copies of earlier versions go (each about 2.4 MB, nothing removed them); only after a good install, only folders
+    # named CPA_own_v* in $DEST, never the one just installed
+    gone=0
+    for o in $DEST/CPA_own_v*; do
+      if [ -d "$o" ] && [ "$o" != "$DEST/$name" ]; then
+        if rm -rf "$o"; then
+          gone=$((gone + 1))
+          log "update: earlier copy removed: ${o##*/}"
+        else
+          log "update: earlier copy not removed: ${o##*/}"
+        fi
+      fi
+    done
+    log "update: $gone earlier copies removed from $DEST"
     result "ok $name installed: restart the head unit"
     return 0
   fi
@@ -201,6 +260,11 @@ reboot_unit() {
   if [ -z "$onoff" ] && [ -z "$lib" ]; then
     result "fail neither OnOffDSICommander nor libcpreboot.so found: no reboot"
     return 1
+  fi
+  if [ -s $ULOG ] && [ ! -f $ULOG.kept ]; then  # v1.6: an update that never finished: what it wrote so far is kept
+    { cat $ULOG; echo "=== unfinished: kept at the restart ($(date 2>/dev/null))"; } >> $KEEP/carplaymenu-update.log 2>/dev/null
+    echo 1 > $ULOG.kept 2>/dev/null
+    log "reboot: the unfinished update's log is kept"
   fi
   log "reboot: the logs are kept in $KEEP (boot.sh keeps them as .1 .. .4)"
   result "ok rebooting (${onoff_on:+on -f $onoff_on }${onoff:-$lib})"

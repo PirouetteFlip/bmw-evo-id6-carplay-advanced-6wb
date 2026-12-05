@@ -106,7 +106,7 @@ def layers(kind, go):  # -> [(tone, polys)] in cell coordinates: grey (1) first,
     out = []
     for w in WAYS[k]:
         if w != go: out.append((1, way(k, w, GREY, 0)))
-    if go: out.append((0, way(k, go, GREY, 0) if k == 'lr' or (k == 'lsr' and go in ('l', 'r')) or (k in ('ul', 'uls') and go == 'u') else way(k, go, BOLD, 0.5)))
+    if go: out.append((0, way(k, go, GREY, 0)))  # v1.6 (owner's choice): no bold; the way to take differs by colour only
     xs = [x for _, ps in out for p in ps for x, _ in p]; ys = [y for _, ps in out for p in ps for _, y in p]
     dx = round((W - (min(xs) + max(xs))) / 2); dy = H - max(ys)
     if min(ys) + dy < 0: dy = round(-min(ys))   # too tall: the foot is cut

@@ -327,7 +327,9 @@ class Hud6wbPath(unittest.TestCase):
         self.assertLessEqual(bx[2], 144); self.assertLessEqual(bx[3], 82)                  # above where the HUD cut it
         # 1.5.0 (issue #16): points the smaller box puts together, spikes and half-pixel teeth are left out of the copies
         self.assertLessEqual(len(c), len(self.points(out, 0)))
-        self.assertGreater(len(c), len(self.points(out, 0)) // 2)
+        # v1.6: the cluster's arrow (105 px) is its own pixel polygon, with a corner at every step: the copies' scaled one has
+        # at least 2/5 of its points (was: half of the scaled one's)
+        self.assertGreater(len(c) * 5, len(self.points(out, 0)) * 2)
 
     def test_copies_fitted_to_a_smaller_82_02_buffer(self):
         out = self.run_h('model 3', 'two', 'detect', 'hud2 221 90', 'askm', 'draw')

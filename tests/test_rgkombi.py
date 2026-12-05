@@ -247,6 +247,50 @@ class RgKombi(unittest.TestCase):
         m0 = [r for r in reqs if r['method'] == 0xA and r['body'][8] == 15 and r['body'][5:8] == b'\0\0\0']
         self.assertEqual({r['body'][33] for r in m0}, {6})                # the left turn, not a straight arrow first
 
+    def test_route_start_and_clear_logged_with_the_time(self):
+        """1.6.3 (J29 / A90 Supra: the speed limit sign changing style): the route start and the clear are in rghook.log without the
+        debug log, each with the head unit's time of day, to be lined up with what the cluster showed"""
+        self.start()
+        self.msg(0x5202, maneuver(0, 1, 'Main Street'))
+        self.msg(0x5201, update())
+        self.assertEqual(len(self.wait_requests(97)), 97)
+        self.msg(0x5201, update(state=2))
+        self.assertEqual(len(self.wait_requests(6)), 6)
+        log = self.logtext()
+        self.assertRegex(log, r'(?m)^\d\d:\d\d:\d\d UTC CarPlayMenu: KOMBI: route start \(the whole graph\)$')
+        self.assertRegex(log, r'(?m)^\d\d:\d\d:\d\d UTC CarPlayMenu: KOMBI: cleared$')
+        self.assertRegex(log, r'(?m)^\d\d:\d\d:\d\d UTC kombi: CarPlay directions to the Ethernet KOMBI')
+
+    def test_next_maneuver_without_data_keeps_the_arrow(self):
+        """1.6.3 (J29 / A90 Supra, Google Maps and Apple Maps: wrong arrows, flickering): with an arrow shown, the next maneuver
+        named before its data no longer becomes a straight arrow after 3 s; the arrow shown stays until the data comes (8 s at
+        most)"""
+        self.start()
+        self.msg(0x5202, maneuver(0, 1, 'Main Street'))
+        self.msg(0x5201, update())
+        self.assertEqual(len(self.wait_requests(97)), 97)
+        self.msg(0x5201, update(idx=1, metres=900, text='900 m'))         # maneuver 1 named, its data not here
+        time.sleep(4.0)
+        self.assertEqual(self.k.take(), [])                               # nothing: no straight arrow, no distance of another turn
+        self.msg(0x5202, maneuver(1, 2, 'Oak Road'))                      # its data: a right turn, drawn in place
+        reqs = self.wait_requests(9)
+        m0 = [r for r in reqs if r['method'] == 0xA and r['body'][8] == 15 and r['body'][5:8] == b'\0\0\0']
+        self.assertEqual({r['body'][33] for r in m0}, {7})
+
+    def test_maneuver_update_without_type_keeps_it(self):
+        """1.6.3: a maneuver sent again without its type (some of its fields only) no longer turns it into a straight arrow"""
+        self.start()
+        self.msg(0x5202, maneuver(0, 1, 'Main Street'))
+        self.msg(0x5201, update())
+        self.assertEqual(len(self.wait_requests(97)), 97)
+        self.msg(0x5202, tlv(0, struct.pack('>H', 0x0F0E)) + tlv(1, struct.pack('>H', 0)) + tlv(5, struct.pack('>I', 700)))
+        self.msg(0x5201, update(metres=400, text='400 m'))
+        reqs = self.wait_requests(1)
+        time.sleep(1.5)
+        reqs += self.k.take()
+        self.assertEqual([r['method'] for r in reqs], [0xA])              # the distance only: still the left turn, still its street
+        self.assertEqual(self.text_at_bom(reqs[0]['body'])[0], '400')
+
     def test_switched_off(self):
         self.start()
         self.msg(0x5202, maneuver(0, 2, 'Oak Road'))
@@ -336,7 +380,8 @@ class RgKombi(unittest.TestCase):
         self.msg(0x5201, update())                                        # the driver starts one in CarPlay
         self.assertEqual(len(self.wait_requests(97)), 97)
         self.assertIn('BMW-route yield released: a new CarPlay route', self.logtext())
-
+    # v1.6: test_naver_lanes_stay_on_the_kombi (bugfinderx 1.5.7) left out: it tests rghook.c's 1.5.7 lane hold, not taken here
+    # (the 1.5.5 hold stays: CPA_own decision 2026-12-03)
 
 if __name__ == '__main__':
     unittest.main()

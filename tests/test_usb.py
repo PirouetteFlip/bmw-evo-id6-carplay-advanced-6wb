@@ -47,6 +47,13 @@ class Usb(unittest.TestCase):
         self.assertIn('kRes = "/dev/shmem/carplaymenu-usb.result"', c)
         w = s[s.index('static void *restart_watch(void *a) {'):]
         self.assertIn('usb_watch_step();', w[:w.index('\n}\n')])
+        # v1.6 (car log 2026-12-03): usb.sh is started without mm-ipod's LD_PRELOAD (spawnle with LD_PRELOAD left out), else ksh loads
+        # librghook, whose init() removes the route guidance file and blanks the HUD
+        st = s[s.index('static void usb_watch_step(void) {'):]
+        st = st[:st.index('\n}\n')]
+        self.assertIn('libc("spawnle")', st)
+        self.assertIn('"LD_PRELOAD="', st)
+        self.assertNotIn('libc("spawnl")', st)
         for xml in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             x = (ROOT / 'plugin' / xml).read_text()
             self.assertIn('action="151"', x)
@@ -100,9 +107,14 @@ class Usb(unittest.TestCase):
             self.assertIn(stamp, ok)                                       # the car's time (UTC+9), not UTC
             # a live run's lock (this process) is left alone
             (r / 'dev/shmem/carplaymenu-usb.lock').write_text('%d\n' % os.getpid())
-            (r / 'dev/shmem/carplaymenu-usb.result').write_text('before')
-            self.assertEqual(self.run_usb(r, 'copy', path=b), 'before')
-            self.assertIn('another run (%d) is going on' % os.getpid(), (r / 'dev/shmem/carplaymenu-usb.log').read_text())
+            # v1.6 (car, 2026-12-03: a stuck update held the lock and no log could be copied): a copy goes on beside it, and
+            # leaves its lock alone; an update beside it is refused, and says so to the menu
+            self.assertTrue(self.run_usb(r, 'copy', path=b).startswith('ok '))
+            self.assertIn('copy: another run (%d) is going on: the logs are copied beside it' % os.getpid(),
+                          (r / 'dev/shmem/carplaymenu-usb.log').read_text())
+            self.assertEqual((r / 'dev/shmem/carplaymenu-usb.lock').read_text(), '%d\n' % os.getpid())
+            self.assertEqual(self.run_usb(r, 'update', path=b), 'fail another run (%d) is going on' % os.getpid())
+            self.assertEqual((r / 'dev/shmem/carplaymenu-usb.lock').read_text(), '%d\n' % os.getpid())
             (r / 'dev/shmem/carplaymenu-usb.lock').unlink()
             # the update: no LD_PRELOAD for the installer; the installer's stale lock removed, a live one respected
             f = r / 'mnt/umassT/CPA_own_v1.5'
@@ -132,7 +144,7 @@ class Usb(unittest.TestCase):
             (r / 'var/iap/rghook.log').write_text('x')
             res = self.run_usb(r, 'copy')
             self.assertTrue(res.startswith('ok 3 files'), res)                          # rghook.log and usb.sh's own log (and kept)
-            self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_') and f.endswith('_rghook.log')])
+            self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_') and f.endswith('_rghook_now.log')])
             for v in ('CPA_own_v1.3', 'CPA_own_v1.4', 'CPA_own_v1.10/CPA_own_v1.10', 'CPA_own_v1.9', 'CPA_own_v2.0'):
                 f = r / 'mnt/umassT' / v
                 (f / 'plugin').mkdir(parents=True)
@@ -152,6 +164,20 @@ class Usb(unittest.TestCase):
                 (f / 'VERSION.txt').write_text('x')
                 (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
             self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restart the head unit')
+            # v1.6.09: after a good install only its own copy stays; a failed one removes nothing
+            dest = r / 'fs/sda1/opt/cpa-own'
+            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09'])
+            (dest / 'keep.txt').write_text('x')                                          # not a CPA_own_v folder: left
+            f = r / 'mnt/umassT' / 'CPA_own_v1.11'
+            (f / 'plugin').mkdir(parents=True)
+            (f / 'VERSION.txt').write_text('x')
+            (f / 'carplay-advanced.sh').write_text('echo "args $*"; exit 1\n')
+            self.assertTrue(self.run_usb(r, 'update').startswith('fail CPA_own_v1.11 not installed'))
+            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09', 'CPA_own_v1.11', 'keep.txt'])
+            (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
+            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.11 installed: restart the head unit')
+            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.11', 'keep.txt'])
+            self.assertIn('update: 1 earlier copies removed', (r / 'dev/shmem/carplaymenu-usb.log').read_text())
 
     def test_v1502_kept_logs_copied(self):
         # v1.5.02: the logs kept on the disk (and their .1 .. .4) go to the stick as cpa_<time>_kept_<name>; usb.sh's lines and the
@@ -166,9 +192,9 @@ class Usb(unittest.TestCase):
             res = self.run_usb(r, 'copy')
             self.assertTrue(res.startswith('ok 8 files'), res)  # rghook.log, usb.sh's log, 5 kept, the kept usb.sh log
             names = sorted(f.split('_', 3)[3] for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
-            self.assertEqual(names, ['carplaymenu-usb.log', 'kept_carplaymenu-update.log.1', 'kept_carplaymenu-usb.log',
-                                     'kept_carplaymenu.log', 'kept_carplaymenu.log.1', 'kept_carplaymenu.log.2',
-                                     'kept_carplaymenu.log.4', 'rghook.log'])
+            # v1.6.03: every name says what it is and ends in .log
+            self.assertEqual(names, ['menu_boot0.log', 'menu_boot1.log', 'menu_boot2.log', 'menu_boot4.log', 'rghook_now.log',
+                                     'update_boot1.log', 'usb_boot0.log', 'usb_now.log'])
             self.assertIn('usb.sh (test): run copy', (k / 'carplaymenu-usb.log').read_text())
             # the installer's output is added to the kept update log
             f = r / 'mnt/umassT/CPA_own_v1.5.02'
@@ -205,12 +231,32 @@ class Usb(unittest.TestCase):
             self.assertIn('reboot: still running: libcpreboot.so', log)
             kept = (r / 'fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/carplaymenu-usb.log').read_text()
             self.assertIn('reboot: the logs are kept in', kept)
-            # another live run: waited for, then given up (USB_WAIT_S 2 for the test)
+            # another live run that is still writing its log: waited for, then given up (USB_WAIT_S 4 for the test)
             (r / 'dev/shmem/carplaymenu-usb.lock').write_text('%d\n' % os.getpid())
             calls.unlink()
-            self.assertEqual(self.run_usb(r, 'reboot', USB_WAIT_S='2', **env),
-                             'fail another run (%d) still going on after 2 minutes: no reboot' % os.getpid())
+            ulog = r / 'dev/shmem/carplaymenu-update.log'
+            w = subprocess.Popen(['sh', '-c', 'for i in 1 2 3 4 5 6 7 8; do echo line >> %s; sleep 1; done' % ulog])
+            try:
+                self.assertEqual(self.run_usb(r, 'reboot', USB_WAIT_S='4', **env),
+                                 'fail another run (%d) still going on after 2 minutes: no reboot' % os.getpid())
+            finally:
+                w.wait()
             self.assertFalse(calls.exists())
+            # v1.6 (car, 2026-12-03: an update stuck at "installing"): a live run that wrote nothing in that time is taken as
+            # stuck: its unfinished update log is kept, its lock left, and the unit restarted
+            kept_u = r / 'fs/sda1/opt/hmi/data/ID5/carplaymenu/logs/carplaymenu-update.log'
+            self.assertFalse(kept_u.exists())
+            res = self.run_usb(r, 'reboot', USB_WAIT_S='2', **env)
+            self.assertEqual(res, 'fail the reboot did not happen (libcpreboot.so returned)')
+            self.assertEqual(calls.read_text(), 'onoff appreset\n')
+            self.assertIn('wrote nothing in that time: taken as stuck', (r / 'dev/shmem/carplaymenu-usb.log').read_text())
+            self.assertIn('line\n', kept_u.read_text())
+            self.assertIn('=== unfinished: kept at the restart', kept_u.read_text())
+            self.assertEqual((r / 'dev/shmem/carplaymenu-usb.lock').read_text(), '%d\n' % os.getpid())
+            before = kept_u.read_text()
+            self.run_usb(r, 'reboot', USB_WAIT_S='2', **env)                 # kept once only
+            self.assertEqual(kept_u.read_text(), before)
+            calls.unlink()
             # ... a run that ends while it waits: the reboot goes on
             # (an orphan, so init reaps it: a zombie child of this process would still answer kill -0)
             pid = int(subprocess.run(['sh', '-c', 'sleep 1 >/dev/null 2>&1 & echo $!'], capture_output=True, text=True).stdout)

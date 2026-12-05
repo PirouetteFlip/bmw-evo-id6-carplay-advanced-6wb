@@ -70,12 +70,12 @@ class MenuCarType(unittest.TestCase):
         acts = [c.get('action') for c in comps]
         # v1.5.02: Full-screen, directions in HUD, > Setup, Copy logs, Install update, Restart head unit, > Tests,
         # > iDrive control, Restart to apply
-        self.assertEqual(acts, ['5', '8', '161', '151', '155', '196', '40', '9'])  # v1.5: no Tests
+        self.assertEqual(acts, ['5', '8', '161', '151', '155', '196', '40', '207'])  # v1.5: no Tests; v1.6: no Restart to apply (9)
         r = comps[acts.index('196')]                         # v1.5.02: Restart head unit, a square like the USB rows
         self.assertEqual((r.tag, r.get('id'), r.get('model'), r.get('textModel')), ('checkbox', '199', '197', '198'))
         hud = app_of(ROOT / 'plugin' / 'CarPlayMenu-hud.xml')
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
-                         ['8', '161', '151', '155', '196'])  # v1.5: Restart head unit in both menus, no Tests
+                         ['8', '161', '151', '155', '196', '207'])  # v1.5: Restart head unit in both menus, no Tests
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
                          ['120', '80', '167', '171'])  # v1.5: Setup (no lane row)
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()

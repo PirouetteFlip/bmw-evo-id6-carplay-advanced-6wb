@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,20 +22,20 @@ HARNESS = r'''
 #include "kombi.h"
 static void out(const char *s) { printf("LOG %s\n", s); fflush(stdout); }
 // stdin, one command per line:
-//   tick <have> <dir> <unit> <metres> <road>|<dist>|<lanes "kind:arrow,...">   at time <now>
-//   now <ms> | probe <port> | state | map <type> <angle> <side> | lane <angle> | unit <iap2> <text>
+//   tick <have> <dir> <unit> <metres> <index> <road>|<dist>|<lanes "kind:arrow,...">   at time <now>
+//   now <ms> | probe <port> | state | map <type> <angle> <side> | lane <angle> | unit <iap2> <text> | lastmetres | mot <unit>|<n>
 int main(int argc, char **argv) {
   kombi::g_log = out;
   static kombi::Output o; o.init();
   unsigned char ip[4] = {127, 0, 0, 1};
   o.c.init(ip, (unsigned short)atoi(argv[1]), 2000);
-  unsigned now = 1000; char line[512];
+  unsigned now = 1000, lastMetres = 0; char line[512];
   while (fgets(line, sizeof line, stdin)) {
     line[strcspn(line, "\n")] = 0;
     if (!strncmp(line, "now ", 4)) now = (unsigned)atoi(line + 4);
     else if (!strncmp(line, "tick ", 5)) {
       static kombi::Man m; memset(&m, 0, sizeof m);
-      int have, n = 0; sscanf(line + 5, "%d %d %d %u %n", &have, &m.dir, &m.unit, &m.metres, &n);
+      int have, n = 0; sscanf(line + 5, "%d %d %d %u %u %n", &have, &m.dir, &m.unit, &m.metres, &m.index, &n);
       m.hasStep = true;
       char *rest = line + 5 + n, *bar1 = strchr(rest, '|'), *bar2 = bar1 ? strchr(bar1 + 1, '|') : 0;
       if (!strncmp(rest, "fb:", 3)) { m.roadFb = true; rest += 3; }   // the street is the car's current road
@@ -64,13 +65,19 @@ int main(int argc, char **argv) {
         while (*q && *q != ';') { L.ang[L.na++] = (int)strtol(q, &q, 10); if (*q == ',') q++; }
         if (*q == ';') q++;
       }
-      static kombi::Man m; kombi::manOf(v, m);
+      static kombi::Man m; kombi::manOf(v, m); lastMetres = m.metres;
       printf("MAN %d %d [%s] [%s] %u", m.dir, m.unit, m.dist, m.road, m.lanes.n);
       for (unsigned i = 0; i < m.lanes.n; i++) printf(" %d:%d", m.lanes.kind[i], m.lanes.arrow[i]);
       printf("\n"); fflush(stdout);
     }
+    else if (!strncmp(line, "lastmetres", 10)) { printf("METRES %u\n", lastMetres); fflush(stdout); }   // manOf's, 1.5.7
+    else if (!strncmp(line, "mot ", 4)) {   // mot <unit>|<number>: kombi::metresOfText (1.5.7)
+      char *bar = strchr(line + 4, '|');
+      if (bar) { *bar = 0; printf("MOT %u\n", kombi::metresOfText(bar + 1, atoi(line + 4))); fflush(stdout); }
+    }
     else if (!strncmp(line, "roadmax ", 8)) { kombi::g_roadDigits = (unsigned)atoi(line + 8); printf("ROADMAX ok\n"); fflush(stdout); }
     else if (!strncmp(line, "ruler ", 6)) { kombi::g_ruler = atoi(line + 6) != 0; printf("RULER ok\n"); fflush(stdout); }
+    else if (!strncmp(line, "within ", 7)) { kombi::lanesWithin() = (unsigned)atoi(line + 7); printf("WITHIN ok\n"); fflush(stdout); }
     else if (!strncmp(line, "width ", 6)) { printf("WIDTH %u %u\n", kombi::textW(line + 6, (unsigned)strlen(line + 6)), kombi::roadWidth()); fflush(stdout); }
     else if (!strncmp(line, "fit ", 4)) {   // fit <width>|<street>: kombi::fitRoad into <width> (1/1000 em)
       char *bar = strchr(line + 4, '|'), r[96];
@@ -193,10 +200,13 @@ class Harness(object):
                 return l.split(' ', 1)[1].strip(), logs
             logs.append(l.strip())
 
-    def tick(self, have=1, d=6, unit=3, metres=450, road='Main Street', dist='450', lanes='', now=None):
+    def tick(self, have=1, d=6, unit=3, metres=450, road='Main Street', dist='450', lanes='', now=None, idx=None):
+        # idx: the iPhone's maneuver index (1.6.3); by default one per arrow and street, as a new maneuver brings them
+        if idx is None:
+            idx = zlib.crc32(('%d %s' % (d, road[3:] if road.startswith('fb:') else road)).encode()) & 0xffff
         if now is not None:
             self.p.stdin.write('now %d\n' % now)
-        st, logs = self.cmd('tick %d %d %d %d %s|%s|%s' % (have, d, unit, metres, road, dist, lanes), 'STATE')
+        st, logs = self.cmd('tick %d %d %d %d %d %s|%s|%s' % (have, d, unit, metres, idx, road, dist, lanes), 'STATE')
         return dict(kv.split('=') for kv in st.split()), logs
 
 
@@ -281,6 +291,38 @@ class KombiTest(Harness, unittest.TestCase):
         self.tick(d=6, road='Pine Road', dist='300', now=11000)       # 4 s on: drawn
         self.assertEqual(len(self.k.take()), 9)
 
+    def test_same_maneuver_arrow_flip_flop_not_drawn(self):
+        # 1.6.3 (J29, Google Maps / Apple Maps: wrong arrows and flickering): the maneuver shown changing its arrow back and forth
+        # (an update of it without its type read as straight on) is not drawn on each change; a steady change is, after 1 s
+        self.tick(d=6, idx=5, now=1000)
+        self.assertEqual(len(self.k.take()), 97)
+        for i, d in enumerate([1, 6, 1, 6, 1, 6]):
+            self.tick(d=d, idx=5, dist=str(440 - i), now=1500 + 500 * i)
+            self.assertEqual([r['method'] for r in self.k.take()], [0xA])   # the distance only
+        self.tick(d=7, idx=5, dist='430', now=5000)
+        self.assertEqual([r['method'] for r in self.k.take()], [0xA])
+        self.tick(d=7, idx=5, dist='420', now=5500)                         # the same on two ticks: drawn
+        reqs = self.k.take()
+        self.assertEqual(len(reqs), 9)
+        self.assertEqual([f['body'][33] for f in self.maneuver0(reqs)], [7])
+
+    def test_new_maneuver_drawn_at_once(self):
+        self.tick(d=6, idx=5, now=1000)
+        self.assertEqual(len(self.k.take()), 97)
+        self.tick(d=7, idx=6, road='Oak Road', now=1500)
+        self.assertEqual(len(self.k.take()), 9)
+
+    def test_same_maneuver_street_flip_flop_not_drawn(self):
+        self.tick(d=6, idx=5, road='Main Street', now=1000)
+        self.assertEqual(len(self.k.take()), 97)
+        for i, r in enumerate(['Main St', 'Main Street', 'Main St', 'Main Street', 'Main St', 'Main Street']):
+            self.tick(d=6, idx=5, road=r, dist=str(440 - i), now=6000 + 500 * i)
+            self.assertEqual([x['method'] for x in self.k.take()], [0xA])
+        self.tick(d=6, idx=5, road='Main St', dist='400', now=9500)
+        self.assertEqual([x['method'] for x in self.k.take()], [0xA])
+        self.tick(d=6, idx=5, road='Main St', dist='400', now=10000)          # the same on two ticks: drawn
+        self.assertEqual(len(self.k.take()), 9)
+
     def test_lanes_and_position_feed(self):
         self.tick(d=2, lanes='2:6,1:1,1:1,2:7', metres=300, now=1000)
         reqs = self.k.take()
@@ -304,12 +346,66 @@ class KombiTest(Harness, unittest.TestCase):
         self.assertEqual([r['method'] for r in reqs], [0x9])
         self.assertLess(struct.unpack('>d', reqs[0]['body'][22:30])[0], p0)
 
-        self.tick(d=2, lanes='1:6,2:1,2:1,2:7', metres=150, dist='200', now=3000)   # lanes changed within 3 s: not yet
+        self.tick(d=2, lanes='1:6,2:1,2:1,2:7', metres=150, dist='200', now=3000)   # lanes changed within 5 s: not yet
         self.assertEqual(self.k.take(), [])
-        self.tick(d=2, lanes='1:6,2:1,2:1,2:7', metres=150, dist='200', now=4100)   # after 3 s: in-place update with the new row
+        self.tick(d=2, lanes='1:6,2:1,2:1,2:7', metres=150, dist='200', now=4100)   # 1.6.1: not after 3 s either (until 1.6.0 it went)
+        self.assertNotIn(0x10, [r['method'] for r in self.k.take()])
+        self.tick(d=2, lanes='1:6,2:1,2:1,2:7', metres=150, dist='200', now=6100)   # third tick, 5 s on: in-place update, new row
         reqs = self.k.take()
         self.assertIn(0x10, [r['method'] for r in reqs])
         self.assertLess(len(reqs), 20)
+
+    def is_position(self, r):
+        return r['method'] == 0x9 and self.fields(r)['type'] == 17
+
+    def no_pos(self, reqs):
+        """the requests without the lane row's position updates (sent once a second while a row is shown, 1.5.7)"""
+        return [r for r in reqs if not self.is_position(r)]
+
+    @staticmethod
+    def rows(reqs):
+        """the lane rows in the lane models sent, (kind, arrow) per lane (the template's own models have the same model id)"""
+        out = []
+        for r in reqs:
+            b = r['body']
+            if r['method'] == 0x10 and b[4:9] == b'\x1b\x00\x00\x00\x1b':
+                n = struct.unpack('>I', b[22:26])[0]
+                out.append([(b[26 + i + 1], b[26 + i + 7]) for i in range(0, n, 16)])
+        return out
+
+    def test_lanes_near_the_turn_only(self):
+        """1.6.1 (bugfinderx issue #3, G-series HUD, TMAP: at 1.6-1.8 km from a left turn the row went off and grew back in, again and
+        again while driving): the row only within 800 m of the turn (kombi_lanes_within), and once shown until 200 m further"""
+        far, near = '2:6,1:1,1:1,2:7', '1:6,2:1,2:1'
+        FAR, NEAR = [(2, 6), (1, 1), (1, 1), (2, 7)], [(1, 6), (2, 1), (2, 1)]
+        self.tick(d=6, lanes=far, metres=1700, dist='1.7', unit=1, now=1000)       # the graph, without TMAP's row
+        self.assertNotIn(FAR, self.rows(self.k.take()))
+        t = 1500
+        for k in range(12):                                                       # TMAP's lanes of the junctions on the way
+            self.tick(d=6, lanes=(far, near)[k // 4 % 2], metres=1690 - k * 10, dist='1.7', unit=1, now=t)
+            t += 500
+        self.assertEqual(self.k.take(), [])                                       # nothing sent: no row, no position
+        for m in (790, 780, 770):                                                 # within 800 m: the row on the third tick
+            self.tick(d=6, lanes=near, metres=m, dist=str(m), now=t)
+            t += 500
+        self.assertEqual(self.rows(self.k.take()), [NEAR])
+        self.tick(d=6, lanes=near, metres=990, dist='990', now=t)                 # a GPS jump within the slack: kept
+        t += 500
+        self.assertEqual(self.rows(self.k.take()), [])
+        for k in range(12):                                                       # beyond 1000 m: the row goes (2.5 s, 5 s)
+            self.tick(d=6, lanes=near, metres=1010, dist='1.0', unit=1, now=t)
+            t += 500
+        reqs = self.no_pos(self.k.take())
+        self.assertTrue([r for r in reqs if r['method'] != 0xA])                  # the in-place update without the row
+        self.assertEqual(self.rows(reqs), [])
+
+    def test_lanes_within_switch(self):
+        self.cmd('within 0', 'WITHIN')                                            # kombi_lanes_within 0: at any distance, as before
+        try:
+            self.tick(d=6, lanes='2:6,1:1', metres=1700, dist='1.7', unit=1, now=1000)
+            self.assertIn([(2, 6), (1, 1)], self.rows(self.k.take()))
+        finally:
+            self.cmd('within 800', 'WITHIN')
 
     def test_lane_row_steady(self):
         """1.3.1: a lane row that drops out for a moment stays, and one seen on a single tick is not sent"""
@@ -319,23 +415,59 @@ class KombiTest(Harness, unittest.TestCase):
         self.tick(d=2, lanes='', metres=300, now=5000)                   # gone (the lane index moved on before its lane set)
         self.tick(d=2, lanes='', metres=300, now=6000)
         self.tick(d=2, lanes=lanes, metres=300, now=6500)                # back within 2.5 s: nothing was sent
-        self.assertEqual(self.k.take(), [])
+        self.assertEqual(self.no_pos(self.k.take()), [])
         self.tick(d=2, lanes='1:6,2:1,2:1', metres=300, now=10000)       # another row on one tick only
         self.tick(d=2, lanes=lanes, metres=300, now=10500)
-        self.assertEqual(self.k.take(), [])
+        self.assertEqual(self.no_pos(self.k.take()), [])
         self.tick(d=2, lanes='', metres=300, now=11000)                  # gone for good: taken away after 2.5 s
         self.tick(d=2, lanes='', metres=300, now=12000)
-        self.assertEqual(self.k.take(), [])
+        self.assertEqual(self.no_pos(self.k.take()), [])
         self.tick(d=2, lanes='', metres=300, now=13600)
-        reqs = self.k.take()
+        reqs = self.no_pos(self.k.take())
         self.assertTrue(reqs)
         self.assertLess(len(reqs), 20)                                   # the in-place update, not the whole graph
-        self.tick(d=2, lanes=lanes, metres=300, now=20000)               # a new row: sent on its second tick
+        self.tick(d=2, lanes='', metres=300, now=15000)                  # no row: no position updates
+        self.assertEqual(self.k.take(), [])
+        self.tick(d=2, lanes=lanes, metres=300, now=20000)               # a new row: sent on its third tick (1.6.1; two until 1.6.0)
         self.assertEqual(self.k.take(), [])
         self.tick(d=2, lanes=lanes, metres=300, now=20500)
+        self.assertEqual(self.k.take(), [])
+        self.tick(d=2, lanes=lanes, metres=300, now=21000)
         self.assertIn(0x10, [r['method'] for r in self.k.take()])
-        self.tick(d=7, lanes='', metres=300, now=21000)                  # a new maneuver takes no row from the last one
+        self.tick(d=7, lanes='', metres=300, now=21500)                  # a new maneuver takes no row from the last one
         self.assertNotIn(0x10, [r['method'] for r in self.k.take() if self.fields(r)['index'] == 0])
+
+    def test_position_kept_up_while_a_row_is_shown(self):
+        """1.5.7 (ghackt issue #49, G30: the row went about a second after it came, 190 m before the turn): the position goes once a
+        second while a lane row is shown, also when it has not moved (held at the span further away, or the car standing); until
+        1.5.6 only a moved one went"""
+        lanes = '2:6,1:1'
+        self.tick(d=2, lanes=lanes, metres=300, dist='300', now=1000)
+        reqs = self.k.take()
+        self.assertTrue(self.is_position(reqs[-1]))                     # after the graph, as before
+        p0 = reqs[-1]['body'][22:30]
+        self.tick(d=2, lanes=lanes, metres=290, dist='290', now=1500)    # < 1 s: the distance only
+        self.assertEqual([r['method'] for r in self.k.take()], [0xA])
+        for now, m in ((2100, 280), (3200, 260), (4300, 200)):           # 1 s on, further away than the span: the same position
+            self.tick(d=2, lanes=lanes, metres=m, dist=str(m), now=now)
+            pos = [r for r in self.k.take() if self.is_position(r)]
+            self.assertEqual(len(pos), 1, now)
+            self.assertEqual(pos[0]['body'][22:30], p0)
+            self.tick(d=2, lanes=lanes, metres=m, dist=str(m), now=now + 500)
+            self.assertEqual(self.k.take(), [], now)                    # not twice within a second
+        stand = None
+        for now in (6000, 7100, 8200):                                    # standing 100 m before the turn: the same position too
+            self.tick(d=2, lanes=lanes, metres=100, dist='100', now=now)
+            pos = [r for r in self.k.take() if self.is_position(r)]
+            self.assertEqual(len(pos), 1, now)
+            stand = stand or pos[0]['body'][22:30]
+            self.assertEqual(pos[0]['body'][22:30], stand)
+        self.assertLess(struct.unpack('>d', stand)[0], struct.unpack('>d', p0)[0])
+        self.tick(d=7, lanes='', metres=400, dist='400', road='Elm Street', now=9000)   # a maneuver without a row
+        self.k.take()
+        for now in (10100, 11200):
+            self.tick(d=7, lanes='', metres=400, dist='400', road='Elm Street', now=now)
+            self.assertEqual(self.k.take(), [], now)
 
     def test_rejection_stops_the_output(self):
         self.k.reject.add(0x3)
@@ -384,7 +516,10 @@ class KombiTest(Harness, unittest.TestCase):
     def test_mapping(self):
         cases = {(1, 0, 0): 6, (2, 0, 0): 7, (3, 0, 0): 1, (4, 0, 0): 8, (4, 0, 1): 9, (6, 0, 0): 15, (6, 0, 1): 14, (30, 0, 0): 15,
                  (8, 45, 0): 29, (8, -45, 0): 28, (8, 0, 1): 28, (9, 0, 0): 26, (10, 0, 0): 10, (13, 0, 0): 2, (50, 0, 0): 3,
-                 (47, 0, 0): 4, (48, 0, 0): 5, (22, 0, 0): 28, (23, 0, 0): 29, (52, 0, 0): 32, (53, 0, 0): 33, (255, 0, 0): 1}
+                 (47, 0, 0): 4, (48, 0, 0): 5, (22, 0, 0): 28, (23, 0, 0): 29, (52, 0, 0): 32, (53, 0, 0): 33, (255, 0, 0): 1,
+                 # 1.6.3: no turn, straight ahead, follow road and newer types by the exit angle, as the MOST HUD draws them
+                 (0, 0, 0): 1, (0, 90, 0): 7, (0, -90, 0): 6, (3, -45, 0): 2, (5, 30, 0): 3, (3, 15, 0): 1, (5, -140, 0): 4,
+                 (0, 150, 0): 5, (5, 175, 0): 8, (5, 175, 1): 9, (60, -90, 0): 6, (51, 90, 0): 1, (15, 90, 0): 1, (11, -90, 0): 1}
         for (t, a, s), want in cases.items():
             self.assertEqual(self.cmd('map %d %d %d' % (t, a, s), 'MAP')[0], str(want), (t, a, s))
         for a, want in {0: 1, -15: 1, 30: 3, -45: 2, 90: 7, -90: 6, 135: 5, -150: 4, 180: 9, -180: 8}.items():
@@ -410,6 +545,19 @@ class ManTest(Harness, unittest.TestCase):
         self.assertEqual(self.man('10 0 0 0 2 0 m||'), '10 3 [0] [ ] 0')
         self.assertEqual(self.man('2 0 0 300 2 300 m|A1|0/1000/-90;1/1000/0;2/90/0,90'), '7 3 [300] [A1] 3 2:6 1:1 1:7')
         self.assertEqual(self.man('2 0 0 300 2 300 m|A1|1/1000/'), '7 3 [300] [A1] 0')       # a lane with no direction: no row
+
+    def test_metres_without_the_iphones(self):
+        """1.5.7: a view without metres takes them from the distance text, so the lane row's position is not put at the turn"""
+        self.man('2 0 0 0 2 190 m|A1|1/90/90')
+        self.assertEqual(self.cmd('lastmetres', 'METRES')[0], '190')
+        self.man('2 0 0 185 2 190 m|A1|1/90/90')                                     # the iPhone's own metres first
+        self.assertEqual(self.cmd('lastmetres', 'METRES')[0], '185')
+        mot = lambda unit, n: int(self.cmd('mot %d|%s' % (unit, n), 'MOT')[0])
+        self.assertEqual([mot(3, '190'), mot(3, '1,200'), mot(3, '0')], [190, 1200, 0])
+        self.assertEqual([mot(0, '0.3'), mot(0, '1,5'), mot(0, '12')], [300, 1500, 12000])
+        self.assertEqual([mot(1, '0.2'), mot(1, '1')], [322, 1609])
+        self.assertEqual([mot(5, '500'), mot(5, '1,000'), mot(4, '200')], [152, 304, 183])
+        self.assertEqual([mot(3, ''), mot(3, '-')], [0, 0])
 
     def width(self, text):
         w, field = self.cmd('width ' + text, 'WIDTH')[0].split()
@@ -521,6 +669,32 @@ class ManTest(Harness, unittest.TestCase):
         for line in ('x:104 23 0 0 800 2 800 m|Port Angeles|', 'x:23B 23 0 0 800 2 800 m|I-95 North Port Angeles|'):
             road = self.man(line).split('[')[2].split(']')[0]
             self.assertLessEqual(self.width(road)[0], self.width(road)[1], road)
+
+    def test_multi_part_names(self):
+        # 1.5.10 (bugfinderx issue #2, G30 6WB + HUD, TMAP / KakaoNavi / Naver Map): cut after a '/', ',' or '·' inside a word too,
+        # never ending on a separator; a trailing "방면" / "방향" first
+        field = 14 * 556 - 278
+        self.assertEqual(self.fit(field, '유덕IC / 나주,무안'), '유덕IC / 나주')           # was "유덕IC /"
+        self.assertEqual(self.fit(field, '여성발전센터, 5.18 자유공원 방면'), '여성발전센터')  # was "여성발전센터,"
+        self.assertEqual(self.fit(field, '유덕IC/나주·무안'), '유덕IC/나주')              # no spaces at all: not "나주·무"
+        self.assertEqual(self.fit(field, '5.18 자유공원 방면'), '5.18 자유공원')           # "toward" goes first
+        self.assertEqual(self.fit(field, '서울역, 시청'), '서울역, 시청')                   # fits: as it is
+        self.assertEqual(self.fit(field, '나주,무안 방향'), '나주,무안 방향')               # fits: "방향" stays
+        self.assertEqual(self.fit(self.width('1,200 Main')[0], '1,200 Main Street Springfield'), '1,200 Main')  # not "1,"
+
+    def test_multi_part_names_every_width(self):
+        names = ['유덕IC / 나주,무안', '여성발전센터, 5.18 자유공원 방면', '유덕IC/나주·무안', '광주, 목포 / 순천·여수 방면',
+                 '1,200 Main Street, Springfield / Shelbyville']
+        for name in names:
+            for width in range(1000, 16000, 250):
+                got = self.fit(width, name)
+                with self.subTest(name=name, width=width, got=got):
+                    if '방면' not in name and 'Street' not in name:
+                        self.assertTrue(name.startswith(got))                          # a prefix of the name
+                    self.assertFalse(got and got[-1] in ' /,-|·', got)                 # never on a separator
+                    if width >= self.width('1,200')[0]:
+                        self.assertFalse(got.endswith('1,') or got.endswith('1'), got)  # "1,200" stays whole
+                    self.assertLessEqual(self.width(got)[0] if got else 0, width)
 
     def test_exit_road_fit(self):
         # fitExitRoad by itself (widths in 1/1000 em: a digit 556)

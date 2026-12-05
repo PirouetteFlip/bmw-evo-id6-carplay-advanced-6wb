@@ -211,12 +211,19 @@ class HudIssue13(unittest.TestCase):
 
     def test_mm_ipod_draws_on_the_kept_handles(self):
         self.run_h('listen', *['setup 0 ' + s for s in SETUP_00], *['setup 2 ' + s for s in SETUP_02], 'step 1000')
-        out = self.run_h('model 1', 'car 3', 'load', 'detect', 'state', 'draw')         # mm-ipod's start: the kept maps
-        self.assertIn('LAYOUT 6wb FELL 0 HANDLES 48 51 53 52 49 50 MIRROR 1 BOX 6wa', out)
+        out = self.run_h('model 1', 'load', 'state')                                  # mm-ipod's start, car type automatic: the kept maps
+        self.assertTrue(self.line(out, 'LAYOUT')[0].split('MIRROR')[0].endswith('HANDLES 48 51 53 52 49 50 '), out)
+
+    def test_v1603_a_6wb_car_type_keeps_its_fixed_handles(self):
+        # CPA_own v1.6.03: with the menu's car type 6WB a kept map is not read, and a set-up seen is neither kept nor followed
+        self.run_h('listen', *['setup 0 ' + s for s in SETUP_00], *['setup 2 ' + s for s in SETUP_02], 'step 1000')
+        out = self.run_h('model 1', 'car 3', 'load', 'detect', 'state', 'draw')
+        self.assertIn('LAYOUT 6wb FELL 0 HANDLES 23 26 27 28 31 32 MIRROR 1 BOX 6wa', out)
+        self.assertTrue([l for l in out if 'kept handles (hud_handles) not read' in l], out)
         pics = {d[:2] for i, f, d in self.calls(out) if f == 0x21D and i == 0}
-        self.assertEqual(pics, {bytes([0, 0x31])})                                    # the set-up's picture, not the profile's 0x1f
+        self.assertEqual(pics, {bytes([0, 0x1f])})
         copies = {d[:2] for i, f, d in self.calls(out) if f == 0x21D and i == 2}
-        self.assertEqual(copies, {bytes([0, 5])})                                     # 82/02 with its own set-up's handles
+        self.assertEqual(copies, {bytes([0, 0x1f])})                                  # the copies: the same 6WB handles
 
     # ---- a 6WB only assumed, without the plane --------------------------------------------------------------------------------------
     def test_f30_6wb_without_the_plane_goes_to_the_6wa_layout(self):

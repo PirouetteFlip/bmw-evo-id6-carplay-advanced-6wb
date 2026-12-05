@@ -6,3 +6,5 @@ tools/out/
 *.log
 CLAUDE.md
 CLAUDE.local.md
+*.key
+owner.key

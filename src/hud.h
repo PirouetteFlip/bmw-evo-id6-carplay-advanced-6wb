@@ -1338,7 +1338,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.01 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3884,6 +3884,237 @@ void barRangeStep() {
   u32 t = nowMs();
   g_rtAt = t ? t : 1;
 }
+// v1.7.01 "lanetest" (the owner's Tests folder): can the HUD's own lane guidance cell (82/02 cells 35 and 36, 184 x 17 by their size
+// answer; docs/hud-lane-band.md) show what we draw? v0.9-v1.5 drew there in the cell's own coordinates (y 0..17): answered, never
+// seen. A user who got lanes to show there (2026-12-06: a photo, and his colour test script) drew at y 74..89, both cells shown with
+// SetVisibility, then the panel 0x17 shown, at every picture. The HUD only (82/02), one scene after another, the owner films them:
+//   0  y 74..89: three white blocks in 35 on the left, three red (5) in 36 on the right; both shown, the panel, the distance bar half
+//   1  35 alone shown (36 hidden): eight white blocks at y 74..89
+//   2  eight arrows drawn in 36 (still hidden), then SwitchVisibility 35 -> 36: whether the two buffers can be swapped
+//   3  eight white blocks at y 0..16 in 35 (where v0.9-v1.5 drew), both shown
+//   4  the rows: grey lines every 10 px (white and 3 px every 50) across x 0..180 and y 0..127, under a red triangle (0,0) (0,127)
+//      (127,127): at any row y the red reaches x = y, so the top and the bottom row seen are read off the lines
+//   5  the columns: lines every 10 px (red and 3 px every 50) over x 0..250, y 0..127: the left and right ends seen
+//   6  the colours 0..15 left to right, each 10 px wide over y 0..127, a white 1 px line before each
+//   7  the fade: a white block over x 0..90, y 0..127; right of it 1 px lines every 2 px (long every 10 px), to count rows
+//   8  five of our HUD lane arrows (18 x 21) shrunk to 15 px high at y 74..88, 20 px apart, centred: not / can / recommended (3 4 5)
+//   9  scene 0 again for 30 s: whether the cell keeps it
+//  10  both cells hidden only (SetVisibility 0) for 3 s: whether hiding takes it away
+// Then emptied, the bar hidden, the panel hidden again if nothing of ours is shown. 6 s a scene; the calls and answers in the log.
+volatile u32 g_ltAt, g_ltStep;
+const u16 kLtA = 0x23, kLtB = 0x24;
+const int kLtScenes = 11;
+u32 ltDur(u32 sc) {
+  return sc == 9 ? 30000 : sc == 10 ? 3000 : 6000;
+}
+void ltBlock(u8 inst, u16 h, u16 &idx, int x0, int y0, int x1, int y1) {
+  tRect(inst, h, idx++, x0, y0, x1, y1);
+}
+void ltShow(u8 inst, u8 a, u8 b) {
+  tHB(inst, kSetVisibility, kLtA, a);
+  tHB(inst, kSetVisibility, kLtB, b);
+  tHB(inst, kSetVisibility, 0x17, 1);
+}
+void ltEmpty(u8 inst) {
+  tHB(inst, kRemoveAll, kLtA, 0);
+  tHB(inst, kRemoveAll, kLtB, 0);
+}
+void ltScene0(u8 inst) {  // (also 9)
+  ltEmpty(inst);
+  u16 ia = 1, ib = 1;
+  tFill(inst, kLtA, 4);
+  for (int n = 0; n < 3; n++)
+    ltBlock(inst, kLtA, ia, 23 * n, 74, 23 * n + 20, 89);
+  tFill(inst, kLtB, 5);
+  for (int n = 0; n < 3; n++)
+    ltBlock(inst, kLtB, ib, 115 + 23 * n, 74, 135 + 23 * n, 89);
+  ltShow(inst, 1, 1);
+  tHB(inst, kSetVisibility, kBarCell, 1);
+  rtRange(inst, 0, 500);
+  rtVal(inst, 250);
+}
+void ltArrow(u8 inst, u16 h, u16 idx, int cx, int t, int e) {  // an upward arrow, as the user's script draws them
+  int m = t + (e - t) / 2, w = 6, s = 2;
+  int xs[7] = {cx, cx + w, cx + s, cx + s, cx - s, cx - s, cx - w}, ys[7] = {t, m, m, e, e, m, m};
+  u8 d[6 + 4 * 7];
+  be16(d, h);
+  be16(d + 2, idx);
+  d[4] = 3;
+  d[5] = 7;
+  for (int i = 0; i < 7; i++) {
+    be16(d + 6 + 4 * i, (u16)(xs[i] < 0 ? 0 : xs[i]));
+    be16(d + 8 + 4 * i, (u16)ys[i]);
+  }
+  tSend(inst, kAddPolygon, d, sizeof d);
+}
+void ltLane(u8 inst, u16 h, u16 &idx, int cell, u8 col, int ox, int oy) {  // a HUD lane picture (18 x 21) at 15/21 of its size
+  const art::Pic &pc = art::px::kLane[cell];
+  static u8 d[kPolyMsg];
+  u8 last = 255;
+  for (u32 i = 0; i < pc.n; i++) {
+    const art::px::Slot &sl = art::px::kSlot[pc.at + i];
+    u8 c = art::kPolys[sl.base].tone == 1 ? g_fillDim : col;
+    if (c != last)
+      tFill(inst, h, c);
+    last = c;
+    u32 k = sl.n[1];
+    if (k < 3 || k > kPolyPts)
+      continue;
+    const signed char *pp = art::px::kPts1 + 2 * sl.at[1];
+    be16(d, h);
+    be16(d + 2, idx++);
+    d[4] = 3;
+    d[5] = (u8)k;
+    for (u32 j = 0; j < k; j++) {
+      be16(d + 6 + 4 * j, (u16)(ox + (pp[2 * j] * 15 + 10) / 21));
+      be16(d + 8 + 4 * j, (u16)(oy + (pp[2 * j + 1] * 15 + 10) / 21));
+    }
+    tSend(inst, kAddPolygon, d, 6 + 4 * k);
+  }
+}
+void ltScene(u8 inst, u32 sc) {
+  u16 i = 1;
+  switch (sc) {
+  case 0:
+  case 9:
+    ltScene0(inst);
+    break;
+  case 1:
+    ltEmpty(inst);
+    tFill(inst, kLtA, 4);
+    for (int n = 0; n < 8; n++)
+      ltBlock(inst, kLtA, i, 23 * n, 74, 23 * n + 20, 89);
+    ltShow(inst, 1, 0);
+    break;
+  case 2: {
+    tHB(inst, kRemoveAll, kLtB, 0);
+    tFill(inst, kLtB, 4);
+    for (int n = 0; n < 8; n++)
+      ltArrow(inst, kLtB, i++, 23 * n + 10, 74, 89);
+    u8 sw[4] = {0, (u8)kLtA, 0, (u8)kLtB};
+    tSend(inst, kSwitchVisibility, sw, 4);
+    tHB(inst, kSetVisibility, 0x17, 1);
+    break;
+  }
+  case 3:
+    ltEmpty(inst);
+    tFill(inst, kLtA, 4);
+    for (int n = 0; n < 8; n++)
+      ltBlock(inst, kLtA, i, 23 * n, 0, 23 * n + 20, 16);
+    ltShow(inst, 1, 1);
+    break;
+  case 4:
+    ltEmpty(inst);
+    tFill(inst, kLtA, 3);
+    for (int x = 0; x <= 180; x += 10)
+      if (x % 50)
+        ltBlock(inst, kLtA, i, x, 0, x, 127);
+    tFill(inst, kLtA, 4);
+    for (int x = 0; x <= 180; x += 50)
+      ltBlock(inst, kLtA, i, x, 0, x + 2, 127);
+    {
+      tFill(inst, kLtA, 5);
+      u8 d[6 + 4 * 3] = {0, (u8)kLtA, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 127, 0, 127, 0, 127};
+      d[3] = (u8)i++;
+      tSend(inst, kAddPolygon, d, sizeof d);
+    }
+    ltShow(inst, 1, 0);
+    break;
+  case 5:
+    ltEmpty(inst);
+    tFill(inst, kLtA, 4);
+    for (int x = 0; x <= 250; x += 10)
+      if (x % 50)
+        ltBlock(inst, kLtA, i, x, 0, x, 127);
+    tFill(inst, kLtA, 5);
+    for (int x = 0; x <= 250; x += 50)
+      ltBlock(inst, kLtA, i, x, 0, x + 2, 127);
+    ltShow(inst, 1, 0);
+    break;
+  case 6:
+    ltEmpty(inst);
+    for (int c = 0; c < 16; c++) {
+      tFill(inst, kLtA, 4);
+      ltBlock(inst, kLtA, i, 11 * c, 0, 11 * c, 127);
+      tFill(inst, kLtA, (u8)c);
+      ltBlock(inst, kLtA, i, 11 * c + 1, 0, 11 * c + 10, 127);
+    }
+    ltShow(inst, 1, 0);
+    break;
+  case 7:
+    ltEmpty(inst);
+    tFill(inst, kLtA, 4);
+    ltBlock(inst, kLtA, i, 0, 0, 90, 127);
+    for (int y = 0; y <= 126; y += 2)
+      ltBlock(inst, kLtA, i, 95, y, y % 10 ? 130 : 183, y);
+    ltShow(inst, 1, 0);
+    break;
+  case 8: {
+    ltEmpty(inst);
+    static const char *const kKind[5] = {"l", "s", "ls", "s", "l~"};
+    static const char *const kGo[5] = {"", "s", "s", "s", ""};
+    static const u8 kCol[5] = {3, 4, 5, 4, 3};
+    for (int n = 0; n < 5; n++)
+      ltLane(inst, kLtA, i, laneCellNamed(kKind[n], kGo[n]), kCol[n], 42 + 20 * n + 3, 74);
+    ltShow(inst, 1, 0);
+    break;
+  }
+  case 10:
+    tHB(inst, kSetVisibility, kLtA, 0);
+    tHB(inst, kSetVisibility, kLtB, 0);
+    break;
+  default:
+    ltEmpty(inst);
+    tHB(inst, kSetVisibility, kLtA, 0);
+    tHB(inst, kSetVisibility, kLtB, 0);
+    tHB(inst, kSetVisibility, kBarCell, 0);
+    if (!g_shown)
+      tHB(inst, kSetVisibility, 0x17, 0);
+    break;
+  }
+}
+void laneTestStep() {
+  if (!g_ltAt)
+    return;
+  if (g_ltStep && nowMs() - g_ltAt < ltDur(g_ltStep - 1))
+    return;
+  static const char *const kWhat[kLtScenes + 1] = {
+      "y 74..89: 35 white blocks left, 36 red blocks right, both shown, the panel, the bar half",
+      "35 alone shown: eight white blocks at y 74..89",
+      "eight arrows in 36, then SwitchVisibility 35 -> 36",
+      "eight white blocks at y 0..16 (where v0.9-v1.5 drew), both shown",
+      "the rows: lines every 10 px under a red triangle, x 0..180, y 0..127 (the red reaches x = y)",
+      "the columns: lines every 10 px over x 0..250 (red every 50)",
+      "the colours 0..15, left to right, a white line before each",
+      "the fade: a white block x 0..90, y 0..127; lines every 2 px right of it (long every 10)",
+      "five lane arrows 15 px high at y 74..88 (colours 3 4 5 4 3)",
+      "scene 0 again, 30 s",
+      "both cells hidden only, 3 s",
+      "over: emptied, hidden"};
+  u32 st = g_ltStep;
+  g_dbg = 0;
+  g_probeMs = nowMs();  // the answers to the log
+  if (!g_hostOf[1])
+    logT("CarPlayMenu: HUD: v1.7.01 lanetest: no HUDTerminal 82/02 in the registry, nothing drawn");
+  else
+    ltScene(instOf(1), st);
+  if (g_log) {
+    char m[220];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.01 lanetest scene %u of %u on 82/02: %s", st, (u32)kLtScenes - 1,
+             kWhat[st <= (u32)kLtScenes ? st : kLtScenes]);
+    logT(m);
+  }
+  if (st >= (u32)kLtScenes || !g_hostOf[1]) {
+    g_ltAt = 0;
+    g_ltStep = 0;
+    g_rbShown = false;  // the drive's bar is set again (shown, its range, its value) at the next distance
+    redrawSoon();
+    return;
+  }
+  g_ltStep = st + 1;
+  u32 t = nowMs();
+  g_ltAt = t ? t : 1;
+}
 void runCmds() {
   int fd = open(kCmd, 0);
   if (fd < 0)
@@ -3910,6 +4141,10 @@ void runCmds() {
     if (lineIs(l, "pxtest")) {  // v1.6.02: the scenes on both terminals, from the first (pxTestStep)
       g_pxScene = 0;
       g_pxTestAt = 1;
+      ran++;
+    } else if (lineIs(l, "lanetest")) {  // v1.7.01 (laneTestStep)
+      g_ltStep = 0;
+      g_ltAt = 1;
       ran++;
     } else if (lineIs(l, "barrange")) {  // v1.6.07 (barRangeStep)
       g_rtStep = 0;
@@ -4681,6 +4916,7 @@ void *worker(void *) {
     pxTestStep();  // v1.6
     barTestStep();  // v1.6.03
     barRangeStep();  // v1.6.07
+    laneTestStep();  // v1.7.01
     if (kombi)
       continue;
     if (!probed) {

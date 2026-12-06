@@ -22,6 +22,12 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.01 (2026-12-06, test build)
+
+- v1.7 plus the owner's **Tests > Test: HUD lane cell**; guidance as in v1.7.
+- A user who got lanes into the HUD's lane guidance cell (35 / 36) drew at y 74..89 with both cells and the panel 23 shown; v0.9-v1.5 drew at the cell's own y 0..17 (answered, never seen).
+- The test, on the HUD only, parked without a route, about 90 s, filmed: (1) blocks at y 74..89 (35 white left, 36 red right, both shown, the panel, the bar half), (2) 35 alone, (3) arrows in 36 and SwitchVisibility, (4) y 0..16, (5) the rows (a red triangle: at row y the red reaches x = y), (6) the columns x 0..250, (7) colours 0..15, (8) the fade (a white block, 2 px lines), (9) five of our HUD lane arrows at 15 px, (10) (1) for 30 s, (11) both hidden only, 3 s; then emptied and hidden.
+
 ## v1.7 (2026-12-05)
 
 **In one line: the public release after v1.5. The turn arrows and lanes are redrawn at the cluster's and the HUD's own pixels, and the distance to the next turn shows on the distance bar from 500 m. The arrows no longer vanish after the built-in navigation rebuilds the cluster, and the USB buttons no longer stop responding.** (v1.6 and the test builds v1.6.02–v1.6.10 were not published; all of them are in here.)

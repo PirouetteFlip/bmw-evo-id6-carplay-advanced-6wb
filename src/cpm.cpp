@@ -2025,7 +2025,7 @@ const unsigned kActCopy = 151, kModelCopy = 152, kActUpdate = 155, kModelUpdate 
 const unsigned kActReboot = 196, kModelReboot = 197;
 const char *const kOwnerKey = "/var/opt/hmi/data/rw/carplaymenu/owner.key";  // kept by the installer when the key matched
 // v1.6.05: the Tests folder (pixel pattern 216/217, distance bar 221/222) taken out, its tests done; tools/tests_menu.py adds it again
-// 216 / 217: v1.6.06-v1.6.08 Tests > Test: bar scale / bar range (the owner's menu only; out in v1.6.09: done, the bar's range is 229)
+// 216 / 217: v1.6.06-v1.6.08 Tests > Test: bar scale / bar range (out in v1.6.09: done, the bar's range is 229); v1.7.01: Test: HUD lane cell
 const unsigned kActVersion = 207, kModelVersion = 209;  // v1.6: the main page's last row, the version (text 53 from VERSION); a press logs it
 const char *const kScript = "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh";
 const char *const kReq = "/dev/shmem/carplaymenu-usbreq";      // rghook.c RG_USB_REQ
@@ -2168,6 +2168,26 @@ bool onUpdate(void *, const bmw::Parcel &) {
 bool onReboot(void *, const bmw::Parcel &) {
   return start(2);
 }
+// v1.7.01: Tests > Test: HUD lane cell (the owner's menu only, action 216, model 217): asks the HUD's drawing (hud.h laneTestStep, in
+// mm-ipod with the HUD-only menu, else here) through the test channel; only where the installer kept the owner's key
+const unsigned kActTest = 216, kModelTest = 217;
+const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
+bool onTest(void *, const bmw::Parcel &) {
+  if (g_app)
+    g_app->updateModel(kModelTest, false);
+  int k = open(kOwnerKey, 0);
+  if (k < 0) {
+    logLine("CarPlayMenu: Test: HUD lane cell: no owner key, nothing done");
+    return true;
+  }
+  close(k);
+  int fd = open(kHudCmd, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  bool ok = fd >= 0 && write(fd, "lanetest\n", 9) == 9;
+  if (fd >= 0)
+    close(fd);
+  logLine(ok ? "CarPlayMenu: Test: HUD lane cell: asked (about 90 s, the HUD only)" : "CarPlayMenu: Test: HUD lane cell: the request could not be written");
+  return true;
+}
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
     g_app->updateModel(kModelVersion, false);
@@ -2230,6 +2250,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActReboot, d);  // v1.5.02
     d.stub = usb::onVersion;
     self->addHandler(usb::kActVersion, d);  // v1.6
+    d.stub = usb::onTest;
+    self->addHandler(usb::kActTest, d);  // v1.7.01, the owner's Tests folder (no row in the other menu: never pressed there)
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2248,6 +2270,7 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   self->updateModel(usb::kModelVersion, false);
+  self->updateModel(usb::kModelTest, false);
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

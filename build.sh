@@ -89,6 +89,9 @@ HUDXML
 # the owner's Tests folder: no test to run since v1.6.09 (v1.6.06-v1.6.08: Test: bar scale / bar range), so no folder; a new test
 # brings back: python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml (and -hud)
 rm -f $OUT/CarPlayMenu-tests.xml $OUT/CarPlayMenu-hud-tests.xml
+# v1.7.01: Test: HUD lane cell
+python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml
+python3 tools/tests_menu.py $OUT/CarPlayMenu-hud.xml $OUT/CarPlayMenu-hud-tests.xml
 # touchpad / knob / pinch hook preloaded into Connectivity
 clang "${CF[@]}" -x c -c src/pinch.c -o out/pinch.o
 "${LD[@]}" -soname libcppinch.so -o $OUT/libcppinch.so out/pinch.o "${LIBS[@]}"

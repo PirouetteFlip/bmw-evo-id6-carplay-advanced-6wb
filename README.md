@@ -82,7 +82,7 @@ v1.7부터 다음 회전까지 **500 m 이하**가 되면, 순정 내비가 단�
 
 ## 원본과 차이
 
-**이 수정판 최신: v1.7** / **비교 기준: bugfinderx 1.6.4** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
+**이 수정판 최신: v1.7.01** / **비교 기준: bugfinderx 1.6.4** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
@@ -376,7 +376,7 @@ On the cluster and the HUD the lanes are drawn **right under the arrow, centred*
 </details>
 
 <a id="what-you-see-differently"></a>
-**What you see differently** (this build v1.7 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
+**What you see differently** (this build v1.7.01 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
 
 | Where | Upstream | This build |
 | --- | --- | --- |

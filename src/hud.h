@@ -1338,7 +1338,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.06 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.07 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3331,7 +3331,8 @@ int laneCellOf(const Lane &L0, bool lht) {
 // swapped in (SwitchVisibility, and SetVisibility of both, as showBuf), so a new set of lanes never shows half drawn. Sent to each
 // terminal itself (tSend), whatever the camera warning (the owner, 2026-12-06: the HUD's lane cell and the warning get on).
 //   cluster (82/00), the lane row 283 x 40: the lane pictures as in the picture before (hudartpx.h kLane, 40 rows: the long stems
-//     3 px shorter), every way, the colours as before (laneColourOf: 5 recommended, 4 the way to take, 3 the rest); a lane's centre
+//     3 px shorter), every way; the way to take bright (4), the rest dark (3); with a recommended lane its way alone bright, every
+//     other lane's dark (v1.7.07, the owner's rule of 2026-12-06; v1.7.06: colour 5 for the recommended lane); a lane's centre
 //     every 40 px (8 lanes: 35), the row centred on the picture's centre (the box's: 116 for 37..195), kept inside the row; the two
 //     cells are taken to share x 0 (the owner's Test: lane cell will tell).
 //   HUD (82/02), the lane cell 184 x 17 at y 73..89 (v1.7.02: rows 73..89 seen, the cell's own y 0..16 never): one way a lane
@@ -3379,10 +3380,13 @@ int lcLeft(int sl, u32 n, int pitch) {  // the row's first lane cell: centred on
 }
 void lcCluster(u8 inst, u16 h, const LaneBox *bx, u32 nb, bool lht) {
   int pitch = nb <= 7 ? 40 : 35, left = lcLeft(0, nb, pitch);
-  static const u8 order[3] = {3, 4, 5};
+  bool rec = false;  // v1.7.07: a recommended lane: its way alone bright, every other way dark (no colour 5)
+  for (u32 i = 0; i < nb; i++)
+    rec = rec || (bx[i].cell >= 0 && bx[i].st >= 2);
+  static const u8 order[2] = {3, 4};
   u16 idx = 1;
   u8 cur = 0;
-  for (int oc = 0; oc < 3; oc++) {
+  for (int oc = 0; oc < 2; oc++) {
     u8 col = order[oc];
     for (u32 i = 0; i < nb && idx < 128; i++) {
       const LaneBox &b = bx[i];
@@ -3394,7 +3398,9 @@ void lcCluster(u8 inst, u16 h, const LaneBox *bx, u32 nb, bool lht) {
         const art::px::Slot &sl = art::px::kSlot[pc.at + j];
         if (j && art::px::kSlot[pc.at + j - 1].at[0] == sl.at[0] && art::px::kSlot[pc.at + j - 1].n[0] == sl.n[0])
           continue;  // a repeat (the other terminal's set had more polygons)
-        if (laneColourOf(b, art::kPolys[sl.base]) != col)
+        u8 c = laneColourOf(b, art::kPolys[sl.base]);
+        c = c == 3 || (rec && b.st < 2) ? 3 : 4;
+        if (c != col)
           continue;
         if (cur != col)
           lcFill(inst, h, cur = col);

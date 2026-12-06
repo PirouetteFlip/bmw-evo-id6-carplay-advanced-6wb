@@ -145,12 +145,13 @@ class HudV16Px(unittest.TestCase):
         self.assertGreater(y1 - y0, 48)
         self.assertTrue(24 <= x0 and x1 <= 96, (x0, x1))
 
-    def lane_row(self, size, pitch):
+    def lane_row(self, size, pitch, rec=False, cells=CELLS3):
+        # v1.7.07: with a recommended lane its way alone bright (4), every other way dark (3); without one the ways to take bright
         P = lanes_px.SIZES[size]
         im = Image.new('L', (300, 170), 0)
-        for i, (k, g, st) in enumerate(CELLS3):
+        for i, (k, g, st) in enumerate(cells):
             c = lanes_px.cell(size, k, g)
-            col = {0: 3, 1: 4, 2: 5}[st]
+            col = 4 if st and (st == 2 or not rec) else 3
             c = c.point(lambda v: 0 if not v else GREY if not st or (g and v == 120) else col)
             im.paste(c, (i * pitch + (pitch - P['W']) // 2, 0))
         return im
@@ -181,7 +182,10 @@ class HudV16Px(unittest.TestCase):
         ps, out = self.draw(3, lanes=LANES3)
         self.assertFalse([1 for i, c, xs, ys in ps if min(ys) > 120])           # no lanes under the arrow
         lc, _ = self.lanes(LANES3)
-        self.assertTrue(same(self.rast(lc, 0), self.lane_row('cluster', 40)))
+        self.assertTrue(same(self.rast(lc, 0), self.lane_row('cluster', 40, rec=True)))
+        lc1, _ = self.lanes(LANES3.replace('2/0/', '1/0/'))                     # no recommended lane: the ways to take bright
+        self.assertTrue(same(self.rast(lc1, 0), self.lane_row('cluster', 40, rec=False, cells=[(k, g, min(st, 1)) for k, g, st in CELLS3])))
+        self.assertEqual({c for i, c, xs, ys in lc + lc1 if i == 0}, {3, 4})   # v1.7.07: no colour 5
         bb = self.rast(lc, 0).getbbox()
         self.assertEqual((bb[1] >= 0, bb[3]), (True, 40))                       # rows 0..39 of the row
         self.assertLessEqual(abs((bb[0] + bb[2]) // 2 - 110), 8, bb)             # centred on the picture's centre (auto box: 110)

@@ -1,6 +1,7 @@
 """v1.7.01 (CPA_own): the owner's Test: HUD lane cell (hud.h laneTestStep) on test_hud_6wb_path.py's fake cluster: every scene on
 the HUD (82/02) only, in order and at its time; the cells 35 / 36 shown, swapped and hidden as described; the polygons inside what
-the scene says (y 74..89, y 0..16, the rulers); at the end emptied and hidden, the panel too when no picture of ours is shown."""
+the scene says (y 74..89, y 0..16, the rulers); at the end emptied and hidden, the panel too when no picture of ours is shown.
+v1.7.02: Test: cluster lane row: the cluster (82/00) only, 20 s, inside 283 x 40, then hidden."""
 import importlib.util
 import shutil
 import subprocess
@@ -16,6 +17,8 @@ EXTRA = r"""
     else if (!strcmp(cmd, "car6")) { g_car = kCar6wbHud; g_hostOf[1] = 0x0102; g_mirror = 1; use6wb("test"); }
     else if (!strcmp(cmd, "ltask")) { g_ltStep = 0; g_ltAt = 1; laneTestStep(); printf("SCENE\n"); }
     else if (!strcmp(cmd, "ltstep")) { u32 s0 = g_ltStep; laneTestStep(); if (g_ltStep != s0 || !g_ltAt) printf("SCENE\n"); }
+    else if (!strcmp(cmd, "ctask")) { g_ctStep = 0; g_ctAt = 1; clusterTestStep(); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "ctstep")) { u32 s0 = g_ctStep; clusterTestStep(); if (g_ctStep != s0 || !g_ctAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
 """
 A, B, F, BAR = 0x23, 0x24, 0x17, 0x35
@@ -121,6 +124,21 @@ class HudV1701(unittest.TestCase):
         end = sc[11]
         self.assertEqual([d[1] for i, f, d in end if f == 0x220], [A, B])
         self.assertEqual(self.vis(end), [(A, 0), (B, 0), (BAR, 0), (F, 0)])
+
+    def test_cluster_lane_row(self):
+        out = self.run_h('clock 20000', 'car6', 'mark', 'ctask', 'clock 39000', 'ctstep', 'clock 40100', 'ctstep')
+        out = out[out.index('MARK') + 1:]
+        cut = [n for n, l in enumerate(out) if l == 'SCENE']
+        self.assertEqual(len(cut), 2, '\n'.join(out))  # the step at 19 s drew nothing
+        first = [(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(out[:cut[0]])]
+        end = [(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(out[cut[0]:cut[1]])]
+        self.assertEqual({i for i, f, d in first + end}, {0})  # never the HUD
+        pts = [p for p in self.polys(first, A)]
+        self.assertEqual(len(pts), 1 + 21)
+        self.assertTrue(all(0 <= x <= 282 and 0 <= y <= 40 for p in pts for x, y in p))
+        self.assertEqual(self.vis(first), [(A, 1), (B, 0), (F, 1)])
+        self.assertEqual([d[1] for i, f, d in end if f == 0x220], [A, B])
+        self.assertEqual(self.vis(end), [(A, 0), (B, 0), (F, 0)])
 
 
 if __name__ == '__main__':

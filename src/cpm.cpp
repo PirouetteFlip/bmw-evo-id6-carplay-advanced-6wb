@@ -2168,25 +2168,39 @@ bool onUpdate(void *, const bmw::Parcel &) {
 bool onReboot(void *, const bmw::Parcel &) {
   return start(2);
 }
-// v1.7.01: Tests > Test: HUD lane cell (the owner's menu only, action 216, model 217): asks the HUD's drawing (hud.h laneTestStep, in
-// mm-ipod with the HUD-only menu, else here) through the test channel; only where the installer kept the owner's key
+// v1.7.01: Tests > Test: HUD lane cell (action 216, model 217), v1.7.02: Test: cluster lane row (action 221, model 222); the owner's
+// menu only. They ask the HUD's drawing (hud.h laneTestStep / clusterTestStep, in mm-ipod with the HUD-only menu, else here) through
+// the test channel; only where the installer kept the owner's key
 const unsigned kActTest = 216, kModelTest = 217;
+const unsigned kActTest2 = 221, kModelTest2 = 222;
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
-bool onTest(void *, const bmw::Parcel &) {
+bool askTest(unsigned model, const char *word, const char *name) {
   if (g_app)
-    g_app->updateModel(kModelTest, false);
+    g_app->updateModel(model, false);
+  char m[160];
   int k = open(kOwnerKey, 0);
   if (k < 0) {
-    logLine("CarPlayMenu: Test: HUD lane cell: no owner key, nothing done");
+    snprintf(m, sizeof m, "CarPlayMenu: Test: %s: no owner key, nothing done", name);
+    logLine(m);
     return true;
   }
   close(k);
+  unsigned n = 0;
+  while (word[n])
+    n++;
   int fd = open(kHudCmd, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  bool ok = fd >= 0 && write(fd, "lanetest\n", 9) == 9;
+  bool ok = fd >= 0 && write(fd, word, n) == (long)n;
   if (fd >= 0)
     close(fd);
-  logLine(ok ? "CarPlayMenu: Test: HUD lane cell: asked (about 90 s, the HUD only)" : "CarPlayMenu: Test: HUD lane cell: the request could not be written");
+  snprintf(m, sizeof m, ok ? "CarPlayMenu: Test: %s: asked" : "CarPlayMenu: Test: %s: the request could not be written", name);
+  logLine(m);
   return true;
+}
+bool onTest(void *, const bmw::Parcel &) {
+  return askTest(kModelTest, "lanetest\n", "HUD lane cell (about 90 s, the HUD only)");
+}
+bool onTest2(void *, const bmw::Parcel &) {
+  return askTest(kModelTest2, "clustertest\n", "cluster lane row (20 s, the cluster only)");
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
@@ -2252,6 +2266,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActVersion, d);  // v1.6
     d.stub = usb::onTest;
     self->addHandler(usb::kActTest, d);  // v1.7.01, the owner's Tests folder (no row in the other menu: never pressed there)
+    d.stub = usb::onTest2;
+    self->addHandler(usb::kActTest2, d);  // v1.7.02
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2271,6 +2287,7 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelUpdate, false);
   self->updateModel(usb::kModelVersion, false);
   self->updateModel(usb::kModelTest, false);
+  self->updateModel(usb::kModelTest2, false);
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

@@ -22,6 +22,10 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.02 (2026-12-06, test build)
+
+- v1.7.01 plus **Test: cluster lane row** (the owner's Tests folder, its own row): the cluster's lane row (82/00 cell 35, 283 x 40) gets a white block (x 0..130, y 0..40) and 1 px lines every 2 px (long every 10 px) for 20 s, to measure how high its top fades (v0.9-v1.4's lanes there faded); the cluster only, then emptied and hidden.
+
 ## v1.7.01 (2026-12-06, test build)
 
 - v1.7 plus the owner's **Tests > Test: HUD lane cell**; guidance as in v1.7.

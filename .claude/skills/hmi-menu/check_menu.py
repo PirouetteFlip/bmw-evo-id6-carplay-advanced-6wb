@@ -66,10 +66,9 @@ def main():
     if ver:
         handled.add(int(ver.group(1)))
         set_models.add(int(ver.group(2)))
-    owner = re.search(r'kActTest = (\d+), kModelTest = (\d+)', cpp)  # CPA_own v1.7.01: the owner's Tests row
-    if owner:
-        handled.add(int(owner.group(1)))
-        set_models.add(int(owner.group(2)))
+    for a, m in re.findall(r'kActTest\d? = (\d+), kModelTest\d? = (\d+)', cpp):  # CPA_own v1.7.01: the owner's Tests rows
+        handled.add(int(a))
+        set_models.add(int(m))
     tst = re.search(r'kTestAct\[3\] = \{([\d, ]+)\}, kTestModel\[3\] = \{([\d, ]+)\}', cpp)  # CPA_own v1.5.01 test builds
     if tst:
         handled |= {int(x) for x in tst.group(1).split(',')}

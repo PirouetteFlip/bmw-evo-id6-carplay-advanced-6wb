@@ -59,6 +59,7 @@ TEXTS = {
     54: '> Tests',  # v1.7.01: the owner's Tests folder again (tools/tests_menu.py)
     55: 'Tests',
     56: 'Test: HUD lane cell',
+    57: 'Test: cluster lane row',  # v1.7.02
     53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
 TEXTS[53] += ' v' + _VER

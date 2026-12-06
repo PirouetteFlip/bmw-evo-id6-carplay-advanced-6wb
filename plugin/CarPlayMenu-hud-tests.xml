@@ -5,7 +5,7 @@
       159   Setup: Car and HUD type >, Debug logs >, Show the next turn, Shorten long street names, Lanes in cluster lane row
       121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD
        81     Debug logs: CarPlay debug log, HUD debug log
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: HUD lane cell (v1.7.01) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: HUD lane cell (v1.7.01), Test: cluster lane row (v1.7.02) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
   <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings" />
@@ -35,6 +35,7 @@
     <raAction id="196" />
     <hmiAction id="211" target="212"/>
     <raAction id="216"/>
+    <raAction id="221"/>
     <raAction id="207" />
   </actions>
   <models>
@@ -110,6 +111,8 @@
     <textIdModel id="215" textId="54"><synonyms/></textIdModel>
     <raBoolModel id="217"/>
     <textIdModel id="218" textId="56"><synonyms/></textIdModel>
+    <raBoolModel id="222"/>
+    <textIdModel id="223" textId="57"><synonyms/></textIdModel>
     <raBoolModel id="209" />
     <textIdModel id="210" textId="53">
       <synonyms />
@@ -140,6 +143,7 @@
     <hmiState id="212" text="Tests" textModel="213">
       <components>
         <checkbox action="216" id="219" model="217" text="" textModel="218"/>
+        <checkbox action="221" id="224" model="222" text="" textModel="223"/>
       </components>
     </hmiState>
     <hmiState id="159" text="Setup" textModel="160">

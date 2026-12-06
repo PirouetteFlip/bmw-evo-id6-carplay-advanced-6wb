@@ -1338,7 +1338,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.01 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.02 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -4115,6 +4115,54 @@ void laneTestStep() {
   u32 t = nowMs();
   g_ltAt = t ? t : 1;
 }
+// v1.7.02 "clustertest" (the owner's Tests folder, its own row: the HUD test is long): how high the cluster's lane row fades (82/00
+// cells 35 / 36, 283 x 40; v0.9-v1.4 drew our lanes there, their tops faded under the cluster's background). In 35, the cell's own
+// coordinates (they showed there): a white block over x 0..130, y 0..40; right of it 1 px lines every 2 px (long every 10 px), to
+// count the rows; 35 shown, 36 hidden, the panel shown. 20 s, then emptied and hidden (the panel too if nothing of ours is shown).
+volatile u32 g_ctAt, g_ctStep;
+void clusterTestStep() {
+  if (!g_ctAt)
+    return;
+  if (g_ctStep && nowMs() - g_ctAt < 20000)
+    return;
+  u32 st = g_ctStep;
+  g_dbg = 0;
+  g_probeMs = nowMs();  // the answers to the log
+  if (!g_hostOf[0])
+    logT("CarPlayMenu: HUD: v1.7.02 clustertest: no HUDTerminal 82/00 in the registry, nothing drawn");
+  else {
+    u8 inst = instOf(0);
+    tHB(inst, kRemoveAll, kLtA, 0);
+    tHB(inst, kRemoveAll, kLtB, 0);
+    if (st == 0) {
+      u16 i = 1;
+      tFill(inst, kLtA, 4);
+      ltBlock(inst, kLtA, i, 0, 0, 130, 40);
+      for (int y = 0; y <= 40; y += 2)
+        ltBlock(inst, kLtA, i, 140, y, y % 10 ? 200 : 282, y);
+      tHB(inst, kSetVisibility, kLtA, 1);
+      tHB(inst, kSetVisibility, kLtB, 0);
+      tHB(inst, kSetVisibility, 0x17, 1);
+    } else {
+      tHB(inst, kSetVisibility, kLtA, 0);
+      tHB(inst, kSetVisibility, kLtB, 0);
+      if (!g_shown)
+        tHB(inst, kSetVisibility, 0x17, 0);
+    }
+    logT(st == 0 ? "CarPlayMenu: HUD: v1.7.02 clustertest on 82/00: cell 35 a white block x 0..130, y 0..40, lines every 2 px right of it "
+                   "(long every 10), 20 s"
+                 : "CarPlayMenu: HUD: v1.7.02 clustertest on 82/00: over, emptied, hidden");
+  }
+  if (st >= 1 || !g_hostOf[0]) {
+    g_ctAt = 0;
+    g_ctStep = 0;
+    redrawSoon();
+    return;
+  }
+  g_ctStep = 1;
+  u32 t = nowMs();
+  g_ctAt = t ? t : 1;
+}
 void runCmds() {
   int fd = open(kCmd, 0);
   if (fd < 0)
@@ -4141,6 +4189,10 @@ void runCmds() {
     if (lineIs(l, "pxtest")) {  // v1.6.02: the scenes on both terminals, from the first (pxTestStep)
       g_pxScene = 0;
       g_pxTestAt = 1;
+      ran++;
+    } else if (lineIs(l, "clustertest")) {  // v1.7.02 (clusterTestStep)
+      g_ctStep = 0;
+      g_ctAt = 1;
       ran++;
     } else if (lineIs(l, "lanetest")) {  // v1.7.01 (laneTestStep)
       g_ltStep = 0;
@@ -4917,6 +4969,7 @@ void *worker(void *) {
     barTestStep();  // v1.6.03
     barRangeStep();  // v1.6.07
     laneTestStep();  // v1.7.01
+    clusterTestStep();  // v1.7.02
     if (kombi)
       continue;
     if (!probed) {

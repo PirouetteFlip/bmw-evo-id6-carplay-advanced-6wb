@@ -7,7 +7,7 @@ The installer puts it in place of CarPlayMenu.xml only where the owner's key mat
 the menu without it. Added: on the main page (state 20), before the version row, "> Tests" (hmiAction 211 -> state 212); state 212
 "Tests" with its rows: v1.7.02 "Test: cluster lane row" (v1.7.03: "Test: cluster layers")
 (raAction 221, model 222, text model 223, component 224), v1.7.03 "Test: picture mask" (raAction 226, model 227, text model 228,
-component 229; v1.6.06-v1.6.08: the bar tests), v1.7.04 "Test: lane alignment" (raAction 216, model 217, text model 218,
+component 229; v1.6.06-v1.6.08: the bar tests), v1.7.04 "Test: lane alignment" (v1.7.05: "Test: lane cell") (raAction 216, model 217, text model 218,
 component 219; v1.7.01-v1.7.03: "Test: HUD lane cell", the first row). Texts 54..58 (src/texts.py). (The ids
 180-195 / 201 of v1.5's test builds are not used again.)"""
 import re
@@ -44,7 +44,7 @@ def main(src, dst):
           step * 2 + '<checkbox action="226" id="229" model="227" text="" textModel="228"/>',
           step * 2 + '<checkbox action="216" id="219" model="217" text="" textModel="218"/>', step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: cluster layers (v1.7.03), Test: picture mask (v1.7.03), Test: lane alignment (v1.7.04) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: cluster layers (v1.7.03), Test: picture mask (v1.7.03), Test: lane cell (v1.7.05) -->', 1)
     open(dst, 'w').write(s)
 
 

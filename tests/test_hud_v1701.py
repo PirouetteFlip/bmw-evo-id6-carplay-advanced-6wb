@@ -1,4 +1,4 @@
-"""v1.7.04 (CPA_own): the owner's Test: lane alignment (hud.h alignTestStep; v1.7.01-v1.7.03's Test: HUD lane cell gone) on
+"""v1.7.04, v1.7.05 (CPA_own): the owner's Test: lane alignment / lane cell (hud.h alignTestStep; v1.7.01-v1.7.03's Test: HUD lane cell gone) on
 test_hud_6wb_path.py's fake cluster: both terminals, two scenes of 15 s: the rulers (bars, ticks, the centre, the lane cell's ends)
 at each terminal's sizes, the arrow and five lanes centred on the picture's centre (the HUD's stairs), at the end emptied and hidden.
 v1.7.03: Test: cluster layers / picture mask: the cluster (82/00) only, each step at its time, cells shown with their frames and\nhidden again, a square moving 6 px a step in the lane row, all hidden at the end."""
@@ -51,7 +51,7 @@ class HudV1701(unittest.TestCase):
     def align(self, early=False):
         """v1.7.04: Test: lane alignment: the calls of each scene (inst, fkt, data), split at the SCENE lines"""
         cmds, t = ['clock 20000', 'car6', 'mark', 'altask'], 20000
-        for dur in (15000, 15000):
+        for dur in [15000] * 3 + [2000] * 8:
             if early:
                 cmds += ['clock %d' % (t + dur - 1000), 'alstep']
             t += dur + 100
@@ -83,15 +83,15 @@ class HudV1701(unittest.TestCase):
 
     def test_align_both_terminals_in_order(self):
         sc, out = self.align()
-        self.assertEqual(len(sc), 3, '\n'.join(out))
+        self.assertEqual(len(sc), 12, '\n'.join(out))
         text = '\n'.join(out)
-        for n in range(2):
+        for n in range(11):
             for t in ('00', '02'):
-                self.assertIn('v1.7.04 aligntest scene %d of 1 on 82/%s' % (n, t), text)
-        self.assertIn('aligntest scene 2 of 1 on 82/02: over: emptied, hidden', text)
+                self.assertIn('v1.7.05 aligntest scene %d of 10 on 82/%s' % (n, t), text)
+        self.assertIn('aligntest scene 11 of 10 on 82/02: over: emptied, hidden', text)
         for calls in sc:
             self.assertEqual({i for i, f, d in calls}, {0, 2})
-        self.assertEqual(len(self.align(early=True)[0]), 3)  # the early steps drew nothing
+        self.assertEqual(len(self.align(early=True)[0]), 12)  # the early steps drew nothing
 
     def test_align_rulers(self):
         sc, _ = self.align()
@@ -125,12 +125,41 @@ class HudV1701(unittest.TestCase):
         self.assertEqual([p[2][1] for p in stairs[8:]], list(range(85, 93)))
         self.assertFalse([p for p in self.polys(s, A, 0) if min(x for x, _ in p) >= 112 and max(y for _, y in p) > 39])
 
+    def test_align_thickness(self):
+        sc, _ = self.align()
+        s = sc[2]
+        for inst, py, ly in ((0, 40, 0), (2, 20, 74)):
+            for h, y0 in ((31, py), (A, ly)):
+                p = self.polys(s, h, inst)
+                self.assertEqual(len(p), 16 + 1 + 16 + 4 + 4 + 4, (inst, h))
+                self.assertEqual(p[0], [(0, y0), (15, y0), (15, y0), (0, y0)])  # no width
+                self.assertEqual(p[16], [(18, y0), (33, y0), (33, y0 + 15), (18, y0 + 15)])
+                self.assertEqual(p[17], [(36, y0), (36, y0), (36, y0 + 15), (36, y0 + 15)])
+                self.assertEqual([q[1][0] - q[0][0] for q in p[33:37]], [0, 1, 2, 3])
+                self.assertEqual([q[2][1] - q[0][1] for q in p[37:41]], [0, 1, 2, 3])
+                self.assertTrue(all(x <= 118 and y0 <= y <= y0 + 15 for q in p for x, y in q))
+
+    def test_align_swaps(self):
+        sc, _ = self.align()
+        for k in range(8):
+            s = sc[3 + k]
+            toB = k % 2 == 0
+            for inst in (0, 2):
+                sw = [d for i, f, d in s if f == 0x20E and i == inst]
+                pic, lane = (0x20, B) if toB else (31, A)
+                self.assertEqual(sw, [bytes([0, 0x20 if not toB else 31, 0, pic]), bytes([0, B if not toB else A, 0, lane])])
+                self.assertEqual([d[1] for i, f, d in s if f == 0x220 and i == inst], [pic, lane])
+                self.assertTrue(self.polys(s, pic, inst))
+                n = len([q for q in self.polys(s, lane, inst)])
+                self.assertTrue(n > 0)
+                self.assertFalse(self.vis(s, inst))  # only swapped, nothing shown or hidden
+
     def test_align_end(self):
         sc, _ = self.align()
-        end = sc[2]
+        end = sc[11]
         for inst in (0, 2):
-            self.assertEqual([d[1] for i, f, d in end if f == 0x220 and i == inst], [31, A])
-            self.assertEqual(self.vis(end, inst), [(31, 0), (A, 0), (F, 0)])
+            self.assertEqual([d[1] for i, f, d in end if f == 0x220 and i == inst], [31, A, 0x20, B])
+            self.assertEqual(self.vis(end, inst), [(31, 0), (0x20, 0), (A, 0), (B, 0), (F, 0)])
 
     def cluster(self, word, part1):
         """v1.7.03: Test: cluster layers (clustertest) / picture mask (masktest): the steps' calls, split at SCENE"""

@@ -22,6 +22,10 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.05 (2026-12-06, test build)
+
+- **Test: lane cell (1 min)** (v1.7.04's Test: lane alignment with two more scenes), the cluster and the HUD at once: the rulers and the arrow with five lanes as before; then (15 s) thickness, the same pattern in the picture cell and the lane cell: lines of no width packed row by row (drawn: a full block, not drawn: nothing, whatever the camera), a real block, the same packed column by column, widths 0-3 standing and lying, blocks 1 px apart; then the drive's updating, eight swaps 2 s apart: arrow (straight / right) and lanes (five / three) drawn into the hidden buffers (32 / 36, then 31 / 35) and both swapped. At the end the four cells emptied and hidden.
+
 ## v1.7.04 (2026-12-06, test build)
 
 - **Test: lane alignment (30 s)** in place of Test: HUD lane cell (done: the HUD's lane cell 35 draws at y 74..89, docs/hud-lane-band.md), the folder's last row: where does the lane cell lie across against the picture cell 31, on the cluster and the HUD at once? Scene 1 (15 s): rulers, a white bar and red ticks at x 0 50 100 150 200 (each longer than the one before) along 31's bottom with a long white tick at its centre (cluster 116, HUD 60), and along 35's top with white ticks at its ends; scene 2 (15 s): the straight arrow in 31 and five lanes (3 4 5 4 3) in 35 centred on the same x, on the HUD two stairs to count the lane cell's first and last row. Then both cells emptied and hidden. White (6) and red (5) only.

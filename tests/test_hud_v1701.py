@@ -1,6 +1,6 @@
-"""v1.7.01 (CPA_own): the owner's Test: HUD lane cell (hud.h laneTestStep) on test_hud_6wb_path.py's fake cluster: every scene on
-the HUD (82/02) only, in order and at its time; the cells 35 / 36 shown, swapped and hidden as described; the polygons inside what
-the scene says (y 74..89, y 0..16, the rulers); at the end emptied and hidden, the panel too when no picture of ours is shown.
+"""v1.7.04 (CPA_own): the owner's Test: lane alignment (hud.h alignTestStep; v1.7.01-v1.7.03's Test: HUD lane cell gone) on
+test_hud_6wb_path.py's fake cluster: both terminals, two scenes of 15 s: the rulers (bars, ticks, the centre, the lane cell's ends)
+at each terminal's sizes, the arrow and five lanes centred on the picture's centre (the HUD's stairs), at the end emptied and hidden.
 v1.7.03: Test: cluster layers / picture mask: the cluster (82/00) only, each step at its time, cells shown with their frames and\nhidden again, a square moving 6 px a step in the lane row, all hidden at the end."""
 import importlib.util
 import shutil
@@ -15,14 +15,13 @@ p6 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p6)
 EXTRA = r"""
     else if (!strcmp(cmd, "car6")) { g_car = kCar6wbHud; g_hostOf[1] = 0x0102; g_mirror = 1; use6wb("test"); }
-    else if (!strcmp(cmd, "ltask")) { g_ltStep = 0; g_ltAt = 1; laneTestStep(); printf("SCENE\n"); }
-    else if (!strcmp(cmd, "ltstep")) { u32 s0 = g_ltStep; laneTestStep(); if (g_ltStep != s0 || !g_ltAt) printf("SCENE\n"); }
+    else if (!strcmp(cmd, "altask")) { g_alStep = 0; g_alAt = 1; alignTestStep(); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "alstep")) { u32 s0 = g_alStep; alignTestStep(); if (g_alStep != s0 || !g_alAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "ctask") || !strcmp(cmd, "mtask")) { g_ctMode = cmd[0] == 'm'; g_ctStep = 0; g_ctAt = 1; clusterTestStep(); printf("SCENE\n"); }
     else if (!strcmp(cmd, "ctstep")) { u32 s0 = g_ctStep; clusterTestStep(); if (g_ctStep != s0 || !g_ctAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
 """
-A, B, F, BAR = 0x23, 0x24, 0x17, 0x35
-DUR = [6000] * 9 + [30000, 3000]
+A, B, F = 0x23, 0x24, 0x17
 
 
 class HudV1701(unittest.TestCase):
@@ -49,81 +48,89 @@ class HudV1701(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.splitlines()
 
-    def scenes(self, early=False):
-        """the calls of each scene (inst, fkt, data), split at the SCENE lines; early: every step 1 s too soon first"""
-        cmds, t = ['clock 20000', 'car6', 'mark', 'ltask'], 20000
-        for dur in DUR:
+    def align(self, early=False):
+        """v1.7.04: Test: lane alignment: the calls of each scene (inst, fkt, data), split at the SCENE lines"""
+        cmds, t = ['clock 20000', 'car6', 'mark', 'altask'], 20000
+        for dur in (15000, 15000):
             if early:
-                cmds += ['clock %d' % (t + dur - 1000), 'ltstep']
+                cmds += ['clock %d' % (t + dur - 1000), 'alstep']
             t += dur + 100
-            cmds += ['clock %d' % t, 'ltstep']
+            cmds += ['clock %d' % t, 'alstep']
         out = self.run_h(*cmds)
         out = out[out.index('MARK') + 1:]
         parts, cur = [], []
         for l in out:
             if l == 'SCENE':
-                parts.append(p6.Hud6wbPath.calls(cur))
+                parts.append([(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(cur)])
                 cur = []
             else:
                 cur.append(l)
-        return [[(i, f, d) for _, i, f, d in p] for p in parts], out
+        return parts, out
 
     @staticmethod
-    def vis(calls):
-        return [(d[1], d[2]) for i, f, d in calls if f == 0x204]
+    def vis(calls, inst=None):
+        return [(d[1], d[2]) for i, f, d in calls if f == 0x204 and (inst is None or i == inst)]
 
     @staticmethod
-    def polys(calls, h):
+    def polys(calls, h, inst=None):
         """the points of every AddPolygon on cell h"""
         out = []
         for i, f, d in calls:
-            if f == 0x21D and d[1] == h:
+            if f == 0x21D and d[1] == h and (inst is None or i == inst):
                 k = d[5]
                 out.append([(d[6 + 4 * j] << 8 | d[7 + 4 * j], d[8 + 4 * j] << 8 | d[9 + 4 * j]) for j in range(k)])
         return out
 
-    def test_scenes_in_order_on_the_hud_only(self):
-        sc, out = self.scenes()
-        self.assertEqual(len(sc), 12, '\n'.join(out))
-        for n, calls in enumerate(sc):
-            self.assertTrue(calls, n)
-            self.assertEqual({i for i, f, d in calls}, {2}, n)  # never the cluster
+    def test_align_both_terminals_in_order(self):
+        sc, out = self.align()
+        self.assertEqual(len(sc), 3, '\n'.join(out))
         text = '\n'.join(out)
-        for n in range(11):
-            self.assertIn('lanetest scene %d of 10 on 82/02' % n, text)
-        self.assertIn('lanetest scene 11 of 10 on 82/02: over: emptied, hidden', text)
+        for n in range(2):
+            for t in ('00', '02'):
+                self.assertIn('v1.7.04 aligntest scene %d of 1 on 82/%s' % (n, t), text)
+        self.assertIn('aligntest scene 2 of 1 on 82/02: over: emptied, hidden', text)
+        for calls in sc:
+            self.assertEqual({i for i, f, d in calls}, {0, 2})
+        self.assertEqual(len(self.align(early=True)[0]), 3)  # the early steps drew nothing
 
-    def test_waits_for_each_scene(self):
-        sc, out = self.scenes(early=True)
-        self.assertEqual(len(sc), 12, '\n'.join(out))  # the early steps drew nothing
+    def test_align_rulers(self):
+        sc, _ = self.align()
+        for inst, w, h, cx, lw, ly0, ly1 in ((0, 221, 158, 116, 283, 0, 39), (2, 120, 72, 60, 184, 74, 89)):
+            s = sc[0]
+            self.assertEqual(self.vis(s, inst), [(F, 1), (0x20, 0), (B, 0), (31, 1), (A, 1)])
+            pic = self.polys(s, 31, inst)
+            self.assertIn([(0, h - 3), (w - 1, h - 3), (w - 1, h - 1), (0, h - 1)], pic)  # the bottom bar
+            self.assertTrue(any(p[0][0] == cx - 1 and p[1][0] == cx + 1 for p in pic))  # the centre tick
+            self.assertEqual(sorted(p[0][0] for p in pic if p[1][0] - p[0][0] == 2 and p[0][0] % 50 == 0 and p[0][0] != cx - 1),
+                             [0, 50, 100, 150, 200])
+            lane = self.polys(s, A, inst)
+            self.assertIn([(0, ly0), (lw - 1, ly0), (lw - 1, ly0 + 2), (0, ly0 + 2)], lane)  # the top bar
+            self.assertIn([(lw - 3, ly0), (lw - 1, ly0), (lw - 1, ly1), (lw - 3, ly1)], lane)  # the right end
+            self.assertTrue(all(ly0 <= y <= ly1 for p in lane for _, y in p), lane)
 
-    def test_what_each_scene_shows(self):
-        sc, _ = self.scenes()
-        self.assertEqual(self.vis(sc[0]), [(A, 1), (B, 1), (F, 1), (BAR, 1)])
-        self.assertTrue(all(74 <= y <= 89 for p in self.polys(sc[0], A) + self.polys(sc[0], B) for _, y in p))
-        self.assertTrue(all(x <= 66 for p in self.polys(sc[0], A) for x, _ in p))
-        self.assertTrue(all(x >= 115 for p in self.polys(sc[0], B) for x, _ in p))
-        self.assertIn((2, 0x227, bytes([0, 0x35, 0, 0, 0, 250, 2])), sc[0])
-        self.assertEqual(self.vis(sc[1]), [(A, 1), (B, 0), (F, 1)])
-        self.assertEqual(len(self.polys(sc[1], A)), 8)
-        self.assertEqual([(f, d) for i, f, d in sc[2] if f == 0x20E], [(0x20E, bytes([0, A, 0, B]))])
-        self.assertEqual(len(self.polys(sc[2], B)), 8)
-        self.assertFalse([1 for i, f, d in sc[2] if f == 0x220 and d[1] == A])  # 35 kept for the swap
-        self.assertTrue(all(0 <= y <= 16 for p in self.polys(sc[3], A) for _, y in p))
-        self.assertIn([(0, 0), (0, 127), (127, 127)], self.polys(sc[4], A))
-        self.assertEqual(max(x for p in self.polys(sc[5], A) for x, _ in p), 252)
-        cols = [d[2] for i, f, d in sc[6] if f == 0x21B and d[2] != 4]
-        self.assertEqual(cols, [c for c in range(16) if c != 4])
-        self.assertEqual(len(self.polys(sc[7], A)), 1 + 64)
-        lanes = self.polys(sc[8], A)
-        self.assertTrue(lanes)
-        self.assertTrue(all(74 <= y <= 89 and 40 <= x <= 140 for p in lanes for x, y in p), lanes)
-        self.assertEqual(self.vis(sc[9]), self.vis(sc[0]))
-        self.assertEqual([(f, d[1]) for i, f, d in sc[10]], [(0x204, A), (0x204, B)])
-        self.assertEqual(self.vis(sc[10]), [(A, 0), (B, 0)])
-        end = sc[11]
-        self.assertEqual([d[1] for i, f, d in end if f == 0x220], [A, B])
-        self.assertEqual(self.vis(end), [(A, 0), (B, 0), (BAR, 0), (F, 0)])
+    def test_align_arrow_and_lanes(self):
+        sc, _ = self.align()
+        s = sc[1]
+        for inst, cx, ly0, ly1 in ((0, 116, 0, 39), (2, 60, 74, 89)):
+            pic = self.polys(s, 31, inst)
+            xs = [x for p in pic for x, _ in p]
+            self.assertLessEqual(abs((min(xs) + max(xs)) / 2 - cx), 3, (min(xs), max(xs)))  # the arrow centred
+            lanes = [p for p in self.polys(s, A, inst) if max(x for x, _ in p) < 110 or inst == 0]
+            xs = [x for p in lanes for x, _ in p]
+            self.assertLessEqual(abs((min(xs) + max(xs)) / 2 - cx), 3, (min(xs), max(xs)))  # the lanes centred on the same x
+            self.assertTrue(all(ly0 <= y <= ly1 for p in lanes for _, y in p))
+        stairs = [p for p in self.polys(s, A, 2) if min(x for x, _ in p) >= 112]
+        self.assertEqual(len(stairs), 16)
+        self.assertEqual(sorted({p[0][1] for p in stairs[:8]}), list(range(70, 78)))
+        self.assertEqual([p[2][1] for p in stairs[8:]], list(range(85, 93)))
+        self.assertFalse([p for p in self.polys(s, A, 0) if min(x for x, _ in p) >= 112 and max(y for _, y in p) > 39])
+
+    def test_align_end(self):
+        sc, _ = self.align()
+        end = sc[2]
+        for inst in (0, 2):
+            self.assertEqual([d[1] for i, f, d in end if f == 0x220 and i == inst], [31, A])
+            self.assertEqual(self.vis(end, inst), [(31, 0), (A, 0), (F, 0)])
 
     def cluster(self, word, part1):
         """v1.7.03: Test: cluster layers (clustertest) / picture mask (masktest): the steps' calls, split at SCENE"""

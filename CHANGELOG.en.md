@@ -22,6 +22,11 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.04 (2026-12-06, test build)
+
+- **Test: lane alignment (30 s)** in place of Test: HUD lane cell (done: the HUD's lane cell 35 draws at y 74..89, docs/hud-lane-band.md), the folder's last row: where does the lane cell lie across against the picture cell 31, on the cluster and the HUD at once? Scene 1 (15 s): rulers, a white bar and red ticks at x 0 50 100 150 200 (each longer than the one before) along 31's bottom with a long white tick at its centre (cluster 116, HUD 60), and along 35's top with white ticks at its ends; scene 2 (15 s): the straight arrow in 31 and five lanes (3 4 5 4 3) in 35 centred on the same x, on the HUD two stairs to count the lane cell's first and last row. Then both cells emptied and hidden. White (6) and red (5) only.
+- docs/hud-lane-band.md: the 2026-12-06 test (the HUD's lane cell can be drawn in).
+
 ## v1.7.03 (2026-12-06, test build)
 
 - **Test: cluster layers (3 min)** (replaces Test: cluster lane row) and the new **Test: picture mask (2.5 min)**: which cell dims the top of the cluster's lane row (v0.9-v1.4's lanes there faded; v1.7.02's white block did not, without a route and through a camera warning) and which blackens the picture's sides (some v1.1 colour tests)? Colour blocks (3 4 5 6) and a square moving 6 px a step stay in the lane row; part 1 (8 s a step) the picture cells 31 / 32 hidden, alone, filled white, with a turn (cluster layers) or filled white alone and both (picture mask); part 2 (3 s a step) one cell at a time shown with its frame: frame 23's cells, frame 38 alone and its cells, frame 47 alone and its cells, cells 56-60 with all three frames; in picture mask 31 stays filled white. The cluster only; at the end everything hidden.

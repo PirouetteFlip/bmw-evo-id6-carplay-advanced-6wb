@@ -6,6 +6,8 @@ English: [below](#english)
 작성: PirouetteFlip · 최종 정리: 2026-12-01
 상태: **보류**. 지금 쓰는 방법으로는 할 수 없다는 결론이고, 다른 방법은 아직 찾는 중입니다.
 
+> **2026-12-06 고침: HUD 차선 안내 칸에 그릴 수 있습니다.** 예전 시험은 칸 자기 좌표(y 0–16)에 그려서 안 보였던 것입니다. 이 칸은 그림 칸(120×72) 아래로 이어지는 좌표를 씁니다. 아래 [2026-12-06 시험](#2026-12-06-시험-v1702)을 보십시오. 아래 본문의 "그릴 수 없다"는 결론은 이 시험 전의 기록입니다.
+
 ## 한눈에 보기
 
 - **하고 싶었던 것**: 순정 내비는 HUD의 길 안내 그림 바로 아래, 가로로 긴 **차선 안내 칸**에 차선 정보를 띄웁니다. 그 자리에 CarPlay(네이버지도 등)의 차선 정보를 띄우고 싶었습니다.
@@ -61,6 +63,17 @@ HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안*
 | 9 | 순정 내비 길 안내·단속카메라 경고 중 기록 살펴보기 | v0.7–v1.5 | 순정 내비가 HUD로 보낸 것은 글자, 거리 막대, 차 위치 표시, 화면 전환 신호뿐. **그림 명령 없음** |
 | 10 | 계기판 차선 안내 칸(계기판 35·36번)에 CarPlay 차선 그리기 | v0.9–v1.4 | **잘 나옴**. 다만 위쪽이 계기판 효과로 흐려져서 v1.5에서는 화살표 밑으로 옮김 |
 | 11 | 순정 차선이 떠 있을 때 HUD 차선 안내 칸을 비우고 바로 CarPlay 차선 그리기 | v1.5 시험 버전 | 순정 차선은 사라짐. **CarPlay 차선은 안 나옴** |
+
+## 2026-12-06 시험 (v1.7.02)
+
+차선 표시에 성공한 다른 사용자의 자료(y 74–89에 그리고 35·36번과 판 23을 켬)를 보고, 주차 중·길 안내 없이 시험했습니다.
+
+- **HUD 35·36번 칸은 y 74–89에 그리면 보입니다.** 보이는 범위는 대략 y 73–89(17줄)와 x 0–183으로, 칸 크기 답 184×17과 맞습니다. y 0–16은 안 보입니다.
+- 35·36번은 같은 자리이고 둘 다 켜면 둘 다 보입니다. 36번에 그린 뒤 `20e`로 바꾸기도 됩니다. 30초 두어도 그대로이고, 끄면(`204` 0) 사라집니다.
+- 흐려지는 부분은 없습니다. HUD 칸도, 계기판 차선 줄(283×40)도 위아래 고르게 보입니다.
+- 폭 1 px(넓이 0)의 선은 안 보이고, 3 px는 보입니다.
+- 색은 [design/colours-6wb.png](design/colours-6wb.png)의 표와 같습니다.
+- 다음 시험(v1.7.04): 차선 칸과 그림 칸의 가로 위치 맞추기.
 
 ## 아직 남은 방법
 
@@ -193,6 +206,17 @@ On the HUD the lanes go **right under the turn arrow, in the same picture cell**
 | 9 | Reading the logs during built-in guidance and camera warnings | v0.7–v1.5 | the navigation sent the HUD texts, the distance bar, the car marker and the screen-change signal only; **no drawing commands** |
 | 10 | CarPlay lanes into the cluster's lane guidance cell (cluster cells 35/36) | v0.9–v1.4 | **shown**; the top fades under the cluster's effect, so v1.5 moved the lanes under the arrow |
 | 11 | Emptying the HUD lane guidance cell while the built-in lanes show, then drawing CarPlay lanes at once | v1.5 test build | the built-in lanes vanish; **the CarPlay lanes do not show** |
+
+## 2026-12-06 test (v1.7.02)
+
+**Correction: the HUD's lane guidance cell can be drawn in.** The earlier tests drew at the cell's own y 0–16 and saw nothing; the cell takes the coordinates continuing below the picture cell (120 x 72). Following the material of another user who got lanes to show there (drawn at y 74–89, cells 35, 36 and frame 23 shown), parked and without a route:
+
+- HUD cells 35 / 36 show what is drawn at y 74–89; seen roughly y 73–89 (17 rows) and x 0–183, as the size answer 184 x 17. y 0–16 is not seen.
+- 35 and 36 share one place, both show when both are shown, `20e` swaps them; a drawing stays (30 s) and goes when hidden (`204` 0).
+- No fade, on the HUD cell nor on the cluster's lane row (283 x 40).
+- Lines 1 px wide (no area) are not seen, 3 px are.
+- The colours are as in [design/colours-6wb.png](design/colours-6wb.png).
+- Next (v1.7.04): the lane cell's position across against the picture cell.
 
 ## Ways still open
 

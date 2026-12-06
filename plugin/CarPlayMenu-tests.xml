@@ -14,7 +14,7 @@
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
        50       Touchpad sensitivity: Low, Medium, High
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: HUD lane cell (v1.7.01), Test: cluster layers (v1.7.03), Test: picture mask (v1.7.03) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: cluster layers (v1.7.03), Test: picture mask (v1.7.03), Test: lane alignment (v1.7.04) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
     <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>
@@ -165,9 +165,9 @@
       </hmiState>
       <hmiState id="212" text="Tests" textModel="213">
         <components>
-          <checkbox action="216" id="219" model="217" text="" textModel="218"/>
           <checkbox action="221" id="224" model="222" text="" textModel="223"/>
           <checkbox action="226" id="229" model="227" text="" textModel="228"/>
+          <checkbox action="216" id="219" model="217" text="" textModel="218"/>
         </components>
       </hmiState>
       <hmiState id="41" text="iDrive control" textModel="42">

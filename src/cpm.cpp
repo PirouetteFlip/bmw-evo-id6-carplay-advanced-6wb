@@ -2168,9 +2168,9 @@ bool onUpdate(void *, const bmw::Parcel &) {
 bool onReboot(void *, const bmw::Parcel &) {
   return start(2);
 }
-// v1.7.01: Tests > Test: HUD lane cell (action 216, model 217), v1.7.02: Test: cluster lane row, v1.7.03: Test: cluster layers
-// (action 221, model 222); the owner's
-// menu only. They ask the HUD's drawing (hud.h laneTestStep / clusterTestStep, in mm-ipod with the HUD-only menu, else here) through
+// v1.7.01: Tests > Test: HUD lane cell (action 216, model 217; v1.7.04: Test: lane alignment), v1.7.02: Test: cluster lane row,
+// v1.7.03: Test: cluster layers (action 221, model 222); the owner's
+// menu only. They ask the HUD's drawing (hud.h alignTestStep / clusterTestStep, in mm-ipod with the HUD-only menu, else here) through
 // the test channel; only where the installer kept the owner's key
 const unsigned kActTest = 216, kModelTest = 217;
 const unsigned kActTest2 = 221, kModelTest2 = 222;
@@ -2199,7 +2199,7 @@ bool askTest(unsigned model, const char *word, const char *name) {
   return true;
 }
 bool onTest(void *, const bmw::Parcel &) {
-  return askTest(kModelTest, "lanetest\n", "HUD lane cell (about 90 s, the HUD only)");
+  return askTest(kModelTest, "aligntest\n", "lane alignment (about 30 s, the cluster and the HUD)");  // v1.7.04
 }
 bool onTest3(void *, const bmw::Parcel &) {
   return askTest(kModelTest3, "masktest\n", "picture mask (about 2.5 min, the cluster only)");

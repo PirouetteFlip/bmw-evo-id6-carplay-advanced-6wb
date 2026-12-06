@@ -2168,11 +2168,13 @@ bool onUpdate(void *, const bmw::Parcel &) {
 bool onReboot(void *, const bmw::Parcel &) {
   return start(2);
 }
-// v1.7.01: Tests > Test: HUD lane cell (action 216, model 217), v1.7.02: Test: cluster lane row (action 221, model 222); the owner's
+// v1.7.01: Tests > Test: HUD lane cell (action 216, model 217), v1.7.02: Test: cluster lane row, v1.7.03: Test: cluster layers
+// (action 221, model 222); the owner's
 // menu only. They ask the HUD's drawing (hud.h laneTestStep / clusterTestStep, in mm-ipod with the HUD-only menu, else here) through
 // the test channel; only where the installer kept the owner's key
 const unsigned kActTest = 216, kModelTest = 217;
 const unsigned kActTest2 = 221, kModelTest2 = 222;
+const unsigned kActTest3 = 226, kModelTest3 = 227;  // v1.7.03: Test: picture mask
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
 bool askTest(unsigned model, const char *word, const char *name) {
   if (g_app)
@@ -2199,8 +2201,11 @@ bool askTest(unsigned model, const char *word, const char *name) {
 bool onTest(void *, const bmw::Parcel &) {
   return askTest(kModelTest, "lanetest\n", "HUD lane cell (about 90 s, the HUD only)");
 }
+bool onTest3(void *, const bmw::Parcel &) {
+  return askTest(kModelTest3, "masktest\n", "picture mask (about 2.5 min, the cluster only)");
+}
 bool onTest2(void *, const bmw::Parcel &) {
-  return askTest(kModelTest2, "clustertest\n", "cluster lane row (20 s, the cluster only)");
+  return askTest(kModelTest2, "clustertest\n", "cluster layers (about 3 min, the cluster only)");
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
@@ -2268,6 +2273,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActTest, d);  // v1.7.01, the owner's Tests folder (no row in the other menu: never pressed there)
     d.stub = usb::onTest2;
     self->addHandler(usb::kActTest2, d);  // v1.7.02
+    d.stub = usb::onTest3;
+    self->addHandler(usb::kActTest3, d);  // v1.7.03
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2288,6 +2295,7 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelVersion, false);
   self->updateModel(usb::kModelTest, false);
   self->updateModel(usb::kModelTest2, false);
+  self->updateModel(usb::kModelTest3, false);
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

@@ -1338,7 +1338,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.02 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.03 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -4115,51 +4115,163 @@ void laneTestStep() {
   u32 t = nowMs();
   g_ltAt = t ? t : 1;
 }
-// v1.7.02 "clustertest" (the owner's Tests folder, its own row: the HUD test is long): how high the cluster's lane row fades (82/00
-// cells 35 / 36, 283 x 40; v0.9-v1.4 drew our lanes there, their tops faded under the cluster's background). In 35, the cell's own
-// coordinates (they showed there): a white block over x 0..130, y 0..40; right of it 1 px lines every 2 px (long every 10 px), to
-// count the rows; 35 shown, 36 hidden, the panel shown. 20 s, then emptied and hidden (the panel too if nothing of ours is shown).
-volatile u32 g_ctAt, g_ctStep;
+// v1.7.03 "clustertest" (the owner's Tests folder, its own row: Test: cluster layers): what dims the top of the cluster's lane row
+// (v0.9-v1.4's lanes there faded towards the top, 2026-12 photos) and sometimes blackens the picture's sides (v1.1 colour tests)?
+// v1.7.02 found a white block over the whole lane row (82/00 cell 35, 283 x 40) unfaded, without a route and through a camera
+// warning, the picture cells hidden. The owner's guess: a layer over our drawing, shown with some other cell. So the lane row keeps
+// colour blocks (3 4 5 6, y 0..28) all the time, a small square under them (y 32..39) moving 6 px a step to tell the steps apart
+// on the video, and on the cluster (82/00) only:
+//   part 1, 8 s a step: the picture cells 31 / 32 hidden; 31 alone shown empty; 32 alone shown empty; 31 filled white and shown;
+//     32 filled white and shown; 31 with a right turn (hudartpx.h) shown
+//   part 2, 3 s a step: one cell at a time shown (then hidden again), with its frame shown: frame 23's cells; frame 38 alone, then
+//     its cells; frame 47 alone, then its cells; the cells of no known frame with all three frames shown (docs/hud-lane-band.md)
+// Then everything shown here hidden, the lane row emptied, the panel 23 hidden if nothing of ours is shown; logged step by step.
+// v1.7.03 "masktest" (Test: picture mask, g_ctMode 1): the same for the black that sometimes covers the picture's sides (v1.1 colour
+// tests, without a route): part 1 (8 s a step) 32 filled white alone, 31 filled white alone, both; part 2 as above with 31 filled
+// white and shown throughout (the lane row's blocks and square as above).
+volatile u32 g_ctAt, g_ctStep, g_ctMode;
+struct CtStep {
+  u8 cell, frames;  // frames: 1 = 23, 2 = 38, 4 = 47 shown with it; cell 0: part 1 (its own scene)
+};
+const CtStep kCt[] = {
+    {0, 1}, {0, 1}, {0, 1}, {0, 1}, {0, 1}, {0, 1},  // part 1
+    {24, 1}, {25, 1}, {26, 1}, {27, 1}, {28, 1}, {29, 1}, {30, 1}, {31, 1}, {32, 1}, {33, 1}, {34, 1}, {36, 1}, {37, 1}, {53, 1},
+    {38, 3}, {39, 3}, {40, 3}, {41, 3}, {42, 3}, {43, 3}, {44, 3}, {45, 3}, {46, 3}, {54, 3},
+    {47, 5}, {48, 5}, {49, 5}, {50, 5}, {51, 5}, {52, 5}, {55, 5},
+    {56, 7}, {57, 7}, {58, 7}, {59, 7}, {60, 7}};
+const u32 kCtN = sizeof kCt / sizeof kCt[0], kCtPart1 = 6, kMtPart1 = 3;
+u32 ctPart1() {
+  return g_ctMode ? kMtPart1 : kCtPart1;
+}
+u32 ctSteps() {  // the steps of this mode: part 1, then kCt's part 2
+  return ctPart1() + kCtN - kCtPart1;
+}
+u32 ctDur(u32 st) {
+  return st < ctPart1() ? 8000 : 3000;
+}
+void ctLaneRow(u8 inst, u32 st) {
+  u16 i = 1;
+  tHB(inst, kRemoveAll, kLtA, 0);
+  static const u8 kCol[4] = {3, 4, 5, 6};
+  for (int c = 0; c < 4; c++) {
+    tFill(inst, kLtA, kCol[c]);
+    ltBlock(inst, kLtA, i, 10 + 45 * c, 0, 50 + 45 * c, 28);
+  }
+  tFill(inst, kLtA, 4);
+  ltBlock(inst, kLtA, i, 6 * (int)st, 32, 6 * (int)st + 4, 39);
+  tHB(inst, kSetVisibility, kLtA, 1);
+}
+void ctFrames(u8 inst, u8 want, u8 &shown) {  // frames 38 / 47 shown or hidden as the step wants (23 always shown)
+  static const u16 kF[2] = {38, 47};
+  for (int k = 0; k < 2; k++) {
+    u8 bit = (u8)(2 << k);
+    if ((want & bit) != (shown & bit))
+      tHB(inst, kSetVisibility, kF[k], (want & bit) ? 1 : 0);
+  }
+  shown = want;
+}
 void clusterTestStep() {
+  static u8 s_frames;  // frames 38 / 47 as shown by the step before
+  static u8 s_cell;    // the cell the step before showed
   if (!g_ctAt)
     return;
-  if (g_ctStep && nowMs() - g_ctAt < 20000)
+  if (g_ctStep && nowMs() - g_ctAt < ctDur(g_ctStep - 1))
     return;
   u32 st = g_ctStep;
   g_dbg = 0;
   g_probeMs = nowMs();  // the answers to the log
-  if (!g_hostOf[0])
-    logT("CarPlayMenu: HUD: v1.7.02 clustertest: no HUDTerminal 82/00 in the registry, nothing drawn");
-  else {
-    u8 inst = instOf(0);
-    tHB(inst, kRemoveAll, kLtA, 0);
-    tHB(inst, kRemoveAll, kLtB, 0);
-    if (st == 0) {
-      u16 i = 1;
-      tFill(inst, kLtA, 4);
-      ltBlock(inst, kLtA, i, 0, 0, 130, 40);
-      for (int y = 0; y <= 40; y += 2)
-        ltBlock(inst, kLtA, i, 140, y, y % 10 ? 200 : 282, y);
-      tHB(inst, kSetVisibility, kLtA, 1);
-      tHB(inst, kSetVisibility, kLtB, 0);
-      tHB(inst, kSetVisibility, 0x17, 1);
-    } else {
-      tHB(inst, kSetVisibility, kLtA, 0);
-      tHB(inst, kSetVisibility, kLtB, 0);
-      if (!g_shown)
-        tHB(inst, kSetVisibility, 0x17, 0);
-    }
-    logT(st == 0 ? "CarPlayMenu: HUD: v1.7.02 clustertest on 82/00: cell 35 a white block x 0..130, y 0..40, lines every 2 px right of it "
-                   "(long every 10), 20 s"
-                 : "CarPlayMenu: HUD: v1.7.02 clustertest on 82/00: over, emptied, hidden");
+  char m[200];
+  const char *name = g_ctMode ? "masktest" : "clustertest";
+  if (!g_hostOf[0]) {
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s: no HUDTerminal 82/00 in the registry, nothing drawn", name);
+    logT(m);
+    g_ctAt = 0;
+    g_ctStep = 0;
+    return;
   }
-  if (st >= 1 || !g_hostOf[0]) {
+  u8 inst = instOf(0);
+  if (st == 0) {
+    s_frames = 1;
+    s_cell = 0;
+  }
+  if (s_cell) {
+    tHB(inst, kSetVisibility, s_cell, 0);
+    s_cell = 0;
+  }
+  if (st >= ctSteps()) {  // over
+    ctFrames(inst, 1, s_frames);
+    tHB(inst, kRemoveAll, kLtA, 0);
+    tHB(inst, kSetVisibility, kLtA, 0);
+    tHB(inst, kRemoveAll, 31, 0);
+    tHB(inst, kRemoveAll, 32, 0);
+    tHB(inst, kSetVisibility, 31, 0);
+    tHB(inst, kSetVisibility, 32, 0);
+    if (!g_shown)
+      tHB(inst, kSetVisibility, 0x17, 0);
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s on 82/00: over, all hidden, the lane row emptied", name);
+    logT(m);
     g_ctAt = 0;
     g_ctStep = 0;
     redrawSoon();
     return;
   }
-  g_ctStep = 1;
+  tHB(inst, kSetVisibility, 0x17, 1);
+  ctLaneRow(inst, st);
+  u32 p1 = ctPart1(), n = ctSteps();
+  const CtStep &c = kCt[st < p1 ? 0 : st - p1 + kCtPart1];
+  u16 i = 1;
+  if (st < p1 && !g_ctMode) {
+    static const char *const kWhat[6] = {"31 and 32 hidden", "31 alone shown, empty", "32 alone shown, empty", "31 filled white, shown",
+                                         "32 filled white, shown", "31 with a right turn, shown"};
+    tHB(inst, kRemoveAll, 31, 0);
+    tHB(inst, kRemoveAll, 32, 0);
+    if (st == 3 || st == 4) {
+      u16 h = st == 3 ? 31 : 32;
+      tFill(inst, h, 4);
+      ltBlock(inst, h, i, 0, 0, 220, 157);
+    } else if (st == 5)
+      tPic(inst, 31, i, art::px::kTurn[2], 0, 63, 4);
+    bool on31 = st == 1 || st == 3 || st == 5, on32 = st == 2 || st == 4;
+    tHB(inst, kSetVisibility, 31, on31 ? 1 : 0);
+    tHB(inst, kSetVisibility, 32, on32 ? 1 : 0);
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (8 s): %s; the lane row's blocks shown", name, st,
+             n - 1, kWhat[st]);
+  } else if (st < p1) {  // masktest part 1
+    static const char *const kWhat[3] = {"32 filled white alone", "31 filled white alone", "31 and 32 filled white, both shown"};
+    if (st == 0) {
+      tHB(inst, kRemoveAll, 31, 0);
+      tHB(inst, kRemoveAll, 32, 0);
+      tFill(inst, 31, 4);
+      ltBlock(inst, 31, i, 0, 0, 220, 157);
+      i = 1;
+      tFill(inst, 32, 4);
+      ltBlock(inst, 32, i, 0, 0, 220, 157);
+    }
+    tHB(inst, kSetVisibility, 31, st >= 1 ? 1 : 0);
+    tHB(inst, kSetVisibility, 32, st != 1 ? 1 : 0);
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (8 s): %s", name, st, n - 1, kWhat[st]);
+  } else {
+    if (st == p1) {  // part 2: clustertest: the picture cells empty and hidden; masktest: 31 filled white and shown, 32 hidden
+      tHB(inst, kRemoveAll, 31, 0);
+      tHB(inst, kRemoveAll, 32, 0);
+      if (g_ctMode) {
+        tFill(inst, 31, 4);
+        ltBlock(inst, 31, i, 0, 0, 220, 157);
+      }
+      tHB(inst, kSetVisibility, 31, g_ctMode ? 1 : 0);
+      tHB(inst, kSetVisibility, 32, 0);
+    }
+    ctFrames(inst, c.frames, s_frames);
+    bool keep = c.cell == 38 || c.cell == 47 || (g_ctMode && c.cell == 31);
+    if (c.cell != 38 && c.cell != 47)
+      tHB(inst, kSetVisibility, c.cell, 1);
+    s_cell = keep ? 0 : c.cell;
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (3 s): cell %u shown, frames%s%s%s shown%s", name, st,
+             n - 1, c.cell, (c.frames & 1) ? " 23" : "", (c.frames & 2) ? " 38" : "", (c.frames & 4) ? " 47" : "",
+             g_ctMode ? ", 31 white" : "");
+  }
+  logT(m);
+  g_ctStep = st + 1;
   u32 t = nowMs();
   g_ctAt = t ? t : 1;
 }
@@ -4190,7 +4302,13 @@ void runCmds() {
       g_pxScene = 0;
       g_pxTestAt = 1;
       ran++;
-    } else if (lineIs(l, "clustertest")) {  // v1.7.02 (clusterTestStep)
+    } else if (lineIs(l, "masktest")) {  // v1.7.03 (clusterTestStep, g_ctMode 1)
+      g_ctMode = 1;
+      g_ctStep = 0;
+      g_ctAt = 1;
+      ran++;
+    } else if (lineIs(l, "clustertest")) {  // v1.7.02, v1.7.03 (clusterTestStep)
+      g_ctMode = 0;
       g_ctStep = 0;
       g_ctAt = 1;
       ran++;
@@ -4969,7 +5087,7 @@ void *worker(void *) {
     barTestStep();  // v1.6.03
     barRangeStep();  // v1.6.07
     laneTestStep();  // v1.7.01
-    clusterTestStep();  // v1.7.02
+    clusterTestStep();  // v1.7.02, v1.7.03
     if (kombi)
       continue;
     if (!probed) {

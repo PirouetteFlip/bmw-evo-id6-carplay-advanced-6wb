@@ -58,8 +58,9 @@ TEXTS = {
     # '> Tests', 'Tests', the bar scale / bar range test; out in v1.6.09; v1.7.01: the HUD lane cell test)
     54: '> Tests',  # v1.7.01: the owner's Tests folder again (tools/tests_menu.py)
     55: 'Tests',
-    56: 'Test: HUD lane cell',
-    57: 'Test: cluster lane row',  # v1.7.02
+    56: 'Test: HUD lane cell (1.5 min)',
+    57: 'Test: cluster layers (3 min)',  # v1.7.02: cluster lane row; v1.7.03
+    58: 'Test: picture mask (2.5 min)',  # v1.7.03
     53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
 TEXTS[53] += ' v' + _VER

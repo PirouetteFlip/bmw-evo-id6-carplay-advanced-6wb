@@ -22,6 +22,11 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.03 (2026-12-06, test build)
+
+- **Test: cluster layers (3 min)** (replaces Test: cluster lane row) and the new **Test: picture mask (2.5 min)**: which cell dims the top of the cluster's lane row (v0.9-v1.4's lanes there faded; v1.7.02's white block did not, without a route and through a camera warning) and which blackens the picture's sides (some v1.1 colour tests)? Colour blocks (3 4 5 6) and a square moving 6 px a step stay in the lane row; part 1 (8 s a step) the picture cells 31 / 32 hidden, alone, filled white, with a turn (cluster layers) or filled white alone and both (picture mask); part 2 (3 s a step) one cell at a time shown with its frame: frame 23's cells, frame 38 alone and its cells, frame 47 alone and its cells, cells 56-60 with all three frames; in picture mask 31 stays filled white. The cluster only; at the end everything hidden.
+- The tests' names say how long they take: Test: HUD lane cell (1.5 min).
+
 ## v1.7.02 (2026-12-06, test build)
 
 - v1.7.01 plus **Test: cluster lane row** (the owner's Tests folder, its own row): the cluster's lane row (82/00 cell 35, 283 x 40) gets a white block (x 0..130, y 0..40) and 1 px lines every 2 px (long every 10 px) for 20 s, to measure how high its top fades (v0.9-v1.4's lanes there faded); the cluster only, then emptied and hidden.

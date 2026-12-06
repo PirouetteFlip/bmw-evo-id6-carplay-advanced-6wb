@@ -10,7 +10,7 @@ import big2
 import digits
 
 SS = 8
-SIDE = {'cluster': 105, 'hud': 48}
+SIDE = {'cluster': 158, 'hud': 72}   # v1.7.06: the whole box (the lanes went to the lane cell); v1.6-v1.7.05: 105 / 48, 2/3 of it
 RATIO = {'straight': 1.3, 'right': 1.3, 'uturn': 1.3, 'slight': 1.3, 'sharp': 1.3, 'keep': 1.12, 'exit': 1.1}
 BOTTOM = ('sharp', 'exit')
 C = 300
@@ -98,7 +98,7 @@ def pic(size, kind, mirror=False, arg=None, number=0, centre=False):
         for white in (False, True):
             im = Image.new('L', (600 * SS, 600 * SS), 0)
             dr = Lay(im, white, SS / 2 if W % 2 else 0)
-            if kind == 'straight': big2.arrow(dr, big2.T(C, C).fwd(2 * side), SS)
+            if kind == 'straight': big2.arrow(dr, big2.T(C, C + side).fwd(2 * side), SS)   # v1.7.06: from lower down (158: off the canvas's top)
             elif kind == 'rbn':
                 big2.rb(dr, SS, arg)
                 if number: digits.number(dr, number, C, C, (1.5 if number < 10 else 1.15) * sc, SS)

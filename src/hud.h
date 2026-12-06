@@ -1338,7 +1338,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.05 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.06 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -1448,6 +1448,18 @@ const u8 kFill = 4;  // the BMW navigation's colour on 6WA, F54 and 6WB alike (J
 // 6WB: texts in ISO-8859-15 (encoding 01, as verified there; the big distance font has no comma) and the picture moved from the 6WA
 // box (70,20)-(170,120) into the plane, centred on x 116 like JayJay's arrows: (66,40)-(166,140) of 221 x 158
 bool g_6wb;
+// v1.7.06 (CPA_own, the owner 2026-12-06): with the menu's car type 6WB or 6WB + HUD (the fixed cells measured in this car) the
+// lanes leave the picture for each terminal's lane cell (cells 35 / 36: the cluster's lane row 283 x 40, the HUD's lane cell 184 x 17
+// at y 73..89), and the arrow takes the whole box (the cluster's 158, the HUD's 72; before, 2/3 of it with the lanes under it)
+bool laneCellMode() {
+  return g_6wb && fixedHandles();
+}
+// the arrow's square in box b: the whole box (laneCellMode), else 2/3 of its height (v1.3-v1.7.05)
+int arrowSide(int bw, int bh) {
+  if (laneCellMode())
+    return bw < bh ? bw : bh;
+  return (bh * 2 + 1) / 3;
+}
 
 // a MOST message through DSYSMOSTServer: destination, FBlock, instance, function, OpType, data; tx: the transmission type (0; the
 // BMW navigation's HUDTerminal calls use 4, as nbt-android-auto saw on a 6WB, where 0 works too; the HUDTerminal calls pass g_tx,
@@ -1715,7 +1727,7 @@ u32 mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
   int pxA = 0, pxLeft = 0, pxC = 0;  // a lane's cell for the pixel pictures: its height, left edge and pitch
   int bw = b.x1 - b.x0, bh = b.y1 - b.y0;
   int c = laneBoxSide(b, W);  // the lane row's (v1.4); the picture's cells are laneCellV13, by the count
-  int side = (bh * 2 + 1) / 3;  // v1.5 car test: v1.3's arrow (v1.4 / first v1.5: bh - c - 1)
+  int side = arrowSide(bw, bh);  // v1.5 car test: v1.3's arrow (v1.4 / first v1.5: bh - c - 1); v1.7.06: the whole box
   if (side > bw)
     side = bw;
   int x0, y0, sx, sy;  // a point: x0 + (x * sx + d / 2) / d, d = 1600 (the arrow) or 38 * 16 (a lane cell, a lane's box)
@@ -1769,7 +1781,7 @@ u32 mapFine(u8 *m, u32 n, const Box2 &b, int W, bool whole = false) {
     const art::px::Slot &sl = art::px::kSlot[g_pxSlot];
     if (z >= 0 && sl.n[z] >= 3 && sl.n[z] <= kPolyPts) {
       g_pxRepeat = g_pxSlot > 0 && art::px::kSlot[g_pxSlot - 1].at[z] == sl.at[z] && art::px::kSlot[g_pxSlot - 1].n[z] == sl.n[z];
-      const signed char *pp = (z ? art::px::kPts1 : art::px::kPts0) + 2 * sl.at[z];
+      const short *pp = (z ? art::px::kPts1 : art::px::kPts0) + 2 * sl.at[z];
       int wd = lane ? art::px::kLaneW[z] : side;
       int ox = lane ? pxLeft + (pxC - wd) / 2 : (b.x0 + b.x1 - side) / 2, oy = lane ? b.y1 - pxA : b.y0;
       int ax = 0, ay = 0;
@@ -3101,7 +3113,7 @@ bool pxFits() {
   if (!g_pxOn)
     return false;
   box2Ready();
-  int s1 = ((g_box1.y1 - g_box1.y0) * 2 + 1) / 3, s2 = ((g_box2.y1 - g_box2.y0) * 2 + 1) / 3;
+  int s1 = arrowSide(g_box1.x1 - g_box1.x0, g_box1.y1 - g_box1.y0), s2 = arrowSide(g_box2.x1 - g_box2.x0, g_box2.y1 - g_box2.y0);
   for (int j = 0; j < 2; j++)
     if (s1 == art::px::kSide[j] || s2 == art::px::kSide[j])
       return true;
@@ -3180,7 +3192,7 @@ bool drawArt(u16 buf, const Guide &g) {
   hideMarker();
   u32 tone = 99;
   u16 idx = 0;
-  u16 big = g_artBig && !g.nl ? kArtBig : 0;
+  u16 big = g_artBig && !g.nl && !laneCellMode() ? kArtBig : 0;  // v1.7.06: the arrow has the whole box anyway
   bool mir = artMirror(g);
   for (u32 pass = 0; pass < 2; pass++) {
     const art::Pic &pc = px ? (pass ? pnum : pp) : (pass ? num : p);
@@ -3199,9 +3211,11 @@ bool drawArt(u16 buf, const Guide &g) {
   }
   g_pxMx = false;
   g_pxRb = -1;
-  LaneBox bx[kMaxBoxes];
-  u32 nb = laneBoxes(g, cells, nl, bx, kMaxBoxes);  // v1.5.02: every lane, up to 8
-  drawBoxes(buf, idx, bx, nb, lht);  // v1.4
+  if (!laneCellMode()) {  // v1.7.06: else in the lane cells (laneCellDraw)
+    LaneBox bx[kMaxBoxes];
+    u32 nb = laneBoxes(g, cells, nl, bx, kMaxBoxes);  // v1.5.02: every lane, up to 8
+    drawBoxes(buf, idx, bx, nb, lht);  // v1.4
+  }
   g_artMx = false;
   g_picPolys += idx;  // v1.6: the picture line
   return true;
@@ -3312,6 +3326,205 @@ int laneCellOf(const Lane &L0, bool lht) {
       return i;
     }
   return -1;
+}
+// v1.7.06 (CPA_own): the lanes in each terminal's lane cell (laneCellMode), drawn into the cell not shown (0x23 / 0x24) and then
+// swapped in (SwitchVisibility, and SetVisibility of both, as showBuf), so a new set of lanes never shows half drawn. Sent to each
+// terminal itself (tSend), whatever the camera warning (the owner, 2026-12-06: the HUD's lane cell and the warning get on).
+//   cluster (82/00), the lane row 283 x 40: the lane pictures as in the picture before (hudartpx.h kLane, 40 rows: the long stems
+//     3 px shorter), every way, the colours as before (laneColourOf: 5 recommended, 4 the way to take, 3 the rest); a lane's centre
+//     every 40 px (8 lanes: 35), the row centred on the picture's centre (the box's: 116 for 37..195), kept inside the row; the two
+//     cells are taken to share x 0 (the owner's Test: lane cell will tell).
+//   HUD (82/02), the lane cell 184 x 17 at y 73..89 (v1.7.02: rows 73..89 seen, the cell's own y 0..16 never): one way a lane
+//     (kSimple: straight, left, right, U-turn; slight turns as turns), a lane's centre every 22 px, centred on the box's (60: 24..96).
+//     The way: a lane that goes, the way the iPhone highlights (none: its only way, else the maneuver's, else straight, a turn, the
+//     U-turn); a lane that does not, what tells it apart: the U-turn, else a turn (both: the side of the row it is on), else
+//     straight. Bright (4) with a recommended lane: that lane alone; without one: a lane that goes and has that way alone (a lane
+//     with more ways that goes: its way, dark); none bright so: every lane that goes. The rest dark (3).
+// Both cells cleared and hidden when the lanes go (no lanes, the route's end).
+void tSend(u8 inst, u16 fkt, const u8 *d, u32 k);
+void tHB(u8 inst, u16 fkt, u16 h, u8 b);
+const u16 kLaneA = 0x23, kLaneB = 0x24;
+const int kLcW[2] = {283, 184}, kLcY0[2] = {0, 73}, kLcPitchH = 22;
+u16 g_laneShown[2];  // per terminal slot (0 the cluster): the lane cell shown, 0 none
+u32 g_laneLogs;
+void lcPoly(u8 inst, u16 h, u16 idx, const short *pp, u32 k, int ox, int oy, bool mx, int wd) {
+  static u8 d[kPolyMsg];
+  if (k < 3 || k > kPolyPts)
+    return;
+  be16(d, h);
+  be16(d + 2, idx);
+  d[4] = 3;
+  d[5] = (u8)k;
+  for (u32 i = 0; i < k; i++) {
+    int x = pp[2 * i], y = pp[2 * i + 1] + oy;
+    x = (mx ? wd - 1 - x : x) + ox;
+    x = x < 0 ? 0 : x > 1023 ? 1023 : x;
+    y = y < 0 ? 0 : y > 1023 ? 1023 : y;
+    be16(d + 6 + 4 * i, (u16)x);
+    be16(d + 8 + 4 * i, (u16)y);
+  }
+  tSend(inst, kAddPolygon, d, 6 + 4 * k);
+}
+void lcFill(u8 inst, u16 h, u8 col) {
+  u8 c[3] = {(u8)(h >> 8), (u8)h, col};
+  tSend(inst, kSetFillColor, c, 3);
+}
+int lcLeft(int sl, u32 n, int pitch) {  // the row's first lane cell: centred on the picture's centre, inside the row
+  box2Ready();
+  const Box2 &b = sl ? g_box2 : g_box1;  // the owner's boxes: 37..195 (centre 116), 24..96 (centre 60)
+  int span = pitch * (int)n, left = ((b.x0 + b.x1) >> 1) - (span >> 1);
+  if (left + span > kLcW[sl])
+    left = kLcW[sl] - span;
+  return left < 0 ? 0 : left;
+}
+void lcCluster(u8 inst, u16 h, const LaneBox *bx, u32 nb, bool lht) {
+  int pitch = nb <= 7 ? 40 : 35, left = lcLeft(0, nb, pitch);
+  static const u8 order[3] = {3, 4, 5};
+  u16 idx = 1;
+  u8 cur = 0;
+  for (int oc = 0; oc < 3; oc++) {
+    u8 col = order[oc];
+    for (u32 i = 0; i < nb && idx < 128; i++) {
+      const LaneBox &b = bx[i];
+      if (b.cell < 0)
+        continue;
+      const art::Pic &pc = art::px::kLane[b.cell];
+      int ox = left + (int)i * pitch + ((pitch - art::px::kLaneW[0]) >> 1);
+      for (u32 j = 0; j < pc.n && idx < 128; j++) {
+        const art::px::Slot &sl = art::px::kSlot[pc.at + j];
+        if (j && art::px::kSlot[pc.at + j - 1].at[0] == sl.at[0] && art::px::kSlot[pc.at + j - 1].n[0] == sl.n[0])
+          continue;  // a repeat (the other terminal's set had more polygons)
+        if (laneColourOf(b, art::kPolys[sl.base]) != col)
+          continue;
+        if (cur != col)
+          lcFill(inst, h, cur = col);
+        lcPoly(inst, h, idx++, art::px::kPts0 + 2 * sl.at[0], sl.n[0], ox, kLcY0[0], lht, art::px::kLaneW[0]);
+      }
+    }
+  }
+}
+char lcMerge(char w) {  // slight turns as turns
+  return w == 'x' ? 'l' : w == 'y' ? 'r' : w;
+}
+void lcHud(u8 inst, u16 h, const Guide &g, u32 nl, bool lht) {
+  int glyph[8];
+  bool bright[8], rec = false, any = false;
+  for (u32 i = 0; i < nl; i++)
+    rec = rec || g.lanes[i].status >= 2;
+  char mw = lcMerge(laneWay(g.angle));
+  for (u32 i = 0; i < nl; i++) {
+    const Lane &L = g.lanes[i];
+    bool has[128] = {false};
+    u32 nw = 0;
+    char only = 's';
+    for (u32 j = 0; j < L.na && j < 4; j++) {
+      char w = lcMerge(laneWay(L.ang[j]));
+      if (!has[(int)w])
+        nw++, only = w;
+      has[(int)w] = true;
+    }
+    if (L.hl != 1000 && !has[(int)lcMerge(laneWay(L.hl))]) {
+      char w = lcMerge(laneWay(L.hl));
+      has[(int)w] = true;
+      nw++, only = w;
+    }
+    if (!nw) {
+      has['s'] = true;
+      nw = 1;
+    }
+    char side = 2 * i + 1 < nl ? 'l' : 'r';  // the lane's side of the row (the middle one: right)
+    char w;
+    if (L.status) {
+      if (L.hl != 1000)
+        w = lcMerge(laneWay(L.hl));
+      else if (nw == 1)
+        w = only;
+      else if (has[(int)mw])
+        w = mw;
+      else
+        w = has['s'] ? 's' : has['l'] && has['r'] ? side : has['l'] ? 'l' : has['r'] ? 'r' : 'u';
+      bright[i] = rec ? L.status >= 2 : nw == 1;
+    } else {
+      w = has['u'] ? 'u' : has['l'] && has['r'] ? side : has['l'] ? 'l' : has['r'] ? 'r' : 's';
+      bright[i] = false;
+    }
+    glyph[i] = w == 'l' ? 1 : w == 'r' ? 2 : w == 'u' ? 3 : 0;
+    any = any || bright[i];
+  }
+  if (!any)  // a lane that goes shown bright whatever its other ways, so the row says where to go
+    for (u32 i = 0; i < nl; i++)
+      bright[i] = g.lanes[i].status != 0;
+  int left = lcLeft(1, nl, kLcPitchH);
+  u16 idx = 1;
+  for (int pass = 0; pass < 2; pass++) {  // dark, then bright
+    bool first = true;
+    for (u32 i = 0; i < nl; i++) {
+      if (bright[i] != (pass == 1))
+        continue;
+      if (first)
+        lcFill(inst, h, pass ? 4 : 3);
+      first = false;
+      int k = glyph[i], wd = art::px::kSimpleW[k];
+      const art::Pic &pc = art::px::kSimple[k];
+      bool mx = lht && k == 3;  // left-hand traffic: the U-turn to the right
+      for (u32 j = 0; j < pc.n; j++) {
+        const art::Pic &q = art::px::kSimplePoly[pc.at + j];
+        lcPoly(inst, h, idx++, art::px::kPtsS + 2 * q.at, q.n, left + (int)i * kLcPitchH + ((kLcPitchH - wd) >> 1), kLcY0[1], mx, wd);
+      }
+    }
+  }
+}
+void laneCellHide() {
+  for (int sl = 0; sl < 2; sl++) {
+    if (!g_laneShown[sl] || !g_hostOf[sl])
+      continue;
+    u8 inst = instOf(sl);
+    tHB(inst, kRemoveAll, kLaneA, 0);
+    tHB(inst, kRemoveAll, kLaneB, 0);
+    tHB(inst, kSetVisibility, kLaneA, 0);
+    tHB(inst, kSetVisibility, kLaneB, 0);
+    g_laneShown[sl] = 0;
+  }
+}
+void laneCellDraw(const Guide &g) {
+  if (!laneCellMode())
+    return;
+  u32 nl = g.nl > 8 ? 8 : g.nl;
+  if (!nl) {
+    laneCellHide();
+    return;
+  }
+  bool lht = g.side == 1;
+  int cells[8];
+  for (u32 i = 0; i < nl; i++)
+    cells[i] = laneCellOf(g.lanes[i], lht);
+  LaneBox bx[kMaxBoxes];
+  u32 nb = laneBoxes(g, cells, nl, bx, kMaxBoxes);
+  for (int sl = 0; sl < 2; sl++) {
+    if (!g_hostOf[sl] || (sl && !g_mirror))
+      continue;
+    u8 inst = instOf(sl);
+    u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
+    tHB(inst, kRemoveAll, next, 0);
+    if (sl)
+      lcHud(inst, next, g, nl, lht);
+    else
+      lcCluster(inst, next, bx, nb, lht);
+    if (shown) {
+      u8 d[4] = {(u8)(shown >> 8), (u8)shown, (u8)(next >> 8), (u8)next};
+      tSend(inst, kSwitchVisibility, d, 4);
+    }
+    tHB(inst, kSetVisibility, next, 1);
+    if (shown) {
+      tHB(inst, kSetVisibility, shown, 0);
+      tHB(inst, kRemoveAll, shown, 0);
+    }
+    g_laneShown[sl] = next;
+  }
+  if (g_laneLogs < 20 && g_log) {
+    g_laneLogs++;
+    logf1("CarPlayMenu: HUD: v1.7.06 lanes in the lane cells: %u lanes", nl);
+  }
 }
 // The buffer now shown: SwitchVisibility, as the navigation does; on a 6WB also SetVisibility of both planes (1.3.2), as
 // nbt-android-auto's car-verified 6WB sender does (it shows 0x1F with 204 and hides 0x20 itself, and never relies on the swap).
@@ -3446,6 +3659,7 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
   setText(hDist, dn);
   setText(hUnit, du);
   callHB(kSetVisibility, hFrame, 1);
+  laneCellDraw(g);  // v1.7.06
   // The frame's distance bar (its handle known from the set-up): we never set its value, so it would show whatever the cluster has
   // (an F30 6WB showed a bar over the speed, PR #13): hidden, on both terminals.
   if (hBar && !fixedHandles())  // v1.6.05: with the fixed 6WB handles the bar is CarPlay's distance (routeBar)
@@ -3467,6 +3681,7 @@ void drawClear() {  // the state the BMW navigation leaves the terminal in at th
   setText(hUnit, "");
   callHB(kSetVisibility, hStreet, 0);
   routeBarHide();  // v1.6.05
+  laneCellHide();  // v1.7.06
   g_shown = false;
   g_fresh = true;
   g_lastType = g_lastIndex = ~0u;
@@ -3579,7 +3794,7 @@ void testColors(u8 inst) {
 //   the straight arrow and two lane cells (left + straight + right; straight to take) of this terminal's size
 // Shown for 30 s (pxTestStep), then cleared as "clear" does and the CarPlay picture drawn again.
 volatile u32 g_pxTestAt;
-void tPts(u8 inst, u16 h, u16 idx, const signed char *pp, u32 k, int ox, int oy) {
+void tPts(u8 inst, u16 h, u16 idx, const short *pp, u32 k, int ox, int oy) {
   static u8 d[kPolyMsg];
   if (k < 3 || k > kPolyPts)
     return;
@@ -3671,7 +3886,7 @@ void testPx(u8 inst, int scene) {
       tCircle(inst, h, idx++, cx - r - (z ? 4 : 8), cy, r, 20);
       tCircle(inst, h, idx++, cx + r + (z ? 4 : 8), cy, r, 80);
     } else if (scene == 8) {
-      static const signed char kZero[6] = {10, 10, 10, 10, 10, 10};
+      static const short kZero[6] = {10, 10, 10, 10, 10, 10};
       tPts(inst, h, idx++, kZero, 3, cx - r - (z ? 4 : 8), cy);
       tCircle(inst, h, idx++, cx + r + (z ? 4 : 8), cy, r, 20);
     } else if (scene == 10 || scene == 11) {  // v1.6.04: 120 and 240 corners (486 and 966 bytes)
@@ -3934,7 +4149,7 @@ void alLane(u8 inst, u16 h, u16 &idx, int z, int cell, u8 col, int ox, int oy) {
     u32 k = sl.n[z];
     if (k < 3 || k > kPolyPts)
       continue;
-    const signed char *pp = (z ? art::px::kPts1 : art::px::kPts0) + 2 * sl.at[z];
+    const short *pp = (z ? art::px::kPts1 : art::px::kPts0) + 2 * sl.at[z];
     be16(d, h);
     be16(d + 2, idx++);
     d[4] = 3;

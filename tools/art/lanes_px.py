@@ -32,6 +32,16 @@ SIZES = {   # a way: (steps, head width; the slight turn: the head's legs). One 
         'lr':  {'l': ([('f', 13), ('a', 3, -90), ('f', 1)], 10)},
     }),
 }
+# v1.7.06: the cluster's lane row (cell 35, 283 x 40): the same cells 40 rows high, the long stems 3 px shorter (a way's first
+# straight of 15 px or more; the short ones, a U-turn hook on a stem, stay where they are)
+SIZES['cluster'] = dict(SIZES['cluster'], H=40, ways={k: {w: ([('f', st[0][1] - 3)] + st[1:] if st[0][0] == 'f' and st[0][1] >= 15 else st, n)
+                                                         for w, (st, n) in ws.items()} for k, ws in SIZES['cluster']['ways'].items()})
+# v1.7.06: the HUD's lane cell (cells 35 / 36, 184 x 17): one way a lane (the owner, 2026-12-06), 17 rows, a large head and a short,
+# thick stem; four ways: straight, left (right is its mirror image), U-turn (slight turns drawn as the turns)
+SIZES['h17'] = dict(W=23, H=17, S=5, ways={
+    's': {'s': ([('f', 9)], 15)},
+    'l': {'l': ([('f', 7), ('a', 2.5, -90), ('f', 4)], 15)},
+    'u': {'u': ([('f', 9), ('a', 5.5, -180), ('f', 2)], 11)}})
 ORDER = {'s': 's', 'l': 'l', 'u': 'u', 'x': 'x', 'ul': 'lu', 'us': 'su', 'ls': 'sl', 'uls': 'slu', 'lsr': 'slr', 'lr': 'lr'}
 CW = 90   # the working canvas
 

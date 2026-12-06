@@ -22,6 +22,10 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.06 (2026-12-06, test build)
+
+- With the menu's car type 6WB or 6WB + HUD: the lanes leave the picture for each terminal's lane cell and the arrow takes the whole box (cluster 158, HUD 72; before 105 / 48), drawn at those pixels. Cluster: the lane row (283 x 40), the lane pictures and colours as before, 40 rows high (long stems 3 px shorter), a lane every 40 px (8 lanes: 35), centred on the arrow. HUD: the lane cell (184 x 17 at y 73..89), one way a lane (straight, left, right, U-turn; slight turns as turns), a lane every 22 px, centred on the arrow; a lane that goes shows its highlighted way, one that does not its telling way (U-turn, a turn, its side of the row for both, straight); bright with a recommended lane that lane alone, else lanes that go with that way alone (none so: every lane that goes). Drawn into the hidden cell (35 / 36) and swapped in; cleared and hidden when the lanes go. The HUD's lane cell is drawn through camera warnings too. Other car types unchanged.
+
 ## v1.7.05 (2026-12-06, test build)
 
 - **Test: lane cell (1 min)** (v1.7.04's Test: lane alignment with two more scenes), the cluster and the HUD at once: the rulers and the arrow with five lanes as before; then (15 s) thickness, the same pattern in the picture cell and the lane cell: lines of no width packed row by row (drawn: a full block, not drawn: nothing, whatever the camera), a real block, the same packed column by column, widths 0-3 standing and lying, blocks 1 px apart; then the drive's updating, eight swaps 2 s apart: arrow (straight / right) and lanes (five / three) drawn into the hidden buffers (32 / 36, then 31 / 35) and both swapped. At the end the four cells emptied and hidden.

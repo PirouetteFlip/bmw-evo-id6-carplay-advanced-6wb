@@ -1,7 +1,8 @@
 """v1.6 (personal build): the pictures drawn at each terminal's own pixels (src/hudartpx.h, tools/hud_art_px.py) on
-test_hud_6wb_path.py's fake cluster. A terminal whose arrow square is 105 px (the cluster's 158 px box) or 48 px (the HUD's 72 px
-box) gets exactly the bitmap tools/art/turn_px.py drew, lanes of up to 5 exactly tools/art/lanes_px.py's cells; every other size
-(another box, 6 lanes) and the switch hud_px 0 keep the scaled drawing."""
+test_hud_6wb_path.py's fake cluster. v1.7.06 (the menu's car type 6WB, "lc"): the arrow the whole box, 158 px (the cluster) or 72 px
+(the HUD), exactly the bitmap tools/art/turn_px.py drew; the lanes in the lane cells (0x23 / 0x24): the cluster's exactly
+tools/art/lanes_px.py's cells (40 rows), the HUD's one way a lane (lanes_px 'h17') by the owner's rules; every other size and the
+switch hud_px 0 keep the scaled drawing; another car type keeps the lanes in the picture."""
 import importlib.util
 import shutil
 import subprocess
@@ -33,6 +34,13 @@ EXTRA = v14.EXTRA + r"""
     else if (!strcmp(cmd, "pxstep")) { pxTestStep(); printf("END\n"); }
     else if (!strcmp(cmd, "barask")) { barTest(); runCmds(); barTestStep(); printf("END\n"); }
     else if (!strcmp(cmd, "barstep")) { barTestStep(); printf("END\n"); }
+    else if (!strcmp(cmd, "lc")) { g_car = kCar6wbHud; }
+    else if (!strcmp(cmd, "drawlc")) { int t = 0, an = 0, sd = 0, off = 0; sscanf(line + 7, "%d %d %d %n", &t, &an, &sd, &off);
+      static Guide g; memset(&g, 0, sizeof g); g.active = true; g.type = t; g.angle = an; g.side = sd;
+      char *q = line + 7 + off; int i = 0;
+      while (*q && i < 8) { Lane &L = g.lanes[i]; L.status = (unsigned)strtol(q, &q, 10); q++; L.hl = (int)strtol(q, &q, 10); q++;
+        L.na = 0; while (*q && *q != ';') { L.ang[L.na++] = (int)strtol(q, &q, 10); if (*q == ',') q++; } if (*q == ';') q++; i++; }
+      g.nl = i; drawPicture(0x1f, g, 0, false); laneCellDraw(g); printf("END\n"); }
     else if (!strcmp(cmd, "box2")) { int a, b, c, d; sscanf(line + 5, "%d %d %d %d", &a, &b, &c, &d); g_box2 = {a, b, c, d}; }
 """
 WHITE, GREY = 4, 3
@@ -78,11 +86,16 @@ class HudV16Px(unittest.TestCase):
         if off:   # the switch hud_px 0, read as the worker does at its start
             Path(self.tmp.name, 'hud_px').write_text('0\n')
         try:
-            out = self.run_h('layout6wb', 'switches', 'v14', *pre, 'drawls %d %d %d %s' % (t, angle, side, lanes))
+            out = self.run_h('layout6wb', 'switches', 'v14', 'lc', *pre, 'drawlc %d %d %d %s' % (t, angle, side, lanes))
         finally:
             if off:
                 Path(self.tmp.name, 'hud_px').write_text('1\n')
         return v14.HudV14.polys(out, (0x1f, 0x20)), out
+
+    def lanes(self, lanes, t=3, angle=0, side=0, pre=()):
+        """v1.7.06: the lane cells' polygons (inst, colour, xs, ys) and the calls"""
+        out = self.run_h('layout6wb', 'switches', 'v14', 'lc', *pre, 'drawlc %d %d %d %s' % (t, angle, side, lanes))
+        return v14.HudV14.polys(out, (0x23, 0x24)), out
 
     @staticmethod
     def raster(ps, inst, top=None, bottom=None):
@@ -122,14 +135,19 @@ class HudV16Px(unittest.TestCase):
             self.assertEqual(im.tobytes(), im.transpose(Image.FLIP_LEFT_RIGHT).tobytes())
 
     def test_arrow_place(self):
+        # v1.7.06: the arrow takes the whole box: the cluster's 158 (auto box 31..189 of 221), the HUD's 72 (24..96 of 120)
         ps, _ = self.draw(2)
         x0, y0, x1, y1 = self.raster(ps, 0).getbbox()
-        self.assertEqual((y0, y1 <= 105), (1, True))                     # the cluster: from row 1, in the top 2/3 of 158
-        self.assertLessEqual(self.raster(ps, 2).getbbox()[3], 48)        # the HUD: in the top 2/3 of 72
+        self.assertLessEqual(y1, 158)
+        self.assertGreater(y1 - y0, 105)
+        x0, y0, x1, y1 = self.raster(ps, 2).getbbox()
+        self.assertLessEqual(y1, 72)
+        self.assertGreater(y1 - y0, 48)
+        self.assertTrue(24 <= x0 and x1 <= 96, (x0, x1))
 
     def lane_row(self, size, pitch):
         P = lanes_px.SIZES[size]
-        im = Image.new('L', (260, 170), 0)
+        im = Image.new('L', (300, 170), 0)
         for i, (k, g, st) in enumerate(CELLS3):
             c = lanes_px.cell(size, k, g)
             col = {0: 3, 1: 4, 2: 5}[st]
@@ -137,12 +155,79 @@ class HudV16Px(unittest.TestCase):
             im.paste(c, (i * pitch + (pitch - P['W']) // 2, 0))
         return im
 
-    def test_lanes_are_the_drawn_cells(self):
-        ps, _ = self.draw(3, lanes=LANES3)
-        self.assertTrue(same(self.raster(ps, 0, top=158 - 44), self.lane_row('cluster', 44)))
-        self.assertTrue(same(self.raster(ps, 2, top=72 - 22), self.lane_row('hud', 22)))
-        self.assertEqual(self.raster(ps, 0, top=158 - 44).getbbox()[3], 158)   # on the box's last row
-        self.assertEqual(self.raster(ps, 2, top=72 - 22).getbbox()[3], 72)
+    def simple_row(self, ways, pitch=22):
+        """the HUD's lane cell: one way a lane (lanes_px 'h17', cropped), (way, colour) per lane, a lane every pitch px"""
+        im = Image.new('L', (300, 170), 0)
+        for i, (w, col) in enumerate(ways):
+            c = lanes_px.cell('h17', 'l' if w == 'r' else w, 'l' if w == 'r' else w)
+            if w == 'r':
+                c = c.transpose(Image.FLIP_LEFT_RIGHT)
+            c = crop(c)
+            im.paste(c.point(lambda v: col if v else 0), (i * pitch + (pitch - c.width) // 2, 0))
+        return im
+
+    @staticmethod
+    def rast(ps, inst):
+        im = Image.new('L', (300, 170), 0)
+        d = ImageDraw.Draw(im)
+        for i, c, xs, ys in ps:
+            if i == inst:
+                d.polygon(list(zip(xs, ys)), fill=c, outline=c)
+        return im
+
+    def test_lanes_in_the_lane_cells(self):
+        # v1.7.06: nothing of the lanes in the picture; the cluster's lane row the lane cells as before (40 rows, a lane every 40 px),
+        # the HUD's lane cell one way a lane at y 73..89, a lane every 22 px
+        ps, out = self.draw(3, lanes=LANES3)
+        self.assertFalse([1 for i, c, xs, ys in ps if min(ys) > 120])           # no lanes under the arrow
+        lc, _ = self.lanes(LANES3)
+        self.assertTrue(same(self.rast(lc, 0), self.lane_row('cluster', 40)))
+        bb = self.rast(lc, 0).getbbox()
+        self.assertEqual((bb[1] >= 0, bb[3]), (True, 40))                       # rows 0..39 of the row
+        self.assertLessEqual(abs((bb[0] + bb[2]) // 2 - 110), 8, bb)             # centred on the picture's centre (auto box: 110)
+        # HUD: left (does not go: its turn, dark), straight (recommended: bright), straight (goes, but a lane is recommended: dark)
+        self.assertTrue(same(self.rast(lc, 2), self.simple_row([('l', 3), ('s', 4), ('s', 3)])))
+        bb = self.rast(lc, 2).getbbox()
+        self.assertEqual((bb[1], bb[3]), (73, 90))
+        self.assertEqual(abs((bb[0] + bb[2]) // 2 - 60) <= 4, True)
+        self.assertEqual({c for i, c, xs, ys in lc if i == 2}, {3, 4})
+
+    def test_hud_lane_rules(self):
+        # no recommended lane: a lane that goes with that way alone bright, one with more ways its way dark; not-for-you lanes their
+        # telling way (U-turn, else the turn, both turns: its side of the row); slight turns as turns
+        L = '0/1000/180,-90;0/1000/-90,0;0/1000/0;1/1000/0,90;1/90/90;0/1000/-90,90'
+        lc, _ = self.lanes(L, t=2, angle=90)
+        self.assertTrue(same(self.rast(lc, 2), self.simple_row([('u', 3), ('l', 3), ('s', 3), ('r', 3), ('r', 4), ('r', 3)])))
+        # every lane that goes has more ways: they are bright after all
+        lc, _ = self.lanes('0/1000/-90;1/1000/0,90;1/1000/-90,0', t=3)
+        self.assertTrue(same(self.rast(lc, 2), self.simple_row([('l', 3), ('s', 4), ('s', 4)])))
+        # a slight right alone: drawn as right
+        lc, _ = self.lanes('0/1000/0;1/45/45', t=50, angle=45)
+        self.assertTrue(same(self.rast(lc, 2), self.simple_row([('s', 3), ('r', 4)])))
+
+    def test_eight_lanes_fit(self):
+        eight = ';'.join(['0/1000/180,-90', '0/1000/-90,0', '1/0/0', '1/0/0', '1/0/0', '1/0/0', '0/1000/0,90', '0/1000/90'])
+        lc, _ = self.lanes(eight)
+        bb = self.rast(lc, 0).getbbox()
+        self.assertTrue(bb[0] >= 0 and bb[2] <= 283, bb)
+        bb = self.rast(lc, 2).getbbox()
+        self.assertTrue(bb[0] >= 0 and bb[2] <= 184, bb)
+        self.assertEqual(len([1 for i, c, xs, ys in lc if i == 2]), 8)
+
+    def test_lane_cells_swap_and_hide(self):
+        out = self.run_h('layout6wb', 'switches', 'v14', 'lc', 'drawlc 3 0 0 ' + LANES3, 'drawlc 3 0 0 1/0/0;1/0/0', 'drawlc 3 0 0 ')
+        calls = [(i, f, d) for _, i, f, d in v14.p6.Hud6wbPath.calls(out)]
+        for inst in (0, 2):
+            sw = [d for i, f, d in calls if i == inst and f == 0x20E and d[1] in (0x23, 0x24)]
+            self.assertEqual(sw, [bytes([0, 0x23, 0, 0x24])], inst)            # the second set in 0x24, swapped in
+            vis = [(d[1], d[2]) for i, f, d in calls if i == inst and f == 0x204 and d[1] in (0x23, 0x24)]
+            self.assertEqual(vis, [(0x23, 1), (0x24, 1), (0x23, 0), (0x23, 0), (0x24, 0)], inst)  # shown, swapped, all hidden
+
+    def test_old_mode_keeps_the_lanes_in_the_picture(self):
+        # another car type than 6WB: as before v1.7.06 (the lanes under the arrow, no lane cell)
+        out = self.run_h('layout6wb', 'switches', 'v14', 'drawlc 3 0 0 ' + LANES3)
+        self.assertFalse([1 for _, i, f, d in v14.p6.Hud6wbPath.calls(out) if (d[0] << 8 | d[1]) in (0x23, 0x24)])
+        self.assertTrue([1 for i, c, xs, ys in v14.HudV14.polys(out, (0x1f, 0x20)) if i == 0 and min(ys) >= 158 - 44])
 
     def ring(self, size, angle, n, mirrored):
         import hud_art_px
@@ -173,18 +258,10 @@ class HudV16Px(unittest.TestCase):
         self.assertNotIn("own pixels", '\n'.join(out0))
         hud = lambda q: [(c, xs, ys) for i, c, xs, ys in q if i == 2]
         own = lambda q: [(c, xs, ys) for i, c, xs, ys in q if i == 0]
-        self.assertEqual(len(ps), len(ps0))
         # the same drawing: the slots only repeat a polygon where the pixel sets have more
         self.assertTrue(same(self.raster(ps, 2), self.raster(ps0, 2)))
-        self.assertFalse(same(self.raster(ps0, 0, bottom=106), self.want(turn_px.pic('cluster', 'right'))))   # off: scaled
-        self.assertTrue(same(self.raster(ps, 0, bottom=106), self.want(turn_px.pic('cluster', 'right'))))
-
-    def test_six_lanes_scaled_arrow_still_pixels(self):
-        six = ';'.join(['1/0/0'] * 6)
-        ps, _ = self.draw(3, lanes=six)
-        ps0, _ = self.draw(3, lanes=six, off=True)
-        self.assertTrue(same(self.raster(ps, 0, top=110), self.raster(ps0, 0, top=110)))
-        self.assertTrue(same(self.raster(ps, 0, bottom=106), self.want(turn_px.pic('cluster', 'straight'))))
+        self.assertFalse(same(self.raster(ps0, 0), self.want(turn_px.pic('cluster', 'right'))))   # off: scaled
+        self.assertTrue(same(self.raster(ps, 0), self.want(turn_px.pic('cluster', 'right'))))
 
     def test_pixel_test_scenes(self):
         # v1.6.02: the owner's "Test: pixel pattern" through the test channel (the HUD-only menu does not draw: mm-ipod does):

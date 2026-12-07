@@ -8,16 +8,16 @@ from PIL import Image, ImageDraw
 SS = 8
 SIZES = {   # a way: (steps, head width; the slight turn: the head's legs). One head size per terminal (the owner, 2026-12-03)
     'cluster': dict(W=38, H=43, S=7, ways={
-        's':   {'s': ([('f', 32)], 21)},
-        'l':   {'l': ([('f', 27), ('a', 5.5, -90), ('f', 9)], 21)},
-        'u':   {'u': ([('f', 27), ('a', 8.5, -180), ('f', 5)], 21)},
-        'x':   {'x': ([('f', 17), ('a', 12.5, -45), ('f', 9)], 15)},
-        'ul':  {'l': ([('f', 27), ('a', 5.5, -90), ('f', 9)], 21), 'u': ([('f', 11), ('a', 7.5, -180)], 21)},
-        'us':  {'s': ([('f', 32)], 21), 'u': ([('f', 11), ('a', 7.5, -180)], 21)},
-        'uls': {'s': ([('f', 32)], 21), 'l': ([('f', 30), ('a', 2.5, -90), ('f', 7)], 21), 'u': ([('f', 11), ('a', 7.5, -180)], 21)},
-        'ls':  {'s': ([('f', 32)], 21), 'l': ([('f', 17), ('a', 2.5, -90), ('f', 9)], 21)},
-        'lsr': {'s': ([('f', 32)], 21), 'l': ([('f', 17), ('a', 2.5, -90), ('f', 5)], 21)},
-        'lr':  {'l': ([('f', 28), ('a', 4.5, -90), ('f', 3)], 21)},
+        's':   {'s': ([('f', 32)], 23)},
+        'l':   {'l': ([('f', 27), ('a', 5.5, -90), ('f', 9)], 23)},
+        'u':   {'u': ([('f', 27), ('a', 8.5, -180), ('f', 5)], 23)},
+        'x':   {'x': ([('f', 17), ('a', 12.5, -45), ('f', 9)], 17)},
+        'ul':  {'l': ([('f', 27), ('a', 5.5, -90), ('f', 9)], 23), 'u': ([('f', 11), ('a', 7.5, -180)], 23)},
+        'us':  {'s': ([('f', 32)], 23), 'u': ([('f', 11), ('a', 7.5, -180)], 23)},
+        'uls': {'s': ([('f', 32)], 23), 'l': ([('f', 30), ('a', 2.5, -90), ('f', 7)], 23), 'u': ([('f', 11), ('a', 7.5, -180)], 23)},
+        'ls':  {'s': ([('f', 32)], 23), 'l': ([('f', 17), ('a', 2.5, -90), ('f', 9)], 23)},
+        'lsr': {'s': ([('f', 32)], 23), 'l': ([('f', 17), ('a', 2.5, -90), ('f', 4)], 23)},
+        'lr':  {'l': ([('f', 28), ('a', 4.5, -90), ('f', 2)], 23)},
     }),
     'hud': dict(W=18, H=21, S=4, ways={
         's':   {'s': ([('f', 16)], 10)},
@@ -33,8 +33,11 @@ SIZES = {   # a way: (steps, head width; the slight turn: the head's legs). One 
     }),
 }
 # v1.7.06: the cluster's lane row (cell 35, 283 x 40): the same cells 40 rows high, the long stems 3 px shorter (a way's first
-# straight of 15 px or more; the short ones, a U-turn hook on a stem, stay where they are)
-SIZES['cluster'] = dict(SIZES['cluster'], H=40, ways={k: {w: ([('f', st[0][1] - 3)] + st[1:] if st[0][0] == 'f' and st[0][1] >= 15 else st, n)
+# straight of 15 px or more; the short ones, a U-turn hook on a stem, stay where they are). v1.7.10 (the owner, 2026-12-07): the
+# heads 23 px (before 21; the slight turn's legs 17, before 15), so the long stems 1 px shorter again (4 in all: the head is a row
+# longer), and the side ways of left+straight+right and left+right 1 px shorter (their last straight), all 35 within 38 px; the
+# curves drawn by pixel centres (smooth, _arc)
+SIZES['cluster'] = dict(SIZES['cluster'], H=40, smooth=True, ways={k: {w: ([('f', st[0][1] - 4)] + st[1:] if st[0][0] == 'f' and st[0][1] >= 15 else st, n)
                                                          for w, (st, n) in ws.items()} for k, ws in SIZES['cluster']['ways'].items()})
 # v1.7.06: the HUD's lane cell (cells 35 / 36, 184 x 17): one way a lane (the owner, 2026-12-06), 17 rows, a large head and a short,
 # thick stem; four ways: straight, left (right is its mirror image), U-turn (slight turns drawn as the turns)
@@ -59,6 +62,7 @@ def _way(P, steps, hw, flip):
     big = Image.new('L', (CW * SS, H * SS), 0)
     d = ImageDraw.Draw(big)
     x, y, h = 0.0, 0.0, 0.0   # way space: x right, y up from the foot, heading clockwise from up
+    arcs = []
     px = lambda a, b: ((OX + a) * SS, (H - b) * SS)
     for st in steps:
         r = math.radians(h)
@@ -77,9 +81,13 @@ def _way(P, steps, hw, flip):
             out = [(cx + ro * math.cos(a0 - math.radians(a) * i / k), cy + ro * math.sin(a0 - math.radians(a) * i / k)) for i in range(k + 1)]
             inn = [(cx + ri * math.cos(a0 - math.radians(a) * i / k), cy + ri * math.sin(a0 - math.radians(a) * i / k)) for i in range(k + 1)]
             d.polygon([px(*p) for p in out + inn[::-1]], fill=255)
+            arcs.append((cx, cy, R, a0, a))
             x, y = cx + R * math.cos(a0 - math.radians(a)), cy + R * math.sin(a0 - math.radians(a))
             h += a
     m = big.resize((CW, H), Image.BOX).point(lambda v: 255 if v > 127 else 0)
+    if P.get('smooth'):
+        for arc in arcs:
+            _arc(m, P, OX, *arc)
     hd = Image.new('L', (CW, H), 0)
     X, Y = OX + x, H - y
     hh = round(h) % 360
@@ -109,6 +117,30 @@ def _way(P, steps, hw, flip):
                     if src.getpixel((xx, yy)): _put(dst, int(2 * OX) - 1 - xx, yy)
         m, hd = m2, h2
     return m, hd
+
+
+# v1.7.10 (the owner, 2026-12-07): a curve's pixels by their centres: a pixel inside the arc's sweep is in when its centre lies in
+# the ring, the radius nudged a little per radius so that the steps run evenly (from the top 2, 2, 1, 1, 0, 1, 0 ...; the area
+# rule left the U-turn's outer curve a 2 px step and then none). The arcs' centres lie on pixel corners (R k + 1/2, odd stem).
+ARC_OUT = {6: 0.05, 8: -0.05, 9: -0.1, 11: 0.1, 12: 0.2, 16: 0.15}
+ARC_IN = {1: -0.25, 2: -0.3, 4: 0.0, 5: -0.2, 9: -0.1}
+
+
+def _arc(m, P, OX, cx, cy, R, a0, a):
+    S, H = P['S'], P['H']
+    ro, ri = int(R + S / 2), max(0, int(R - S / 2))
+    reo = ro + ARC_OUT.get(ro, 0)
+    rei = ri + ARC_IN.get(ri, 0) if ri else 0
+    dirn, span = (1 if a < 0 else -1), math.radians(abs(a))
+    for j in range(H):
+        for i in range(m.width):
+            dx, dy = i + 0.5 - OX - cx, H - (j + 0.5) - cy
+            dist = math.hypot(dx, dy)
+            if dist > ro + 2:
+                continue
+            u = ((math.atan2(dy, dx) - a0) * dirn) % (2 * math.pi)
+            if u <= span + 1e-6 or u >= 2 * math.pi - 1e-6:
+                m.putpixel((i, j), 255 if rei <= dist <= reo else 0)
 
 
 def _put(im, x, y):

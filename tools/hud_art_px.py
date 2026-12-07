@@ -114,6 +114,71 @@ def tones(im):
     return {1: polys_of(a == 120), 0: polys_of(a == 255)}
 
 
+# v1.7.10: the cluster's lane cell loses the top 2-3 rows of a polygon with slanted edges that touches its line 0 (the blunt tips;
+# 2026-12-07 Test: lane probe: the same arrow 3 rows lower is sharp, and the tip's top rows drawn again as a polygon with level and
+# upright edges only make it sharp, from 2 rows on). So each part of a lane picture that touches line 0 gets its top CAP rows again
+# as such a staircase, in its tone, after the picture's polygons of that tone (the owner, 2026-12-07: drawn over, size and place
+# kept).
+CAP = 3
+
+
+def stair(runs):
+    """runs (line, first, last) of consecutive lines -> a polygon of level and upright edges through the pixel centres (hud.h
+    pbStair: the terminal fills a polygon's edge pixels)"""
+    p = []
+
+    def put(x, y):
+        if not p or p[-1] != (x, y):
+            p.append((x, y))
+    put(runs[0][1], runs[0][0])
+    put(runs[0][2], runs[0][0])
+    for i in range(1, len(runs)):
+        if runs[i][2] != runs[i - 1][2]:
+            put(runs[i - 1][2], runs[i][0])
+            put(runs[i][2], runs[i][0])
+    put(runs[-1][2], runs[-1][0])
+    put(runs[-1][1], runs[-1][0])
+    for i in range(len(runs) - 1, 0, -1):
+        if runs[i - 1][1] != runs[i][1]:
+            put(runs[i][1], runs[i][0])
+            put(runs[i - 1][1], runs[i][0])
+    return p
+
+
+def caps(mask):
+    """the parts of one tone that touch line 0 -> their top CAP rows as staircase polygons (each drawing exactly those pixels)"""
+    top = mask.copy()
+    top[CAP:, :] = False
+    out = []
+    n, lab = cv2.connectedComponents(top.astype(np.uint8), connectivity=4)
+    for i in range(1, n):
+        part = lab == i
+        if not part[0].any():
+            continue
+        runs = []
+        for y in range(CAP):
+            xs = np.nonzero(part[y])[0]
+            if not len(xs):
+                break
+            assert xs.max() - xs.min() + 1 == len(xs), ('a cap line of two runs', y)
+            runs.append((y, int(xs.min()), int(xs.max())))
+        part[len(runs):, :] = False
+        assert len(runs) >= 2, 'a cap of one line (zero area: not drawn)'
+        q = stair(runs)
+        assert np.array_equal(draw_back([q], mask.shape), part), ('a cap that does not draw its pixels', runs)
+        out.append(q)
+    return out
+
+
+def lane_tones(size, k, g):
+    t = tones(lanes_px.cell(size, k, g))
+    if size == 'cluster':
+        a = np.array(lanes_px.cell(size, k, g))
+        t[1] += caps(a == 120)
+        t[0] += caps(a == 255)
+    return t
+
+
 def number_px(size, n):
     """an exit number alone, as offsets from the ring's centre pixel"""
     side = turn_px.SIDE[size]
@@ -185,7 +250,7 @@ def main(out):
     num = [(0, 0)]
     for n in range(1, 20):
         num.append(O.pic(*bnum[n], {s: {1: [], 0: number_px(s, n)} for s in SIZES}))
-    lanes = [O.pic(a, n, {s: tones(lanes_px.cell(s, k, g)) for s in SIZES}) for k, g, a, n in blanes]
+    lanes = [O.pic(a, n, {s: lane_tones(s, k, g) for s in SIZES}) for k, g, a, n in blanes]
     # v1.7.06: the HUD lane cell's one-way arrows (lanes_px 'h17'): straight, left, right (left mirrored), U-turn; cropped across
     simple, spts, spolys, sw = [], [], [], []
     for k in ('s', 'l', 'r', 'u'):

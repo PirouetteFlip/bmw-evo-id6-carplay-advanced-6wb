@@ -1339,7 +1339,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.09 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.10 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2172,6 +2172,7 @@ inline bool isHangul(u32 c) {
 }
 volatile int g_encStep;      // auto: the coding a wide text is tried in now
 int g_encFixed = -1;         // hud_text_enc: the coding fixed (-1: auto)
+int g_encTest = -1;          // v1.7.10 Test: HUD texts: the distance's coding for one write (-1: as always)
 volatile u32 g_wideMs;       // when the last 6WB text in a wide coding went out (a refusal within 3 s is taken for it)
 volatile int g_textRedo;     // a wide text was refused: the texts again in the next coding (worker)
 // a word at the start of a switch file (no strncmp in the plugin's build)
@@ -2319,7 +2320,7 @@ bool setText(u16 h, const char *s) {
   }
   if (hangul)
     g_hangulMs = nowMs() ? nowMs() : 1;
-  int enc = !g_6wb ? kEncWide16 : latin ? kEncLatin : g_encFixed >= 0 ? g_encFixed : g_encStep;
+  int enc = g_encTest >= 0 && h == hDist ? g_encTest : !g_6wb ? kEncWide16 : latin ? kEncLatin : g_encFixed >= 0 ? g_encFixed : g_encStep;
   u8 d[2 + 1 + 32 * 3 + 2];
   u32 n = 0;
   be16(d, h);
@@ -2448,6 +2449,7 @@ struct Guide {
   u32 type, index, dist, step, units, side, jtype, nang, nl;
   int angle, ang[8];
   char distS[24], road[96];
+  u32 rem;  // v1.7.10: distance_remaining (0x5201 field 7): metres to the destination (0: not sent)
   u32 roadFrom;  // 1.3.11: 0 the road after the maneuver, 1 the current road, 2 the maneuver's description, 3 none
   Lane lanes[8];
   // 1.5.4 (ghackt issue #44): the maneuver after this one (librghook's next_maneuver_*): type, exit angle, driving side, its step
@@ -2579,6 +2581,8 @@ bool readGuide(Guide &g) {
       rs = num(v);
     else if (keyIs(l, "dist_to_maneuver"))
       g.dist = num(v);
+    else if (keyIs(l, "distance_remaining"))
+      g.rem = num(v);
     else if (keyIs(l, "dist_to_maneuver_string"))
       copyS(g.distS, sizeof g.distS, v);
     else if (keyIs(l, "dist_to_maneuver_units"))
@@ -2936,6 +2940,10 @@ void composeStreet(Guide &g) {
 // ---- drawing ------------------------------------------------------------------------------------------------------------------------
 volatile int g_enabled;
 bool g_shown, g_fresh = true;
+// v1.7.10: a picture of ours is on the terminals (drawManeuver to drawClear). g_shown says the same but redrawSoon clears it to have
+// the next step draw everything again, so a route that ended while a redraw was pending (a camera warning's end) left the last
+// picture standing (2026-12-07 evening): the route's end goes by this one
+bool g_onScreen;
 u16 g_visible = 6;  // hBufB (a constant: no static initialiser in the plugin)
 u32 g_lastType = ~0u, g_lastIndex = ~0u;
 int g_lastAngle, g_lastJ;
@@ -3690,6 +3698,7 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
   for (u32 i = 0; i < g_nHide; i++)  // hud_hide: surfaces the cluster shows itself over other content (this terminal only)
     callHB(kSetVisibility, g_hide[i], 0, true);
   g_shown = true;
+  g_onScreen = true;
 }
 void drawClear() {  // the state the BMW navigation leaves the terminal in at the end of a route
   callHB(kSetVisibility, hFrame, 0);
@@ -3706,6 +3715,7 @@ void drawClear() {  // the state the BMW navigation leaves the terminal in at th
   routeBarHide();  // v1.6.05
   laneCellHide();  // v1.7.06
   g_shown = false;
+  g_onScreen = false;
   g_fresh = true;
   g_lastType = g_lastIndex = ~0u;
   g_blinking = false;
@@ -5194,6 +5204,269 @@ void probeTestStep() {
   u32 t = nowMs();
   g_pbAt = t ? t : 1;
 }
+// ---- v1.7.10 tests (the owner's Tests folder: three rows; the drive's drawing waits while one runs: scriptStep in the worker) ----
+// Test: quick ("staletest", about 3 s, both terminals; for a stop while guiding): the state the tests of 2026-12-07 left before
+// both drives whose HUD distance stood too far right from the route's start (until the BMW camera warning wrote its texts):
+// drawn past the cells' edges (v1.7.09's ruler scene and negative bars in 31 and 35), then 31 32 35 36 emptied and hidden and
+// frame 23 hidden; then the guidance drawn again at once (the next worker step). If the distance shifts now, the earlier test's
+// state is the cause (a guess until then).
+// Test: HUD texts ("abtest", about 1.5 min, both terminals, the HUD filmed): our own guidance drawn by drawManeuver with made-up
+// maneuvers, the step's number as small squares in the picture's top left corner (3 a row).
+//   A, the distance too far right: 1 baseline (650 m); 2 a route's start from cleared terminals (start marker "0 m", 1.1 km,
+//   650 m: the order the iPhone gave on 12-07); 3 the same after the test state above; then 4..8 the state of 3 made again,
+//   then one candidate each: 4 the texts written in the BMW navigation's order (street, unit, distance), 5 the distance in
+//   UTF-16, 6 c07 "00 26 00 17 02" to the HUD (the navigation's at each warning), 7 the distance bar shown for 1 s, 8 frame 23
+//   hidden and shown (v0.9 panel fix). Where the distance comes back to its place, that is what puts it right.
+//   B, the HUD blank after a camera warning (2026-12-07 evening): 9 a maneuver with 3 lanes; 10 the same drawn again as after a
+//   warning (the whole picture, texts again) and the panel fix 0.8 s later; 11 a new maneuver drawn (no panel fix); 12 as 10
+//   without lanes; 13 c07 first, then as 10; 14 the panel fix alone. Where the HUD goes blank, that step's part is the cause.
+// Test: cluster lanes ("lanegallery", about 15 s, the cluster filmed): the 35 lane pictures of the cluster's lane cell, 7 a page
+// at the drive's pitch (40 px), grey parts in 3 and bright parts in 4, the page's number as squares in 31: the 23 px heads, the
+// curves and the top rows drawn again (hud_art_px.py caps).
+// Each ends with the terminals cleared (drawClear, 31 32 35 36 emptied and hidden) and the guidance drawn again if a route runs.
+void panelFix();
+volatile u32 g_scAt, g_scStep, g_scKind;  // the running test: 1 quick, 2 HUD texts, 3 cluster lanes; g_scAt 0: none
+struct ScStep {
+  unsigned char label, act;  // the step's number (squares), what is done
+  unsigned short ms;         // then waited
+};
+enum {
+  kScResidue = 1, kScEmpty, kScBase, kScClear, kScStart, kScKm, kScM, kScStockOrder, kScWide, kScC07, kScBarOn, kScBarOff,
+  kScPanel, kScLanes3, kScAgain, kScNewMan, kScAgainNoLanes, kScPage, kScEnd
+};
+const ScStep kScQuick[] = {{0, kScResidue, 1500}, {0, kScEmpty, 1000}, {0, kScEnd, 0}};
+#define SC_REMAKE(n) {n, kScResidue, 1000}, {n, kScEmpty, 500}, {n, kScStart, 1000}, {n, kScKm, 1000}, {n, kScM, 1500}
+const ScStep kScTexts[] = {
+    {1, kScClear, 300}, {1, kScBase, 3000},
+    {2, kScClear, 300}, {2, kScStart, 1000}, {2, kScKm, 1000}, {2, kScM, 3000},
+    {3, kScClear, 300}, SC_REMAKE(3), {3, 0, 1500},
+    SC_REMAKE(4), {4, kScStockOrder, 3000},
+    SC_REMAKE(5), {5, kScWide, 3000},
+    SC_REMAKE(6), {6, kScC07, 3000},
+    SC_REMAKE(7), {7, kScBarOn, 1000}, {7, kScBarOff, 2000},
+    SC_REMAKE(8), {8, kScPanel, 3000},
+    {9, kScClear, 300}, {9, kScLanes3, 3000},
+    {10, kScAgain, 800}, {10, kScPanel, 2500},
+    {11, kScNewMan, 3000},
+    {12, kScAgainNoLanes, 800}, {12, kScPanel, 2500},
+    {13, kScC07, 300}, {13, kScAgain, 800}, {13, kScPanel, 2500},
+    {14, kScPanel, 3000},
+    {0, kScEnd, 0}};
+#undef SC_REMAKE
+const ScStep kScGallery[] = {{1, kScPage, 2500}, {2, kScPage, 2500}, {3, kScPage, 2500}, {4, kScPage, 2500}, {5, kScPage, 2500},
+                             {0, kScEnd, 0}};
+const ScStep *scTable(u32 kind, u32 &n) {
+  n = kind == 1 ? sizeof kScQuick / sizeof kScQuick[0] : kind == 2 ? sizeof kScTexts / sizeof kScTexts[0]
+                                                                    : sizeof kScGallery / sizeof kScGallery[0];
+  return kind == 1 ? kScQuick : kind == 2 ? kScTexts : kScGallery;
+}
+// a made-up maneuver: 0 the start marker, 1 right (index 2), 2 left (index 3), with 3 lanes (pbLaneSet) unless noLanes
+Guide scGuide(int which, bool noLanes) {
+  Guide g;
+  pbLaneSet(g, 0);
+  if (noLanes || !which)
+    g.nl = 0;
+  g.active = true;
+  g.type = which == 0 ? 11 : which == 1 ? 2 : 1;
+  g.index = (u32)(which + 1);
+  g.angle = which == 1 ? 90 : which == 2 ? -90 : 0;
+  copyS(g.road, sizeof g.road, which ? "Test street" : "Test start");
+  g.units = 5;
+  return g;
+}
+void scMark(u32 label) {  // the step's number: squares in the picture's top left corner (3 a row), on both terminals
+  if (!label)
+    return;
+  for (int z = 0; z < 2; z++) {
+    if (!g_hostOf[z] || (z && !g_mirror))
+      continue;
+    u8 inst = instOf(z);
+    u16 i = 100;
+    tFill(inst, g_visible, 4);
+    for (u32 k = 0; k < label && k < 15; k++)
+      ltBlock(inst, g_visible, i, 2 + 6 * (int)(k % 3), 2 + 6 * (int)(k / 3), 5 + 6 * (int)(k % 3), 5 + 6 * (int)(k / 3));
+  }
+}
+void scDraw(const Guide &g, const char *dn, const char *du, u32 label) {
+  drawManeuver(g, dn, du, 0);
+  scMark(label);
+}
+void scEmpty() {  // 31 32 35 36 emptied and hidden, frame 23 hidden: on both terminals
+  for (int z = 0; z < 2; z++) {
+    if (!g_hostOf[z])
+      continue;
+    u8 inst = instOf(z);
+    static const u16 kH[4] = {kLtA, kLtB, kAlPic, kAlPicB};
+    for (int k = 0; k < 4; k++) {
+      tHB(inst, kRemoveAll, kH[k], 0);
+      tHB(inst, kSetVisibility, kH[k], 0);
+    }
+    tHB(inst, kSetVisibility, 0x17, 0);
+    g_laneShown[z] = 0;
+  }
+  g_shown = false;
+  g_onScreen = false;
+}
+void scC07() {  // the BMW navigation's panel switch, to the HUD
+  u8 d[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
+  if (g_hostOf[1])
+    tSend(2, 0xC07, d, 5);
+}
+void scPage(u32 page) {  // the cluster's lane cell: lane pictures 7 (page - 1) .. 7 page - 1, grey in 3, bright in 4; 31 the squares
+  if (!g_hostOf[0])
+    return;
+  u8 inst = instOf(0);
+  tHB(inst, kSetVisibility, 0x17, 1);
+  tHB(inst, kRemoveAll, kAlPicB, 0);
+  tHB(inst, kSetVisibility, kAlPicB, 0);
+  lrCounter(inst, page - 1);
+  tHB(inst, kRemoveAll, kLtA, 0);
+  int first = 7 * ((int)page - 1), left = lcLeft(0, 7, 40);
+  u16 idx = 1;
+  for (int tone = 1; tone >= 0; tone--) {
+    tFill(inst, kLtA, tone ? 3 : 4);
+    for (int i = 0; i < 7 && first + i < art::kLaneCellN; i++) {
+      const art::Pic &pc = art::px::kLane[first + i];
+      int ox = left + i * 40 + ((40 - art::px::kLaneW[0]) >> 1);
+      for (u32 j = 0; j < pc.n; j++) {
+        const art::px::Slot &sl = art::px::kSlot[pc.at + j];
+        if (j && art::px::kSlot[pc.at + j - 1].at[0] == sl.at[0] && art::px::kSlot[pc.at + j - 1].n[0] == sl.n[0])
+          continue;
+        if ((art::kPolys[sl.base].tone == 1) != (tone == 1))
+          continue;
+        lcPoly(inst, kLtA, idx++, art::px::kPts0 + 2 * sl.at[0], sl.n[0], ox, kLcY0[0], false, art::px::kLaneW[0]);
+      }
+    }
+  }
+  tHB(inst, kSetVisibility, kLtA, 1);
+  tHB(inst, kSetVisibility, kLtB, 0);  // after 35: no dim layer (2026-12-07)
+  g_laneShown[0] = 0;
+}
+void scDo(const ScStep &st) {
+  static Guide cur;
+  switch (st.act) {
+    case kScResidue:  // drawn past the cells' edges, as v1.7.09's test did
+      for (int z = 0; z < 2; z++) {
+        if (!g_hostOf[z] || (z && !g_mirror))
+          continue;
+        u8 inst = instOf(z);
+        tHB(inst, kSetVisibility, 0x17, 1);
+        pbRulerScene(inst, z);
+        pbNegative(inst, z);
+      }
+      break;
+    case kScEmpty:
+      scEmpty();
+      break;
+    case kScClear:
+      drawClear();
+      break;
+    case kScBase:
+      cur = scGuide(1, false);
+      scDraw(cur, "650", "m", st.label);
+      break;
+    case kScStart:  // a route's first picture: the start marker, "0 m"
+      cur = scGuide(0, false);
+      scDraw(cur, "0", "m", st.label);
+      break;
+    case kScKm:  // the first maneuver: 1.1 km
+      cur = scGuide(1, false);
+      scDraw(cur, "1.1", "km", st.label);
+      break;
+    case kScM:  // the distance goes on: the texts only, distance then unit (the worker's order)
+      setText(hDist, "650");
+      setText(hUnit, "m");
+      break;
+    case kScStockOrder:  // the BMW navigation's order: street, unit, distance
+      setText(hStreet, cur.road);
+      setText(hUnit, "m");
+      setText(hDist, "650");
+      break;
+    case kScWide:
+      g_encTest = kEncWide16;
+      setText(hDist, "650");
+      g_encTest = -1;
+      break;
+    case kScC07:
+      scC07();
+      break;
+    case kScBarOn: {
+      callHB(kSetVisibility, 0x35, 1);
+      u8 v[7] = {0x00, 0x35, 0, 0, 0, 128, 0x02};
+      call(0x227, v, 7);
+      break;
+    }
+    case kScBarOff:
+      callHB(kSetVisibility, 0x35, 0);
+      break;
+    case kScPanel:
+      panelFix();
+      break;
+    case kScLanes3:
+      cur = scGuide(1, false);
+      scDraw(cur, "300", "m", st.label);
+      break;
+    case kScAgain:  // as after a warning: texts written again, the whole picture
+    case kScAgainNoLanes:
+      if (st.act == kScAgainNoLanes)
+        cur.nl = 0;
+      else if (!cur.nl)  // after 12: the maneuver of 9 again, with its lanes
+        cur = scGuide(1, false);
+      scDraw(cur, "300", "m", st.label);
+      break;
+    case kScNewMan:
+      cur = scGuide(2, false);
+      scDraw(cur, "250", "m", st.label);
+      break;
+    case kScPage:
+      scPage(st.label);
+      break;
+    default:
+      break;
+  }
+}
+// true while a test runs (the worker sends nothing else meanwhile)
+bool scriptStep() {
+  if (!g_scAt)
+    return false;
+  u32 n;
+  const ScStep *tb = scTable(g_scKind, n);
+  u32 i = g_scStep;
+  if (i && nowMs() - g_scAt < tb[i - 1].ms)
+    return true;
+  static const char *const kName[4] = {"", "quick", "HUD texts", "cluster lanes"};
+  g_dbg = 0;
+  g_probeMs = nowMs();  // the answers to the log
+  if (!g_hostOf[0] && !g_hostOf[1]) {
+    logf1("CarPlayMenu: HUD: v1.7.10 test %u: no HUDTerminal in the registry, nothing drawn", g_scKind);
+    g_scAt = 0;
+    return false;
+  }
+  if (i >= n || tb[i].act == kScEnd) {
+    drawClear();
+    scEmpty();
+    g_lastType = g_lastIndex = ~0u;
+    memset(g_lastNum, 0xff, sizeof g_lastNum);
+    memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+    memset(g_lastRoad, 0xff, sizeof g_lastRoad);
+    char m[160];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: over, the terminals cleared, the guidance drawn again if a route runs",
+             kName[g_scKind < 4 ? g_scKind : 0]);
+    logT(m);
+    g_scAt = 0;
+    redrawSoon();
+    return false;
+  }
+  scDo(tb[i]);
+  char m[160];
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: step %u (number %u), action %u, %u ms", kName[g_scKind < 4 ? g_scKind : 0], i,
+           tb[i].label, tb[i].act, tb[i].ms);
+  logT(m);
+  g_scStep = i + 1;
+  u32 t = nowMs();
+  g_scAt = t ? t : 1;
+  return true;
+}
 void runCmds() {
   int fd = open(kCmd, 0);
   if (fd < 0)
@@ -5230,6 +5503,11 @@ void runCmds() {
       g_ctMode = 0;
       g_ctStep = 0;
       g_ctAt = 1;
+      ran++;
+    } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery")) {  // v1.7.10 (scriptStep)
+      g_scKind = l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
+      g_scStep = 0;
+      g_scAt = 1;
       ran++;
     } else if (lineIs(l, "probetest")) {  // v1.7.09 (probeTestStep)
       g_pbStep = 0;
@@ -5992,6 +6270,7 @@ void *worker(void *) {
   bool waitLogged = false, navLogged = false;
   u32 navLogs = 0, lastLive = 0;
   const u32 kGuideGapMs = 8000;
+  const u32 kArriveNearM = 200, kArriveFlagMs = 5000;  // v1.7.10: the route's end (below)
   if (kombi && g_log)
     logT("CarPlayMenu: HUD: cluster 'kombi': the directions go to the KOMBI from librghook-kombi.so, nothing drawn on MOST");
   for (;;) {
@@ -6084,6 +6363,8 @@ void *worker(void *) {
     if (g_seen6wb && !g_6wb && !g_shown && !g_mapKnown && !g_fell6wa)  // the BMW navigation drew on 6WB handles: a 6WB (1.4.9: not
                                                                          // after the plane was found missing)
       use6wb("the BMW navigation draws on 0x18..0x35");
+    if (scriptStep())  // v1.7.10: a test of the owner's Tests folder runs: nothing else is drawn meanwhile
+      continue;
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)
@@ -6092,6 +6373,7 @@ void *worker(void *) {
                       : "CarPlayMenu: HUD: BMW navigation is drawing: CarPlay guidance waits");
       }
       navLogged = true;
+      g_onScreen = false;  // v1.7.10: the BMW navigation's picture now, not ours to clear
       if (g_shown) {
         g_shown = false;
         g_fresh = true;
@@ -6267,24 +6549,65 @@ void *worker(void *) {
     if (got)
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
     bool have = got && g.active;
+    // v1.7.10: the route's end (the owner, 2026-12-07: the last picture stayed on both terminals after the route). Naver goes from
+    // route state 1 to 0 at the end (no 2). Within kArriveNearM of the destination (its last distance_remaining while guiding, or
+    // state 2) the destination flag (maneuver type 10's picture, no lanes, no distance) shows for kArriveFlagMs and then both
+    // terminals are cleared; anywhere else they are cleared kGuideGapMs after the guidance's last tick, as before. It goes by
+    // g_onScreen, not g_shown (redrawSoon clears that one: a route ending as a camera warning ended was never cleared).
+    static Guide lastG;
+    static bool lastOk;
+    static u32 lastRem = ~0u, flagAt;
+    if (have) {
+      lastG = g;
+      lastOk = true;
+      if (g.rem)
+        lastRem = g.rem;  // the last one sent (0 only where the app sends none)
+      flagAt = 0;
+    }
     // 1.4.6 (ghackt issue #5, G30 rghook.log: route state 1, 0, 3, 0, 3, 0, ... all through a route): No Route Set less than
     // kGuideGapMs after guidance or Loading keeps the picture, as the KOMBI has since 1.3.1 (NBT-AAD's grace_s). Until 1.4.6 every 0
-    // cleared it at once, and it came back only with the next maneuver. Arrived still clears at once, a gap over 8 s too.
-    if ((have || (got && g.hold)) && g_shown)
+    // cleared it at once, and it came back only with the next maneuver. Loading / Locating keeps it as long as they last.
+    if ((have || (got && g.hold)) && g_onScreen)
       lastLive = nowMs();
-    if (!have && got && g_shown && !g.arrived && (g.hold || nowMs() - lastLive < kGuideGapMs))
-      continue;
-    // v1.6: the file missing or unreadable for a moment (v1.6.01 car log: a child of mm-ipod removed it) keeps the picture as a gap
-    // does; mm-ipod's end is cleared by its watcher
-    if (!got && g_enabled && g_shown && nowMs() - lastLive < kGuideGapMs)
+    if (!have && got && g_onScreen && !g.arrived && g.hold)
       continue;
     if (!have) {
-      if (g_shown) {
+      if (!g_onScreen || !g_enabled) {
+        lastOk = false;
+        lastRem = ~0u;
+        flagAt = 0;
+        continue;
+      }
+      u32 t = nowMs();
+      bool near = (got && g.arrived) || lastRem <= kArriveNearM;
+      if (near && lastOk && !flagAt) {  // the flag, drawn below as a maneuver
+        flagAt = t ? t : 1;
+        g = lastG;
+        g.active = true;
+        g.arrived = false;
+        g.type = 10;
+        g.index = 0xfffeu;
+        g.angle = 0;
+        g.nl = g.nang = g.jtype = 0;
+        g.dist = g.step = 0;
+        g.units = 5;  // no unit
+        copyS(g.distS, sizeof g.distS, " ");
+        g.hasNext = false;
+        have = true;
+        if (g_log)
+          logf1("CarPlayMenu: HUD: v1.7.10: route over %u m from the destination: the destination flag for %u s, then cleared",
+                lastRem == ~0u ? 0 : lastRem, kArriveFlagMs / 1000);
+      } else if (flagAt ? t - flagAt < kArriveFlagMs : t - lastLive < kGuideGapMs)
+        continue;
+      else {
         drawClear();
         if (g_log)
-          logT("CarPlayMenu: HUD: cleared");
+          logT(flagAt ? "CarPlayMenu: HUD: cleared (v1.7.10: after the destination flag)" : "CarPlayMenu: HUD: cleared");
+        lastOk = false;
+        lastRem = ~0u;
+        flagAt = 0;
+        continue;
       }
-      continue;
     }
     char dn[9], du[8];
     splitDist(g, dn, du);

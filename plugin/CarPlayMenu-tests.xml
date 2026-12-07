@@ -14,7 +14,7 @@
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
        50       Touchpad sensitivity: Low, Medium, High
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: lane probe (v1.7.09; the only row) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: quick, Test: HUD texts, Test: cluster lanes (v1.7.10) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
     <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>
@@ -61,7 +61,9 @@
       <raAction id="171"/>
       <raAction id="196"/>
       <hmiAction id="211" target="212"/>
+      <raAction id="216"/>
       <raAction id="221"/>
+      <raAction id="226"/>
       <raAction id="207"/>
     </actions>
     <models>
@@ -131,8 +133,12 @@
       <textIdModel id="198" textId="45"><synonyms/></textIdModel>
       <textIdModel id="213" textId="55"><synonyms/></textIdModel>
       <textIdModel id="215" textId="54"><synonyms/></textIdModel>
+      <raBoolModel id="217"/>
+      <textIdModel id="218" textId="56"><synonyms/></textIdModel>
       <raBoolModel id="222"/>
       <textIdModel id="223" textId="57"><synonyms/></textIdModel>
+      <raBoolModel id="227"/>
+      <textIdModel id="228" textId="58"><synonyms/></textIdModel>
       <raBoolModel id="209"/>
       <textIdModel id="210" textId="53"><synonyms/></textIdModel>
       <textIdModel id="200" textId="46"><synonyms/></textIdModel>
@@ -159,7 +165,9 @@
       </hmiState>
       <hmiState id="212" text="Tests" textModel="213">
         <components>
+          <checkbox action="216" id="219" model="217" text="" textModel="218"/>
           <checkbox action="221" id="224" model="222" text="" textModel="223"/>
+          <checkbox action="226" id="229" model="227" text="" textModel="228"/>
         </components>
       </hmiState>
       <hmiState id="41" text="iDrive control" textModel="42">

@@ -1,0 +1,186 @@
+"""v1.7.10 (CPA_own): the owner's three tests (hud.h scriptStep: Test: quick, Test: HUD texts, Test: cluster lanes) on
+test_hud_6wb_path.py's fake cluster, and the cluster's new lane pictures (23 px heads, the curves by pixel centres, the top rows drawn
+again as staircases: tools/hud_art_px.py caps)."""
+import importlib.util
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('p6', ROOT / 'tests' / 'test_hud_6wb_path.py')
+p6 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(p6)
+EXTRA = r"""
+    else if (!strcmp(cmd, "car6")) { g_car = kCar6wbHud; g_hostOf[1] = 0x0102; g_mirror = 1; use6wb("test"); }
+    else if (!strcmp(cmd, "sctask")) { g_scKind = a; g_scStep = 0; g_scAt = 1; scriptStep(); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "scstep")) { u32 s0 = g_scStep, a0 = g_scAt; bool r = scriptStep(); if (g_scStep != s0 || (a0 && !g_scAt)) printf("SCENE\n"); printf("RUN %d\n", r); }
+    else if (!strcmp(cmd, "mark")) printf("MARK\n");
+"""
+A, B, F = 0x23, 0x24, 0x17
+
+
+def table(name):
+    """a step table of hud.h: [(label, action name, ms)] (SC_REMAKE expanded)"""
+    src = (ROOT / 'src' / 'hud.h').read_text()
+    body = re.search(r'const ScStep %s\[\] = \{(.*?)\};' % name, src, re.S).group(1)
+    remake = lambda n: '{%s, kScResidue, 1000}, {%s, kScEmpty, 500}, {%s, kScStart, 1000}, {%s, kScKm, 1000}, {%s, kScM, 1500}' % ((n,) * 5)
+    body = re.sub(r'SC_REMAKE\((\d+)\)', lambda m: remake(m.group(1)), body)
+    return [(int(l), a, int(ms)) for l, a, ms in re.findall(r'\{(\d+), (\w+), (\d+)\}', body)]
+
+
+class HudV1710(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not shutil.which('clang++'):
+            raise unittest.SkipTest('clang++ not found')
+        cls.tmp = tempfile.TemporaryDirectory(prefix='hud-v1710-')
+        d = Path(cls.tmp.name)
+        h = p6.HARNESS
+        anchor = '    else if (!strcmp(cmd, "shown"))'
+        assert anchor in h
+        (d / 'h.cpp').write_text(h.replace(anchor, EXTRA + anchor, 1))
+        cls.exe = d / 'h'
+        subprocess.run(['clang++', '-std=c++11', '-w', '-DHUD_FAKE_CLOCK', '-DHUD_SWITCHES="%s/"' % d, '-DHUD_PPS="%s/routeguidance"' % d,
+                        '-I', str(ROOT), '-I', str(ROOT / 'src'), '-o', str(cls.exe), str(d / 'h.cpp')], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_h(self, *cmds):
+        r = subprocess.run([str(self.exe)], input='\n'.join(cmds) + '\n', capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    def script(self, kind, name):
+        """a test run to its end: the calls of each step (inst, fkt, data), split at SCENE"""
+        cmds, t = ['clock 20000', 'car6', 'mark', 'sctask %d' % kind], 20000
+        for _, _, ms in table(name):
+            cmds += ['clock %d' % (t + ms - 100 if ms > 100 else t), 'scstep']  # too soon (or the end at once)
+            t += ms + 20
+            cmds += ['clock %d' % t, 'scstep']
+        out = self.run_h(*cmds)
+        out = out[out.index('MARK') + 1:]
+        parts, cur = [], []
+        for l in out:
+            if l == 'SCENE':
+                parts.append([(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(cur)])
+                cur = []
+            elif not l.startswith('RUN'):
+                cur.append(l)
+        return parts, out
+
+    @staticmethod
+    def texts(calls, inst=0):
+        return [(d[1], d[2], bytes(d[3:])) for i, f, d in calls if f == 0x210 and i == inst]
+
+    def test_tables_end(self):
+        for name in ('kScQuick', 'kScTexts', 'kScGallery'):
+            t = table(name)
+            self.assertEqual(t[-1][1], 'kScEnd', name)
+            self.assertTrue(all(a != 'kScEnd' for _, a, _ in t[:-1]), name)
+        self.assertEqual(sorted({l for l, a, _ in table('kScTexts') if a != 'kScEnd'}), list(range(1, 15)))
+        self.assertLess(sum(ms for _, _, ms in table('kScTexts')), 110000)  # about 1.5 min
+
+    def test_quick(self):
+        sc, out = self.script(1, 'kScQuick')
+        text = '\n'.join(out)
+        self.assertIn('v1.7.10 test quick: over', text)
+        first = sc[0]
+        # drawn past the cells: the ruler beyond 221 / 120 in 31, negative bars
+        self.assertTrue(any(f == 0x21D and d[1] == 0x1F and i == 0 and max(d[6 + 4 * j] << 8 | d[7 + 4 * j] for j in range(d[5])) >= 250
+                            for i, f, d in first))
+        self.assertTrue(any(f == 0x21D and i == 2 for i, f, d in first))
+        empty = sc[1]
+        for inst in (0, 2):
+            vis = [(d[1], d[2]) for i, f, d in empty if f == 0x204 and i == inst]
+            for h in (A, B, 0x1F, 0x20, F):
+                self.assertIn((h, 0), vis)
+
+    def test_texts_candidates(self):
+        sc, out = self.script(2, 'kScTexts')
+        text = '\n'.join(out)
+        self.assertIn('v1.7.10 test HUD texts: over', text)
+        tb = table('kScTexts')
+        steps = {a: k for k, (_, a, _) in enumerate(tb)}
+        # the BMW navigation's order: street, unit, distance
+        so = self.texts(sc[steps['kScStockOrder']], 2)
+        self.assertEqual([h for h, _, _ in so], [0x1A, 0x1C, 0x1B])
+        # the distance in UTF-16 (coding 00), on both terminals
+        for inst in (0, 2):
+            w = self.texts(sc[steps['kScWide']], inst)
+            self.assertEqual(w, [(0x1B, 0, b'\x006\x005\x000\x00\x00')])
+        # c07 to the HUD only
+        c = [(i, bytes(d)) for i, f, d in sc[[k for k, (_, a, _) in enumerate(tb) if a == 'kScC07'][0]] if f == 0xC07]
+        self.assertEqual(c, [(2, b'\x00\x26\x00\x17\x02')])
+        # the route's start: "0 m" then 1.1 km then 650 m (distance, then unit)
+        k = [k for k, (l, a, _) in enumerate(tb) if l == 2 and a == 'kScStart'][0]
+        self.assertIn((0x1B, 1, b'0\x00'), self.texts(sc[k], 0))
+        self.assertIn((0x1B, 1, b'1.1\x00'), self.texts(sc[k + 1], 0))
+        self.assertEqual(self.texts(sc[k + 2], 0), [(0x1B, 1, b'650\x00'), (0x1C, 1, b'm\x00')])
+        # the step's number: squares in the visible picture, on both terminals (step 14: 14 squares)
+        last = [k for k, (l, a, _) in enumerate(tb) if l == 13 and a == 'kScAgain'][0]
+        for inst in (0, 2):
+            sq = [d for i, f, d in sc[last] if f == 0x21D and i == inst and (d[2] << 8 | d[3]) >= 100]
+            self.assertEqual(len(sq), 13)
+        # the end: cleared on both
+        endv = [(i, d[1], d[2]) for i, f, d in sc[-1] if f == 0x204]
+        for inst in (0, 2):
+            self.assertIn((inst, F, 0), endv)
+
+    def test_gallery(self):
+        sc, out = self.script(3, 'kScGallery')
+        self.assertIn('v1.7.10 test cluster lanes: over', '\n'.join(out))
+        sys.path.insert(0, str(ROOT / 'tools'))
+        n = 0
+        for page in range(5):
+            calls = sc[page]
+            self.assertEqual({i for i, f, d in calls}, {0})  # the cluster only
+            vis = [(d[1], d[2]) for i, f, d in calls if f == 0x204]
+            self.assertLess(vis.index((A, 1)), vis.index((B, 0)))  # 36 hidden after 35 shown
+            fills = [d[2] for i, f, d in calls if f == 0x21B and d[1] == A]
+            self.assertEqual(fills, [3, 4])
+            n += len([1 for i, f, d in calls if f == 0x21D and d[1] == A])
+        self.assertGreater(n, 35)
+
+
+class LaneArt(unittest.TestCase):
+    def test_lane_pictures(self):
+        sys.path.insert(0, str(ROOT / 'tools'))
+        sys.path.insert(0, str(ROOT / 'tools' / 'art'))
+        import numpy as np
+        import lanes_px
+        import hud_art_px
+        src = (ROOT / 'src' / 'hudart.h').read_text()
+        cells = [(k, g) for k, g, _, _ in re.findall(r'\{"([^"]*)", "([^"]*)", \{(\d+), (\d+)\}\}', src)]
+        self.assertEqual(len(cells), 35)
+        capped = 0
+        for k, g in cells:
+            a = np.array(lanes_px.cell('cluster', k, g))
+            self.assertEqual(a.shape, (40, 38))
+            for tone in (120, 255):
+                caps = hud_art_px.caps(a == tone)
+                for q in caps:  # level and upright edges only, the top 3 rows, exactly the picture's pixels there
+                    self.assertTrue(all(p[0] == r[0] or p[1] == r[1] for p, r in zip(q, q[1:] + q[:1])))
+                    self.assertEqual(min(y for _, y in q), 0)
+                    m = hud_art_px.draw_back([q], a.shape)
+                    self.assertTrue((a[m] == tone).all())
+                    self.assertFalse(m[3:].any())
+                capped += len(caps)
+        self.assertGreaterEqual(capped, 25)
+        # the U-turn's outer curve: its steps from the top never grow after a step of none (the area rule's 2 px step after none)
+        a = np.array(lanes_px.cell('cluster', 'u', 'u')) > 0
+        rows = [np.nonzero(r)[0] for r in a]
+        top = [i for i, r in enumerate(rows) if len(r)][0]
+        right = [int(rows[i].max()) for i in range(top, top + 8)]
+        steps = [b - c for c, b in zip(right, right[1:])]
+        self.assertTrue(all(not (steps[i] == 0 and steps[i + 1] > 1) and not (steps[i] > 1 and steps[i + 1] == 0)
+                            for i in range(len(steps) - 1)), steps)
+
+
+if __name__ == '__main__':
+    unittest.main()

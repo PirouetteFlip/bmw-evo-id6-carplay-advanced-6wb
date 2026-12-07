@@ -8,7 +8,9 @@ the menu without it. Added: on the main page (state 20), before the version row,
 "Tests" with its rows: v1.7.02 "Test: cluster lane row" (v1.7.03: "Test: cluster layers", v1.7.08: "Test: lane row")
 (raAction 221, model 222, text model 223, component 224; v1.7.09: "Test: lane probe", the only row), v1.7.03 "Test: picture mask" (raAction 226, model 227, text model 228,
 component 229; v1.6.06-v1.6.08: the bar tests), v1.7.04 "Test: lane alignment" (v1.7.05: "Test: lane cell") (raAction 216, model 217, text model 218,
-component 219; v1.7.01-v1.7.03: "Test: HUD lane cell", the first row; 216 and 226 out in v1.7.09, their tests done). Texts 54, 55, 57
+component 219; v1.7.01-v1.7.03: "Test: HUD lane cell", the first row; 216 and 226 out in v1.7.09, their tests done). v1.7.10: three
+rows again: 216 "Test: quick" (text 56), 221 "Test: HUD texts" (57, in place of Test: lane probe), 226 "Test: cluster lanes" (58).
+Texts 54-58
 (src/texts.py). (The ids
 180-195 / 201 of v1.5's test builds are not used again.)"""
 import re
@@ -27,10 +29,13 @@ def main(src, dst):
         s = s[:ls] + ''.join(ind + l + '\n' for l in new) + s[ls:]
 
     assert not re.search(r'id="21[1-9]"|id="22[1-9]"', s)
-    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="221"/>'])
+    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="216"/>', '<raAction id="221"/>',
+                                       '<raAction id="226"/>'])
     put(r'<raBoolModel id="209" ?/>', ['<textIdModel id="213" textId="55"><synonyms/></textIdModel>',
                                        '<textIdModel id="215" textId="54"><synonyms/></textIdModel>',
-                                       '<raBoolModel id="222"/>', '<textIdModel id="223" textId="57"><synonyms/></textIdModel>'])
+                                       '<raBoolModel id="217"/>', '<textIdModel id="218" textId="56"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="222"/>', '<textIdModel id="223" textId="57"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="227"/>', '<textIdModel id="228" textId="58"><synonyms/></textIdModel>'])
     put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" text=""/>'])
     i = s.index('<hmiState id="20"')
     e = s.index('</hmiState>', i) + len('</hmiState>')
@@ -38,9 +43,11 @@ def main(src, dst):
     ind = s[ls:i]
     step = '  '
     st = ['<hmiState id="212" text="Tests" textModel="213">', step + '<components>',
-          step * 2 + '<checkbox action="221" id="224" model="222" text="" textModel="223"/>', step + '</components>', '</hmiState>']
+          step * 2 + '<checkbox action="216" id="219" model="217" text="" textModel="218"/>',
+          step * 2 + '<checkbox action="221" id="224" model="222" text="" textModel="223"/>',
+          step * 2 + '<checkbox action="226" id="229" model="227" text="" textModel="228"/>', step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: lane probe (v1.7.09; the only row) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: quick, Test: HUD texts, Test: cluster lanes (v1.7.10) -->', 1)
     open(dst, 'w').write(s)
 
 

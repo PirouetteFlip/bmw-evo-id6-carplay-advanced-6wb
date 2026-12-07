@@ -5,10 +5,10 @@ namespace probe {
 struct Run {
   short at, lo, hi;  // the row (a column for a left arrow) and its first and last pixel
 };
-const Run kLaneS[11] = {{0, 17, 19}, {1, 16, 20}, {2, 15, 21}, {3, 14, 22}, {4, 13, 23}, {5, 12, 24}, {6, 11, 25}, {7, 10, 26}, {8, 9, 27}, {9, 8, 28}, {10, 8, 28},};  // the cluster's lane cell, straight (38 x 40)
-const int kLaneSN = 11;
-const Run kLaneL[11] = {{4, 9, 11}, {5, 8, 12}, {6, 7, 13}, {7, 6, 14}, {8, 5, 15}, {9, 4, 16}, {10, 3, 17}, {11, 2, 18}, {12, 1, 19}, {13, 0, 20}, {14, 0, 20},};  // the cluster's lane cell, left (columns)
-const int kLaneLN = 11;
+const Run kLaneS[12] = {{0, 17, 19}, {1, 16, 20}, {2, 15, 21}, {3, 14, 22}, {4, 13, 23}, {5, 12, 24}, {6, 11, 25}, {7, 10, 26}, {8, 9, 27}, {9, 8, 28}, {10, 7, 29}, {11, 7, 29},};  // the cluster's lane cell, straight (38 x 40)
+const int kLaneSN = 12;
+const Run kLaneL[12] = {{4, 10, 12}, {5, 9, 13}, {6, 8, 14}, {7, 7, 15}, {8, 6, 16}, {9, 5, 17}, {10, 4, 18}, {11, 3, 19}, {12, 2, 20}, {13, 1, 21}, {14, 0, 22}, {15, 0, 22},};  // the cluster's lane cell, left (columns)
+const int kLaneLN = 12;
 const Run kHudS[8] = {{0, 6, 8}, {1, 5, 9}, {2, 4, 10}, {3, 3, 11}, {4, 2, 12}, {5, 1, 13}, {6, 0, 14}, {7, 0, 14},};  // the HUD's lane arrow, straight (kSimple 0, cropped across)
 const int kHudSN = 8;
 const Run kHudL[8] = {{0, 6, 8}, {1, 5, 9}, {2, 4, 10}, {3, 3, 11}, {4, 2, 12}, {5, 1, 13}, {6, 0, 14}, {7, 0, 14},};  // the HUD's lane arrow, left (kSimple 1, columns)

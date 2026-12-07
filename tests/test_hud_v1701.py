@@ -392,12 +392,13 @@ class HudV1701(unittest.TestCase):
         self.assertTrue(len(stairs) > 20)
         lane = [p for p in self.spolys(sc[2], A, 0) if all(a[0] == b[0] or a[1] == b[1] for a, b in zip(p, p[1:] + p[:1]))]
         r = runs['kLaneS']
-        for p, n, ox in ((lane[0], 2, 37), (lane[1], 3, 72), (lane[2], 4, 107), (lane[3], 6, 142), (lane[4], 11, 177)):
-            got = self.raster([p], oy=0)
+        # v1.7.10: the lane pictures carry staircases of their own (hud_art_px.py caps: the top 3 rows), so each overlay is looked for
+        # among the level-and-upright polygons rather than by its place in the list
+        for n, ox in ((2, 37), (3, 72), (4, 107), (6, 142), (len(r), 177)):
             want = self.raster([], oy=0)
             for y, lo, hi in r[:n]:
                 want[y, lo + ox:hi + ox + 1] = True
-            self.assertTrue((got == want).all(), (n, p))
+            self.assertTrue(any((self.raster([p], oy=0) == want).all() for p in lane), (n, ox))
 
     def test_probe_ruler_reaches_past_the_cells(self):
         sc, _ = self.probe()

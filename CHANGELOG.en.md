@@ -22,6 +22,12 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.10 (2026-12-07, test build)
+
+- The cluster's lane arrows (car type 6WB / 6WB + HUD) drawn again: heads 23 px (were 21; the slight turns' 17, were 15), the long stems a row shorter, the side ways of left+straight+right and left+right 1 px shorter (all 35 within 38 px), the curves by pixel centres (even steps on the U-turn), and every part touching the cell's top line gets its top 3 rows again as a level-and-upright staircase in its colour (the tip lost 2-3 rows there; the fix proven by the 2026-12-07 test). Turn pictures and the HUD's lanes unchanged.
+- The route's end: Naver goes from route state 1 to 0 (no 2). Within 200 m of the destination (its last distance_remaining) the destination picture shows for 5 s, then both terminals are cleared; elsewhere they are cleared 8 s after the guidance's last tick, as before. A route ending as a camera warning ended left the last picture standing (`redrawSoon` had cleared `g_shown`): the end now goes by `g_onScreen`.
+- Tests (the owner's car only): Test: lane probe out (done); Test: quick (3 s; a stop while guiding: the state the 2026-12-07 tests left, then the guidance drawn again), Test: HUD texts (1.5 min; the HUD distance too far right: a baseline, a route's start, after the test state, then five candidates; the HUD blank after a camera warning: six steps; the step's number as squares), Test: cluster lanes (15 s; the 35 lane pictures, 7 a page).
+
 ## v1.7.09 (2026-12-07, test build)
 
 - The cluster's lanes dim no more on the first drawing after the lanes were hidden: while lane cell 36 is shown, 35 under it is dimmed (2026-12-07 video), and the first drawing left 36 as it was. `laneCellDraw` now hides the other cell every time.

@@ -2199,13 +2199,13 @@ bool askTest(unsigned model, const char *word, const char *name) {
   return true;
 }
 bool onTest(void *, const bmw::Parcel &) {
-  return askTest(kModelTest, "aligntest\n", "lane cell (about 1 min, the cluster and the HUD)");  // v1.7.04, v1.7.05
+  return askTest(kModelTest, "aligntest\n", "lane cell (about 30 s, the cluster and the HUD)");  // v1.7.04, v1.7.05, v1.7.08
 }
 bool onTest3(void *, const bmw::Parcel &) {
-  return askTest(kModelTest3, "masktest\n", "picture mask (about 2.5 min, the cluster only)");
+  return askTest(kModelTest3, "masktest\n", "picture mask (about 1 min, the cluster only)");
 }
 bool onTest2(void *, const bmw::Parcel &) {
-  return askTest(kModelTest2, "clustertest\n", "cluster layers (about 3 min, the cluster only)");
+  return askTest(kModelTest2, "lanerowtest\n", "lane row (about 45 s, the cluster, then both)");  // v1.7.08 (was clustertest)
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)

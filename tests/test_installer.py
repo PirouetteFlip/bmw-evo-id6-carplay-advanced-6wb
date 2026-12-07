@@ -736,6 +736,30 @@ class InstallTest(Base):
         self.assertIn('forwarding loop', out)
 
 
+    def test_6wb_removes_the_picture_boxes(self):
+        # CPA_own v1.7.08: a 6WB car type centres the arrow in its picture cell; hud_box_1 / hud_box_2 (not read in that mode) go
+        self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        s = self.p['SETTINGS']
+        (s / 'hud_car').write_text('6wb_hud\n')
+        (s / 'hud_box_1').write_text('37 0 195 158\n')
+        (s / 'hud_box_2').write_text('24 0 96 72\n')
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertIn('Picture boxes (hud_box_1, hud_box_2) removed', out)
+        self.assertFalse((self.p['SETTINGS'] / 'hud_box_1').exists())
+        self.assertFalse((self.p['SETTINGS'] / 'hud_box_2').exists())
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertNotIn('Picture boxes', out)                          # once: nothing left to remove
+
+    def test_other_car_types_keep_the_picture_boxes(self):
+        self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        s = self.p['SETTINGS']
+        (s / 'hud_car').write_text('6wa\n')
+        (s / 'hud_box_1').write_text('37 0 195 158\n')
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertNotIn('Picture boxes', out)
+        self.assertEqual((self.p['SETTINGS'] / 'hud_box_1').read_text(), '37 0 195 158\n')
+
+
 class FromComputerTest(Base):
     """Runs on a computer: one SSH connection, upload to STAGE on hu-omap, the script runs itself there."""
     def computer(self, *args, rc=0, **env):

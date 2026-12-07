@@ -2305,6 +2305,11 @@ if [ "$ACTION" = install ]; then
     case "$(cat "$SETTINGS/hud_car" 2>/dev/null)" in
         6wb*) if [ -f "$SETTINGS/hud_handles" ] || [ -f "$SETTINGS/hud_handles_2" ]; then
                   rm -f "$SETTINGS/hud_handles" "$SETTINGS/hud_handles_2" && say 'Kept handles (hud_handles) removed: the 6WB draws on its fixed handles.'
+              fi
+              # CPA_own v1.7.08: the 6WB centres the arrow in its picture cell and the lanes in their lane cell; the old picture
+              # boxes (hud_box_1, _2) are not read in that mode and removed here
+              if [ -f "$SETTINGS/hud_box_1" ] || [ -f "$SETTINGS/hud_box_2" ]; then
+                  rm -f "$SETTINGS/hud_box_1" "$SETTINGS/hud_box_2" && say 'Picture boxes (hud_box_1, hud_box_2) removed: the 6WB centres the arrow in its picture cell.'
               fi ;;
     esac
     { make_dirs "$SETTINGS" && echo "$CLUSTER_KIND" > "$SETTINGS/cluster"; } \

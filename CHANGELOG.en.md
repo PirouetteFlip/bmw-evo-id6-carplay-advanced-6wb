@@ -22,6 +22,12 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.08 (2026-12-07, test build)
+
+- With the menu's car type 6WB / 6WB + HUD: the arrow centred in its picture cell (the cluster's box 31..189, centre 110; before 116, kept from upstream's default box, 6 px right of the cell's centre; the video's centre between the two dials: x 111 or so) and the lane row centred in its lane cell, which sits centred under the picture cell (2026-12-07 rulers): the lanes stand under the arrow. v1.7.06 / 07 drew them 31 px (cluster) / 32 px (HUD) left of it. `hud_box_1` / `hud_box_2` are not read in that mode; the installer removes them on a 6WB.
+- Tests (the owner's car only): Test: lane row (45 s) in place of Test: cluster layers: cell 36's dim layer over the cluster's lane row (hidden, frame 23 shown again, emptied, shown, 2 s a step, then 10 s of nothing), then on both terminals the cells' edges and centres, the fill rule, the arrow and 3 / 5 / 8 lanes at their new places. Test: lane cell (30 s) and Test: picture mask (1 min) shortened.
+- Notes (2026-12-07 videos): the lane row's dim layer lifted only when cell 36 was hidden; cells 33 / 34 shown cover the picture's sides (a trapezoid); polygons of no area are never drawn (the 2026-12-04 "comb" was the width ladder misread).
+
 ## v1.7.07 (2026-12-07, test build)
 
 - The cluster's lane row: with a recommended lane its way alone bright (4), every other lane dark (3), lanes that go included; without one as before (the ways to take bright). v1.7.06 drew the recommended lane in colour 5 (orange by day, red at night), against the owner's rule of 2026-12-06.

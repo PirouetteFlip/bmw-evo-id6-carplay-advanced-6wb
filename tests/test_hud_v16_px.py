@@ -42,6 +42,7 @@ EXTRA = v14.EXTRA + r"""
         L.na = 0; while (*q && *q != ';') { L.ang[L.na++] = (int)strtol(q, &q, 10); if (*q == ',') q++; } if (*q == ';') q++; i++; }
       g.nl = i; drawPicture(0x1f, g, 0, false); laneCellDraw(g); printf("END\n"); }
     else if (!strcmp(cmd, "box2")) { int a, b, c, d; sscanf(line + 5, "%d %d %d %d", &a, &b, &c, &d); g_box2 = {a, b, c, d}; }
+    else if (!strcmp(cmd, "hsize")) { unsigned w, h; sscanf(line + 6, "%u %u", &w, &h); g_mw = (u16)w; g_mh = (u16)h; }
 """
 WHITE, GREY = 4, 3
 LANES3 = '0/1000/-90;2/0/0,90;1/0/0'      # left (does not go), straight + right (recommended: straight), straight (goes)
@@ -188,12 +189,13 @@ class HudV16Px(unittest.TestCase):
         self.assertEqual({c for i, c, xs, ys in lc + lc1 if i == 0}, {3, 4})   # v1.7.07: no colour 5
         bb = self.rast(lc, 0).getbbox()
         self.assertEqual((bb[1] >= 0, bb[3]), (True, 40))                       # rows 0..39 of the row
-        self.assertLessEqual(abs((bb[0] + bb[2]) // 2 - 110), 8, bb)             # centred on the picture's centre (auto box: 110)
+        self.assertLessEqual(abs((bb[0] + bb[2]) / 2 - 141.5), 4, bb)           # v1.7.08: centred in the lane cell (the slots exactly; a turn's
+        # drawing is not symmetric in its slot)
         # HUD: left (does not go: its turn, dark), straight (recommended: bright), straight (goes, but a lane is recommended: dark)
         self.assertTrue(same(self.rast(lc, 2), self.simple_row([('l', 3), ('s', 4), ('s', 3)])))
         bb = self.rast(lc, 2).getbbox()
         self.assertEqual((bb[1], bb[3]), (73, 90))
-        self.assertEqual(abs((bb[0] + bb[2]) // 2 - 60) <= 4, True)
+        self.assertLessEqual(abs((bb[0] + bb[2]) / 2 - 92), 2, bb)              # v1.7.08: centred in the HUD's lane cell
         self.assertEqual({c for i, c, xs, ys in lc if i == 2}, {3, 4})
 
     def test_hud_lane_rules(self):
@@ -255,9 +257,10 @@ class HudV16Px(unittest.TestCase):
             self.assertTrue(same(self.raster(ps, inst), self.want(self.ring(size, 90, 2, True))), size)
 
     def test_other_sizes_keep_the_scaled_drawing(self):
-        # the HUD's box 60 high (arrow 40): not a drawn size -> as with the switch off; the cluster still its pixels
-        ps, out = self.draw(2, lanes=LANES3, pre=('box2 0 0 120 60',))
-        ps0, out0 = self.draw(2, lanes=LANES3, pre=('box2 0 0 120 60',), off=True)
+        # a HUD buffer of 120 x 60 (its square 60, v1.7.08: hud_box_2 not read in the lane cell mode): not a drawn size -> as with
+        # the switch off; the cluster still its pixels
+        ps, out = self.draw(2, lanes=LANES3, pre=('hsize 120 60',))
+        ps0, out0 = self.draw(2, lanes=LANES3, pre=('hsize 120 60',), off=True)
         self.assertIn('every picture scaled as before', '\n'.join(out0))
         self.assertNotIn("own pixels", '\n'.join(out0))
         hud = lambda q: [(c, xs, ys) for i, c, xs, ys in q if i == 2]

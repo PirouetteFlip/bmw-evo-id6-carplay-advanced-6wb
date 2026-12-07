@@ -19,6 +19,8 @@ EXTRA = r"""
     else if (!strcmp(cmd, "alstep")) { u32 s0 = g_alStep; alignTestStep(); if (g_alStep != s0 || !g_alAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "ctask") || !strcmp(cmd, "mtask")) { g_ctMode = cmd[0] == 'm'; g_ctStep = 0; g_ctAt = 1; clusterTestStep(); printf("SCENE\n"); }
     else if (!strcmp(cmd, "ctstep")) { u32 s0 = g_ctStep; clusterTestStep(); if (g_ctStep != s0 || !g_ctAt) printf("SCENE\n"); }
+    else if (!strcmp(cmd, "lrtask")) { g_lrStep = 0; g_lrAt = 1; lanerowTestStep(); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "lrstep")) { u32 s0 = g_lrStep; lanerowTestStep(); if (g_lrStep != s0 || !g_lrAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
 """
 A, B, F = 0x23, 0x24, 0x17
@@ -51,7 +53,7 @@ class HudV1701(unittest.TestCase):
     def align(self, early=False):
         """v1.7.04: Test: lane alignment: the calls of each scene (inst, fkt, data), split at the SCENE lines"""
         cmds, t = ['clock 20000', 'car6', 'mark', 'altask'], 20000
-        for dur in [15000] * 3 + [2000] * 8:
+        for dur in [5000] * 3 + [1500] * 6:
             if early:
                 cmds += ['clock %d' % (t + dur - 1000), 'alstep']
             t += dur + 100
@@ -83,19 +85,19 @@ class HudV1701(unittest.TestCase):
 
     def test_align_both_terminals_in_order(self):
         sc, out = self.align()
-        self.assertEqual(len(sc), 12, '\n'.join(out))
+        self.assertEqual(len(sc), 10, '\n'.join(out))
         text = '\n'.join(out)
-        for n in range(11):
+        for n in range(9):
             for t in ('00', '02'):
-                self.assertIn('v1.7.05 aligntest scene %d of 10 on 82/%s' % (n, t), text)
-        self.assertIn('aligntest scene 11 of 10 on 82/02: over: emptied, hidden', text)
+                self.assertIn('v1.7.05 aligntest scene %d of 8 on 82/%s' % (n, t), text)
+        self.assertIn('aligntest scene 9 of 8 on 82/02: over: emptied, hidden', text)
         for calls in sc:
             self.assertEqual({i for i, f, d in calls}, {0, 2})
-        self.assertEqual(len(self.align(early=True)[0]), 12)  # the early steps drew nothing
+        self.assertEqual(len(self.align(early=True)[0]), 10)  # the early steps drew nothing
 
     def test_align_rulers(self):
         sc, _ = self.align()
-        for inst, w, h, cx, lw, ly0, ly1 in ((0, 221, 158, 116, 283, 0, 39), (2, 120, 72, 60, 184, 74, 89)):
+        for inst, w, h, cx, lw, ly0, ly1 in ((0, 221, 158, 110, 283, 0, 39), (2, 120, 72, 60, 184, 74, 89)):  # v1.7.08: 110
             s = sc[0]
             self.assertEqual(self.vis(s, inst), [(F, 1), (0x20, 0), (B, 0), (31, 1), (A, 1)])
             pic = self.polys(s, 31, inst)
@@ -111,19 +113,19 @@ class HudV1701(unittest.TestCase):
     def test_align_arrow_and_lanes(self):
         sc, _ = self.align()
         s = sc[1]
-        for inst, cx, ly0, ly1 in ((0, 116, 0, 39), (2, 60, 74, 89)):
+        for inst, cx, lc, ly0, ly1 in ((0, 110, 141.5, 0, 39), (2, 60, 92, 74, 89)):  # v1.7.08: both centred in their cells
             pic = self.polys(s, 31, inst)
             xs = [x for p in pic for x, _ in p]
             self.assertLessEqual(abs((min(xs) + max(xs)) / 2 - cx), 3, (min(xs), max(xs)))  # the arrow centred
-            lanes = [p for p in self.polys(s, A, inst) if max(x for x, _ in p) < 110 or inst == 0]
+            lanes = [p for p in self.polys(s, A, inst) if 40 <= min(x for x, _ in p) and max(x for x, _ in p) < 148 or inst == 0]
             xs = [x for p in lanes for x, _ in p]
-            self.assertLessEqual(abs((min(xs) + max(xs)) / 2 - cx), 3, (min(xs), max(xs)))  # the lanes centred on the same x
+            self.assertLessEqual(abs((min(xs) + max(xs)) / 2 - lc), 3, (min(xs), max(xs)))  # the lanes centred in the lane cell
             self.assertTrue(all(ly0 <= y <= ly1 for p in lanes for _, y in p))
-        stairs = [p for p in self.polys(s, A, 2) if min(x for x, _ in p) >= 112]
+        stairs = [p for p in self.polys(s, A, 2) if max(x for x, _ in p) < 40 or min(x for x, _ in p) >= 150]
         self.assertEqual(len(stairs), 16)
         self.assertEqual(sorted({p[0][1] for p in stairs[:8]}), list(range(70, 78)))
         self.assertEqual([p[2][1] for p in stairs[8:]], list(range(85, 93)))
-        self.assertFalse([p for p in self.polys(s, A, 0) if min(x for x, _ in p) >= 112 and max(y for _, y in p) > 39])
+        self.assertFalse([p for p in self.polys(s, A, 0) if max(y for _, y in p) > 39])
 
     def test_align_thickness(self):
         sc, _ = self.align()
@@ -141,7 +143,7 @@ class HudV1701(unittest.TestCase):
 
     def test_align_swaps(self):
         sc, _ = self.align()
-        for k in range(8):
+        for k in range(6):
             s = sc[3 + k]
             toB = k % 2 == 0
             for inst in (0, 2):
@@ -156,7 +158,7 @@ class HudV1701(unittest.TestCase):
 
     def test_align_end(self):
         sc, _ = self.align()
-        end = sc[11]
+        end = sc[9]
         for inst in (0, 2):
             self.assertEqual([d[1] for i, f, d in end if f == 0x220 and i == inst], [31, A, 0x20, B])
             self.assertEqual(self.vis(end, inst), [(31, 0), (0x20, 0), (A, 0), (B, 0), (F, 0)])
@@ -164,7 +166,7 @@ class HudV1701(unittest.TestCase):
     def cluster(self, word, part1):
         """v1.7.03: Test: cluster layers (clustertest) / picture mask (masktest): the steps' calls, split at SCENE"""
         cmds, t = ['clock 20000', 'car6', 'mark', 'mtask' if word == 'masktest' else 'ctask'], 20000
-        durs = [8000] * part1 + [3000] * 36
+        durs = [3000] * part1 + [1500] * 36  # v1.7.08 (8 s / 3 s before)
         for dur in durs:
             cmds += ['clock %d' % (t + dur - 500), 'ctstep']  # too soon: nothing
             t += dur + 50
@@ -211,14 +213,84 @@ class HudV1701(unittest.TestCase):
         self.assertEqual(self.vis(sc[1])[-2:], [(31, 1), (32, 0)])
         self.assertIn([(0, 0), (220, 0), (220, 157), (0, 157)], self.polys(sc[3], 31))
         self.assertTrue(self.polys(sc[5], 31))
-        self.assertIn('v1.7.03 clustertest step 41 of 41 on 82/00 (3 s): cell 60 shown, frames 23 38 47 shown', '\n'.join(out))
+        self.assertIn('v1.7.03 clustertest step 41 of 41 on 82/00 (1.5 s): cell 60 shown, frames 23 38 47 shown', '\n'.join(out))
 
     def test_picture_mask(self):
         sc, out = self.cluster('masktest', 3)
         self.check_part2(sc, 3, True)
         self.assertEqual(self.vis(sc[0])[-2:], [(31, 0), (32, 1)])
         self.assertEqual(self.vis(sc[2])[-2:], [(31, 1), (32, 1)])
-        self.assertIn('v1.7.03 masktest step 38 of 38 on 82/00 (3 s): cell 60 shown, frames 23 38 47 shown, 31 white', '\n'.join(out))
+        self.assertIn('v1.7.03 masktest step 38 of 38 on 82/00 (1.5 s): cell 60 shown, frames 23 38 47 shown, 31 white', '\n'.join(out))
+
+    def lanerow(self):
+        """v1.7.08: Test: lane row (lanerowtest): the steps' calls, split at SCENE"""
+        cmds, t = ['clock 20000', 'car6', 'mark', 'lrtask'], 20000
+        for dur in [2000] * 8 + [10000, 2000] + [3000] * 5:
+            cmds += ['clock %d' % (t + dur - 500), 'lrstep']  # too soon: nothing
+            t += dur + 50
+            cmds += ['clock %d' % t, 'lrstep']
+        out = self.run_h(*cmds)
+        out = out[out.index('MARK') + 1:]
+        parts, cur = [], []
+        for l in out:
+            if l == 'SCENE':
+                parts.append([(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(cur)])
+                cur = []
+            else:
+                cur.append(l)
+        return parts, out
+
+    def test_lanerow_cover_part(self):
+        sc, out = self.lanerow()
+        self.assertEqual(len(sc), 16, '\n'.join(out))
+        text = '\n'.join(out)
+        self.assertIn('v1.7.08 lanerowtest step 8 of 14 (10000 ms) on 82/00: nothing for 10 s', text)
+        self.assertIn('v1.7.08 lanerowtest: over', text)
+        cell = lambda calls: [(f, d[1], d[2] if f == 0x204 else None) for i, f, d in calls if f in (0x204, 0x220) and d[1] != 31]
+        for st in range(10):
+            self.assertEqual({i for i, f, d in sc[st]}, {0}, st)  # the cluster only
+            self.assertEqual(len([1 for i, f, d in sc[st] if f == 0x21D and d[1] == 31]), st + 1, st)  # the step's squares
+        self.assertEqual(cell(sc[0]), [(0x204, F, 1), (0x220, 0x20, None), (0x204, 0x20, 0), (0x220, A, None), (0x204, A, 1)])
+        self.assertEqual(cell(sc[1]), [(0x204, B, 0)])
+        self.assertEqual(cell(sc[2]), [(0x204, F, 1)])
+        self.assertEqual(cell(sc[3]), [(0x204, B, 0)])
+        self.assertEqual(cell(sc[4]), [(0x220, A, None), (0x204, A, 1)])
+        self.assertEqual(cell(sc[5]), [(0x220, B, None)])
+        self.assertEqual(cell(sc[6]), [(0x204, B, 1)])
+        self.assertEqual(cell(sc[7]), [(0x204, F, 1), (0x220, A, None), (0x204, A, 1)])
+        self.assertEqual(cell(sc[8]), [])
+        self.assertEqual(cell(sc[9]), [(0x204, B, 1)])
+        self.assertEqual(self.polys(sc[9], B), [[(200, 2), (280, 2), (280, 37), (200, 37)]])
+        self.assertEqual(len(self.polys(sc[0], A)), 4)  # the colour blocks over the 40 rows
+        self.assertTrue(all(y in (0, 39) for p in self.polys(sc[0], A) for _, y in p))
+
+    def test_lanerow_part_b(self):
+        sc, out = self.lanerow()
+        for st in range(10, 16):
+            self.assertEqual({i for i, f, d in sc[st]}, {0, 2}, st)  # both terminals
+        for inst, w, h, lw, ly0, ly1, tick in ((0, 221, 158, 283, 0, 39, (140, 143)), (2, 120, 72, 184, 73, 89, (90, 94))):
+            pic, lane = self.polys(sc[10], 31, inst), self.polys(sc[10], A, inst)
+            self.assertTrue(all(0 <= x <= w and 0 <= y <= h for p in pic for x, y in p), inst)
+            self.assertTrue(all(0 <= x <= lw and ly0 <= y <= ly1 + 1 for p in lane for x, y in p), inst)
+            self.assertEqual(sorted({p[0][1] for p in lane if p[0][0] < 50 and p[0][1] < ly0 + 6}), list(range(ly0, ly0 + 6)))
+            self.assertEqual(sorted({p[2][1] for p in lane if p[0][0] > lw - 50}), list(range(ly1 - 4, ly1 + 2)))
+            self.assertIn((tick[0], ly0), [p[0] for p in lane])  # the centre tick
+            self.assertEqual(sorted({p[0][0] for p in pic if p[1][0] - p[0][0] == 12 and p[0][0] < 10}), list(range(6)))  # left
+            fill = self.polys(sc[11], 31, inst)
+            n = 10 if inst else 20
+            self.assertEqual(len(fill), 1 + n, inst)  # a block, n / 2 columns, n / 2 rows
+            for st, cx in ((12, w / 2), (13, w / 2), (14, w / 2)):
+                xs = [x for p in self.polys(sc[st], 31, inst) for x, _ in p]
+                self.assertLessEqual(abs((min(xs) + max(xs)) / 2 - cx), 4, (st, inst, min(xs), max(xs)))  # the arrow centred
+        lanes = [[d for i, f, d in sc[st] if f == 0x21D and d[1] in (A, B)] for st in (12, 13, 14)]
+        self.assertTrue(all(lanes))
+        sw = [d for i, f, d in sc[13] + sc[14] if f == 0x20E and d[1] in (A, B)]
+        self.assertTrue(sw)  # the drive's double buffer
+        end = sc[15]
+        for inst in (0, 2):
+            v = self.vis(end, inst)
+            for c in (A, B, 31, 0x20, F):
+                self.assertIn((c, 0), v, (inst, c))
 
 
 if __name__ == '__main__':

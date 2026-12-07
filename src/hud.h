@@ -1338,7 +1338,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.07 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.08 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -1578,7 +1578,7 @@ void box1Ready() {
     H = (int)g_h1f;
   }
   Box2 b = g_box1Set;
-  bool set = b.x1 != 0;
+  bool set = b.x1 != 0 && !laneCellMode();  // v1.7.08: the 6WB's lane cell mode: the arrow centred in the plane, hud_box_1 not read
   if (set) {
     b.x0 = b.x0 < 0 ? 0 : b.x0;
     b.y0 = b.y0 < 0 ? 0 : b.y0;
@@ -1601,7 +1601,8 @@ void box1Ready() {
     return;
   char m[220];
   snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.3: new pictures in (%d,%d)-(%d,%d) of the %d x %d plane (%s)", b.x0, b.y0, b.x1, b.y1, W,
-           H, !g_box1Set.x1 ? "automatic: no hud_box_1" : !set ? "automatic: hud_box_1 has too little inside the plane"
+           H, !g_box1Set.x1 ? "automatic: no hud_box_1" : laneCellMode() ? "centred: hud_box_1 not read in the 6WB's lane cell mode (v1.7.08)"
+           : !set ? "automatic: hud_box_1 has too little inside the plane"
            : b.x0 == g_box1Set.x0 && b.y0 == g_box1Set.y0 && b.x1 == g_box1Set.x1 && b.y1 == g_box1Set.y1 ? "switch hud_box_1"
            : "switch hud_box_1, kept inside the plane");
   if (g_log)
@@ -1619,6 +1620,20 @@ void mirrorSize(u16 w, u16 h) {
 }
 // the copies' box worked out from a new size answer, before it is used
 void box2Ready() {
+  if (laneCellMode()) {  // v1.7.08: the 6WB's lane cell mode: the largest square of 82/02's picture buffer, centred (120 x 72: 24..96)
+    int W = g_mw && g_mw < 1024 ? (int)g_mw : 120, H = g_mh && g_mh < 1024 ? (int)g_mh : 72;
+    if (W >= 221 && H >= 158)  // the full plane answered: the HUD's buffer measured in this car
+      W = 120, H = 72;
+    int sd = W < H ? W : H;
+    Box2 b = {(W - sd) >> 1, (H - sd) >> 1, ((W - sd) >> 1) + sd, ((H - sd) >> 1) + sd};
+    g_box2Due = 0;
+    if (g_box2Mode == 4 && b.x0 == g_box2.x0 && b.y0 == g_box2.y0 && b.x1 == g_box2.x1 && b.y1 == g_box2.y1)
+      return;
+    g_box2 = b;
+    g_box2Mode = 4;
+    logBox2("centred in the HUD's picture buffer, hud_box_2 not read (v1.7.08)");
+    return;
+  }
   if (g_box2Due) {
     g_box2Due = 0;
     fitBox2(g_mw, g_mh);
@@ -3370,12 +3385,11 @@ void lcFill(u8 inst, u16 h, u8 col) {
   u8 c[3] = {(u8)(h >> 8), (u8)h, col};
   tSend(inst, kSetFillColor, c, 3);
 }
-int lcLeft(int sl, u32 n, int pitch) {  // the row's first lane cell: centred on the picture's centre, inside the row
-  box2Ready();
-  const Box2 &b = sl ? g_box2 : g_box1;  // the owner's boxes: 37..195 (centre 116), 24..96 (centre 60)
-  int span = pitch * (int)n, left = ((b.x0 + b.x1) >> 1) - (span >> 1);
-  if (left + span > kLcW[sl])
-    left = kLcW[sl] - span;
+// the row's first lane: the row centred in its lane cell (v1.7.08). The lane cell sits centred under the picture cell (2026-12-07
+// rulers: lane x = picture x + 31 on the cluster, + 32 on the HUD) and the arrow is centred in the picture cell, so the lanes stand
+// under the arrow. (v1.7.06 / 07 took the arrow's centre in the picture's x for the lane cell's: 31 / 32 px left of the arrow.)
+int lcLeft(int sl, u32 n, int pitch) {
+  int span = pitch * (int)n, left = (kLcW[sl] - span) >> 1;
   return left < 0 ? 0 : left;
 }
 void lcCluster(u8 inst, u16 h, const LaneBox *bx, u32 nb, bool lht) {
@@ -4126,9 +4140,9 @@ void barRangeStep() {
 // docs/design/colours-6wb.png).
 volatile u32 g_alAt, g_alStep;
 const u16 kLtA = 0x23, kLtB = 0x24, kAlPic = 0x1f, kAlPicB = 0x20;
-const int kAlSwaps = 8, kAlScenes = 3 + kAlSwaps;
+const int kAlSwaps = 6, kAlScenes = 3 + kAlSwaps;  // v1.7.08: 6 swaps (8 before)
 u32 alDur(u32 st) {
-  return st < 3 ? 15000 : 2000;
+  return st < 3 ? 5000 : 1500;  // v1.7.08: 5 s / 1.5 s (15 s / 2 s before): read off the video
 }
 void ltBlock(u8 inst, u16 h, u16 &idx, int x0, int y0, int x1, int y1) {
   tRect(inst, h, idx++, x0, y0, x1, y1);
@@ -4136,7 +4150,7 @@ void ltBlock(u8 inst, u16 h, u16 &idx, int x0, int y0, int x1, int y1) {
 struct AlGeo {  // the picture's size and centre, the lane cell's width and rows, a lane's pitch, scene 2's top row in 31
   int w, h, cx, lw, ly0, ly1, pitch, py0;
 };
-const AlGeo kAl[2] = {{221, 158, 116, 283, 0, 39, 40, 40}, {120, 72, 60, 184, 74, 89, 20, 20}};
+const AlGeo kAl[2] = {{221, 158, 110, 283, 0, 39, 40, 40}, {120, 72, 60, 184, 74, 89, 20, 20}};  // v1.7.08: the cluster's centre 110 (116 before)
 int alSc(int z, int v) {  // a lane picture's point scaled: the cluster's 43 rows to 36, the HUD's 21 to 15, rounded; no division
   if (v < 0)               // (the car's libc lacks __aeabi_idiv): multiply and shift, exact for v 0..82 (a lane cell is 38 x 43)
     v = 0;
@@ -4167,12 +4181,12 @@ void alLane(u8 inst, u16 h, u16 &idx, int z, int cell, u8 col, int ox, int oy) {
     tSend(inst, kAddPolygon, d, 6 + 4 * k);
   }
 }
-void alLanes(u8 inst, u16 h, u16 &idx, int z, int n, const u8 *col) {  // n straight lanes centred on the picture's centre
+void alLanes(u8 inst, u16 h, u16 &idx, int z, int n, const u8 *col) {  // n straight lanes centred in the lane cell (under the picture's centre)
   const AlGeo &g = kAl[z];
   int lw = alSc(z, art::px::kLaneW[z]);
   for (int k = 0; k < n; k++)
     alLane(inst, h, idx, z, laneCellNamed("s", col[k] == 3 ? "" : "s"), col[k],
-           g.cx - ((n * g.pitch) >> 1) + g.pitch * k + ((g.pitch - lw) >> 1), z ? g.ly0 : 2);
+           ((g.lw - n * g.pitch) >> 1) + g.pitch * k + ((g.pitch - lw) >> 1), z ? g.ly0 : 2);  // v1.7.08: centred in the lane cell
 }
 void alThick(u8 inst, u16 h, u16 &idx, int y0) {  // scene 2's pattern, 16 rows from y0 (white)
   tFill(inst, h, 6);
@@ -4244,10 +4258,10 @@ void alScene(u8 inst, int z, u32 sc) {
     alLanes(inst, kLtA, il, z, 5, kCol);
     if (z) {  // the HUD's stairs
       tFill(inst, kLtA, 6);
+      for (int k = 0; k < 8; k++)  // v1.7.08: at the cell's ends (the lanes now centred: x 42..141)
+        ltBlock(inst, kLtA, il, 4 + 4 * k, 70 + k, 6 + 4 * k, 82);
       for (int k = 0; k < 8; k++)
-        ltBlock(inst, kLtA, il, 112 + 4 * k, 70 + k, 114 + 4 * k, 82);
-      for (int k = 0; k < 8; k++)
-        ltBlock(inst, kLtA, il, 148 + 4 * k, 80, 150 + 4 * k, 85 + k);
+        ltBlock(inst, kLtA, il, 150 + 4 * k, 80, 152 + 4 * k, 85 + k);
     }
   } else {
     alThick(inst, kAlPic, ip, g.py0);
@@ -4336,7 +4350,7 @@ u32 ctSteps() {  // the steps of this mode: part 1, then kCt's part 2
   return ctPart1() + kCtN - kCtPart1;
 }
 u32 ctDur(u32 st) {
-  return st < ctPart1() ? 8000 : 3000;
+  return st < ctPart1() ? 3000 : 1500;  // v1.7.08: 3 s / 1.5 s (8 s / 3 s before)
 }
 void ctLaneRow(u8 inst, u32 st) {
   u16 i = 1;
@@ -4423,7 +4437,7 @@ void clusterTestStep() {
     bool on31 = st == 1 || st == 3 || st == 5, on32 = st == 2 || st == 4;
     tHB(inst, kSetVisibility, 31, on31 ? 1 : 0);
     tHB(inst, kSetVisibility, 32, on32 ? 1 : 0);
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (8 s): %s; the lane row's blocks shown", name, st,
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (3 s): %s; the lane row's blocks shown", name, st,
              n - 1, kWhat[st]);
   } else if (st < p1) {  // masktest part 1
     static const char *const kWhat[3] = {"32 filled white alone", "31 filled white alone", "31 and 32 filled white, both shown"};
@@ -4438,7 +4452,7 @@ void clusterTestStep() {
     }
     tHB(inst, kSetVisibility, 31, st >= 1 ? 1 : 0);
     tHB(inst, kSetVisibility, 32, st != 1 ? 1 : 0);
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (8 s): %s", name, st, n - 1, kWhat[st]);
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (3 s): %s", name, st, n - 1, kWhat[st]);
   } else {
     if (st == p1) {  // part 2: clustertest: the picture cells empty and hidden; masktest: 31 filled white and shown, 32 hidden
       tHB(inst, kRemoveAll, 31, 0);
@@ -4455,7 +4469,7 @@ void clusterTestStep() {
     if (c.cell != 38 && c.cell != 47)
       tHB(inst, kSetVisibility, c.cell, 1);
     s_cell = keep ? 0 : c.cell;
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (3 s): cell %u shown, frames%s%s%s shown%s", name, st,
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.03 %s step %u of %u on 82/00 (1.5 s): cell %u shown, frames%s%s%s shown%s", name, st,
              n - 1, c.cell, (c.frames & 1) ? " 23" : "", (c.frames & 2) ? " 38" : "", (c.frames & 4) ? " 47" : "",
              g_ctMode ? ", 31 white" : "");
   }
@@ -4463,6 +4477,235 @@ void clusterTestStep() {
   g_ctStep = st + 1;
   u32 t = nowMs();
   g_ctAt = t ? t : 1;
+}
+// v1.7.08 "lanerowtest" (the owner's Tests folder, in place of Test: cluster layers: Test: lane row). 2026-12-07 videos: the dim
+// layer over the cluster's lane row went for a moment each time cell 36 was hidden (IMG_5468, IMG_5469), v1.7.02's test (36
+// emptied and hidden) had none, nor has the drive since v1.7.06 (36 emptied and drawn with our lanes). The guess: the cluster keeps
+// a picture of its own in 36 over 35, shown again after we hide it. Part A, the cluster (82/00) only, 35 with colour blocks
+// (3 4 5 6, the whole 40 rows), 31 the step's number in small squares (step + 1), 2 s a step:
+//   0 frame 23 shown, 35 drawn and shown, 36 not touched   1 36 hidden   2 frame 23 shown again (does 36 come back with it?)
+//   3 36 hidden again   4 35 drawn again only   5 36 emptied only   6 36 shown, empty   7 frame 23 shown and 35 drawn again (as
+//   the drive does)   8 nothing for 10 s (does the cluster fill 36 again?)   9 a white block of ours in 36 (x 200..280): over 35?
+// Part B, the cluster and the HUD (3 s a scene): 10 edges: in 31 and 35, bars starting 0..5 rows from each edge (top, bottom; 31
+// also left, right) and a centre tick (the cells' centres, which the arrow and the lanes now take); 11 fill rule: in 31 a solid
+// block, the same block of 2-px-wide columns 2 px apart, and of 2-px rows (one block if the terminal fills the polygon's edge
+// pixels, stripes if not); 12..14 the drive's drawing: the arrow centred in 31, lanes through laneCellDraw (3 lanes, 5 with a
+// recommended one, 8). Then everything emptied and hidden, frame 23 hidden if nothing of ours is shown; logged step by step.
+volatile u32 g_lrAt, g_lrStep;
+const u32 kLrCover = 10, kLrSteps = kLrCover + 5;
+u32 lrDur(u32 st) {
+  return st == 8 ? 10000 : st < kLrCover ? 2000 : 3000;
+}
+void lrCounter(u8 inst, u32 st) {  // 31: st + 1 small squares, top left
+  u16 i = 1;
+  tHB(inst, kRemoveAll, kAlPic, 0);
+  tFill(inst, kAlPic, 4);
+  for (u32 k = 0; k <= st && k < 16; k++)
+    ltBlock(inst, kAlPic, i, 4 + 6 * (int)k, 4, 8 + 6 * (int)k, 8);
+  tHB(inst, kSetVisibility, kAlPic, 1);
+}
+void lrBlocks(u8 inst) {  // 35: colour blocks over the whole 40 rows, shown
+  u16 i = 1;
+  tHB(inst, kRemoveAll, kLtA, 0);
+  static const u8 kCol[4] = {3, 4, 5, 6};
+  for (int c = 0; c < 4; c++) {
+    tFill(inst, kLtA, kCol[c]);
+    ltBlock(inst, kLtA, i, 10 + 45 * c, 0, 50 + 45 * c, 39);
+  }
+  tHB(inst, kSetVisibility, kLtA, 1);
+}
+void lrCover(u8 inst, u32 st) {
+  switch (st) {
+    case 0:
+      tHB(inst, kSetVisibility, 0x17, 1);
+      tHB(inst, kRemoveAll, kAlPicB, 0);
+      tHB(inst, kSetVisibility, kAlPicB, 0);
+      lrBlocks(inst);
+      break;
+    case 1:
+    case 3:
+      tHB(inst, kSetVisibility, kLtB, 0);
+      break;
+    case 2:
+      tHB(inst, kSetVisibility, 0x17, 1);
+      break;
+    case 4:
+      lrBlocks(inst);
+      break;
+    case 5:
+      tHB(inst, kRemoveAll, kLtB, 0);
+      break;
+    case 6:
+      tHB(inst, kSetVisibility, kLtB, 1);
+      break;
+    case 7:
+      tHB(inst, kSetVisibility, 0x17, 1);
+      lrBlocks(inst);
+      break;
+    case 9: {
+      u16 i = 1;
+      tFill(inst, kLtB, 6);
+      ltBlock(inst, kLtB, i, 200, 2, 280, 37);
+      tHB(inst, kSetVisibility, kLtB, 1);
+      break;
+    }
+    default:
+      break;
+  }
+}
+// edges of a cell W wide, rows y0..y1: bar k starts k rows below the top / ends k rows above the bottom; with sides, bar k starts k
+// columns in from the left / ends k in from the right; a centre tick over the cell's middle (221 / 283: x 109..112, 140..143;
+// 120 / 184: 58..62, 90..94)
+void lrEdges(u8 inst, u16 h, int W, int y0, int y1, bool sides) {
+  u16 i = 1;
+  int len = y1 - y0 < 30 ? 6 : 12, c0 = W & 1 ? ((W - 1) >> 1) - 1 : (W >> 1) - 2, c1 = W & 1 ? c0 + 3 : c0 + 4;
+  tHB(inst, kRemoveAll, h, 0);
+  tFill(inst, h, 6);
+  for (int k = 0; k < 6; k++) {
+    int x = 20 + 5 * k;
+    ltBlock(inst, h, i, x, y0 + k, x + 3, y0 + k + len);
+    ltBlock(inst, h, i, W - x - 3, y1 + 1 - k - len, W - x, y1 + 1 - k);
+  }
+  if (sides) {
+    int ym = (y0 + y1) >> 1;
+    for (int k = 0; k < 6; k++) {
+      int y = ym - 18 + 6 * k;
+      ltBlock(inst, h, i, k, y, k + 12, y + 3);
+      ltBlock(inst, h, i, W - k - 12, y, W - k, y + 3);
+    }
+    ltBlock(inst, h, i, c0, ym - (len << 1), c1, ym + (len << 1));
+  } else
+    ltBlock(inst, h, i, c0, y0, c1, y1 + 1);
+  tHB(inst, kSetVisibility, h, 1);
+}
+void lrFill(u8 inst, int z) {  // 31: a solid block, the same of 2-px columns, of 2-px rows
+  u16 i = 1;
+  int S = z ? 10 : 20, y = z ? 20 : 40, x = z ? 20 : 40, g = z ? 6 : 10;
+  tHB(inst, kRemoveAll, kAlPic, 0);
+  tFill(inst, kAlPic, 4);
+  ltBlock(inst, kAlPic, i, x, y, x + S, y + S);
+  for (int k = 0; k < (S >> 1); k++)
+    ltBlock(inst, kAlPic, i, x + S + g + 2 * k, y, x + S + g + 2 * k + 1, y + S);
+  for (int k = 0; k < (S >> 1); k++)
+    ltBlock(inst, kAlPic, i, x + 2 * (S + g), y + 2 * k, x + 2 * (S + g) + S, y + 2 * k + 1);
+  tHB(inst, kSetVisibility, kAlPic, 1);
+}
+void lrLaneSet(Guide &g, u32 sc) {  // scenes 12..14: 3 lanes, 5 with a recommended one, 8
+  static const int kN[3] = {3, 5, 8};
+  // per lane: status, hl, first and second angle (1000 = none)
+  static const short kL[3][8][4] = {
+      {{0, 1000, -90, 1000}, {1, 0, 0, 1000}, {1, 0, 0, 90}},
+      {{0, 1000, -180, -90}, {1, 1000, 0, 1000}, {2, 0, 0, 1000}, {1, 0, 0, 90}, {0, 1000, 90, 1000}},
+      {{0, 1000, -90, 1000}, {0, 1000, -90, 1000}, {1, 1000, 0, 1000}, {2, 0, 0, 1000}, {1, 1000, 0, 1000}, {1, 1000, 0, 1000},
+       {1, 0, 0, 90}, {0, 1000, 90, 1000}}};
+  memset(&g, 0, sizeof g);
+  u32 k = sc - (kLrCover + 2);
+  g.nl = (u32)kN[k];
+  for (u32 n = 0; n < g.nl; n++) {
+    Lane &L = g.lanes[n];
+    L.status = (u32)kL[k][n][0];
+    L.hl = kL[k][n][1];
+    L.na = 0;
+    for (int a = 2; a < 4; a++)
+      if (kL[k][n][a] != 1000)
+        L.ang[L.na++] = kL[k][n][a];
+  }
+}
+void lrPartB(u32 st) {
+  Guide g;
+  bool lanes = st >= kLrCover + 2;
+  if (lanes)
+    lrLaneSet(g, st);
+  for (int z = 0; z < 2; z++) {
+    if (!g_hostOf[z] || (z && !g_mirror))
+      continue;
+    u8 inst = instOf(z);
+    const AlGeo &a = kAl[z];
+    tHB(inst, kSetVisibility, 0x17, 1);
+    if (st == kLrCover) {  // from part A (or the HUD untouched): the lane cells emptied and hidden, laneCellDraw starts afresh
+      tHB(inst, kRemoveAll, kLtB, 0);
+      tHB(inst, kSetVisibility, kLtB, 0);
+      tHB(inst, kRemoveAll, kAlPicB, 0);
+      tHB(inst, kSetVisibility, kAlPicB, 0);
+      g_laneShown[z] = 0;
+      lrEdges(inst, kAlPic, a.w, 0, a.h - 1, true);
+      lrEdges(inst, kLtA, kLcW[z], kLcY0[z], kLcY0[z] + (z ? 16 : 39), false);
+    } else if (st == kLrCover + 1) {
+      lrFill(inst, z);
+    } else {
+      u16 i = 1;
+      int side = art::px::kSide[z];
+      tHB(inst, kRemoveAll, kAlPic, 0);
+      tPic(inst, kAlPic, i, art::px::kTurn[st == kLrCover + 3 ? 3 : 2], z, (a.w - side) >> 1, (a.h - side) >> 1);
+      tHB(inst, kSetVisibility, kAlPic, 1);
+    }
+  }
+  if (lanes)
+    laneCellDraw(g);  // both terminals, the drive's double buffer
+}
+void lanerowTestStep() {
+  if (!g_lrAt)
+    return;
+  if (g_lrStep && nowMs() - g_lrAt < lrDur(g_lrStep - 1))
+    return;
+  static const char *const kWhat[kLrSteps] = {
+      "frame 23 shown, 35 colour blocks shown, 36 not touched",
+      "36 hidden",
+      "frame 23 shown again",
+      "36 hidden again",
+      "35 drawn again only",
+      "36 emptied only",
+      "36 shown, empty",
+      "frame 23 shown and 35 drawn again",
+      "nothing for 10 s",
+      "a white block in 36 (x 200..280), 36 shown",
+      "edges: bars 0..5 rows / columns from each edge in 31 and 35, centre ticks",
+      "fill rule: solid block, 2 px columns, 2 px rows in 31",
+      "right turn centred in 31, 3 lanes through laneCellDraw",
+      "straight centred in 31, 5 lanes (one recommended)",
+      "right turn centred in 31, 8 lanes"};
+  u32 st = g_lrStep;
+  g_dbg = 0;
+  g_probeMs = nowMs();  // the answers to the log
+  char m[220];
+  if (!g_hostOf[0]) {
+    logT("CarPlayMenu: HUD: v1.7.08 lanerowtest: no HUDTerminal 82/00 in the registry, nothing drawn");
+    g_lrAt = 0;
+    g_lrStep = 0;
+    return;
+  }
+  if (st >= kLrSteps) {  // over: both terminals emptied and hidden
+    for (int z = 0; z < 2; z++) {
+      if (!g_hostOf[z])
+        continue;
+      u8 inst = instOf(z);
+      static const u16 kH[4] = {kLtA, kLtB, kAlPic, kAlPicB};
+      for (int k = 0; k < 4; k++) {
+        tHB(inst, kRemoveAll, kH[k], 0);
+        tHB(inst, kSetVisibility, kH[k], 0);
+      }
+      g_laneShown[z] = 0;
+      if (!g_shown)
+        tHB(inst, kSetVisibility, 0x17, 0);
+    }
+    logT("CarPlayMenu: HUD: v1.7.08 lanerowtest: over, 31 32 35 36 emptied and hidden on both terminals");
+    g_lrAt = 0;
+    g_lrStep = 0;
+    redrawSoon();
+    return;
+  }
+  if (st < kLrCover) {
+    u8 inst = instOf(0);
+    lrCounter(inst, st);
+    lrCover(inst, st);
+  } else
+    lrPartB(st);
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.08 lanerowtest step %u of %u (%u ms)%s: %s", st, kLrSteps - 1, lrDur(st),
+           st < kLrCover ? " on 82/00" : " on 82/00 and 82/02", kWhat[st]);
+  logT(m);
+  g_lrStep = st + 1;
+  u32 t = nowMs();
+  g_lrAt = t ? t : 1;
 }
 void runCmds() {
   int fd = open(kCmd, 0);
@@ -4500,6 +4743,10 @@ void runCmds() {
       g_ctMode = 0;
       g_ctStep = 0;
       g_ctAt = 1;
+      ran++;
+    } else if (lineIs(l, "lanerowtest")) {  // v1.7.08 (lanerowTestStep)
+      g_lrStep = 0;
+      g_lrAt = 1;
       ran++;
     } else if (lineIs(l, "aligntest")) {  // v1.7.04, v1.7.05 (alignTestStep; v1.7.01's "lanetest" gone)
       g_alStep = 0;
@@ -5277,6 +5524,7 @@ void *worker(void *) {
     barRangeStep();  // v1.6.07
     alignTestStep();  // v1.7.04
     clusterTestStep();  // v1.7.02, v1.7.03
+    lanerowTestStep();  // v1.7.08
     if (kombi)
       continue;
     if (!probed) {

@@ -132,6 +132,51 @@ class HudV1710(unittest.TestCase):
         for inst in (0, 2):
             self.assertIn((inst, F, 0), endv)
 
+    def test_shift(self):
+        """v1.7.12 Test: HUD text shift: no clearing first; the HUD's lane cells alone hidden; c07 alone; the three texts UTF-16 in
+        the BMW navigation's order; the panel; a route's start again; the number after every step"""
+        tb = table('kScShift')
+        self.assertEqual(tb[-1][1], 'kScEnd')
+        self.assertEqual(sorted({l for l, a, _ in tb if a != 'kScEnd'}), list(range(1, 11)))
+        self.assertEqual([a for l, a, _ in tb if 1 <= l <= 6], ['kScBase', 'kScLanesOff', 'kScBase', 'kScC07', 'kScWide3', 'kScPanel'])
+        self.assertLess(sum(ms for _, _, ms in tb), 50000)  # about 45 s
+        sc, out = self.script(4, 'kScShift')
+        self.assertIn('v1.7.10 test HUD text shift: over', '\n'.join(out))
+        # step 1: drawn over what is there, nothing removed or hidden first
+        self.assertFalse([1 for i, f, d in sc[0] if f == 0x204 and d[1] == F and d[2] == 0])  # the panel never hidden
+        self.assertIn((0x1A, 1, b'Test street\x00'), self.texts(sc[0], 0))
+
+        def squares(calls, inst):
+            return len([d for i, f, d in calls if f == 0x21D and i == inst and (d[2] << 8 | d[3]) >= 100])
+        for k, (l, a, _) in enumerate(tb[:-1]):
+            if a != 'kScClear':
+                for inst in (0, 2):
+                    self.assertEqual(squares(sc[k], inst), l, (k, a, inst))
+        # step 2: 0x23 / 0x24 emptied and hidden on 82/02 only
+        lo = sc[1]
+        self.assertEqual(sorted((d[1], d[2]) for i, f, d in lo if f in (0x204, 0x220) and i == 2 and d[1] in (A, B)),
+                         [(A, 0), (A, 0), (B, 0), (B, 0)])
+        self.assertFalse([d for i, f, d in lo if f in (0x204, 0x220) and i == 0])
+        self.assertFalse(self.texts(lo, 0) + self.texts(lo, 2))
+        # steps 4 and 10: c07 to the HUD only, nothing else but the number
+        for k in (3, len(tb) - 2):
+            self.assertEqual([(i, bytes(d)) for i, f, d in sc[k] if f == 0xC07], [(2, b'\x00\x26\x00\x17\x02')])
+            self.assertFalse([1 for i, f, d in sc[k] if f not in (0xC07, 0x21B, 0x21D)])
+        # steps 5 and 9: street, unit, distance, coding 00, on both terminals
+        for k in (4, len(tb) - 3):
+            for inst in (0, 2):
+                self.assertEqual(self.texts(sc[k], inst), [(0x1A, 0, 'Test street'.encode('utf-16-be') + b'\x00\x00'),
+                                                           (0x1C, 0, b'\x00m\x00\x00'), (0x1B, 0, b'\x006\x005\x000\x00\x00')])
+        # the coding as always afterwards: step 7's route start in ISO-8859-15
+        k7 = [k for k, (l, a, _) in enumerate(tb) if l == 7 and a == 'kScStart'][0]
+        self.assertIn((0x1B, 1, b'0\x00'), self.texts(sc[k7], 0))
+        # step 6: the HUD's panel hidden and shown
+        self.assertEqual([(i, d[1], d[2]) for i, f, d in sc[5] if f == 0x204 and d[1] == F], [(2, F, 0), (2, F, 1)])
+        # the end: cleared on both
+        endv = [(i, d[1], d[2]) for i, f, d in sc[-1] if f == 0x204]
+        for inst in (0, 2):
+            self.assertIn((inst, F, 0), endv)
+
     def test_gallery(self):
         sc, out = self.script(3, 'kScGallery')
         self.assertIn('v1.7.10 test cluster lanes: over', '\n'.join(out))

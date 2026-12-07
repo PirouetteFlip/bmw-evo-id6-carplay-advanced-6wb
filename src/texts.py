@@ -60,9 +60,8 @@ TEXTS = {
     55: 'Tests',
     # 56 (Test: lane cell, v1.7.01-v1.7.08) and 58 (Test: picture mask, v1.7.03-v1.7.08): out in v1.7.09, their tests done; back in
     # v1.7.10 for the new tests
-    56: 'Test: quick (3 s)',  # v1.7.10 (v1.7.05-v1.7.08: Test: lane cell)
-    57: 'Test: HUD texts (1.5 min)',  # v1.7.10 (v1.7.09: Test: lane probe; v1.7.08: Test: lane row; v1.7.03-v1.7.07: Test: cluster layers)
-    58: 'Test: cluster lanes (15 s)',  # v1.7.10 (v1.7.03-v1.7.08: Test: picture mask)
+    # 56 (Test: quick) and 58 (Test: cluster lanes): v1.7.10-v1.7.11, out in v1.7.12, their tests done
+    57: 'Test: HUD text shift (45 s)',  # v1.7.12 (v1.7.10-11: Test: HUD texts; v1.7.09: Test: lane probe; v1.7.08: Test: lane row)
     53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
 TEXTS[53] += ' v' + _VER

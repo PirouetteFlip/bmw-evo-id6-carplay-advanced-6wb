@@ -22,6 +22,18 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.12 (2026-12-08, test build)
+
+- **Tests menu**: the three rows (Test: quick, Test: HUD texts, Test: cluster lanes) are replaced by one, **Test: HUD text shift (45 s)**, to run right after the ignition with no route while the HUD's texts sit too far right, the HUD filmed. Driving is as in v1.7.11 (the HUD going blank is not changed in this version).
+
+<details>
+<summary>Details</summary>
+
+- Steps (each step's number as squares in the picture's top left): 1 made-up guidance drawn over what is there (no clearing: is it shifted?), 2 the HUD's lane cells (0x23 / 0x24) alone emptied and hidden, 3 the guidance with its lanes again, 4 c07 alone to the HUD, 5 the three texts (street, unit, distance) in UTF-16 in the BMW navigation's order, 6 panel 23 hidden and shown, 7 a route's start drawn again (shifted again?), 8 panel 23, 9 UTF-16, 10 c07 (the other order, in case 7 shifts it again).
+- Test channel word `shifttest` (hud.h `kScShift`, kind 4); `staletest`, `abtest`, `lanegallery` still run from the test channel.
+
+</details>
+
 ## v1.7.11 (2026-12-08, test build)
 
 - The destination picture's 5 s at a route's end: the street line says "목적지 도착" ("arrived at the destination") instead of the last street. Otherwise as v1.7.10.

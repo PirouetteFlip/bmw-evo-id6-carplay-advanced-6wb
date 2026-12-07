@@ -1339,7 +1339,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.11 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.12 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2173,6 +2173,7 @@ inline bool isHangul(u32 c) {
 volatile int g_encStep;      // auto: the coding a wide text is tried in now
 int g_encFixed = -1;         // hud_text_enc: the coding fixed (-1: auto)
 int g_encTest = -1;          // v1.7.10 Test: HUD texts: the distance's coding for one write (-1: as always)
+bool g_encTestAll;           // v1.7.12 Test: HUD text shift: g_encTest for every text, not the distance only
 volatile u32 g_wideMs;       // when the last 6WB text in a wide coding went out (a refusal within 3 s is taken for it)
 volatile int g_textRedo;     // a wide text was refused: the texts again in the next coding (worker)
 // a word at the start of a switch file (no strncmp in the plugin's build)
@@ -2320,7 +2321,7 @@ bool setText(u16 h, const char *s) {
   }
   if (hangul)
     g_hangulMs = nowMs() ? nowMs() : 1;
-  int enc = g_encTest >= 0 && h == hDist ? g_encTest : !g_6wb ? kEncWide16 : latin ? kEncLatin : g_encFixed >= 0 ? g_encFixed : g_encStep;
+  int enc = g_encTest >= 0 && (h == hDist || g_encTestAll) ? g_encTest : !g_6wb ? kEncWide16 : latin ? kEncLatin : g_encFixed >= 0 ? g_encFixed : g_encStep;
   u8 d[2 + 1 + 32 * 3 + 2];
   u32 n = 0;
   be16(d, h);
@@ -5225,14 +5226,14 @@ void probeTestStep() {
 // curves and the top rows drawn again (hud_art_px.py caps).
 // Each ends with the terminals cleared (drawClear, 31 32 35 36 emptied and hidden) and the guidance drawn again if a route runs.
 void panelFix();
-volatile u32 g_scAt, g_scStep, g_scKind;  // the running test: 1 quick, 2 HUD texts, 3 cluster lanes; g_scAt 0: none
+volatile u32 g_scAt, g_scStep, g_scKind;  // the running test: 1 quick, 2 HUD texts, 3 cluster lanes, 4 HUD text shift; g_scAt 0: none
 struct ScStep {
   unsigned char label, act;  // the step's number (squares), what is done
   unsigned short ms;         // then waited
 };
 enum {
   kScResidue = 1, kScEmpty, kScBase, kScClear, kScStart, kScKm, kScM, kScStockOrder, kScWide, kScC07, kScBarOn, kScBarOff,
-  kScPanel, kScLanes3, kScAgain, kScNewMan, kScAgainNoLanes, kScPage, kScEnd
+  kScPanel, kScLanes3, kScAgain, kScNewMan, kScAgainNoLanes, kScPage, kScEnd, kScLanesOff, kScWide3
 };
 const ScStep kScQuick[] = {{0, kScResidue, 1500}, {0, kScEmpty, 1000}, {0, kScEnd, 0}};
 #define SC_REMAKE(n) {n, kScResidue, 1000}, {n, kScEmpty, 500}, {n, kScStart, 1000}, {n, kScKm, 1000}, {n, kScM, 1500}
@@ -5255,10 +5256,26 @@ const ScStep kScTexts[] = {
 #undef SC_REMAKE
 const ScStep kScGallery[] = {{1, kScPage, 2500}, {2, kScPage, 2500}, {3, kScPage, 2500}, {4, kScPage, 2500}, {5, kScPage, 2500},
                              {0, kScEnd, 0}};
+// v1.7.12 Test: HUD text shift (the HUD's texts too far right from the ignition and every route start until the BMW navigation's
+// camera sequence: texts 1a 1c 1b, the bar, c07; 2026-12-07 / 12-08). Run right after the ignition, no route, the HUD filmed. No
+// clearing first: the shifted state is drawn on as it is. 1 made-up guidance (shifted?), 2 the HUD's lane cells alone hidden, 3 the
+// guidance with its lanes again, 4 c07 alone, 5 the three texts in UTF-16 in the BMW navigation's order, 6 the panel hidden and
+// shown, 7 a route's start drawn again (shifted again?), 8-10 the panel, UTF-16, c07 again in the other order. Each step's number
+// as squares in the picture's top left.
+const ScStep kScShift[] = {
+    {1, kScBase, 4000}, {2, kScLanesOff, 4000}, {3, kScBase, 3000}, {4, kScC07, 4000}, {5, kScWide3, 4000}, {6, kScPanel, 4000},
+    {7, kScClear, 300}, {7, kScStart, 1500}, {7, kScKm, 1500}, {7, kScM, 3000},
+    {8, kScPanel, 4000}, {9, kScWide3, 4000}, {10, kScC07, 4000},
+    {0, kScEnd, 0}};
 const ScStep *scTable(u32 kind, u32 &n) {
   n = kind == 1 ? sizeof kScQuick / sizeof kScQuick[0] : kind == 2 ? sizeof kScTexts / sizeof kScTexts[0]
-                                                                    : sizeof kScGallery / sizeof kScGallery[0];
-  return kind == 1 ? kScQuick : kind == 2 ? kScTexts : kScGallery;
+                                                    : kind == 4 ? sizeof kScShift / sizeof kScShift[0]
+                                                                : sizeof kScGallery / sizeof kScGallery[0];
+  return kind == 1 ? kScQuick : kind == 2 ? kScTexts : kind == 4 ? kScShift : kScGallery;
+}
+bool scDraws(u32 act) {  // the action draws the picture with the step's number itself
+  return act == kScBase || act == kScStart || act == kScKm || act == kScLanes3 || act == kScAgain || act == kScAgainNoLanes ||
+         act == kScNewMan;
 }
 // a made-up maneuver: 0 the start marker, 1 right (index 2), 2 left (index 3), with 3 lanes (pbLaneSet) unless noLanes
 Guide scGuide(int which, bool noLanes) {
@@ -5387,6 +5404,25 @@ void scDo(const ScStep &st) {
       setText(hDist, "650");
       g_encTest = -1;
       break;
+    case kScWide3:  // v1.7.12: street, unit, distance (the BMW navigation's order), all three UTF-16
+      g_encTest = kEncWide16;
+      g_encTestAll = true;
+      setText(hStreet, cur.road);
+      setText(hUnit, "m");
+      setText(hDist, "650");
+      g_encTest = -1;
+      g_encTestAll = false;
+      break;
+    case kScLanesOff:  // v1.7.12: the HUD's lane cells (82/02) emptied and hidden, nothing else; the cluster's stay
+      if (g_hostOf[1] && g_mirror) {
+        u8 inst = instOf(1);
+        tHB(inst, kRemoveAll, kLaneA, 0);
+        tHB(inst, kRemoveAll, kLaneB, 0);
+        tHB(inst, kSetVisibility, kLaneA, 0);
+        tHB(inst, kSetVisibility, kLaneB, 0);
+        g_laneShown[1] = 0;
+      }
+      break;
     case kScC07:
       scC07();
       break;
@@ -5434,7 +5470,7 @@ bool scriptStep() {
   u32 i = g_scStep;
   if (i && nowMs() - g_scAt < tb[i - 1].ms)
     return true;
-  static const char *const kName[4] = {"", "quick", "HUD texts", "cluster lanes"};
+  static const char *const kName[5] = {"", "quick", "HUD texts", "cluster lanes", "HUD text shift"};
   g_dbg = 0;
   g_probeMs = nowMs();  // the answers to the log
   if (!g_hostOf[0] && !g_hostOf[1]) {
@@ -5451,15 +5487,17 @@ bool scriptStep() {
     memset(g_lastRoad, 0xff, sizeof g_lastRoad);
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: over, the terminals cleared, the guidance drawn again if a route runs",
-             kName[g_scKind < 4 ? g_scKind : 0]);
+             kName[g_scKind < 5 ? g_scKind : 0]);
     logT(m);
     g_scAt = 0;
     redrawSoon();
     return false;
   }
   scDo(tb[i]);
+  if (g_scKind == 4 && tb[i].act != kScClear && !scDraws(tb[i].act))  // v1.7.12: the number after every step
+    scMark(tb[i].label);
   char m[160];
-  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: step %u (number %u), action %u, %u ms", kName[g_scKind < 4 ? g_scKind : 0], i,
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: step %u (number %u), action %u, %u ms", kName[g_scKind < 5 ? g_scKind : 0], i,
            tb[i].label, tb[i].act, tb[i].ms);
   logT(m);
   g_scStep = i + 1;
@@ -5504,8 +5542,8 @@ void runCmds() {
       g_ctStep = 0;
       g_ctAt = 1;
       ran++;
-    } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery")) {  // v1.7.10 (scriptStep)
-      g_scKind = l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
+    } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery") || lineIs(l, "shifttest")) {  // v1.7.10 (scriptStep)
+      g_scKind = l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
       g_scAt = 1;
       ran++;

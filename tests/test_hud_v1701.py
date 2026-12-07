@@ -21,6 +21,8 @@ EXTRA = r"""
     else if (!strcmp(cmd, "ctstep")) { u32 s0 = g_ctStep; clusterTestStep(); if (g_ctStep != s0 || !g_ctAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "lrtask")) { g_lrStep = 0; g_lrAt = 1; lanerowTestStep(); printf("SCENE\n"); }
     else if (!strcmp(cmd, "lrstep")) { u32 s0 = g_lrStep; lanerowTestStep(); if (g_lrStep != s0 || !g_lrAt) printf("SCENE\n"); }
+    else if (!strcmp(cmd, "pbtask")) { g_pbStep = 0; g_pbAt = 1; probeTestStep(); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "pbstep")) { u32 s0 = g_pbStep; probeTestStep(); if (g_pbStep != s0 || !g_pbAt) printf("SCENE\n"); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
 """
 A, B, F = 0x23, 0x24, 0x17
@@ -291,6 +293,119 @@ class HudV1701(unittest.TestCase):
             v = self.vis(end, inst)
             for c in (A, B, 31, 0x20, F):
                 self.assertIn((c, 0), v, (inst, c))
+
+    PB_DURS = [6000, 6000, 5000, 5000, 5000] + [3000] * 8 + [10000] + [3000] * 4 + [2500] * 7 + [6000]
+
+    def probe(self):
+        """v1.7.09: Test: lane probe (probetest): the steps' calls, split at SCENE"""
+        cmds, t = ['clock 20000', 'car6', 'mark', 'pbtask'], 20000
+        for dur in self.PB_DURS:
+            cmds += ['clock %d' % (t + dur - 500), 'pbstep']  # too soon: nothing
+            t += dur + 50
+            cmds += ['clock %d' % t, 'pbstep']
+        out = self.run_h(*cmds)
+        out = out[out.index('MARK') + 1:]
+        parts, cur = [], []
+        for l in out:
+            if l == 'SCENE':
+                parts.append([(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(cur)])
+                cur = []
+            else:
+                cur.append(l)
+        return parts, out
+
+    @staticmethod
+    def spolys(calls, h, inst):
+        """the points of every AddPolygon on cell h, signed"""
+        out = []
+        for i, f, d in calls:
+            if f == 0x21D and d[1] == h and i == inst:
+                k = d[5]
+                s16 = lambda v: v - 65536 if v >= 32768 else v
+                out.append([(s16(d[6 + 4 * j] << 8 | d[7 + 4 * j]), s16(d[8 + 4 * j] << 8 | d[9 + 4 * j])) for j in range(k)])
+        return out
+
+    @staticmethod
+    def raster(polys, w=400, h=220, oy=40):
+        """inclusive fill (the terminal's, v1.7.08 fill test): every pixel whose centre is inside or on the outline"""
+        from PIL import Image, ImageDraw
+        im = Image.new('L', (w, h), 0)
+        d = ImageDraw.Draw(im)
+        for p in polys:
+            d.polygon([(x, y + oy) for x, y in p], fill=1, outline=1)
+        import numpy as np
+        return np.array(im) > 0
+
+    def test_probe_steps(self):
+        sc, out = self.probe()
+        self.assertEqual(len(sc), 27, '\n'.join(out[-5:]))
+        text = '\n'.join(out)
+        for n in range(26):
+            self.assertIn('v1.7.09 probetest step %d of 25' % n, text)
+        self.assertIn('v1.7.09 probetest: over', text)
+        for st in range(26):
+            self.assertEqual({i for i, f, d in sc[st]}, set() if st == 13 else {0, 2}, st)  # both terminals (13: nothing for 10 s)
+        neg = [st for st in range(27) for inst in (0, 2) for h in (31, A) for p in self.spolys(sc[st], h, inst)
+               if any(x < 0 or y < 0 for x, y in p)]
+        self.assertEqual(set(neg), {25})  # negative coordinates only in the last step
+        self.assertTrue(all(len(p) <= 96 for st in range(27) for inst in (0, 2) for h in (31, A, B) for p in self.spolys(sc[st], h, inst)))
+
+    def test_probe_36_hidden_after_35(self):
+        sc, _ = self.probe()
+        for st in list(range(0, 5)) + [25]:
+            for inst in (0, 2):
+                v = self.vis(sc[st], inst)
+                if (A, 1) in v:
+                    self.assertEqual(v[v.index((A, 1)) + 1], (B, 0), (st, inst))
+        for inst in (0, 2):
+            self.assertEqual(self.vis(sc[5], inst)[-2:], [(A, 1), (B, 1)])
+            self.assertEqual(self.vis(sc[6], inst), [(B, 0)])
+            self.assertEqual(self.vis(sc[7], inst), [(A, 1)])
+            self.assertEqual([f for i, f, d in sc[9] if i == inst], [0x21B, 0x21D])  # a polygon added, nothing else
+            self.assertEqual(self.vis(sc[11], inst), [])
+            self.assertEqual([d[1] for i, f, d in sc[11] if i == inst and f == 0x220], [A])
+            self.assertEqual(self.vis(sc[13], inst), [])
+            self.assertEqual(self.vis(sc[14], inst), [(F, 0), (F, 1)])
+            self.assertEqual([d for i, f, d in sc[15] if i == inst and f == 0x20E], [bytes([0, A, 0, B]), bytes([0, B, 0, A])])
+            self.assertEqual(self.vis(sc[16], inst), [(A, 0), (B, 1)])
+            for st in range(6, 18):
+                self.assertNotIn((F, 1), [] if st == 14 else self.vis(sc[st], inst), st)  # frame 23 only in its own step
+
+    def test_probe_drive_hides_the_other_cell(self):
+        sc, _ = self.probe()
+        for inst in (0, 2):
+            v = [x for x in self.vis(sc[18], inst) if x[0] in (A, B)]
+            self.assertEqual(v[-2:], [(A, 1), (B, 0)])  # the first drawing: 35 shown, 36 hidden
+            v = [x for x in self.vis(sc[24], inst) if x[0] in (A, B)]
+            self.assertEqual(v[-2:], [(A, 1), (B, 0)])  # after the lanes were hidden: the same
+            self.assertTrue([d for i, f, d in sc[19] if i == inst and f == 0x20E])
+
+    def test_probe_tip_staircases(self):
+        # every staircase drawn in the tips scenes fills exactly the runs it was made from (probeart.h), level and upright edges only
+        import re
+        sc, _ = self.probe()
+        src = (ROOT / 'src' / 'probeart.h').read_text()
+        runs = {n: [tuple(map(int, m)) for m in re.findall(r'\{(-?\d+), (-?\d+), (-?\d+)\}', b)]
+                for n, b in re.findall(r'const Run (\w+)\[\d+\] = \{(.*?)\};', src)}
+        stairs = [p for st in (2, 3, 4) for inst in (0, 2) for h in (31, A) for p in self.spolys(sc[st], h, inst)
+                  if all(a[0] == b[0] or a[1] == b[1] for a, b in zip(p, p[1:] + p[:1]))]
+        self.assertTrue(len(stairs) > 20)
+        lane = [p for p in self.spolys(sc[2], A, 0) if all(a[0] == b[0] or a[1] == b[1] for a, b in zip(p, p[1:] + p[:1]))]
+        r = runs['kLaneS']
+        for p, n, ox in ((lane[0], 2, 37), (lane[1], 3, 72), (lane[2], 4, 107), (lane[3], 6, 142), (lane[4], 11, 177)):
+            got = self.raster([p], oy=0)
+            want = self.raster([], oy=0)
+            for y, lo, hi in r[:n]:
+                want[y, lo + ox:hi + ox + 1] = True
+            self.assertTrue((got == want).all(), (n, p))
+
+    def test_probe_ruler_reaches_past_the_cells(self):
+        sc, _ = self.probe()
+        for inst, w, lw, ly1 in ((0, 221, 283, 60), (2, 120, 184, 120)):
+            pic, lane = self.polys(sc[0], 31, inst), self.polys(sc[0], A, inst)
+            self.assertGreaterEqual(max(x for p in pic for x, _ in p), w + 30)
+            self.assertGreaterEqual(max(x for p in lane for x, _ in p), lw + 30)
+            self.assertEqual(max(y for p in lane for _, y in p), ly1)
 
 
 if __name__ == '__main__':

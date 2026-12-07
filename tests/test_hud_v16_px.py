@@ -227,7 +227,8 @@ class HudV16Px(unittest.TestCase):
             sw = [d for i, f, d in calls if i == inst and f == 0x20E and d[1] in (0x23, 0x24)]
             self.assertEqual(sw, [bytes([0, 0x23, 0, 0x24])], inst)            # the second set in 0x24, swapped in
             vis = [(d[1], d[2]) for i, f, d in calls if i == inst and f == 0x204 and d[1] in (0x23, 0x24)]
-            self.assertEqual(vis, [(0x23, 1), (0x24, 1), (0x23, 0), (0x23, 0), (0x24, 0)], inst)  # shown, swapped, all hidden
+            # v1.7.09: the other cell hidden on the first drawing too (36 shown dims 35); then swapped, then all hidden
+            self.assertEqual(vis, [(0x23, 1), (0x24, 0), (0x24, 1), (0x23, 0), (0x23, 0), (0x24, 0)], inst)
 
     def test_old_mode_keeps_the_lanes_in_the_picture(self):
         # another car type than 6WB: as before v1.7.06 (the lanes under the arrow, no lane cell)

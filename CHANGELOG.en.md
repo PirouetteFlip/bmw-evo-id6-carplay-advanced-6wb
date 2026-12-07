@@ -22,6 +22,12 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.09 (2026-12-07, test build)
+
+- The cluster's lanes dim no more on the first drawing after the lanes were hidden: while lane cell 36 is shown, 35 under it is dimmed (2026-12-07 video), and the first drawing left 36 as it was. `laneCellDraw` now hides the other cell every time.
+- Tests (the owner's car only): one row, Test: lane probe (2 min), for every open question at once on both terminals: rulers past the cells' known sizes, combs on every edge (from 4 lines outside to 3 inside), the lane arrows' tips drawn again as level-and-upright staircases (`tools/probe_art.py` -> `src/probeart.h`) beside the drawings as they are, the steps around cell 36 one change at a time, the drive's drawing (first drawing, updates, frame 23, the lanes hidden), and negative coordinates last. Test: lane row, picture mask and lane cell are out (done).
+- Fill rule (2026-12-07): blocks of 2 px columns or rows fill like a solid block: the terminal fills a polygon's edge pixels and drops only polygons of no area.
+
 ## v1.7.08 (2026-12-07, test build)
 
 - With the menu's car type 6WB / 6WB + HUD: the arrow centred in its picture cell (the cluster's box 31..189, centre 110; before 116, kept from upstream's default box, 6 px right of the cell's centre; the video's centre between the two dials: x 111 or so) and the lane row centred in its lane cell, which sits centred under the picture cell (2026-12-07 rulers): the lanes stand under the arrow. v1.7.06 / 07 drew them 31 px (cluster) / 32 px (HUD) left of it. `hud_box_1` / `hud_box_2` are not read in that mode; the installer removes them on a 6WB.

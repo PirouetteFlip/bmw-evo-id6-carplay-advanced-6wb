@@ -918,6 +918,7 @@ bool dsiOpen() {
 #include "hudshapes.h"
 #include "hudart.h"  // v1.1: the turn pictures and lane arrows after the navigation app's look
 #include "hudartpx.h"  // v1.6: the same pictures drawn at a terminal's own pixels
+#include "probeart.h"  // v1.7.09: the tips as runs, for Test: lane probe
 namespace hud {
 
 // ---- HUDTerminal: calls -------------------------------------------------------------------------------------------------------------
@@ -1338,7 +1339,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.08 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.09 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3535,10 +3536,12 @@ void laneCellDraw(const Guide &g) {
       tSend(inst, kSwitchVisibility, d, 4);
     }
     tHB(inst, kSetVisibility, next, 1);
-    if (shown) {
-      tHB(inst, kSetVisibility, shown, 0);
+    // v1.7.09: the other cell hidden every time, the first drawing too (shown 0). 2026-12-07 video (Test: lane row): while 36 is
+    // shown the lane row 35 under it is dimmed (36's own drawing is not), and drawing 35 again showed 36 again; v1.7.06-08 left 36
+    // as it was on the first drawing after the lanes were hidden, so those lanes stayed dim until the next update
+    tHB(inst, kSetVisibility, next == kLaneA ? kLaneB : kLaneA, 0);
+    if (shown)
       tHB(inst, kRemoveAll, shown, 0);
-    }
     g_laneShown[sl] = next;
   }
   if (g_laneLogs < 20 && g_log) {
@@ -4707,6 +4710,490 @@ void lanerowTestStep() {
   u32 t = nowMs();
   g_lrAt = t ? t : 1;
 }
+// v1.7.09 "probetest" (the owner's Tests folder, its only row: Test: lane probe). One trip to the car for every open question (the
+// owner, 2026-12-07: a test is tens of minutes of the owner's day, so each covers every hypothesis at once, past every known limit).
+// Both terminals at once (filmed one at a time: the owner presses it twice). After every drawing into the lane cell 35 its pair 36
+// is hidden (2026-12-07: while 36 shows, 35 under it is dimmed), unless the step is about 36.
+//   0 ruler: in 31 and 35, a ruler line with ticks every 10 px (50: long) past the cell's width, and a diagonal staircase band
+//     whose x says the row (the cluster's 31: 5 rows a step to y 190, 35: 2 rows a step to y 60; the HUD's 31: 3 rows to y 102,
+//     35: 2 rows from y 40 to 120): the rows and columns each cell shows, beyond the sizes we know
+//   1 edges: combs of 3 px teeth on each edge of 31 and 35, tooth k starting / ending k - 4 lines from the edge line (only what
+//     is not negative: the cluster's top and left start at the edge)
+//   2..4 tips: bright arrows side by side in 35 (straight: as drawn, + the top 2 / 3 / 4 / 6 rows / the whole head again as a
+//     staircase polygon (level and upright edges only), 3 rows lower, the 2-row tip alone; left: as drawn, + the tip's 3 / 6
+//     columns / the whole head); in 31 the big straight arrow as drawn (2), + its top 4 rows (3), + 12 rows (4; the HUD: 8)
+//   5..17 cell 36: 35 with colour blocks; 5 36 shown over it, 6 36 hidden, 7 35 shown only, 8 36 hidden, 9 a polygon added to 35
+//     only, 10 36 hidden, 11 35 emptied and drawn again only, 12 36 hidden, 13 nothing for 10 s, 14 frame 23 hidden and shown,
+//     15 36 hidden, then 20e 35 -> 36 and 36 -> 35, 16 35 hidden and 36 shown alone (empty), 17 35 shown and 36 hidden
+//   18..24 the drive's drawing (laneCellDraw, the arrow centred in 31): 3 lanes (the first drawing), 5, 8, 5, frame 23 hidden and
+//     shown then 3, the lanes hidden (laneCellHide, a route's end), 5 (the first drawing again)
+//   25 negative coordinates, last (a refusal or a bad state can spoil nothing after it): bars starting at -3 / -2 / -1 and 0 on
+//     the top and left of 31 and 35 (the HUD's 35: the left), each its own polygon
+// Then 31 32 35 36 emptied and hidden, frame 23 hidden if nothing of ours is shown; logged step by step.
+volatile u32 g_pbAt, g_pbStep;
+const u32 kPbSteps = 26;
+u32 pbDur(u32 st) {
+  return st <= 1 ? 6000 : st <= 4 ? 5000 : st == 13 ? 10000 : st <= 17 ? 3000 : st <= 24 ? 2500 : 6000;
+}
+void pbPoly(u8 inst, u16 h, u16 &idx, const int *xy, int k) {  // a polygon, negative coordinates sent as they are (s16)
+  static u8 d[kPolyMsg];
+  if (k < 3 || k > (int)kPolyPts)
+    return;
+  be16(d, h);
+  be16(d + 2, idx++);
+  d[4] = 3;
+  d[5] = (u8)k;
+  for (int i = 0; i < k; i++) {
+    be16(d + 6 + 4 * i, (u16)(s16)xy[2 * i]);
+    be16(d + 8 + 4 * i, (u16)(s16)xy[2 * i + 1]);
+  }
+  tSend(inst, kAddPolygon, d, 6 + 4 * (u32)k);
+}
+void pbRect(u8 inst, u16 h, u16 &idx, int x0, int y0, int x1, int y1) {
+  int p[8] = {x0, y0, x1, y0, x1, y1, x0, y1};
+  pbPoly(inst, h, idx, p, 4);
+}
+// a staircase polygon over n runs of consecutive lines (n >= 2): level and upright edges through the pixel centres; cols: the runs
+// are columns (x = at, rows lo..hi); offset by ox, oy
+void pbStair(u8 inst, u16 h, u16 &idx, const probe::Run *r, int n, bool cols, int ox, int oy) {
+  static int p[2 * kPolyPts];
+  int k = 0;
+  auto put = [&](int a, int b) {  // a: along the run, b: the line
+    int x = cols ? b : a, y = cols ? a : b;
+    if (k && p[2 * k - 2] == x + ox && p[2 * k - 1] == y + oy)
+      return;
+    if (k < (int)kPolyPts) {
+      p[2 * k] = x + ox;
+      p[2 * k + 1] = y + oy;
+      k++;
+    }
+  };
+  if (n < 2)
+    return;
+  put(r[0].lo, r[0].at);
+  put(r[0].hi, r[0].at);
+  for (int i = 1; i < n; i++)
+    if (r[i].hi != r[i - 1].hi) {
+      put(r[i - 1].hi, r[i].at);
+      put(r[i].hi, r[i].at);
+    }
+  put(r[n - 1].hi, r[n - 1].at);
+  put(r[n - 1].lo, r[n - 1].at);
+  for (int i = n - 1; i >= 1; i--)
+    if (r[i - 1].lo != r[i].lo) {
+      put(r[i].lo, r[i].at);
+      put(r[i - 1].lo, r[i].at);
+    }
+  if (k >= 3)
+    pbPoly(inst, h, idx, p, k);
+}
+// a band of blocks w wide, one a step of `rows` lines, from line y0 to y1, moving `dx` right a step from x0: drawn as staircase
+// polygons of 20 lines each
+void pbBand(u8 inst, u16 h, u16 &idx, int x0, int dx, int w, int y0, int y1, int rows) {
+  static probe::Run r[24];
+  int n = 0, x = x0, k = 0;
+  for (int y = y0; y <= y1; y++) {
+    r[n].at = (short)y;
+    r[n].lo = (short)x;
+    r[n].hi = (short)(x + w - 1);
+    n++;
+    if (++k == rows) {
+      k = 0;
+      x += dx;
+    }
+    if (n == 20 || y == y1) {
+      pbStair(inst, h, idx, r, n, false, 0, 0);
+      r[0] = r[n - 1];  // the next piece starts on the last line again (no gap)
+      n = 1;
+    }
+  }
+}
+// a ruler line: rows y..y+1 from x 0 to x1, ticks 2 px wide every 10 px up to `len` (50: twice) above it; comb polygons of 16 ticks
+void pbRuler(u8 inst, u16 h, u16 &idx, int y, int x1, int len) {
+  static int p[2 * kPolyPts];
+  for (int t0 = 0; t0 <= x1; t0 += 150) {  // 16 ticks a polygon, the next one starting on the last tick
+    int k = 0, t1 = t0 + 150 < x1 ? t0 + 150 : x1, last = t0;
+    p[k++] = t0, p[k++] = y + 1;
+    for (int x = t0; x <= t1; x += 10) {
+      int l = len, q = x;
+      while (q >= 50)
+        q -= 50;
+      if (!q)
+        l = len << 1;
+      p[k++] = x, p[k++] = y;
+      p[k++] = x, p[k++] = y - l;
+      p[k++] = x + 1, p[k++] = y - l;
+      p[k++] = x + 1, p[k++] = y;
+      last = x + 1;
+    }
+    p[k++] = last, p[k++] = y + 1;
+    pbPoly(inst, h, idx, p, k >> 1);
+    if (t1 == x1)
+      break;
+  }
+}
+// a comb of 8 teeth, 3 px wide, `pitch` apart from u0 along an edge; tooth i reaches out to the line tip[i]; the comb's back two
+// lines at `back`. edge: 0 top (lines are rows, the tips above the back), 1 bottom, 2 left (lines are columns), 3 right
+void pbComb(u8 inst, u16 h, u16 &idx, int edge, int u0, int pitch, const int *tip, int back) {
+  static int p[2 * 40];
+  int k = 0, dir = edge == 0 || edge == 2 ? 1 : -1;  // from the tips towards the back
+  auto put = [&](int u, int v) {
+    p[k++] = edge < 2 ? u : v;
+    p[k++] = edge < 2 ? v : u;
+  };
+  put(u0, back + dir);
+  for (int i = 0; i < 8; i++) {
+    int u = u0 + pitch * i;
+    put(u, tip[i]);
+    put(u + 2, tip[i]);
+    put(u + 2, back);
+    if (i < 7)
+      put(u + pitch, back);
+  }
+  put(u0 + pitch * 7 + 2, back + dir);
+  pbPoly(inst, h, idx, p, k >> 1);
+}
+struct PbCell {
+  u16 h;
+  int w, y0, y1;  // its width, its first and last row (the HUD's lane cell: 73..89)
+};
+PbCell pbCell(int z, bool lane) {
+  PbCell c;
+  c.h = lane ? kLtA : kAlPic;
+  c.w = lane ? kLcW[z] : kAl[z].w;
+  c.y0 = lane ? kLcY0[z] : 0;
+  c.y1 = lane ? kLcY0[z] + (z ? 16 : 39) : kAl[z].h - 1;
+  return c;
+}
+void pbShow(u8 inst, u16 h) {  // shown; in the lane cell 36 hidden after it (no dim layer)
+  tHB(inst, kSetVisibility, h, 1);
+  if (h == kLtA)
+    tHB(inst, kSetVisibility, kLtB, 0);
+}
+void pbEdges(u8 inst, const PbCell &c) {
+  u16 i = 1;
+  int t[8];
+  tHB(inst, kRemoveAll, c.h, 0);
+  tFill(inst, c.h, 6);
+  int ym = (c.y0 + c.y1) >> 1, xm = c.w >> 1;
+  for (int k = 0; k < 8; k++)
+    t[k] = c.y0 - 4 + k < 0 ? 0 : c.y0 - 4 + k;  // top: tooth k starts k - 4 rows from the first row (not above 0)
+  pbComb(inst, c.h, i, 0, 30, 6, t, c.y0 + 10);
+  for (int k = 0; k < 8; k++)
+    t[k] = c.y1 + 4 - k;  // bottom: tooth k ends 4 - k rows past the last
+  pbComb(inst, c.h, i, 1, c.w - 90, 6, t, c.y1 - 10);
+  if (c.y1 - c.y0 >= 30) {  // left and right (not in the HUD's 17-row lane cell: its columns are on the ruler)
+    int u0 = ym - 20 < c.y0 ? c.y0 : ym - 20, pitch = c.y1 - c.y0 < 60 ? 5 : 6;
+    for (int k = 0; k < 8; k++)
+      t[k] = k < 4 ? 0 : k - 4;  // left: tooth k starts at column k - 4 (not left of 0)
+    pbComb(inst, c.h, i, 2, u0, pitch, t, 14);
+    for (int k = 0; k < 8; k++)
+      t[k] = c.w - 1 + 4 - k;  // right: tooth k ends 4 - k columns past the last
+    pbComb(inst, c.h, i, 3, u0, pitch, t, c.w - 15);
+  }
+  pbRect(inst, c.h, i, xm - 1, ym - 3, xm + 1, ym + 3);  // the centre
+  pbShow(inst, c.h);
+}
+void pbRulerScene(u8 inst, int z) {
+  for (int lane = 0; lane < 2; lane++) {
+    PbCell c = pbCell(z, lane);
+    u16 i = 1;
+    tHB(inst, kRemoveAll, c.h, 0);
+    tFill(inst, c.h, 6);
+    int yr = lane ? (z ? 81 : 20) : (c.y1 >> 1);
+    pbRuler(inst, c.h, i, yr, c.w + 40, lane && z ? 3 : 4);
+    if (!lane)
+      pbBand(inst, c.h, i, 2, z ? 3 : 5, z ? 2 : 3, 0, z ? 102 : 190, z ? 3 : 5);
+    else
+      pbBand(inst, c.h, i, 2, 4, 3, z ? 40 : 0, z ? 120 : 60, 2);
+    pbShow(inst, c.h);
+  }
+}
+void pbLaneGlyph(u8 inst, u16 h, u16 &idx, int z, bool left, int ox, int oy) {  // a bright lane arrow as the drive draws it
+  if (!z) {
+    const art::Pic &pc = art::px::kLane[laneCellNamed(left ? "l" : "s", left ? "l" : "s")];
+    for (u32 j = 0; j < pc.n; j++) {
+      const art::px::Slot &sl = art::px::kSlot[pc.at + j];
+      if (j && art::px::kSlot[pc.at + j - 1].at[0] == sl.at[0] && art::px::kSlot[pc.at + j - 1].n[0] == sl.n[0])
+        continue;
+      lcPoly(inst, h, idx++, art::px::kPts0 + 2 * sl.at[0], sl.n[0], ox, oy, false, art::px::kLaneW[0]);
+    }
+  } else {
+    const art::Pic &q = art::px::kSimple[left ? 1 : 0];
+    for (u32 j = 0; j < q.n; j++) {
+      const art::Pic &pp = art::px::kSimplePoly[q.at + j];
+      lcPoly(inst, h, idx++, art::px::kPtsS + 2 * pp.at, pp.n, ox, oy, false, art::px::kSimpleW[left ? 1 : 0]);
+    }
+  }
+}
+void pbTips(u8 inst, int z, u32 sc) {
+  PbCell c = pbCell(z, true);
+  u16 i = 1;
+  tHB(inst, kRemoveAll, c.h, 0);
+  tFill(inst, c.h, 4);
+  const probe::Run *rs = z ? probe::kHudS : probe::kLaneS, *rl = z ? probe::kHudL : probe::kLaneL;
+  int ns = z ? probe::kHudSN : probe::kLaneSN, nl = z ? probe::kHudLN : probe::kLaneLN;
+  if (sc != 3) {  // straight: as drawn, + 2 / 3 / 4 / 6 rows / the head as a staircase, 3 rows lower, the tip alone
+    static const int kRows[6] = {0, 2, 3, 4, 6, 99};
+    for (int k = 0; k < 8; k++) {
+      int ox = z ? 4 + 22 * k : 2 + 35 * k;
+      if (k < 6) {
+        pbLaneGlyph(inst, c.h, i, z, false, ox, c.y0);
+        int n = kRows[k] < ns ? kRows[k] : ns;
+        if (n >= 2)
+          pbStair(inst, c.h, i, rs, n, false, ox, c.y0);
+      } else if (k == 6)
+        pbLaneGlyph(inst, c.h, i, z, false, ox, c.y0 + 3);
+      else
+        pbStair(inst, c.h, i, rs, 2, false, ox, c.y0);
+    }
+  } else {  // left: as drawn, + 3 / 6 columns / the head as a staircase
+    static const int kCols[4] = {0, 3, 6, 99};
+    for (int k = 0; k < 4; k++) {
+      int ox = z ? 10 + 40 * k : 10 + 65 * k;
+      pbLaneGlyph(inst, c.h, i, z, true, ox, c.y0);
+      int n = kCols[k] < nl ? kCols[k] : nl;
+      if (n >= 2)
+        pbStair(inst, c.h, i, rl, n, true, ox, c.y0);
+    }
+  }
+  pbShow(inst, c.h);
+  // 31: the big straight arrow centred; + its top 4 rows (3), 12 (4; the HUD: 8) as a staircase
+  const AlGeo &a = kAl[z];
+  int side = art::px::kSide[z], bx = (a.w - side) >> 1, by = (a.h - side) >> 1;
+  u16 j = 1;
+  tHB(inst, kRemoveAll, kAlPic, 0);
+  tPic(inst, kAlPic, j, art::px::kTurn[3], z, bx, by);
+  int nb = sc == 2 ? 0 : sc == 3 ? 4 : z ? 8 : 12;
+  if (nb) {
+    tFill(inst, kAlPic, (u8)kFill);
+    pbStair(inst, kAlPic, j, z ? probe::kBig1 : probe::kBig0, nb, false, bx, by);
+  }
+  tHB(inst, kSetVisibility, kAlPic, 1);
+}
+void pbBlocks(u8 inst, int z, bool empty) {  // 35: colour blocks over all its rows (not shown here)
+  PbCell c = pbCell(z, true);
+  u16 i = 1;
+  if (empty)
+    tHB(inst, kRemoveAll, c.h, 0);
+  static const u8 kCol[4] = {3, 4, 5, 6};
+  for (int k = 0; k < 4; k++) {
+    tFill(inst, c.h, kCol[k]);
+    if (z)
+      pbRect(inst, c.h, i, 10 + 25 * k, c.y0, 30 + 25 * k, c.y1);
+    else
+      pbRect(inst, c.h, i, 10 + 45 * k, c.y0, 50 + 45 * k, c.y1);
+  }
+}
+void pbCover(u8 inst, int z, u32 st) {
+  PbCell c = pbCell(z, true);
+  switch (st) {
+    case 5:
+      tHB(inst, kRemoveAll, kAlPic, 0);
+      tHB(inst, kSetVisibility, kAlPic, 0);
+      tHB(inst, kRemoveAll, kLtB, 0);
+      pbBlocks(inst, z, true);
+      tHB(inst, kSetVisibility, kLtA, 1);
+      tHB(inst, kSetVisibility, kLtB, 1);
+      break;
+    case 6:
+    case 8:
+    case 10:
+    case 12:
+      tHB(inst, kSetVisibility, kLtB, 0);
+      break;
+    case 7:
+      tHB(inst, kSetVisibility, kLtA, 1);
+      break;
+    case 9: {
+      u16 i = 20;
+      tFill(inst, c.h, 6);
+      pbRect(inst, c.h, i, z ? 120 : 200, c.y0, z ? 130 : 215, c.y1);
+      break;
+    }
+    case 11:
+      pbBlocks(inst, z, true);
+      break;
+    case 14:
+      tHB(inst, kSetVisibility, 0x17, 0);
+      tHB(inst, kSetVisibility, 0x17, 1);
+      break;
+    case 15:
+      tHB(inst, kSetVisibility, kLtB, 0);
+      alSwitch(inst, kLtA, kLtB);
+      alSwitch(inst, kLtB, kLtA);
+      break;
+    case 16:
+      tHB(inst, kSetVisibility, kLtA, 0);
+      tHB(inst, kSetVisibility, kLtB, 1);
+      break;
+    case 17:
+      tHB(inst, kSetVisibility, kLtA, 1);
+      tHB(inst, kSetVisibility, kLtB, 0);
+      break;
+    default:
+      break;
+  }
+}
+void pbLaneSet(Guide &g, int k) {  // 3 lanes, 5 with a recommended one, 8
+  static const int kN[3] = {3, 5, 8};
+  static const short kL[3][8][4] = {
+      {{0, 1000, -90, 1000}, {1, 0, 0, 1000}, {1, 0, 0, 90}},
+      {{0, 1000, -180, -90}, {1, 1000, 0, 1000}, {2, 0, 0, 1000}, {1, 0, 0, 90}, {0, 1000, 90, 1000}},
+      {{0, 1000, -90, 1000}, {0, 1000, -90, 1000}, {1, 1000, 0, 1000}, {2, 0, 0, 1000}, {1, 1000, 0, 1000}, {1, 1000, 0, 1000},
+       {1, 0, 0, 90}, {0, 1000, 90, 1000}}};
+  memset(&g, 0, sizeof g);
+  g.nl = (u32)kN[k];
+  for (u32 n = 0; n < g.nl; n++) {
+    Lane &L = g.lanes[n];
+    L.status = (u32)kL[k][n][0];
+    L.hl = kL[k][n][1];
+    for (int a = 2; a < 4; a++)
+      if (kL[k][n][a] != 1000)
+        L.ang[L.na++] = kL[k][n][a];
+  }
+}
+void pbDrive(u32 st) {
+  static const signed char kSet[7] = {0, 1, 2, 1, 0, -1, 1};
+  int k = kSet[st - 18];
+  for (int z = 0; z < 2; z++) {
+    if (!g_hostOf[z] || (z && !g_mirror))
+      continue;
+    u8 inst = instOf(z);
+    const AlGeo &a = kAl[z];
+    if (st == 18) {  // from the steps before: both lane cells empty and hidden, laneCellDraw starts afresh
+      tHB(inst, kRemoveAll, kLtA, 0);
+      tHB(inst, kRemoveAll, kLtB, 0);
+      tHB(inst, kSetVisibility, kLtA, 0);
+      tHB(inst, kSetVisibility, kLtB, 0);
+      g_laneShown[z] = 0;
+    }
+    if (st == 22) {
+      tHB(inst, kSetVisibility, 0x17, 0);
+      tHB(inst, kSetVisibility, 0x17, 1);
+    }
+    if (k >= 0) {
+      u16 i = 1;
+      int side = art::px::kSide[z];
+      tHB(inst, kRemoveAll, kAlPic, 0);
+      tPic(inst, kAlPic, i, art::px::kTurn[k == 1 ? 3 : 2], z, (a.w - side) >> 1, (a.h - side) >> 1);
+      tHB(inst, kSetVisibility, kAlPic, 1);
+    }
+  }
+  if (k >= 0) {
+    Guide g;
+    pbLaneSet(g, k);
+    laneCellDraw(g);
+  } else
+    laneCellHide();
+}
+void pbNegative(u8 inst, int z) {  // bars starting at -3, -2, -1 and 0 on the top and the left, each its own polygon
+  for (int lane = 0; lane < 2; lane++) {
+    PbCell c = pbCell(z, lane);
+    u16 i = 1;
+    tHB(inst, kRemoveAll, c.h, 0);
+    tFill(inst, c.h, 6);
+    if (c.y0 == 0)
+      for (int k = 0; k < 4; k++)
+        pbRect(inst, c.h, i, 10 + 6 * k, k - 3, 12 + 6 * k, k + 9);
+    int ym = (c.y0 + c.y1) >> 1;
+    for (int k = 0; k < 4; k++)
+      pbRect(inst, c.h, i, k - 3, ym - 10 + 5 * k, k + 9, ym - 8 + 5 * k);
+    pbShow(inst, c.h);
+  }
+}
+void probeTestStep() {
+  if (!g_pbAt)
+    return;
+  if (g_pbStep && nowMs() - g_pbAt < pbDur(g_pbStep - 1))
+    return;
+  static const char *const kWhat[kPbSteps] = {
+      "ruler: ticks every 10 px past the cells, a diagonal band whose x says the row (31 and 35)",
+      "edges: combs on each edge of 31 and 35, tooth k starting / ending k - 4 lines from the edge (none negative)",
+      "tips: straight lane arrows as drawn, + 2 / 3 / 4 / 6 rows / the head as a staircase, 3 rows lower, the tip alone; 31 the "
+      "big straight as drawn",
+      "tips: left lane arrows as drawn, + 3 / 6 columns / the head as a staircase; 31 the big straight + its top 4 rows",
+      "tips: the straight lane arrows again; 31 the big straight + its top 12 rows (the HUD: 8)",
+      "36: 35 colour blocks shown, 36 shown over it (empty)",
+      "36: hidden",
+      "36: 35 shown only (204)",
+      "36: hidden",
+      "36: a polygon added to 35 only",
+      "36: hidden",
+      "36: 35 emptied and drawn again only",
+      "36: hidden",
+      "36: nothing for 10 s",
+      "36: frame 23 hidden and shown",
+      "36: hidden, then 20e 35 -> 36 and 36 -> 35",
+      "36: 35 hidden, 36 shown alone (empty)",
+      "36: 35 shown, 36 hidden",
+      "drive: 3 lanes (the first drawing), the arrow centred",
+      "drive: 5 lanes",
+      "drive: 8 lanes",
+      "drive: 5 lanes",
+      "drive: frame 23 hidden and shown, 3 lanes",
+      "drive: the lanes hidden (a route's end)",
+      "drive: 5 lanes (the first drawing again)",
+      "negative coordinates: bars from -3 / -2 / -1 / 0 on the top and left of 31 and 35"};
+  u32 st = g_pbStep;
+  g_dbg = 0;
+  g_probeMs = nowMs();  // the answers to the log
+  if (!g_hostOf[0] && !g_hostOf[1]) {
+    logT("CarPlayMenu: HUD: v1.7.09 probetest: no HUDTerminal in the registry, nothing drawn");
+    g_pbAt = 0;
+    g_pbStep = 0;
+    return;
+  }
+  if (st >= kPbSteps) {  // over
+    for (int z = 0; z < 2; z++) {
+      if (!g_hostOf[z])
+        continue;
+      u8 inst = instOf(z);
+      static const u16 kH[4] = {kLtA, kLtB, kAlPic, kAlPicB};
+      for (int k = 0; k < 4; k++) {
+        tHB(inst, kRemoveAll, kH[k], 0);
+        tHB(inst, kSetVisibility, kH[k], 0);
+      }
+      g_laneShown[z] = 0;
+      if (!g_shown)
+        tHB(inst, kSetVisibility, 0x17, 0);
+    }
+    logT("CarPlayMenu: HUD: v1.7.09 probetest: over, 31 32 35 36 emptied and hidden on both terminals");
+    g_pbAt = 0;
+    g_pbStep = 0;
+    redrawSoon();
+    return;
+  }
+  if (st >= 18 && st <= 24)
+    pbDrive(st);
+  else
+    for (int z = 0; z < 2; z++) {
+      if (!g_hostOf[z] || (z && !g_mirror))
+        continue;
+      u8 inst = instOf(z);
+      if (st <= 5 || st == 25)  // not in the steps about 36 after the first (frame 23 has its own step there)
+        tHB(inst, kSetVisibility, 0x17, 1);
+      if (st == 0) {
+        tHB(inst, kRemoveAll, kAlPicB, 0);
+        tHB(inst, kSetVisibility, kAlPicB, 0);
+        pbRulerScene(inst, z);
+      } else if (st == 1) {
+        pbEdges(inst, pbCell(z, false));
+        pbEdges(inst, pbCell(z, true));
+      } else if (st <= 4)
+        pbTips(inst, z, st);
+      else if (st <= 17)
+        pbCover(inst, z, st);
+      else
+        pbNegative(inst, z);
+    }
+  char m[260];
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.09 probetest step %u of %u (%u ms): %s", st, kPbSteps - 1, pbDur(st), kWhat[st]);
+  logT(m);
+  g_pbStep = st + 1;
+  u32 t = nowMs();
+  g_pbAt = t ? t : 1;
+}
 void runCmds() {
   int fd = open(kCmd, 0);
   if (fd < 0)
@@ -4743,6 +5230,10 @@ void runCmds() {
       g_ctMode = 0;
       g_ctStep = 0;
       g_ctAt = 1;
+      ran++;
+    } else if (lineIs(l, "probetest")) {  // v1.7.09 (probeTestStep)
+      g_pbStep = 0;
+      g_pbAt = 1;
       ran++;
     } else if (lineIs(l, "lanerowtest")) {  // v1.7.08 (lanerowTestStep)
       g_lrStep = 0;
@@ -5525,6 +6016,7 @@ void *worker(void *) {
     alignTestStep();  // v1.7.04
     clusterTestStep();  // v1.7.02, v1.7.03
     lanerowTestStep();  // v1.7.08
+    probeTestStep();  // v1.7.09
     if (kombi)
       continue;
     if (!probed) {

@@ -22,6 +22,10 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.11 (2026-12-08, test build)
+
+- The destination picture's 5 s at a route's end: the street line says "목적지 도착" ("arrived at the destination") instead of the last street. Otherwise as v1.7.10.
+
 ## v1.7.10 (2026-12-07, test build)
 
 - The cluster's lane arrows (car type 6WB / 6WB + HUD) drawn again: heads 23 px (were 21; the slight turns' 17, were 15), the long stems a row shorter, the side ways of left+straight+right and left+right 1 px shorter (all 35 within 38 px), the curves by pixel centres (even steps on the U-turn), and every part touching the cell's top line gets its top 3 rows again as a level-and-upright staircase in its colour (the tip lost 2-3 rows there; the fix proven by the 2026-12-07 test). Turn pictures and the HUD's lanes unchanged.

@@ -1339,7 +1339,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.10 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.11 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -6551,7 +6551,7 @@ void *worker(void *) {
     bool have = got && g.active;
     // v1.7.10: the route's end (the owner, 2026-12-07: the last picture stayed on both terminals after the route). Naver goes from
     // route state 1 to 0 at the end (no 2). Within kArriveNearM of the destination (its last distance_remaining while guiding, or
-    // state 2) the destination flag (maneuver type 10's picture, no lanes, no distance) shows for kArriveFlagMs and then both
+    // state 2) the destination flag (maneuver type 10's picture, no lanes, no distance, the street line "목적지 도착") shows for kArriveFlagMs and then both
     // terminals are cleared; anywhere else they are cleared kGuideGapMs after the guidance's last tick, as before. It goes by
     // g_onScreen, not g_shown (redrawSoon clears that one: a route ending as a camera warning ended was never cleared).
     static Guide lastG;
@@ -6592,6 +6592,8 @@ void *worker(void *) {
         g.dist = g.step = 0;
         g.units = 5;  // no unit
         copyS(g.distS, sizeof g.distS, " ");
+        copyS(g.road, sizeof g.road, "\xeb\xaa\xa9\xec\xa0\x81\xec\xa7\x80 \xeb\x8f\x84\xec\xb0\xa9");  // v1.7.11: "목적지 도착" (the owner)
+        g.roadFrom = 0;
         g.hasNext = false;
         have = true;
         if (g_log)

@@ -4194,7 +4194,7 @@ void barRangeStep() {
 //     other shows on the video.
 // Then 31, 32, 35, 36 emptied and hidden on both, the frame 23 hidden if nothing of ours is shown. The HUD's lane cell draws at
 // y 74..89 (v1.7.02: below the picture's 72 rows, rows 73..89 seen), the cluster's at its own y 0..39 (white 6, red 5:
-// docs/design/colours-6wb.png).
+// findings/colours-6wb.png).
 volatile u32 g_alAt, g_alStep;
 const u16 kLtA = 0x23, kLtB = 0x24, kAlPic = 0x1f, kAlPicB = 0x20;
 const int kAlSwaps = 6, kAlScenes = 3 + kAlSwaps;  // v1.7.08: 6 swaps (8 before)

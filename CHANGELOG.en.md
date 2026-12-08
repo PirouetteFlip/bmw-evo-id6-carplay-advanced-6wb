@@ -47,6 +47,10 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 - Within 200 m of the destination: the arrival picture and **"목적지 도착"** for 5 s, then the screen is cleared; elsewhere it is cleared after 8 s (the picture, street, distance, unit, distance bar and lane cells).
 - Before, the last picture stayed when the route ended together with a speed-camera warning.
 
+**Docs**
+- A photo of v1.8 in the car (cluster and HUD) at the top of the README, and every README picture made again in the v1.8 look; the Korean README shows Korean pictures, the English one English pictures.
+- What was found in this car is collected in [findings](findings/README.md#english): cell numbers by frame, colour numbers (moved from `docs/design`), the HUD lane cell's coordinates, drawing rules, speed-camera warnings, HUD texts, the distance bar, Naver Map's iAP2, the head unit.
+
 <details>
 <summary>Details</summary>
 
@@ -395,7 +399,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 
 **Found in the car** (test builds v1.5.01–v1.5.03, menu Tests)
 - Up to 8 lanes undivided read well enough.
-- The colour numbers: [docs/design/colours.md](docs/design/colours.md); day and night differ, the driving mode changes nothing.
+- The colour numbers: [findings/colours.md](findings/colours.md); day and night differ, the driving mode changes nothing.
 - The HUD's own lane cells (82/02, 35 and 36) take polygons but draw none, and the built-in navigation never draws them over MOST either (to the HUD during guidance: texts, the distance bar, C07 only): the cluster seems to draw that band itself.
 
 **Upstream ghackt 1.5.2–1.5.6** (upstream's own record: ghackt CHANGELOG)

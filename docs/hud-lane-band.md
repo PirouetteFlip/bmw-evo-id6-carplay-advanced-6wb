@@ -72,7 +72,7 @@ v1.8부터 차선을 **순정 차선 자리**에 그립니다: 계기판은 차�
 - 35·36번은 같은 자리이고 둘 다 켜면 둘 다 보입니다. 36번에 그린 뒤 `20e`로 바꾸기도 됩니다. 30초 두어도 그대로이고, 끄면(`204` 0) 사라집니다.
 - 흐려지는 부분은 없습니다. HUD 칸도, 계기판 차선 줄(283×40)도 위아래 고르게 보입니다.
 - 폭 1 px(넓이 0)의 선은 안 보이고, 3 px는 보입니다.
-- 색은 [design/colours-6wb.png](design/colours-6wb.png)의 표와 같습니다.
+- 색은 [색 번호표](../findings/colours.md)의 표와 같습니다.
 - 다음 시험(v1.7.04): 차선 칸과 그림 칸의 가로 위치 맞추기.
 
 ## 2026-12-07–2026-12-08 찾은 것 (v1.7.03–v1.7.14)
@@ -165,7 +165,7 @@ v1.8에서 해결해서, 아래는 처음 정리 때의 기록입니다.
 - ghackt 설치 프로그램: 칸 이름(`Guiding_Arrow_11_1` 등)으로 번호를 찾는 방법은 계기판에 그런 기능이 없어 빠졌습니다 (PR #17). F30에서는 계기판이 14×54 거리 막대를 스스로 그려서 `hud_hide` 스위치가 생겼습니다 (PR #13).
 - ghackt 설치 프로그램의 `kombi.h`: G 시리즈 이더넷 계기판에 안내 정보를 보내는 방식.
 - HUD 없는 다른 차(F35)에서는 순정 내비가 계기판 35번 칸을 직접 쓴 기록이 있습니다. HUD가 있는 차와 구성이 다를 수 있습니다.
-- 색 번호: [design/colours.md](design/colours.md). HUD는 검정(7, 9번)을 표시하지 못합니다.
+- 색 번호: [../findings/colours.md](../findings/colours.md). HUD는 검정(7, 9번)을 표시하지 못합니다.
 
 </details>
 
@@ -235,7 +235,7 @@ From v1.8 the lanes go to **the built-in lane places**: the cluster's lane row (
 - 35 and 36 share one place, both show when both are shown, `20e` swaps them; a drawing stays (30 s) and goes when hidden (`204` 0).
 - No fade, on the HUD cell nor on the cluster's lane row (283 x 40).
 - Lines 1 px wide (no area) are not seen, 3 px are.
-- The colours are as in [design/colours-6wb.png](design/colours-6wb.png).
+- The colours are as in [the colour chart](../findings/colours.md#english).
 - Next (v1.7.04): the lane cell's position across against the picture cell.
 
 ## 2026-12-07 to 2026-12-08: what was found (v1.7.03-v1.7.14)
@@ -321,6 +321,6 @@ The HUD answers `c04` for 42 cells. Another F31's HUD frame was 250 x 116 = 27 (
 
 - ghackt's installer: looking cells up by name (`Guiding_Arrow_11_1` …) was dropped, the cluster has no such function (PR #17); on an F30 the cluster draws a 14 x 54 bar itself, hence `hud_hide` (PR #13); `kombi.h` sends guidance data to G-series Ethernet clusters.
 - On another car without HUD (F35) the built-in navigation was recorded drawing into the cluster's cell 35 itself; cars with a HUD may differ.
-- Colour numbers: [design/colours.md](design/colours.md). The HUD cannot show black (7, 9).
+- Colour numbers: [../findings/colours.md](../findings/colours.md). The HUD cannot show black (7, 9).
 
 </details>

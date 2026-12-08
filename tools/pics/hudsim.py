@@ -25,7 +25,7 @@ WORK = ROOT / 'out' / 'pics'
 SETUP = ['layout6wb', 'art', 'size 1f 221 158 2', 'size 1f 120 72 2']
 # the car's night palette (fill colours 2..5 as the 6WB shows them at night); 4 is white by day
 NIGHT = {2: (255, 140, 0), 3: (110, 20, 20), 4: (255, 150, 40), 5: (230, 0, 0)}
-DAY = {2: (205, 205, 200), 3: (110, 106, 100), 4: (248, 248, 245), 5: (251, 116, 59)}  # docs/design/colours.md (car photos, 2026-12-01)
+DAY = {2: (205, 205, 200), 3: (110, 106, 100), 4: (248, 248, 245), 5: (251, 116, 59)}  # findings/colours.md (car photos, 2026-12-01)
 SIZES = {(0, 'pic'): (221, 158), (0, 'lane'): (283, 40), (2, 'pic'): (120, 72), (2, 'lane'): (184, 17)}
 
 EXTRA = r'''
@@ -40,6 +40,14 @@ EXTRA = r'''
       while (*q && i < 8) { Lane &L = g.lanes[i]; L.status = (unsigned)strtol(q, &q, 10); q++; L.hl = (int)strtol(q, &q, 10); q++;
         L.na = 0; while (*q && *q != ';') { L.ang[L.na++] = (int)strtol(q, &q, 10); if (*q == ',') q++; } if (*q == ';') q++; i++; }
       g.nl = i; drawPicture(0x1f, g, 0, false); printf("END\n"); }
+    else if (!strcmp(cmd, "car8")) { g_car = kCar6wbHud; g_hostOf[1] = 0x0102; g_mirror = 1; use6wb("pics"); }
+    else if (!strcmp(cmd, "art0")) { g_artSwitch = 0; }
+    else if (!strcmp(cmd, "drawm")) { int t=0,an=0,off=0; sscanf(line+6, "%d %d %n", &t, &an, &off);
+      static Guide g; memset(&g, 0, sizeof g); g.active = true; g.type = t; g.angle = an; g.index = 7; strcpy(g.road, "Main St");
+      char *q = line + 6 + off; int i = 0;
+      while (*q && i < 8) { Lane &L = g.lanes[i]; L.status = (unsigned)strtol(q, &q, 10); q++; L.hl = (int)strtol(q, &q, 10); q++;
+        L.na = 0; while (*q && *q != ';') { L.ang[L.na++] = (int)strtol(q, &q, 10); if (*q == ',') q++; } if (*q == ';') q++; i++; }
+      g.nl = i; drawManeuver(g, "300", "m", 0); printf("END\n"); }
     else if (!strcmp(cmd, "knobs")) { unsigned a=0,b=0; sscanf(line+6, "%u %u", &a, &b); g_artBig = b; }
     else if (!strcmp(cmd, "mirror")) { g_hostOf[1] = 0x0102; g_mirror = 1; }
     else if (!strcmp(cmd, "bar")) { unsigned v = (unsigned)strtoul(line + 4, 0, 10); unsigned char d[6] = {0,0x2b,0,0,(unsigned char)(v>>8),(unsigned char)v}; inject(0x82, 0, 0x0101, 0x2001, 0x227, 0xD, d, 6); printf("HELD %d MH %04x\n", held(), mirrorHost()); }
@@ -66,8 +74,9 @@ def _binary():
     return exe
 
 
-def render(lines, colours):
-    """AddPolygon (21d) calls -> one image per screen, at the screen's own pixels (drawn at 8x, then averaged down)"""
+def render(lines, colours, exact=False):
+    """AddPolygon (21d) calls -> one image per screen, at the screen's own pixels (drawn at 8x, then averaged down; exact: at 1x with
+    the edge pixels filled, as the cluster fills them, v1.8)"""
     ims, fill = {}, {}
     for l in lines:
         p = l.split()
@@ -80,11 +89,30 @@ def render(lines, colours):
         if f == 0x21d:
             if key not in ims:
                 w, h = SIZES[key]
-                ims[key] = Image.new('RGB', (w * 8, h * 8), (0, 0, 0))
+                ims[key] = Image.new('RGB', (w, h) if exact else (w * 8, h * 8), (0, 0, 0))
             k = b[5]
-            pts = [((b[6 + 4 * i] << 8 | b[7 + 4 * i]) * 8, (b[8 + 4 * i] << 8 | b[9 + 4 * i]) * 8) for i in range(k)]
-            ImageDraw.Draw(ims[key]).polygon(pts, fill=colours.get(fill.get(key, 4), (255, 0, 255)))
+            dy = 73 if key == (2, 'lane') else 0  # v1.8: the HUD's lane cell takes the rows below its picture (y 73-89)
+            sy = lambda v: (v - 0x10000 if v & 0x8000 else v) - dy
+            pts = [((b[6 + 4 * i] << 8 | b[7 + 4 * i]) * 8, sy(b[8 + 4 * i] << 8 | b[9 + 4 * i]) * 8) for i in range(k)]
+            col = colours.get(fill.get(key, 4), (255, 0, 255))
+            if exact:
+                ImageDraw.Draw(ims[key]).polygon([(x // 8, y // 8) for x, y in pts], fill=col, outline=col)
+            else:
+                ImageDraw.Draw(ims[key]).polygon(pts, fill=col)
+    if exact:
+        return ims
     return {k: im.resize((im.size[0] // 8, im.size[1] // 8), Image.BOX) for k, im in ims.items()}
+
+
+SETUP8 = ['layout6wb', 'car8', 'size 1f 221 158 2', 'size 1f 120 72 2']  # v1.8: the menu's 6WB + HUD (fixed cells, lane cells)
+
+
+def draw8(cmd, colours=NIGHT, old=False):
+    """v1.8 as driving draws it (drawManeuver): {(0|2, 'pic'|'lane'): Image}; old: upstream's pictures (hud_art 0)"""
+    os.makedirs('/dev/shmem', exist_ok=True) if sys.platform.startswith('linux') else None
+    r = subprocess.run([str(_binary())], input='\n'.join(SETUP8 + (['art0'] if old else []) + [cmd]) + '\n', capture_output=True,
+                       text=True, timeout=60)
+    return render(r.stdout.splitlines(), colours, exact=not old)
 
 
 def draw(cmd, knobs='0 0', colours=NIGHT):

@@ -47,6 +47,10 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 - 목적지 200 m 안에서 끝나면 도착 그림과 **"목적지 도착"** 을 5초 보여 주고 화면을 비웁니다. 그 밖에서 끝나면 8초 뒤 비웁니다. 그림 칸, 길 이름·거리·단위, 거리 막대, 차선 칸을 모두 비웁니다.
 - 전에는 경로 끝이 단속카메라 경고 끝과 겹치면 마지막 그림이 남았습니다.
 
+**문서**
+- README 맨 위에 실제 차 사진(v1.8 계기판과 HUD)을 넣고, README 그림을 모두 v1.8 모양으로 새로 만들었습니다. 한국어 README에는 한국어 그림, 영어 README에는 영어 그림이 나옵니다.
+- 이 차에서 찾은 것을 [findings](findings/README.md) 폴더에 모았습니다: 판별 칸 번호표, 색 번호표(`docs/design`에서 옮김), HUD 차선 칸 좌표, 그리기 규칙, 단속카메라 경고, HUD 글자, 거리 막대, 네이버지도의 iAP2, 헤드유닛.
+
 <details>
 <summary>자세한 내용</summary>
 
@@ -512,7 +516,7 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 
 **차량 시험으로 확인한 것** (테스트 버전 v1.5.01–v1.5.03, 메뉴 Tests)
 - 8차선까지 묶지 않고 그려도 보기에 충분함.
-- 색 번호표: [docs/design/colours.md](docs/design/colours.md). 낮과 밤은 다르고 주행 모드로는 바뀌지 않음.
+- 색 번호표: [findings/colours.md](findings/colours.md). 낮과 밤은 다르고 주행 모드로는 바뀌지 않음.
 - HUD 순정 차선칸(82/02의 35, 36번)은 다각형을 받아들이지만 화면에 그리지 않음. 순정 내비도 그 칸을 MOST로 그리지 않음(길 안내 중 HUD로는 글자, 거리 막대, C07만): 계기판이 직접 그리는 것으로 보임.
 
 **원본 ghackt 1.5.2–1.5.6** (원본 기록: ghackt CHANGELOG)

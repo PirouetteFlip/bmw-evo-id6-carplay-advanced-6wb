@@ -78,6 +78,7 @@ v1.8부터 차선을 **순정 내비가 차선을 띄우는 바로 그 자리**�
 - **HUD 모양**: 칸이 작아서(17줄) 차선마다 한 방향(직진·좌·우·유턴)만 그립니다.
 - 차선은 보이지 않는 쪽 칸에 다 그린 뒤 한 번에 바꿔 보여 줍니다.
 - 네이버지도처럼 차선을 한 번만 보내는 앱에서도 회전할 때까지 차선이 남아 있습니다. **(ghackt 버전 반영)**
+- **출처와 감사**: HUD 차선 칸에 그리는 방법(칸 자기 좌표가 아니라 그림 칸 아래로 이어지는 좌표 y 73–89)은 네이버 카페 "BMW 코딩 배움터"의 **울산ll푸른산** 님이 알려 주셨습니다. 덕분에 순정 차선 자리에 CarPlay 차선을 띄울 수 있게 되었습니다. 감사합니다.
 
 v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD 차선 칸에 그리는 방법을 찾아서(아래 [HUD 차선 안내 칸](#hud-차선-안내-칸-찾은-것-개발용)) 자리를 옮겼습니다.
 
@@ -378,6 +379,7 @@ From v1.8 the lanes are drawn **where the built-in navigation shows its own**: t
 - **HUD shapes**: the cell is 17 rows high, so one way per lane (straight, left, right, U-turn).
 - The lanes are drawn in the hidden cell and then swapped in.
 - With apps that send the lanes only once (Naver Map) they stay until the turn. **(from ghackt's release)**
+- **Credit and thanks**: how to draw in the HUD's lane cell (coordinates continuing below the picture cell, y 73-89, not the cell's own) was shown by **울산ll푸른산** (Naver cafe "BMW 코딩 배움터"). It is what put CarPlay's lanes in the built-in lane place. Thank you.
 
 v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way found to draw in the HUD's lane cell (below, [HUD lane guidance cell](#hud-lane-guidance-cell-what-was-found-development)), they moved.
 

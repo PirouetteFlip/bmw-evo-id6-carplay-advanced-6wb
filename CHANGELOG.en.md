@@ -32,6 +32,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 - **Cluster lane arrows**: bigger heads (23 px, slight turns 17 px), even steps on the curves, sharp tips (the tips were cut blunt before). Only the way to go is bright; with a recommended lane, only its way.
 - **HUD lane arrows**: one way per lane (straight, left, right, U-turn) for the small cell.
 - The lanes are drawn in the hidden cell and then swapped in: the cluster's lanes no longer dim.
+- **Credit and thanks**: how to draw in the HUD's lane cell (coordinates continuing below the picture cell, y 73-89, not the cell's own) was shown by **울산ll푸른산** (Naver cafe "BMW 코딩 배움터"). It is what put CarPlay's lanes in the built-in lane place. Thank you.
 
 **Arrows**
 - The whole picture: 158 x 158 on the cluster, 72 x 72 on the HUD (105 and 48 before), drawn again at those pixels.

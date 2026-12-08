@@ -15,7 +15,7 @@
 - [**휴대폰도 노트북도 필요 없어요.**](#usb로-설치로그-복사재시작) 업데이트 설치, 로그 꺼내기, 헤드유닛 재시작을 모두 차 메뉴와 USB 메모리로 해요. (v1.5)
 - [**단속카메라 경고가 가려지지 않아요.**](#단속카메라-경고) HUD는 경고가 끝날 때까지 경고를 보여 주고, 그동안에도 HUD 차선은 바뀌어요. (v1.8)
 - [**경고 중에도 계기판에는 길 안내가 계속 나와요.**](#단속카메라-경고) HUD만 경고에 양보해요.
-- [**길안내 화살표가 더 보기 좋아졌어요.**](#길-안내-화살표) 네이버지도와 비슷한 모양을 계기판·HUD 화소에 맞춰 그리고, 회전교차로도 제대로 그려요.
+- [**길안내 화살표가 더 보기 좋아졌어요.**](#길-안내-화살표) 네이버지도와 비슷한 모양을 계기판·HUD 화소에 맞춰 그려요.
 - [**차선 안내가 순정 내비와 같은 자리에 나와요.**](#차선-안내) 계기판 아래 차선 줄과 HUD 차선 칸에 8차선까지 모두 보여 줘요. (v1.8)
 - [**길 안내가 끝나면 "목적지 도착"을 보여 주고 화면을 비워요.**](#원본과-차이) 마지막 화살표가 남아 있지 않아요. (v1.8)
 - [**다음 회전까지 남은 거리를 막대로 보여 줘요.**](#거리-막대) 500 m부터 계기판과 HUD의 거리 막대가 줄어들어요. (v1.7)
@@ -64,10 +64,6 @@ v1.7부터 다음 회전까지 **500 m 이하**가 되면, 순정 내비가 단�
 
 길 안내 그림 54가지를 네이버지도 비율로 새로 그렸습니다. 테두리 없이 면만 채우고, 계기판 화면의 실제 픽셀에 맞춰 그려서 가장자리가 깔끔합니다. v1.5에서는 시인성을 개선하기 위해 일부 비율과 위치를 수정했습니다. v1.7부터는 계기판과 HUD 크기에 맞춰 화소 단위로 따로 그린 그림을 보내서, 화살촉 좌우가 달라지거나 HUD에 점이 남던 일이 없습니다. 6WB 계기판이면 설정 없이 자동으로 쓰이고, 좌측통행 나라에서는 좌우를 뒤집어 그립니다.
 
-**회전교차로**: 네이버지도는 회전교차로를 "회전교차로에서 직진"처럼 직진 종류로 보낼 때가 있어서, 원본은 그냥 직진 화살표를 띄웠습니다. v1.4부터는 안내 문구에 "회전교차로"가 있으면 회전교차로 그림으로 바꾸고, 문구(직진, 우회전, 좌회전, 유턴, N시 방향)에 맞는 출구를 그립니다.
-
-![직진 화살표와 이 수정판의 회전교차로 그림](docs/design/roundabout-straight-v1.8-ko.png)
-
 ### 차선 안내
 
 ![순정 내비가 HUD 차선 칸에 띄운 차선. v1.8부터 CarPlay 차선도 이 자리에 나옵니다](docs/design/hud-lanes-stock.jpg)
@@ -85,11 +81,9 @@ v1.8부터 차선을 **순정 내비가 차선을 띄우는 바로 그 자리**�
 
 v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD 차선 칸에 그리는 방법을 찾아서(아래 [HUD 차선 안내 칸](#hud-차선-안내-칸-찾은-것-개발용)) 자리를 옮겼습니다.
 
-<details><summary>원본 차선 화살표와 비교</summary>
+**차선 화살표 비교**: 원본은 차선을 길 안내 그림 칸 안, 화살표 밑에 작게 그렸습니다. v1.8은 계기판 차선 줄과 HUD 차선 칸에 각 화면 크기에 맞춰 화소 단위로 그립니다.
 
-![원본(왼쪽)과 v1.8(오른쪽)의 차선 비교](docs/design/compare-lanes-v1.8-ko.png)
-
-</details>
+![차선 화살표 비교: 원본(ghackt)의 그림 칸 안 차선, v1.8 계기판 차선 줄, v1.8 HUD 차선 칸](docs/design/compare-lane-arrows-v1.8-ko.png)
 
 ## 원본과 차이
 
@@ -107,7 +101,6 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | 길 안내 화살표 크기 | 그림 칸의 일부 | 그림 칸 가득 (v1.8) |
 | 길 안내가 끝날 때 | 마지막 화살표가 남을 수 있음 | 목적지 근처면 "목적지 도착" 5초 뒤, 아니면 8초 뒤 화면을 비움 (v1.8) |
 | HUD 거리 글자 | 시동 뒤 오른쪽으로 밀려 나올 때가 있음 (이 차) | 경로가 시작될 때마다 바로잡음 (v1.8) |
-| 회전교차로 | 네이버지도가 직진으로 보내면 직진 화살표 | 회전교차로 그림 |
 | 순정 내비가 계기판 그림을 다시 만들 때 | HUD가 멈추거나 화살표·차선이 사라질 수 있음 | 확인한 칸에만 그리고, 끝날 때까지 기다렸다가 전체를 다시 그림 (v1.7) |
 | 다음 회전까지 남은 거리 | 숫자만 | 숫자 + 500 m부터 거리 막대 (v1.7) |
 
@@ -329,7 +322,7 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 - [**No phone and no laptop needed.**](#usb-install-logs-and-restart) Install updates, copy the logs and restart the head unit from the car's menu with a USB stick (v1.5).
 - [**Speed-camera warnings stay readable.**](#speed-camera-warnings) The HUD shows the warning until it is over, and its lanes still change meanwhile (v1.8).
 - [**The cluster keeps the directions during a warning.**](#speed-camera-warnings) Only the HUD gives way.
-- [**Clearer turn arrows**](#turn-arrows), redrawn in Naver Map's style; roundabouts drawn as roundabouts.
+- [**Clearer turn arrows**](#turn-arrows), redrawn in Naver Map's style at the cluster's and the HUD's own pixels.
 - [**Lanes where the built-in navigation shows its own**](#lanes): the cluster's lane row and the HUD's lane cell, up to 8 lanes (v1.8).
 - [**At the end of a route "목적지 도착" (destination reached), then the screen is cleared**](#what-you-see-differently): no last arrow left behind (v1.8).
 - [**The distance to the next turn on a bar**](#distance-bar): from 500 m the cluster's and the HUD's distance bar shrinks (v1.7).
@@ -372,10 +365,6 @@ From v1.7, from **500 m** before the next turn, CarPlay's distance shows on the 
 
 All 54 turn pictures are redrawn after Naver Map's proportions: filled without outlines and drawn at the cluster's own pixels, so the edges are clean. v1.5 adjusts some proportions and positions for readability. From v1.7 the cluster and the HUD get pictures drawn at their own pixels, so no uneven arrow heads or stray dots on the HUD. Used on every 6WB without a setting; mirrored for left-hand traffic.
 
-**Roundabouts.** Naver Map sometimes sends a roundabout as a straight maneuver ("회전교차로에서 직진", straight on at the roundabout), so upstream showed a plain straight arrow. From v1.4, when the description names a roundabout, the roundabout is drawn with the exit the text names (straight, right, left, U-turn, N o'clock).
-
-![A straight arrow and this build's roundabout](docs/design/roundabout-straight-v1.8.png)
-
 ### Lanes
 
 ![The built-in navigation's lanes in the HUD's lane cell. From v1.8 CarPlay's lanes show there too](docs/design/hud-lanes-stock.jpg)
@@ -392,11 +381,9 @@ From v1.8 the lanes are drawn **where the built-in navigation shows its own**: t
 
 v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way found to draw in the HUD's lane cell (below, [HUD lane guidance cell](#hud-lane-guidance-cell-what-was-found-development)), they moved.
 
-<details><summary>Upstream's lane arrows compared</summary>
+**Lane arrows compared.** The original drew the lanes small, inside the turn picture under the arrow; v1.8 draws them in the cluster's lane row and the HUD's lane cell, at each screen's own pixels.
 
-![The original's lanes (ghackt, left) and v1.8's (right)](docs/design/compare-lanes-v1.8.png)
-
-</details>
+![Lane arrows compared: the original's (ghackt) in the picture, v1.8's cluster lane row, v1.8's HUD lane cell](docs/design/compare-lane-arrows-v1.8.png)
 
 <a id="what-you-see-differently"></a>
 **What you see differently** (this build v1.8 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
@@ -413,7 +400,6 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 | Turn arrow size | Part of the picture | The whole picture (v1.8) |
 | End of a route | The last arrow may stay | Near the destination "목적지 도착" for 5 s, else 8 s, then cleared (v1.8) |
 | HUD distance text | Sometimes too far right after the ignition (this car) | Put right at every route's start (v1.8) |
-| Roundabouts | A straight arrow when Naver Map sends a straight maneuver | The roundabout picture |
 | The built-in navigation rebuilding the cluster's screen | The HUD may freeze, arrows and lanes may vanish | Drawn on the checked cells; waits, then draws everything again (v1.7) |
 | Distance to the next turn | The number | The number + the distance bar from 500 m (v1.7) |
 

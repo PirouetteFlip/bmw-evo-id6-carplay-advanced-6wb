@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Makes the README's pictures in docs/design from the code (hudsim.py draws what hud.h sends), each in English and in
-Korean (<name>-ko.png, for the README's Korean half; --en / --ko makes one language). The v1.5 jobs are English only.
-colours     findings/colours-6wb(-ko).png   SetFillColor's numbers on this car (findings/colours.md)
+Korean (<name>-ko.png, for the README's Korean half; --en / --ko makes one language).
 
-    python3 tools/pics/make_readme_pics.py              # all of them
-    python3 tools/pics/make_readme_pics.py lanes menu   # some: lanes, roundabout, camera, menu
+    python3 tools/pics/make_readme_pics.py                    # all of them, both languages
+    python3 tools/pics/make_readme_pics.py lanes8 menu8 --ko  # some, one language
 
-lanes       v1.5-lanes.png              the cluster's picture and the HUD's for 3, 4 and 8 lanes, day colours (the owner's choice)
-roundabout  roundabout-straight-v1.5.png  upstream's straight arrow next to the roundabout drawn from the description
-camera      camera-warning-timeline.png what the HUD and the cluster show during a speed-camera warning (a drawing, not the code)
-menu        menu-v1.5.png               an illustration of the menu: the USB rows and Restart head unit (not a screenshot)
+The README's (v1.8):
+lanes8      v1.8-lanes.png                  the cluster's and the HUD's picture and lane cells for three cases, day colours
+arrows8     compare-turn-by-turn-v1.8.png   eight turn pictures, original (ghackt) above v1.8
+lanearrows8 compare-lane-arrows-v1.8.png    lane arrows: the original's in the picture, v1.8's cluster lane row and HUD lane cell
+camera      camera-warning-timeline.png     what the HUD and the cluster show during a speed-camera warning (a drawing, not the code)
+menu8       menu-v1.8.png                   an illustration of the menu (not a screenshot)
+colours     findings/colours-6wb.png        SetFillColor's numbers on this car (findings/colours.md)
+Older (English only, linked from the changelog): lanes (v1.5-lanes.png), roundabout (roundabout-straight-v1.5.png), menu
+(menu-v1.5.png).
 
-After a change to the pictures (src/hudart.h, hud.h's lanes), run it and look at the files before committing them. The picture names
-carry the version the README links; rename both together for a new look. (v1.4's lane row pictures went with the lane row in v1.5.)
+After a change to the pictures (src/hudartpx.h, hud.h's lanes), run it and look at the files before committing them. The picture
+names carry the version the README links; rename both together for a new look.
 """
 import sys
 from pathlib import Path
@@ -228,41 +232,6 @@ def arrows8():
     save(S, 'compare-turn-by-turn-v1.8.png')
 
 
-def roundabout8():
-    a = draw8('drawm 3 0 ', DAY)[(0, 'pic')]
-    b = draw8('drawm 6 0 ', DAY)[(0, 'pic')]
-    sc = 2
-    W, H = 221 * sc, 158 * sc
-    S = Image.new('RGB', (W * 2 + 60, H + 90), (30, 34, 40))
-    d = ImageDraw.Draw(S)
-    for i, (im, t) in enumerate([(a, T('Original (ghackt): straight arrow', '원본(ghackt): 직진 화살표')), (b, T('This build: roundabout', '이 수정판: 회전교차로'))]):
-        x = 20 + i * (W + 20)
-        S.paste(up(im, sc), (x, 60))
-        d.text((x + W // 2, 15), t, font=f(26, True), fill=(255, 255, 255), anchor='ma')
-    save(S, 'roundabout-straight-v1.8.png')
-
-
-def lanes_compare8():
-    cases = [(2, 0, '0/1000/0;0/1000/0;2/90/0,90'), (3, 0, '0/1000/-90;1/0/0;2/0/0;1/0/0,90')]
-    sc, pad = 2, 24
-    tiles = []
-    for t, a, ln in cases:
-        u = draw8('drawm %d %d %s' % (t, a, ln), DAY, old=True)[(0, 'pic')]
-        tiles.append((up(u, sc), screen(draw8('drawm %d %d %s' % (t, a, ln), DAY), sc, False)))
-    cw = max(b.size[0] for _, b in tiles)
-    W = pad + 221 * sc + 40 + cw + pad
-    H = 80 + sum(max(a.size[1], b.size[1]) + 30 for a, b in tiles)
-    S = Image.new('RGB', (W, H), BG)
-    d = ImageDraw.Draw(S)
-    d.text((pad, 20), T('Original (ghackt, left) and v1.8 (right)', '원본(ghackt, 왼쪽)과 v1.8(오른쪽)'), font=f(28, True), fill=(255, 255, 255))
-    y = 70
-    for a, b in tiles:
-        S.paste(a, (pad, y))
-        S.paste(b, (pad + 221 * sc + 40, y))
-        y += max(a.size[1], b.size[1]) + 30
-    save(S, 'compare-lanes-v1.8.png')
-
-
 def menu8():
     W, H = 760, 640
     S = Image.new('RGB', (W, H), (22, 26, 32))
@@ -340,8 +309,55 @@ def colours():
     save(S, 'colours-6wb.png', ROOT / 'findings')
 
 
+# v1.8: the lane drawings themselves, original (ghackt: in the picture, under the arrow) against v1.8's lane cells
+LANEGLYPHS8 = [(('Straight, left, right, U-turn', '직진·좌·우·유턴'), '2/-180/-180;2/-90/-90;2/0/0;2/90/90'),
+               (('Slight left and right', '약한 좌·우'), '2/-45/-45;2/45/45'),
+               (('Lanes with two or three ways', '갈래가 둘·셋인 차선'), '2/0/-90,0;2/0/0,90;2/-90/-90,90;2/0/-90,0,90'),
+               (('Lanes not to take (dark)', '가지 않는 차선 (어둡게)'), '0/1000/-90;2/0/0;2/0/0;0/1000/0,90')]
+
+
+def xcrop(im, y0=0, y1=None, pad=8):
+    """the columns of im that are not black (rows y0..y1), padded; the full height of those rows"""
+    c = im.crop((0, y0, im.size[0], y1 or im.size[1]))
+    b = c.convert('L').point(lambda v: 255 if v > 12 else 0).getbbox()
+    if not b:
+        return c
+    return c.crop((max(0, b[0] - pad), 0, min(c.size[0], b[2] + pad), c.size[1]))
+
+
+def lane_glyphs8():
+    sc, pad, lw = 3, 30, 300
+    rows = []
+    for name, ln in LANEGLYPHS8:
+        old = draw8('drawm 3 0 %s' % ln, DAY, old=True)[(0, 'pic')]
+        new = draw8('drawm 3 0 %s' % ln, DAY)
+        rows.append((T(*name), up(xcrop(old, 96, 146), sc), up(xcrop(new[(0, 'lane')]), sc), up(xcrop(new[(2, 'lane')]), sc)))
+    cols = [max(r[i].size[0] for r in rows) for i in (1, 2, 3)]
+    W = pad + lw + sum(cols) + 2 * 40 + pad
+    rowh = [max(r[i].size[1] for i in (1, 2, 3)) + 40 for r in rows]
+    S = Image.new('RGB', (W, 150 + sum(rowh)), BG)
+    d = ImageDraw.Draw(S)
+    d.text((pad, 22), T('Lane arrows: original (ghackt) and v1.8 (day colours, 3x)', '차선 화살표: 원본(ghackt)과 v1.8 (낮 색, 3배)'),
+           font=f(30, True), fill=(255, 255, 255))
+    heads = [T('Original (ghackt): in the picture', '원본(ghackt): 그림 칸 안'), T('v1.8 cluster: lane row', 'v1.8 계기판: 차선 줄'),
+             T('v1.8 HUD: lane cell', 'v1.8 HUD: 차선 칸')]
+    x = pad + lw
+    xs = []
+    for i, h in enumerate(heads):
+        xs.append(x)
+        d.text((x, 92), h, font=f(20, True), fill=(255, 200, 120) if i == 0 else (150, 220, 150), anchor='lm')
+        x += cols[i] + 40
+    y = 130
+    for (label, a, b, c), h in zip(rows, rowh):
+        d.text((pad, y + (h - 40) // 2), label, font=f(21), fill=TXT, anchor='lm')
+        for im, x0 in zip((a, b, c), xs):
+            S.paste(im, (x0, y + (h - 40 - im.size[1]) // 2))
+        y += h
+    save(S, 'compare-lane-arrows-v1.8.png')
+
+
 JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu, 'lanes8': lanes8, 'arrows8': arrows8,
-        'roundabout8': roundabout8, 'lanescmp8': lanes_compare8, 'menu8': menu8, 'colours': colours}
+        'menu8': menu8, 'colours': colours, 'lanearrows8': lane_glyphs8}
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]

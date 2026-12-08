@@ -1339,7 +1339,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.13 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.14 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3504,11 +3504,23 @@ void lcHud(u8 inst, u16 h, const Guide &g, u32 nl, bool lht) {
     }
   }
 }
+// v1.7.14: while the HUD yields to a speed camera warning (held), its lane cells get no visibility call and no 20e: lanes are
+// emptied and drawn again in the cell shown (in place), none appear until the warning is over (its end draws everything again),
+// and lanes going are emptied only. Car 2026-12-07 19:59 and 2026-12-08 09:25: the warning's camera picture went (our arrow back)
+// right after our 204s on the HUD's lane cells during it; the warnings with none stayed. Car 2026-12-08 (Test: camera warning):
+// in place shows the cell empty about 0.07 s and the arrows in about 0.3 s (8 lanes); drawing over without emptying overlays.
+bool hudLaneHeld(int sl) {
+  return sl == 1 && held();
+}
 void laneCellHide() {
   for (int sl = 0; sl < 2; sl++) {
     if (!g_laneShown[sl] || !g_hostOf[sl])
       continue;
     u8 inst = instOf(sl);
+    if (hudLaneHeld(sl)) {  // v1.7.14: emptied, kept shown
+      tHB(inst, kRemoveAll, g_laneShown[sl], 0);
+      continue;
+    }
     tHB(inst, kRemoveAll, kLaneA, 0);
     tHB(inst, kRemoveAll, kLaneB, 0);
     tHB(inst, kSetVisibility, kLaneA, 0);
@@ -3535,6 +3547,19 @@ void laneCellDraw(const Guide &g) {
       continue;
     u8 inst = instOf(sl);
     u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
+    if (hudLaneHeld(sl)) {  // v1.7.14: in place in the cell shown; none shown: after the warning
+      if (shown) {
+        tHB(inst, kRemoveAll, shown, 0);
+        lcHud(inst, shown, g, nl, lht);
+      }
+      static u32 said;
+      if (said < 20 && g_log) {
+        said++;
+        logT(shown ? "CarPlayMenu: HUD: v1.7.14 lanes during a speed camera warning: drawn in place in the HUD's lane cell shown"
+                   : "CarPlayMenu: HUD: v1.7.14 lanes during a speed camera warning: none shown on the HUD, drawn after it");
+      }
+      continue;
+    }
     tHB(inst, kRemoveAll, next, 0);
     if (sl)
       lcHud(inst, next, g, nl, lht);
@@ -3672,6 +3697,7 @@ void routeBar(const Guide &g) {
 }
 bool g_firstDone;
 void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0) {
+  bool start = !g_onScreen;  // v1.7.14: a route's first picture (nothing of ours on screen)
   u16 hidden = otherBuf(g_visible);
   drawPicture(hidden, g, level, false);
   showBuf(g_visible, hidden);
@@ -3698,6 +3724,23 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
     callHB(kSetVisibility, hBar, 0);
   for (u32 i = 0; i < g_nHide; i++)  // hud_hide: surfaces the cluster shows itself over other content (this terminal only)
     callHB(kSetVisibility, g_hide[i], 0, true);
+  // v1.7.14: the HUD's distance and unit too far right from the ignition (2026-12-07/08, every drive) until the BMW navigation's
+  // speed camera sequence; car 2026-12-08 (Test: HUD text shift, Test: camera warning): c07 00 26 00 17 02 to the HUD took the
+  // shifted distance and unit away and the texts written again (as always, ISO) came in their place; once right, they stayed (our
+  // redraws, clears, route starts, c07 again). So at every route's first picture: c07 to the HUD, then the three texts again (the
+  // BMW navigation's order). With the menu's 6WB (fixedHandles) and copies on the HUD only, not while it yields to a warning.
+  if (start && fixedHandles() && g_mirror && g_hostOf[1] && !held()) {
+    u8 d[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
+    tSend(2, 0xC07, d, 5);
+    setText(hStreet, g.road);
+    setText(hUnit, du);
+    setText(hDist, dn);
+    static u32 said;
+    if (said < 20 && g_log) {
+      said++;
+      logT("CarPlayMenu: HUD: v1.7.14 a route's first picture: c07 to the HUD and the texts again (the HUD's text shift)");
+    }
+  }
   g_shown = true;
   g_onScreen = true;
 }

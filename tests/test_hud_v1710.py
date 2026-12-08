@@ -19,6 +19,10 @@ EXTRA = r"""
     else if (!strcmp(cmd, "sctask")) { g_scKind = a; g_scStep = 0; g_scAt = 1; scriptStep(); printf("SCENE\n"); }
     else if (!strcmp(cmd, "scstep")) { u32 s0 = g_scStep, a0 = g_scAt; bool r = scriptStep(); if (g_scStep != s0 || (a0 && !g_scAt)) printf("SCENE\n"); printf("RUN %d\n", r); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
+    else if (!strcmp(cmd, "cdraw")) { Guide g = a == 9 ? scGuide(1, true) : camGuide(a); drawManeuver(g, "650", "m", 0); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "cclr")) { drawClear(); printf("SCENE\n"); }
+    else if (!strcmp(cmd, "chold")) { g_barMs = nowMs() ? nowMs() : 1; }
+    else if (!strcmp(cmd, "cunhold")) { g_barMs = 0; g_tailFrom = 0; }
 """
 A, B, F = 0x23, 0x24, 0x17
 
@@ -235,6 +239,51 @@ class HudV1710(unittest.TestCase):
         endv = [(i, d[1], d[2]) for i, f, d in sc[-1] if f == 0x204]
         for inst in (0, 2):
             self.assertIn((inst, F, 0), endv)
+
+    def scenes(self, *cmds):
+        out = self.run_h('clock 20000', 'car6', 'mark', *cmds)
+        out = out[out.index('MARK') + 1:]
+        parts, cur = [], []
+        for l in out:
+            if l == 'SCENE':
+                parts.append([(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(cur)])
+                cur = []
+            else:
+                cur.append(l)
+        return parts
+
+    def test_v1714_route_start_text_fix(self):
+        """v1.7.14: a route's first picture: c07 to the HUD alone, then the three texts again (street, unit, distance) on both;
+        not on later pictures, again after a clear, not while the HUD yields to a warning"""
+        sc = self.scenes('cdraw 0', 'clock 21000', 'cdraw 1', 'cclr', 'clock 22000', 'cdraw 0', 'cclr', 'chold', 'clock 23000', 'cdraw 0')
+        first = sc[0]
+        c07 = [k for k, (i, f, d) in enumerate(first) if f == 0xC07]
+        self.assertEqual([(first[k][0], bytes(first[k][2])) for k in c07], [(2, b'\x00\x26\x00\x17\x02')])
+        after = [(i, d[1]) for i, f, d in first[c07[0]:] if f == 0x210]
+        self.assertEqual([h for i, h in after if i == 2], [0x1A, 0x1C, 0x1B])
+        self.assertEqual([h for i, h in after if i == 0], [0x1A, 0x1C, 0x1B])
+        self.assertFalse([1 for i, f, d in sc[1] if f == 0xC07])
+        self.assertEqual(len([1 for i, f, d in sc[3] if f == 0xC07]), 1)
+        self.assertFalse([1 for i, f, d in sc[5] if f == 0xC07])
+
+    def test_v1714_lanes_in_place_during_warning(self):
+        """v1.7.14: while the HUD yields, its lane cells get no 204 / 20e: drawn in place in the cell shown, none when none shown,
+        emptied only when the lanes go; the cluster's as always; after the warning as always"""
+        sc = self.scenes('cdraw 0', 'chold', 'clock 21000', 'cdraw 1', 'clock 21500', 'cdraw 9', 'clock 21800', 'cdraw 2',
+                         'cunhold', 'clock 22000', 'cdraw 2')
+        shown = [d[1] for i, f, d in sc[0] if i == 2 and f == 0x204 and d[1] in (A, B) and d[2] == 1][-1]
+        lane2 = lambda k: [(f, d[1]) for i, f, d in sc[k] if i == 2 and d[1] in (A, B)]
+        x = lane2(1)
+        self.assertTrue(x and all(h == shown and f in (0x220, 0x21B, 0x21D) for f, h in x), x)
+        self.assertEqual(x[0], (0x220, shown))
+        self.assertTrue([1 for i, f, d in sc[1] if i == 0 and f == 0x204 and d[1] in (A, B)])  # the cluster's as always
+        self.assertEqual(lane2(2), [(0x220, shown)])  # lanes gone: emptied, kept shown
+        x = lane2(3)
+        self.assertTrue(x and all(h == shown and f in (0x220, 0x21B, 0x21D) for f, h in x), x)
+        self.assertTrue([1 for f, h in lane2(4) if f == 0x204])  # after the warning: as always
+        # none shown before the warning: nothing on the HUD's cells until it is over
+        sc = self.scenes('cdraw 9', 'chold', 'clock 21000', 'cdraw 1')
+        self.assertFalse([(f, d[1]) for i, f, d in sc[1] if i == 2 and d[1] in (A, B)])
 
     def test_gallery(self):
         sc, out = self.script(3, 'kScGallery')

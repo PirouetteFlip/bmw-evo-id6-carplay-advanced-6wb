@@ -22,6 +22,21 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.14 (2026-12-08, test build)
+
+- **HUD distance text shift fixed**: after the ignition the HUD's distance and unit sat too far right; now at every route's start (its first picture) a c07 goes to the HUD and the three texts are written again, which puts them back (two tests in the car on 2026-12-08).
+- **Lanes on the HUD during a speed camera warning**: the HUD's lane cells are no longer shown or hidden during a warning; the lanes are drawn again in place in the cell shown. Lanes that first appear during a warning come after it; lanes that go are only emptied. The cluster is unchanged. Both times we showed and hid the HUD's lane cells during a warning, the camera warning went early.
+- **Tests menu**: Test: camera warning is taken out (its test done); with no test left, the Tests folder goes too.
+
+<details>
+<summary>Details</summary>
+
+- Text shift: with the texts shifted, c07 takes the distance and unit away, and writing the texts again as always puts them in place. UTF-16 was not needed, and once right they stayed right through every redraw. Only with the menu's 6WB, and not while the HUD yields to a warning.
+- In place during a warning: the cell is empty about 0.07 s and the arrows come in about 0.3 s (8 lanes, test video 2026-12-08). Drawing over without emptying overlays the old arrows, so it is not used.
+- The real warning's picture (the camera symbol, the bar, our arrow hidden) is drawn by calls whose answers we never see, so a made-up warning did not reproduce it.
+
+</details>
+
 ## v1.7.13 (2026-12-08, test build)
 
 - **Tests menu**: Test: HUD text shift is replaced by **Test: camera warning (3 min)**, to run right after the ignition with no route, the HUD filmed. It puts up a warning the way the built-in navigation does, then sends one call of ours at a time: what takes the warning away, how lanes can be drawn during a warning, and why the HUD is sometimes blank after one. Driving is as in v1.7.12.

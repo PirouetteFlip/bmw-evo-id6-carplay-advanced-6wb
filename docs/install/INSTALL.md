@@ -47,14 +47,29 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
      ```
 
    - 접속이 안 되면 SSH 앱이나 PC가 `ssh-rsa`를 허용하는지, 헤드유닛 SSH가 열려 있는지 확인하십시오.
-3. USB가 잡힌 경로를 확인합니다. 차마다 이름이 다를 수 있습니다.
+3. 지금 SSH가 헤드유닛의 어느 쪽(노드)에 들어와 있는지 확인합니다. 설치는 **hu-omap**에서 해야 합니다.
+
+   ```sh
+   uname -n
+   ```
+
+   - `hu-omap`이 나오면 그대로 다음 단계로 갑니다.
+   - `hu-jacinto`가 나오면(SSH가 hu-jacinto로 연결되는 차) 먼저 hu-omap으로 들어간 뒤, 다시 확인해서 `hu-omap`이 나오면 다음 단계로 갑니다. 이 상태에서는 `/fs/sda1`이 없어 `mkdir`이 "Function not implemented"로 실패하고, `ls /mnt`에 USB가 안 보입니다.
+
+     ```sh
+     on -f /net/hu-omap /bin/sh
+     uname -n
+     ```
+
+   아래의 모든 경로(`/mnt/...`, `/fs/sda1/...`, `--payload`)는 hu-omap 기준입니다.
+4. USB가 잡힌 경로를 확인합니다. 차마다 이름이 다를 수 있습니다.
 
    ```sh
    ls /mnt
    ```
 
    `umass`로 시작하는 폴더가 USB입니다. 아래 명령의 `/mnt/umass01200t12`를 그 이름으로 바꾸십시오.
-4. 헤드유닛 안으로 복사하고 설치합니다. 한 줄씩 실행합니다.
+5. 헤드유닛 안으로 복사하고 설치합니다. 한 줄씩 실행합니다.
 
    ```sh
    mkdir -p /fs/sda1/opt/cpa-own
@@ -65,7 +80,7 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
    ```
 
    `--dry-run`이 붙은 줄은 점검만 합니다. 문제가 없다고 나오면 마지막 줄을 실행합니다.
-5. 아이폰을 다시 연결합니다.
+6. 아이폰을 다시 연결합니다.
 
 ## 방법 3: USB만으로 (v1.5가 설치된 뒤의 업데이트)
 
@@ -136,8 +151,23 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
      ```
 
    - No connection: check that the app or PC allows `ssh-rsa` and that the head unit's SSH is open.
-3. Find where the stick is mounted (`ls /mnt`, a folder starting with `umass`) and use that name instead of `/mnt/umass01200t12` below.
-4. Copy the folder onto the head unit and install, one line at a time:
+3. Check which side (node) of the head unit the SSH session is on. The install must run on **hu-omap**:
+
+   ```sh
+   uname -n
+   ```
+
+   - `hu-omap`: go on to the next step.
+   - `hu-jacinto` (cars whose SSH lands on hu-jacinto): enter hu-omap first, check again, and go on once it says `hu-omap`. On hu-jacinto there is no `/fs/sda1` (`mkdir` fails with "Function not implemented") and `ls /mnt` shows no stick.
+
+     ```sh
+     on -f /net/hu-omap /bin/sh
+     uname -n
+     ```
+
+   Every path below (`/mnt/...`, `/fs/sda1/...`, `--payload`) is as hu-omap sees it.
+4. Find where the stick is mounted (`ls /mnt`, a folder starting with `umass`) and use that name instead of `/mnt/umass01200t12` below.
+5. Copy the folder onto the head unit and install, one line at a time:
 
    ```sh
    mkdir -p /fs/sda1/opt/cpa-own
@@ -148,7 +178,7 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
    ```
 
    The `--dry-run` line only checks. Run the last line when it reports no problem.
-5. Reconnect the iPhone.
+6. Reconnect the iPhone.
 
 ### Way 3: the USB stick alone (updates once v1.5 is installed)
 

@@ -578,6 +578,190 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
     g_coverMs = now ? now : 1;  // not the BMW navigation's burst: maybe a warning over our picture (the worker decides)
 }
 
+bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx);  // below
+// ---- v1.8.01: the BMW navigation's position texts (52/00 fkt 27b) ----
+// Found in the car logs (2026-12-08/09): the BMW navigation (52/00, device 200d) sends the HMI (2022) its position as a status
+// (op c) of fkt 27b whenever the road or the district changes, with or without a route of its own, while driving: 02 (the UTF-8
+// coding), then "city \n district \n dong \n road", then 00; without a road the first three; nothing known: 02 00. Every 27b that
+// passes is kept here (posTake) and logged as one readable line, outside the other lines' 30000-line cap (2026-12-08: 17607 lines in
+// 17.5 min, so a longer drive lost them). The menu's listener (from the boot) and mm-ipod's client (from CarPlay's start) both
+// see them; the menu's writes the last one to kPosFile, so the worker in mm-ipod has the position from before CarPlay connected.
+#ifndef HUD_POS
+#define HUD_POS "/dev/shmem/carplaymenu-pos"
+#endif
+const char *const kPosFile = HUD_POS;
+const u32 kPosF = 6, kPosL = 64;  // fields kept, bytes a field (cut at a character's start)
+struct PosTexts {
+  u32 n;
+  char f[kPosF][kPosL];
+};
+PosTexts g_pos;                     // the last one (posSnap copies it)
+volatile u32 g_posSeq, g_posWrite;  // g_posSeq: bumped at each change; g_posWrite: odd while g_pos is written
+volatile bool g_posOwn;             // a 27b seen by this process (else the worker reads kPosFile)
+volatile u32 g_posLines, g_posGetLines;
+volatile u16 g_navDev;              // 52/00's device (the MOST registry)
+bool g_addrShown, g_addrRedo;       // the position on show without a route (addrStep, the worker); g_addrRedo: all again
+bool posSame(const PosTexts &a, const PosTexts &b) {
+  if (a.n != b.n)
+    return false;
+  for (u32 i = 0; i < a.n; i++)
+    for (u32 j = 0; j < kPosL; j++) {
+      if (a.f[i][j] != b.f[i][j])
+        return false;
+      if (!a.f[i][j])
+        break;
+    }
+  return true;
+}
+void posSet(const PosTexts &t) {  // one writer at a time (the MOST thread, or the worker before any 27b of its own)
+  if (posSame(t, g_pos))
+    return;
+  __sync_fetch_and_add(&g_posWrite, 1);
+  g_pos = t;
+  __sync_fetch_and_add(&g_posWrite, 1);
+  __sync_fetch_and_add(&g_posSeq, 1);
+}
+bool posSnap(PosTexts &t, u32 &seq) {  // a consistent copy (false: nothing yet)
+  for (int k = 0; k < 20; k++) {
+    u32 w = g_posWrite, sq = g_posSeq;
+    if (w & 1) {
+      usleep(1000);
+      continue;
+    }
+    t = g_pos;
+    if (w == g_posWrite) {
+      seq = sq;
+      return sq != 0;
+    }
+  }
+  return false;
+}
+void posField(char *o, const u8 *a, u32 n) {  // UTF-8 bytes, cut at a character's start; control bytes out
+  u32 k = 0;
+  for (u32 i = 0; i < n && k + 1 < kPosL; i++) {
+    u8 c = a[i];
+    if (c < 0x20)
+      continue;
+    if ((c & 0xc0) != 0x80) {  // a character's start: room for the whole of it?
+      u32 len = c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : c >= 0xc0 ? 2 : 1;
+      if (k + len + 1 > kPosL)
+        break;
+    }
+    o[k++] = (char)c;
+  }
+  o[k] = 0;
+}
+void posLine(const char *head, const PosTexts &t) {
+  char m[kPosF * kPosL + 120];
+  int k = snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.01 %s:", head);
+  for (u32 i = 0; i < t.n && k > 0 && (u32)k < sizeof m; i++)
+    k += snprintf(m + k, sizeof m - (u32)k, "%s %s", i ? " |" : "", t.f[i]);
+  if (!t.n && k > 0 && (u32)k < sizeof m)
+    snprintf(m + k, sizeof m - (u32)k, " (empty)");
+  logT(m);
+}
+void posWriteFile(const PosTexts &t) {
+  char b[kPosF * (kPosL + 1) + 16];
+  u32 n = 0;
+  const char *h = "pos1\n";
+  while (*h)
+    b[n++] = *h++;
+  for (u32 i = 0; i < t.n; i++) {
+    for (const char *q = t.f[i]; *q && n + 3 < sizeof b; q++)
+      b[n++] = *q;
+    b[n++] = '\n';
+  }
+  b[n++] = '.';
+  b[n++] = '\n';
+#if defined(O_CREAT)
+  int fd = open(kPosFile, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+#elif defined(__arm__)
+  int fd = open(kPosFile, 0x301 /* QNX: O_WRONLY | O_CREAT | O_TRUNC */, 0666);  // in place: /dev/shmem takes no rename
+#else
+  int fd = open(kPosFile, 0x241 /* the tests' host (Linux) */, 0666);
+#endif
+  if (fd < 0)
+    return;
+  long w = write(fd, b, n);
+  (void)w;
+  close(fd);
+}
+bool posReadFile(PosTexts &t) {  // the file as posWriteFile writes it; false unless whole (another process may be writing it)
+  int fd = open(kPosFile, 0);
+  if (fd < 0)
+    return false;
+  char b[kPosF * (kPosL + 1) + 16];
+  long n = read(fd, b, sizeof b - 1);
+  close(fd);
+  if (n < 7 || b[0] != 'p' || b[1] != 'o' || b[2] != 's' || b[3] != '1' || b[4] != '\n')
+    return false;
+  if (b[n - 1] != '\n' || b[n - 2] != '.' || b[n - 3] != '\n')
+    return false;
+  memset(&t, 0, sizeof t);
+  long i = 5;
+  while (i < n - 2 && t.n < kPosF) {
+    long e = i;
+    while (e < n && b[e] != '\n')
+      e++;
+    posField(t.f[t.n++], (const u8 *)b + i, (u32)(e - i));
+    i = e + 1;
+  }
+  return true;
+}
+// a 52/00 message that passed by or came to us (onData, before the other lines)
+void posSeen(u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
+  if (dst == g_self && src != g_self && g_posGetLines < 40 && g_log) {  // the answer to Test: street texts' question (step 39)
+    g_posGetLines++;
+    char h[64];
+    snprintf(h, sizeof h, "v1.8.01 answer to us from 52/00 %04x>%04x", src, dst);
+    dbgLine(h, fkt, op, d, n, true);
+  }
+  if (fkt != 0x27B || op != 0xC)
+    return;
+  PosTexts t;
+  memset(&t, 0, sizeof t);
+  if (!n || d[0] != 0x02) {  // not the UTF-8 coding seen so far: logged, not used
+    if (g_posLines < 3000 && g_log) {
+      g_posLines++;
+      dbgLine("v1.8.01 BMW position (27b) in another coding, not used", fkt, op, d, n, true);
+    }
+    return;
+  }
+  u32 e = 1;
+  while (e < n && d[e])
+    e++;
+  for (u32 i = 1; i < e && t.n < kPosF;) {
+    u32 j = i;
+    while (j < e && d[j] != 0x0a)
+      j++;
+    posField(t.f[t.n++], d + i, j - i);
+    i = j + 1;
+    if (j == e - 1 && d[j] == 0x0a && t.n < kPosF)  // a last empty field after a closing 0a
+      t.f[t.n++][0] = 0;
+  }
+  g_posOwn = true;
+  bool changed = !posSame(t, g_pos);
+  posSet(t);
+  if (g_posLines < 3000 && g_log) {
+    g_posLines++;
+    char h[48];
+    snprintf(h, sizeof h, "BMW position (52/00 27b, %04x>%04x)", src, dst);
+    posLine(h, t);
+  }
+  // the file: only from the HUD-only menu's listener (from the boot; the HMI's user), which mm-ipod's worker reads until it has one
+  // of its own; mm-ipod never writes it (a file it made could not be written by the menu afterwards)
+  static bool wrote;  // the first one always (the file may hold an older one)
+  if (g_listenOnly && (changed || !wrote)) {
+    posWriteFile(t);
+    wrote = true;
+  }
+}
+// Test: street texts' last step: ask the BMW navigation for fkt 27b (Get, op 1, no data); the answer is logged by posSeen
+void posAsk() {
+  u16 nd = g_navDev;
+  bool ok = nd && send(nd, 0x52, 0x00, 0x27B, 1, 0, 0, g_tx);
+  logf1("CarPlayMenu: HUD: v1.8.01 Get 52/00 fkt 27b sent to device %04x: %u", nd, ok ? 1 : 0);
+}
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
 void rebuildSeen(u16 fkt, u8 inst);  // v1.6, below
 void onData(void *, void *is) {
@@ -622,6 +806,8 @@ void onData(void *, void *is) {
         t2 = rd16(p + 4 + i * 4);
       if (key == ((kAudioMaster << 8) | 0) && !am)
         am = rd16(p + 4 + i * 4);
+      if (key == 0x5200)  // v1.8.01: the BMW navigation (posAsk)
+        g_navDev = rd16(p + 4 + i * 4);
     }
     g_hostOf[0] = t0;
     g_hostOf[1] = t2;
@@ -663,6 +849,8 @@ void onData(void *, void *is) {
     }
     if (fb == 0xe0 && fkt == 0x515 && op == 0xC && an >= 9)  // v1.5: the car's clock (carClock)
       carClock(p + 32, an);
+    if (fb == 0x52 && inst == 0)  // v1.8.01: the BMW navigation's position (posSeen)
+      posSeen(src, dst, fkt, op, p + 32, an);
     if (fb != kFBlock) {
       // v0.9: the other function blocks' messages that pass by (up to 30000 lines; hud_log_other 0: none)
       if (g_logOther && (g_logOther == 2 || fb == 0x52 || fb == 0xe0 || fb == 0xab) && g_otherN < 30000 && verbose() && g_dbg < g_dbgMax && g_log) {
@@ -1339,7 +1527,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.8 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.8.01 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3698,6 +3886,7 @@ void routeBar(const Guide &g) {
 bool g_firstDone;
 void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0) {
   bool start = !g_onScreen;  // v1.7.14: a route's first picture (nothing of ours on screen)
+  g_addrShown = false;  // v1.8.01: the route's guidance in place of the position
   u16 hidden = otherBuf(g_visible);
   drawPicture(hidden, g, level, false);
   showBuf(g_visible, hidden);
@@ -3764,6 +3953,119 @@ void drawClear() {  // the state the BMW navigation leaves the terminal in at th
   g_lastType = g_lastIndex = ~0u;
   g_blinking = false;
   g_level = ~0u;
+  g_addrShown = false;  // v1.8.01
+}
+// ---- v1.8.01: the position without a route (the owner, 2026-12-09) ----
+// No CarPlay route and nothing of ours on show: the panel (23) with the BMW navigation's position (posSeen) in the street line,
+// "dong · road", the dong alone when the 27b has no road (the last road is not kept), nothing when it is empty (02 00): the panel
+// hidden. The pictures, lanes and the bar stay empty. The first showing does what a route's first picture does against the HUD's
+// text shift (c07, then the texts again; v1.7.14). A CarPlay route takes over (drawManeuver), its end comes back here (drawClear).
+// During a speed camera warning the texts go to the cluster only (setText, mirrorHost), and when it is over all is written again
+// (redrawSoon / g_barWas). Only with the menu's 6WB types (fixedHandles: the cells measured in this car).
+bool addrOn() {
+  return fixedHandles() && g_6wb;
+}
+void addrText(const PosTexts &t, char *o, u32 cap) {  // field 2 the dong, field 3 the road
+  u32 k = 0;
+  const char *dong = t.n >= 3 ? t.f[2] : "", *road = t.n >= 4 ? t.f[3] : "";
+  for (const char *q = dong; *q && k + 1 < cap; q++)
+    o[k++] = *q;
+  if (*road && k) {
+    const char *sep = " \xc2\xb7 ";  // " · "
+    for (const char *q = sep; *q && k + 1 < cap; q++)
+      o[k++] = *q;
+  }
+  for (const char *q = road; *q && k + 1 < cap; q++)
+    o[k++] = *q;
+  o[k] = 0;
+}
+void addrHide() {
+  callHB(kSetVisibility, hFrame, 0);
+  setText(hStreet, "");
+  callHB(kSetVisibility, hStreet, 0);
+  g_addrShown = false;
+  g_fresh = true;
+  logT("CarPlayMenu: HUD: v1.8.01 position hidden");
+}
+void addrStep() {
+  static u32 fileTick;
+  if (!g_posOwn && ++fileTick % 2 == 1) {  // before a 27b of its own: the other process's (kPosFile), every 2 ticks
+    PosTexts ft;
+    if (posReadFile(ft))
+      posSet(ft);
+  }
+  PosTexts t;
+  u32 seq = 0;
+  static u32 shownSeq;
+  static char shown[kPosL * 2 + 8];
+  if (!posSnap(t, seq)) {
+    if (g_addrShown)
+      addrHide();
+    return;
+  }
+  char txt[kPosL * 2 + 8];
+  addrText(t, txt, sizeof txt);
+  if (g_barWas && !held()) {  // texts written to the cluster only during a warning: all again
+    g_barWas = false;
+    g_addrRedo = true;
+  }
+  if (!txt[0]) {
+    if (g_addrShown)
+      addrHide();
+    shownSeq = seq;
+    return;
+  }
+  bool same = true;
+  for (u32 i = 0; i < sizeof txt; i++) {
+    if (txt[i] != shown[i]) {
+      same = false;
+      break;
+    }
+    if (!txt[i])
+      break;
+  }
+  if (g_addrShown && !g_addrRedo) {
+    if (!same) {
+      setText(hStreet, txt);
+      memcpy(shown, txt, sizeof shown);
+    }
+    shownSeq = seq;
+    return;
+  }
+  callH(kRemoveAll, hBufA);  // nothing of a route left in the pictures, lanes or the bar
+  callH(kRemoveAll, hBufB);
+  laneCellHide();
+  routeBarHide();
+  callHB(kSetVisibility, hStreet, 1);
+  callHB(kSetVisibility, hDist, 1);
+  callHB(kSetVisibility, hUnit, 1);
+  setText(hStreet, txt);
+  setText(hDist, "");
+  setText(hUnit, "");
+  callHB(kSetVisibility, hFrame, 1);
+  bool fix = fixedHandles() && g_mirror && g_hostOf[1] && !held();
+  if (fix) {  // v1.7.14's text shift fix, as at a route's first picture
+    u8 d[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
+    tSend(2, 0xC07, d, 5);
+    setText(hStreet, txt);
+    setText(hUnit, "");
+    setText(hDist, "");
+  }
+  if (g_log) {
+    static u32 said;
+    if (said < 60) {
+      said++;
+      char m[kPosL * 2 + 120];
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.01 position shown without a route%s%s: %s",
+               g_addrShown ? " (again)" : "", fix ? ", c07 and the texts again" : held() ? " (camera warning: the cluster only)" : "", txt);
+      logT(m);
+    }
+  }
+  memcpy(shown, txt, sizeof shown);
+  shownSeq = seq;
+  g_addrShown = true;
+  g_addrRedo = held();  // during a warning: all once more when it is over
+  g_fresh = true;
 }
 
 // v1.1 test commands (test channel, one word on a line; "@2" before them: on 82/02, else 82/00):
@@ -5763,10 +6065,137 @@ void camDo(const ScStep &st) {
       break;
   }
 }
+// v1.8.01 Test: street texts ("streettest", about 2 min, parked, no route, both terminals filmed): which texts the street (26),
+// distance (27) and unit (28) cells show, for the position without a route. The step's number in the picture's top left (scMark2).
+// Made-up names only (the repository is public). Hypotheses: 1 the distance cell shows letters, Hangul (1-8); 3 the unit cell shows
+// Hangul (9-12); 2 a long street line is cut, shrunk or not shown (13-20, up to the 32 characters setText sends); 4 which
+// separator the font has (21-28: a "?" or a gap means not); the layouts to choose from (29-37: dong and road in the street line,
+// the dong in the distance or the unit cell, the city and district too, from the district, without a road); 5 the look as driven
+// (38: the panel with only the street line); 7 the BMW navigation answers a Get of its position (39: the answer in the log). 6
+// after the test: the real position shown again (addrStep).
+struct StScene {
+  unsigned char label, act;  // act: 0 the three texts, 1 the look as driven, 2 Get 52/00 27b
+  const char *street, *dist, *unit;
+};
+#define SEP(x) "\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x8f\x99" x "\xea\xb0\x80\xeb\x82\x98\xeb\xa1\x9c" "12\xeb\xb2\x88\xea\xb8\xb8"
+const StScene kSt[] = {
+    {1, 0, "가나로", "650", "m"},
+    {2, 0, "가나로", "ABC", "m"},
+    {3, 0, "가나로", "12번길", "m"},
+    {4, 0, "가나로", "가나다", "m"},
+    {5, 0, "가나로", "가나다라", "m"},
+    {6, 0, "가나로", "가나다라마바", "m"},
+    {7, 0, "가나로", "가나다라마바사아", "m"},
+    {8, 0, "가나로", "가나다라마바사아자차", "m"},
+    {9, 0, "가나로", "650", "km"},
+    {10, 0, "가나로", "650", "동"},
+    {11, 0, "가나로", "650", "동동"},
+    {12, 0, "가나로", "650", "가나다"},
+    {13, 0, "가나다라", "", ""},
+    {14, 0, "가나다라마바사아", "", ""},
+    {15, 0, "가나다라마바사아자차카타", "", ""},
+    {16, 0, "가나다라마바사아자차카타파하가나", "", ""},
+    {17, 0, "가나다라마바사아자차카타파하가나다라마바", "", ""},
+    {18, 0, "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라", "", ""},
+    {19, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234", "", ""},
+    {20, 0, "가나다동 · 가나다라로123번길", "", ""},
+    {21, 0, SEP(" \xc2\xb7 "), "", ""},       // U+00B7 middle dot
+    {22, 0, SEP(" \xe3\x86\x8d "), "", ""},   // U+318D Hangul araea
+    {23, 0, SEP(" | "), "", ""},
+    {24, 0, SEP(" / "), "", ""},
+    {25, 0, SEP(" - "), "", ""},
+    {26, 0, SEP("  "), "", ""},
+    {27, 0, SEP(" \xe2\x88\x99 "), "", ""},   // U+2219 bullet operator
+    {28, 0, SEP(" \xe2\x80\xa2 "), "", ""},   // U+2022 bullet
+    {29, 0, SEP(" \xc2\xb7 "), "", ""},       // the layout of v1.8.01: dong · road in the street line
+    {30, 0, "가나로12번길", "가나다동", ""},   // the dong in the distance cell
+    {31, 0, "가나로12번길", "", "가나다동"},   // the dong in the unit cell
+    {32, 0, "가나로12번길", "가나다", "동"},   // the dong split as a distance and its unit
+    {33, 0, "가나 가나구 " SEP(" \xc2\xb7 "), "", ""},  // from the city
+    {34, 0, "가나구 " SEP(" \xc2\xb7 "), "", ""},       // from the district
+    {35, 0, "가나다동", "", ""},                       // the dong alone (no road)
+    {36, 0, "가나구 가나다동", "", ""},                 // from the district, no road
+    {37, 0, "가나 가나구 가나다동", "", ""},            // from the city, no road
+    {38, 1, SEP(" \xc2\xb7 "), "", ""},       // the look as driven: the number for 1 s, then the panel with the street line only
+    {39, 2, "", "", ""},                      // Get 52/00 27b
+};
+#undef SEP
+const u32 kStN = sizeof kSt / sizeof kSt[0], kStMs = 2500;
+volatile u32 g_stStep, g_stAt, g_stPhase;
+void stTexts(const char *street, const char *dist, const char *unit) {
+  setText(hStreet, street);
+  setText(hDist, dist);
+  setText(hUnit, unit);
+}
+void stMark(u32 label) {  // the picture shown and emptied, then the number
+  callH(kRemoveAll, g_visible);
+  callHB(kSetVisibility, g_visible, 1);
+  scMark2(label);
+}
+// true while it runs; one scene a kStMs (38: 1 s with the number, then the rest without)
+bool streetStep() {
+  u32 i = g_scStep;
+  u32 now = nowMs();
+  if (i && i <= kStN && kSt[i - 1].act == 1 && g_stPhase == 1 && now - g_scAt >= 1000) {
+    g_stPhase = 2;
+    callH(kRemoveAll, hBufA);
+    callH(kRemoveAll, hBufB);
+    logT("CarPlayMenu: HUD: v1.8.01 test street texts: step 38, the number taken away (the look as driven)");
+  }
+  if (i && now - g_scAt < (i <= kStN && kSt[i - 1].act == 2 ? 4000u : kStMs + (i <= kStN && kSt[i - 1].act == 1 ? 2500u : 0u)))
+    return true;
+  g_dbg = 0;
+  g_probeMs = now;
+  if (!g_hostOf[0] && !g_hostOf[1]) {
+    logT("CarPlayMenu: HUD: v1.8.01 test street texts: no HUDTerminal in the registry, nothing drawn");
+    g_scAt = 0;
+    return false;
+  }
+  if (!i) {  // the start: our drawing cleared, the panel and its texts shown (the tests' rule: shown without a route)
+    drawClear();
+    scEmpty();
+    for (int z = 0; z < 2; z++)
+      if (g_hostOf[z] && (!z || g_mirror))
+        tHB(instOf(z), kSetVisibility, 0x17, 1);
+    callHB(kSetVisibility, hFrame, 1);
+    callHB(kSetVisibility, hStreet, 1);
+    callHB(kSetVisibility, hDist, 1);
+    callHB(kSetVisibility, hUnit, 1);
+    callHB(kSetVisibility, otherBuf(g_visible), 0);
+  }
+  if (i >= kStN) {
+    drawClear();
+    scEmpty();
+    g_lastType = g_lastIndex = ~0u;
+    memset(g_lastNum, 0xff, sizeof g_lastNum);
+    memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+    memset(g_lastRoad, 0xff, sizeof g_lastRoad);
+    logT("CarPlayMenu: HUD: v1.8.01 test street texts: over, the terminals cleared; the position or the route's guidance drawn again");
+    g_scAt = 0;
+    redrawSoon();
+    return false;
+  }
+  const StScene &sc = kSt[i];
+  stMark(sc.label);
+  if (sc.act == 2)
+    posAsk();
+  else
+    stTexts(sc.street, sc.dist, sc.unit);
+  g_stPhase = sc.act == 1 ? 1 : 0;
+  char m[400];
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.01 test street texts: step %u: street \"%s\", distance \"%s\", unit \"%s\"%s", sc.label,
+           sc.street, sc.dist, sc.unit, sc.act == 2 ? " (Get 52/00 27b)" : sc.act == 1 ? " (the look as driven)" : "");
+  logT(m);
+  g_scStep = i + 1;
+  g_scAt = now ? now : 1;
+  return true;
+}
 // true while a test runs (the worker sends nothing else meanwhile)
 bool scriptStep() {
   if (!g_scAt)
     return false;
+  if (g_scKind == 6)  // v1.8.01
+    return streetStep();
   u32 n;
   const ScStep *tb = scTable(g_scKind, n);
   u32 i = g_scStep;
@@ -5853,8 +6282,8 @@ void runCmds() {
       g_ctAt = 1;
       ran++;
     } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery") || lineIs(l, "shifttest") ||
-               lineIs(l, "camtest")) {  // v1.7.10 (scriptStep)
-      g_scKind = l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
+               lineIs(l, "camtest") || lineIs(l, "streettest")) {  // v1.7.10 (scriptStep), v1.8.01 streettest
+      g_scKind = l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[1] == 't' && l[2] == 'r' ? 6 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
       g_scAt = 1;
       ran++;
@@ -6522,6 +6951,7 @@ void panelFix() {
 }
 // a new picture at the next step (the layout changed under it)
 void redrawSoon() {
+  g_addrRedo = true;  // v1.8.01: the position without a route too
   g_rbShown = false;  // v1.6.05: the distance bar shown and set again at the next step (both terminals)
   g_shown = false;
   g_fresh = true;
@@ -6723,6 +7153,10 @@ void *worker(void *) {
       }
       navLogged = true;
       g_onScreen = false;  // v1.7.10: the BMW navigation's picture now, not ours to clear
+      if (g_addrShown) {  // v1.8.01: the position drawn again when the BMW navigation is done
+        g_addrShown = false;
+        g_addrRedo = true;
+      }
       if (g_shown) {
         g_shown = false;
         g_fresh = true;
@@ -6925,6 +7359,10 @@ void *worker(void *) {
         lastOk = false;
         lastRem = ~0u;
         flagAt = 0;
+        if (g_enabled && !g_onScreen && addrOn())  // v1.8.01
+          addrStep();
+        else if (g_addrShown)
+          addrHide();
         continue;
       }
       u32 t = nowMs();

@@ -22,6 +22,24 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.8.01 (2026-12-09, test build)
+
+- **District and road without a route**: with no CarPlay guidance (driving without a destination) the street line of the cluster and the HUD shows where the car is, "district · road", from the position the BMW navigation sends whenever the road or the district changes. Without a road the district alone; an empty position shows nothing. The arrow, lane and bar cells stay empty. A route's guidance takes over and its end comes back to it. The HUD yields to speed camera warnings as before. Only with the menu's 6WB car types.
+- **Logs**: with the debug log on, every iAP2 message to and from the iPhone is logged for the whole connection (at most 10 MB a connection; the first 3 of each id with their first 64 bytes). The BMW navigation's position (27b) gets readable lines of its own, so long drives no longer lose them.
+- **Tests menu**: the Tests folder is back with one row, **Test: street texts (2 min)**: parked, no route, the cluster and the HUD filmed.
+
+<details>
+<summary>Details</summary>
+
+- The position: the BMW navigation's 52/00 fkt 27b (status, op c): 02 (UTF-8) + "city \n district \n dong \n road" + 00; three fields without a road; 02 00 when empty (all 46 in the 2026-12-08 logs). It also comes while driving without a route (2026-12-08 09:20 log).
+- The HUD-only menu's listener (from the boot) writes the position it gets to /dev/shmem/carplaymenu-pos; mm-ipod's drawing reads it until it gets one of its own, so a position from before CarPlay connected shows at once.
+- The first showing does v1.7.14's HUD text shift fix (c07, then the three texts again).
+- iAP2 lines: `time iap2 in/out id len length[: first 64 bytes]`. Before, only the first 400 of a connection (2026-12-08: full about 72 s after connecting).
+- The BMW lines ("other") stop at 30000 a boot (2026-12-08: 17607 in 17.5 min); the position lines have their own cap of 3000.
+- Test: street texts (number = picture's top left, tens as bars, units as squares; made-up names only): 1-8 the distance cell with 650, ABC, a road number, Hangul of 3, 4, 6, 8, 10 characters; 9-12 the unit cell with km and Hangul of 1-3; 13-20 the street line with Hangul of 4-32 characters, 30 Latin letters, a realistic long name; 21-28 separators (U+00B7, U+318D, |, /, -, two spaces, U+2219, U+2022); 29-37 layouts (district · road in the street line, the district in the distance or the unit cell or split over both, from the city, from the district, the district alone, from the district or the city without a road); 38 the look as driven (the number taken away after 1 s); 39 a Get of 52/00 27b (the answer in the log). Test channel word `streettest`.
+
+</details>
+
 ## v1.8 (2026-12-08)
 
 **In short: the lanes are drawn where the built-in navigation draws its own, in the cluster's and the HUD's lane cells. The arrows fill the picture, and at the end of a route "목적지 도착" (destination reached) shows for a moment before the screen is cleared. Speed-camera warnings no longer go early, and the HUD's distance text no longer sits too far right.** (Everything from the test builds v1.7.01-v1.7.14. Changes apply with the menu's car type BMW 6WB or 6WB + HUD.)

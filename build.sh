@@ -90,6 +90,9 @@ HUDXML
 # brings back: python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml (and -hud)
 rm -f $OUT/CarPlayMenu-tests.xml $OUT/CarPlayMenu-hud-tests.xml
 # v1.7.01-v1.7.13: the Tests folder (v1.7.13: Test: camera warning, its test done in v1.7.14: no folder again)
+# v1.8.01: the Tests folder again: Test: street texts
+python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml
+python3 tools/tests_menu.py $OUT/CarPlayMenu-hud.xml $OUT/CarPlayMenu-hud-tests.xml
 # touchpad / knob / pinch hook preloaded into Connectivity
 clang "${CF[@]}" -x c -c src/pinch.c -o out/pinch.o
 "${LD[@]}" -soname libcppinch.so -o $OUT/libcppinch.so out/pinch.o "${LIBS[@]}"

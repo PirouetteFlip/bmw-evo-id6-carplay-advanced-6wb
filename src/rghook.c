@@ -1178,7 +1178,7 @@ static void inject_start(void) {
   log_text(b);
 }
 
-static void log_mid(const char *dir, u32 mid, u32 ml);
+static void log_mid(const char *dir, u32 mid, u32 ml, const u8 *msg);
 static int ident_ok, auth_ok; /* see packet_done */
 static u8 out_buf[70000];
 /* Packets the driver writes in pieces (1.3.1). Until then a packet whose header and rest came in different write() calls went out
@@ -1285,7 +1285,7 @@ long write(int fd, const void *pv, size_t n) {
           log_text(b);
         }
         if (ln > 9 + 6 && (int)pk[7] == ctl_sess && pk[9] == 0x40 && pk[10] == 0x40)
-          log_mid("out", be16(pk + 13), be16(pk + 11));
+          log_mid("out", be16(pk + 13), be16(pk + 11), pk + 9);
         pk[5] = (u8)(pk[5] + delta);
         if (nl > 9)
           last_out_seq = pk[5];
@@ -1365,13 +1365,41 @@ static u32 subst_id(void) {
 static int is_rg(u32 mid) {
   return mid == 0x5201 || mid == 0x5202 || mid == 0x5204;
 }
-static u32 nlogged; /* with debug_log, control message ids in both directions go to the log, the first 400 (debugging a phone) */
-static void log_mid(const char *dir, u32 mid, u32 ml) {
-  if (nlogged >= 400 || !rg_debug_log())
+/* With debug_log, every control message in both directions goes to the log: its time (mm-ipod's monotonic clock, as hud.h's lines),
+   direction, id and length. Until v1.8 only the first 400 of a session (a wireless session filled them in about 72 s before any
+   route, 2026-12-08). v1.8.01 (the owner, 2026-12-09): all of them, at most kMidMax bytes of these lines a session (10 MB, about 12
+   hours at the 2026-12-08 rate); then these lines stop with one line saying so, the rest of the log goes on. The first 3 messages of
+   each id carry their first 64 bytes (from the 40 40 start), to tell what an unknown id is. */
+#define kMidMax (10ul << 20)
+static unsigned long mid_bytes;
+static u32 mid_seen[256], mid_cnt[256], mid_n;
+static void log_mid(const char *dir, u32 mid, u32 ml, const u8 *msg) {
+  if (!rg_debug_log() || mid_bytes >= kMidMax)
     return;
-  nlogged++;
-  char b[48];
-  snprintf(b, sizeof b, "%s %04x len %u\n", dir, mid, ml);
+  u32 k = 0;
+  while (k < mid_n && (mid_seen[k] != (mid | (dir[0] == 'o' ? 0x10000u : 0))))
+    k++;
+  if (k == mid_n && mid_n < 256)
+    mid_seen[mid_n++] = mid | (dir[0] == 'o' ? 0x10000u : 0);
+  u32 shown = k < 256 ? mid_cnt[k]++ : 3;
+  char b[300];
+  u32 t = rg_now_ms();
+  int n = snprintf(b, sizeof b, "%u.%03u iap2 %s %04x len %u", t / 1000, t % 1000, dir, mid, ml);
+  if (shown < 3 && msg && n > 0) {
+    u32 m = ml < 64 ? ml : 64;
+    n += snprintf(b + n, sizeof b - (u32)n, ":");
+    for (u32 i = 0; i < m && n > 0 && (u32)n + 4 < sizeof b; i++)
+      n += snprintf(b + n, sizeof b - (u32)n, " %02x", msg[i]);
+  }
+  if (n <= 0 || (u32)n + 2 > sizeof b)
+    return;
+  b[n++] = '\n';
+  b[n] = 0;
+  mid_bytes += (unsigned long)n;
+  if (mid_bytes >= kMidMax) {
+    log_text("rghook: v1.8.01: iAP2 message lines full (10 MB this session): no more of them, the rest of the log goes on\n");
+    return;
+  }
   log_text(b);
 }
 /* StartRouteGuidanceUpdates waits for both IdentificationAccepted (0x1D02) and AuthenticationSucceeded (0xAA05): a real iPhone (2026-11-11,
@@ -1382,7 +1410,7 @@ static void packet_done(void) {
     u32 mid = be16(pkt_buf + 4), ml = be16(pkt_buf + 2);
     if (ml > pkt_buf_len - 1)
       ml = pkt_buf_len - 1;
-    log_mid("in ", mid, ml);
+    log_mid("in ", mid, ml, pkt_buf);
     if (mid == 0x1D02) {
       ident_ok = 1;
       log_text("IdentificationAccepted\n");

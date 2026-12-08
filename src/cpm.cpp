@@ -2175,7 +2175,8 @@ bool onReboot(void *, const bmw::Parcel &) {
 // v1.7.09: the one row left (216 Test: lane cell and 226 Test: picture mask out, their tests done; aligntest / masktest / clustertest /
 // lanerowtest still run from the test channel). v1.7.10: three rows (Test: lane probe out, its test done; probetest still runs from
 // the test channel): 216 Test: quick, 221 Test: HUD texts, 226 Test: cluster lanes (hud.h scriptStep). v1.7.12: the one row 221
-// Test: HUD text shift (216 and 226 out, their tests done; staletest / abtest / lanegallery still run from the test channel)
+// Test: HUD text shift (216 and 226 out, their tests done; staletest / abtest / lanegallery still run from the test channel).
+// v1.7.13: the row is Test: camera warning (camtest; shifttest still on the test channel)
 const unsigned kActTest2 = 221, kModelTest2 = 222;
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
 bool askTest(unsigned model, const char *word, const char *name) {
@@ -2200,8 +2201,8 @@ bool askTest(unsigned model, const char *word, const char *name) {
   logLine(m);
   return true;
 }
-bool onTest2(void *, const bmw::Parcel &) {  // v1.7.12 (v1.7.10, v1.7.11: abtest; v1.7.09: probetest)
-  return askTest(kModelTest2, "shifttest\n", "HUD text shift (about 45 s, right after the ignition, no route, film the HUD)");
+bool onTest2(void *, const bmw::Parcel &) {  // v1.7.13 (v1.7.12: shifttest; v1.7.10, v1.7.11: abtest; v1.7.09: probetest)
+  return askTest(kModelTest2, "camtest\n", "camera warning (about 3 min, right after the ignition, no route, film the HUD)");
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)

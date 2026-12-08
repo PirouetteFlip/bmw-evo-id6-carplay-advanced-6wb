@@ -27,6 +27,9 @@ def table(name):
     """a step table of hud.h: [(label, action name, ms)] (SC_REMAKE expanded)"""
     src = (ROOT / 'src' / 'hud.h').read_text()
     body = re.search(r'const ScStep %s\[\] = \{(.*?)\};' % name, src, re.S).group(1)
+    body = re.sub(r'CW\((\d+)\)', lambda m: '{%s, kCwText, 500}, {%s, kCwBar, 500}, {%s, kCwC07, 400}, {%s, kCwText, 2000}' % ((m.group(1),) * 4), body)
+    body = re.sub(r'CASE\((\d+), (\w+), (\w+)\)', lambda m: '{%s, %s, 1200}, CW(%s), {%s, %s, 2500}' % (m.group(1), m.group(2), m.group(1), m.group(1), m.group(3)), body)
+    body = re.sub(r'CW\((\d+)\)', lambda m: '{%s, kCwText, 500}, {%s, kCwBar, 500}, {%s, kCwC07, 400}, {%s, kCwText, 2000}' % ((m.group(1),) * 4), body)
     remake = lambda n: '{%s, kScResidue, 1000}, {%s, kScEmpty, 500}, {%s, kScStart, 1000}, {%s, kScKm, 1000}, {%s, kScM, 1500}' % ((n,) * 5)
     body = re.sub(r'SC_REMAKE\((\d+)\)', lambda m: remake(m.group(1)), body)
     return [(int(l), a, int(ms)) for l, a, ms in re.findall(r'\{(\d+), (\w+), (\d+)\}', body)]
@@ -172,6 +175,62 @@ class HudV1710(unittest.TestCase):
         self.assertIn((0x1B, 1, b'0\x00'), self.texts(sc[k7], 0))
         # step 6: the HUD's panel hidden and shown
         self.assertEqual([(i, d[1], d[2]) for i, f, d in sc[5] if f == 0x204 and d[1] == F], [(2, F, 0), (2, F, 1)])
+        # the end: cleared on both
+        endv = [(i, d[1], d[2]) for i, f, d in sc[-1] if f == 0x204]
+        for inst in (0, 2):
+            self.assertIn((inst, F, 0), endv)
+
+    def test_camera(self):
+        """v1.7.13 Test: camera warning: the warning as the BMW navigation makes it on the HUD alone; one thing of ours a case; the
+        number once a case (tens bars, unit squares)"""
+        tb = table('kScCam')
+        self.assertEqual(tb[-1][1], 'kScEnd')
+        self.assertEqual(sorted({l for l, a, _ in tb if a != 'kScEnd'}), list(range(1, 29)))
+        self.assertLess(sum(ms for _, _, ms in tb), 200000)
+        sc, out = self.script(5, 'kScCam')
+        self.assertIn('v1.7.10 test camera warning: over', '\n'.join(out))
+        steps = lambda lab: [k for k, (l, a, _) in enumerate(tb) if l == lab]
+
+        def calls(lab, act=None):
+            return [c for k in steps(lab) if act is None or tb[k][1] == act for c in sc[k]]
+
+        def marks(lab, inst):
+            return [d for i, f, d in calls(lab) if f == 0x21D and i == inst and (d[2] << 8 | d[3]) >= 100 and (d[2] << 8 | d[3]) < 120]
+        for lab in (1, 5, 12, 23, 28):
+            t, u = divmod(lab, 10)
+            for inst in (0, 2):
+                self.assertEqual(len(marks(lab, inst)), t + u, (lab, inst))
+        # the warning: on the HUD alone, texts 1a 1c 1b, the bar 221 ending 00, c07 twice, the texts again
+        w = [(i, f, bytes(d)) for i, f, d in calls(5) if f in (0x210, 0x227, 0xC07)]
+        self.assertTrue(all(i == 2 for i, f, d in w[-9:]), w)
+        self.assertEqual([f for i, f, d in w if i == 2][-9:], [0x210, 0x210, 0x210, 0x227, 0xC07, 0xC07, 0x210, 0x210, 0x210])
+        self.assertIn((2, 0x227, b'\x00\x35\x00\x00\x00\xdd\x00'), w)
+        # case 5: nothing after the warning; case 6: the shown cell emptied on the HUD only, nothing else
+        self.assertFalse(sc[steps(5)[-1]])
+        x6 = sc[steps(6)[-1]]
+        self.assertEqual(len(x6), 1)
+        self.assertEqual((x6[0][0], x6[0][1], x6[0][2][1]), (2, 0x220, x6[0][2][1]))
+        self.assertIn(x6[0][2][1], (A, B))
+        # 8, 9, 10: one visibility call / one 20e on the HUD, no drawing
+        for lab, f in ((8, 0x204), (9, 0x204), (10, 0x20E)):
+            x = sc[steps(lab)[-1]]
+            self.assertEqual([(i, ff) for i, ff, d in x], [(2, f)], lab)
+        # 19, 20: in place: emptied and drawn in the cell shown (35, then 36), no visibility call, no 20e
+        for lab, h in ((19, A), (20, B)):
+            x = sc[steps(lab)[-1]]
+            self.assertTrue(x and all(i == 2 and f in (0x220, 0x21B, 0x21D) and d[1] == h for i, f, d in x), (lab, x))
+            self.assertEqual(x[0][1], 0x220)
+        # 22: drawn over, not emptied
+        x = sc[steps(22)[-1]]
+        self.assertTrue(x and all(f in (0x21B, 0x21D) for i, f, d in x))
+        # 24: the bar counted down 200 .. 0, ending 00
+        bars = [bytes(d)[4:] for i, f, d in calls(24) if f == 0x227]
+        self.assertEqual(bars[-5:], [b'\x00\xc8\x00', b'\x00\x96\x00', b'\x00\x64\x00', b'\x00\x32\x00', b'\x00\x00\x00'])
+        # 2: the three texts in UTF-16 on both; 4: as always (ISO) on both
+        for inst in (0, 2):
+            self.assertEqual([c for h, c, _ in self.texts(calls(2), inst)], [0, 0, 0])
+            self.assertEqual([h for h, c, _ in self.texts(calls(4), inst)], [0x1A, 0x1C, 0x1B])
+            self.assertEqual([c for h, c, _ in self.texts(calls(4), inst)], [1, 1, 1])
         # the end: cleared on both
         endv = [(i, d[1], d[2]) for i, f, d in sc[-1] if f == 0x204]
         for inst in (0, 2):

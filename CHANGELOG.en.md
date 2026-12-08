@@ -22,6 +22,19 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.7.13 (2026-12-08, test build)
+
+- **Tests menu**: Test: HUD text shift is replaced by **Test: camera warning (3 min)**, to run right after the ignition with no route, the HUD filmed. It puts up a warning the way the built-in navigation does, then sends one call of ours at a time: what takes the warning away, how lanes can be drawn during a warning, and why the HUD is sometimes blank after one. Driving is as in v1.7.12.
+
+<details>
+<summary>Details</summary>
+
+- The built-in navigation's HUD warning is only texts 1a 1c 1b, the bar 35 (metres, ending 00), c07 twice and the texts again (logs 2026-12-07/08: no drawing, no visibility call). The texts' contents are not in the answers: made up here ("Camera", "221", "m").
+- Steps (the number in the picture's top left: tens as bars, units as squares): 1-4 text shift (drawn, UTF-16 texts alone, c07, texts as always), 5 nothing (control), 6 the shown lane cell emptied, 7 lanes into the hidden cell, 8 the hidden cell shown, 9 the shown cell hidden, 10 20e, 11 the whole lane drawing, 12 a polygon in the picture, 13 the picture buffers swapped, 14 the distance text, 15 0x25 hidden, 16 lanes + c07, 17 lanes + c07 + the bar, 18 lanes between the bar and c07, 19 in place in 35, 20 in place in 36, 21 lanes appearing, 22 drawn over without emptying, 23 no warning: three ways compared, 24 the bar 200 -> 0 then waited, 25 our redraw, 26 the panel fix, 27 0x17 shown, 28 c07 + the texts.
+- Test channel word `camtest` (hud.h `kScCam`, kind 5); `shifttest` stays on the test channel.
+
+</details>
+
 ## v1.7.12 (2026-12-08, test build)
 
 - **Tests menu**: the three rows (Test: quick, Test: HUD texts, Test: cluster lanes) are replaced by one, **Test: HUD text shift (45 s)**, to run right after the ignition with no route while the HUD's texts sit too far right, the HUD filmed. Driving is as in v1.7.11 (the HUD going blank is not changed in this version).

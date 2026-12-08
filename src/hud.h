@@ -1339,7 +1339,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.7.12 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.7.13 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -5226,14 +5226,22 @@ void probeTestStep() {
 // curves and the top rows drawn again (hud_art_px.py caps).
 // Each ends with the terminals cleared (drawClear, 31 32 35 36 emptied and hidden) and the guidance drawn again if a route runs.
 void panelFix();
-volatile u32 g_scAt, g_scStep, g_scKind;  // the running test: 1 quick, 2 HUD texts, 3 cluster lanes, 4 HUD text shift; g_scAt 0: none
+volatile u32 g_scAt, g_scStep, g_scKind;  // the running test: 1 quick, 2 HUD texts, 3 cluster lanes, 4 HUD text shift, 5 camera warning; g_scAt 0: none
 struct ScStep {
   unsigned char label, act;  // the step's number (squares), what is done
   unsigned short ms;         // then waited
 };
 enum {
   kScResidue = 1, kScEmpty, kScBase, kScClear, kScStart, kScKm, kScM, kScStockOrder, kScWide, kScC07, kScBarOn, kScBarOff,
-  kScPanel, kScLanes3, kScAgain, kScNewMan, kScAgainNoLanes, kScPage, kScEnd, kScLanesOff, kScWide3
+  kScPanel, kScLanes3, kScAgain, kScNewMan, kScAgainNoLanes, kScPage, kScEnd, kScLanesOff, kScWide3,
+  // v1.7.13 Test: camera warning (kind 5, camDo)
+  kCpBase, kCpHidden, kCpOn35, kCpOn36, kCpNoLanes,                   // the case's start: our guidance drawn as when driving
+  kCwText, kCwBar, kCwC07, kCwLanes,                                  // a warning as the BMW navigation makes it (HUD only)
+  kCxEmpty, kCxDrawHidden, kCxShowHidden, kCxHideShown, kCxSwap, kCxPicPoly, kCxPicSwap, kCxDist, kCx25,  // one call kind each
+  kCxLanesC07, kCxLanesC07Bar, kCxInPlace, kCxAppear, kCxOverwrite,   // ways to draw lanes during a warning
+  kCb200, kCb150, kCb100, kCb50, kCb0,                                // the bar counted down (end 00)
+  kCxRedraw, kCxPanel, kCx17, kCxC07Texts,                            // after the warning
+  kTUtf, kTC07, kTIso                                                 // text shift: UTF-16 texts, c07, texts as always
 };
 const ScStep kScQuick[] = {{0, kScResidue, 1500}, {0, kScEmpty, 1000}, {0, kScEnd, 0}};
 #define SC_REMAKE(n) {n, kScResidue, 1000}, {n, kScEmpty, 500}, {n, kScStart, 1000}, {n, kScKm, 1000}, {n, kScM, 1500}
@@ -5267,11 +5275,39 @@ const ScStep kScShift[] = {
     {7, kScClear, 300}, {7, kScStart, 1500}, {7, kScKm, 1500}, {7, kScM, 3000},
     {8, kScPanel, 4000}, {9, kScWide3, 4000}, {10, kScC07, 4000},
     {0, kScEnd, 0}};
+// v1.7.13 Test: camera warning (the owner, 2026-12-08: the HUD's camera warnings went early when CarPlay drew the HUD's lanes during
+// them, 2026-12-07 19:59 and 2026-12-08 09:25; the HUD blank after some). Right after the ignition, no route, the HUD filmed.
+// The BMW navigation's warning on the HUD is only texts 1a 1c 1b, the bar 35 (metres, ending 00), c07 twice, the texts again (logs
+// 2026-12-07/08: no polygon, no visibility call); the texts' contents are not known (the answers do not carry them): made up here.
+// 1-4 text shift: drawn (shifted?), UTF-16 texts alone, c07, texts as always. Then each case: our guidance (the number as tens bars
+// and unit squares), the warning, one thing of ours: 5 nothing, 6 the shown lane cell emptied, 7 lanes into the hidden cell, 8 the
+// hidden cell shown, 9 the shown cell hidden, 10 20e of the cells, 11 the whole lane drawing, 12 a polygon in the picture, 13 the
+// picture buffers swapped and back, 14 the distance text, 15 0x25 hidden; 16 lanes + c07, 17 lanes + c07 + the bar, 18 lanes drawn
+// between the bar and c07, 19 in place in 35, 20 in place in 36, 21 lanes appearing (35 shown), 22 drawn over without emptying,
+// 23 no warning: the three ways one after another; 24 the bar counted down to 0, then waited; 25 our redraw after a warning, 26 the
+// panel fix, 27 0x17 shown, 28 c07 + the texts.
+#define CW(n) {n, kCwText, 500}, {n, kCwBar, 500}, {n, kCwC07, 400}, {n, kCwText, 2000}
+#define CASE(n, prep, x) {n, prep, 1200}, CW(n), {n, x, 2500}
+const ScStep kScCam[] = {
+    {1, kCpBase, 3000}, {2, kTUtf, 3000}, {3, kTC07, 3000}, {4, kTIso, 3000},
+    CASE(5, kCpBase, 0), CASE(6, kCpBase, kCxEmpty), CASE(7, kCpBase, kCxDrawHidden), CASE(8, kCpHidden, kCxShowHidden),
+    CASE(9, kCpBase, kCxHideShown), CASE(10, kCpHidden, kCxSwap), CASE(11, kCpBase, kCwLanes), CASE(12, kCpBase, kCxPicPoly),
+    CASE(13, kCpBase, kCxPicSwap), CASE(14, kCpBase, kCxDist), CASE(15, kCpBase, kCx25),
+    CASE(16, kCpBase, kCxLanesC07), CASE(17, kCpBase, kCxLanesC07Bar),
+    {18, kCpBase, 1200}, {18, kCwText, 500}, {18, kCwBar, 300}, {18, kCwLanes, 400}, {18, kCwC07, 400}, {18, kCwText, 4500},
+    CASE(19, kCpOn35, kCxInPlace), CASE(20, kCpOn36, kCxInPlace), CASE(21, kCpNoLanes, kCxAppear), CASE(22, kCpBase, kCxOverwrite),
+    {23, kCpBase, 1500}, {23, kCwLanes, 2000}, {23, kCxInPlace, 2000}, {23, kCxOverwrite, 2000},
+    {24, kCpBase, 1200}, CW(24), {24, kCb200, 800}, {24, kCb150, 800}, {24, kCb100, 800}, {24, kCb50, 800}, {24, kCb0, 4000},
+    {25, kCxRedraw, 2500}, {26, kCxPanel, 2500}, {27, kCx17, 2500}, {28, kCxC07Texts, 2500},
+    {0, kScEnd, 0}};
+#undef CASE
+#undef CW
 const ScStep *scTable(u32 kind, u32 &n) {
   n = kind == 1 ? sizeof kScQuick / sizeof kScQuick[0] : kind == 2 ? sizeof kScTexts / sizeof kScTexts[0]
                                                     : kind == 4 ? sizeof kScShift / sizeof kScShift[0]
+                                                    : kind == 5 ? sizeof kScCam / sizeof kScCam[0]
                                                                 : sizeof kScGallery / sizeof kScGallery[0];
-  return kind == 1 ? kScQuick : kind == 2 ? kScTexts : kind == 4 ? kScShift : kScGallery;
+  return kind == 1 ? kScQuick : kind == 2 ? kScTexts : kind == 4 ? kScShift : kind == 5 ? kScCam : kScGallery;
 }
 bool scDraws(u32 act) {  // the action draws the picture with the step's number itself
   return act == kScBase || act == kScStart || act == kScKm || act == kScLanes3 || act == kScAgain || act == kScAgainNoLanes ||
@@ -5461,6 +5497,229 @@ void scDo(const ScStep &st) {
       break;
   }
 }
+// v1.7.13: the step's number on both terminals, in the picture's top left: tens as bars (8 x 3), then units as squares (5 a row)
+void scMark2(u32 label) {
+  if (!label)
+    return;
+  for (int z = 0; z < 2; z++) {
+    if (!g_hostOf[z] || (z && !g_mirror))
+      continue;
+    u8 inst = instOf(z);
+    u16 i = 100, h = z ? mirrorHandle(g_visible) : g_visible;
+    tFill(inst, h, 4);
+    u32 t = 0, u = label;
+    while (u >= 10)
+      u -= 10, t++;
+    for (u32 k = 0; k < t; k++)
+      ltBlock(inst, h, i, 2 + 11 * (int)k, 2, 10 + 11 * (int)k, 4);
+    for (u32 k = 0, c = 0, r = 0; k < u; k++) {
+      ltBlock(inst, h, i, 2 + 5 * (int)c, 8 + 5 * (int)r, 4 + 5 * (int)c, 10 + 5 * (int)r);
+      if (++c == 5)
+        c = 0, r++;
+    }
+  }
+}
+bool camDraws(u32 act) {  // the case's first step draws the guidance itself: the number after it
+  return act >= kCpBase && act <= kCpNoLanes;
+}
+Guide camGuide(int k) {  // the made-up right turn with lane set k (pbLaneSet: 3, 5, 8 lanes)
+  Guide g = scGuide(1, false), t;
+  pbLaneSet(t, k);
+  g.nl = t.nl;
+  memcpy(g.lanes, t.lanes, sizeof g.lanes);
+  return g;
+}
+void camHudText(u16 h, const char *s) {  // a text on the HUD alone, ISO-8859-15 (coding 01)
+  u8 d[40];
+  u32 n = 0;
+  be16(d, h);
+  n = 2;
+  d[n++] = 1;
+  while (*s && n < sizeof d - 1)
+    d[n++] = (u8)*s++;
+  d[n++] = 0;
+  tSend(2, 0x210, d, n);
+}
+void camBar(u32 m) {  // the bar 35 on the HUD as the BMW navigation sends it (ending 00)
+  u8 d[7] = {0x00, 0x35, 0, 0, (u8)(m >> 8), (u8)m, 0x00};
+  tSend(2, 0x227, d, 7);
+}
+void camC07() {
+  u8 d[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
+  tSend(2, 0xC07, d, 5);
+  tSend(2, 0xC07, d, 5);
+}
+void camDo(const ScStep &st) {
+  static Guide cur;
+  static int set;
+  bool hud = g_hostOf[1] && g_mirror;
+  u8 h2 = 2;
+  u16 shown = g_laneShown[1], hid = shown == kLaneA ? kLaneB : kLaneA;
+  switch (st.act) {
+    case kCpBase:
+    case kCpHidden:
+    case kCpOn35:
+    case kCpOn36:
+    case kCpNoLanes: {
+      set = 0;
+      cur = st.act == kCpNoLanes ? scGuide(1, true) : camGuide(0);
+      redrawSoon();
+      drawManeuver(cur, "650", "m", 0);
+      for (int k = 0; k < 2 && hud && ((st.act == kCpOn35 && g_laneShown[1] != kLaneA) || (st.act == kCpOn36 && g_laneShown[1] != kLaneB)); k++)
+        laneCellDraw(cur);
+      if (st.act == kCpHidden && hud) {  // the next lanes already in the hidden cell (not shown)
+        Guide g = camGuide(1);
+        u16 hh = g_laneShown[1] == kLaneA ? kLaneB : kLaneA;
+        tHB(h2, kRemoveAll, hh, 0);
+        lcHud(h2, hh, g, g.nl, false);
+      }
+      break;
+    }
+    case kCwText:
+      camHudText(0x1a, "Camera");
+      camHudText(0x1c, "m");
+      camHudText(0x1b, "221");
+      break;
+    case kCwBar:
+      camBar(221);
+      break;
+    case kCwC07:
+      camC07();
+      break;
+    case kCwLanes:  // the whole lane drawing as when driving (both terminals), the next lane set
+    case kCxLanesC07:
+    case kCxLanesC07Bar:
+      set = set == 2 ? 0 : set + 1;
+      cur = camGuide(set);
+      laneCellDraw(cur);
+      if (st.act != kCwLanes)
+        camC07();
+      if (st.act == kCxLanesC07Bar)
+        camBar(221);
+      break;
+    case kCxEmpty:
+      if (hud && shown)
+        tHB(h2, kRemoveAll, shown, 0);
+      break;
+    case kCxDrawHidden:
+      if (hud) {
+        Guide g = camGuide(1);
+        tHB(h2, kRemoveAll, hid, 0);
+        lcHud(h2, hid, g, g.nl, false);
+      }
+      break;
+    case kCxShowHidden:
+      if (hud) {
+        tHB(h2, kSetVisibility, hid, 1);
+        g_laneShown[1] = hid;  // both shown now; the next drawing goes on as from the hidden one
+      }
+      break;
+    case kCxHideShown:
+      if (hud && shown) {
+        tHB(h2, kSetVisibility, shown, 0);
+        g_laneShown[1] = 0;
+      }
+      break;
+    case kCxSwap:
+      if (hud && shown) {
+        u8 d[4] = {(u8)(shown >> 8), (u8)shown, (u8)(hid >> 8), (u8)hid};
+        tSend(h2, kSwitchVisibility, d, 4);
+        g_laneShown[1] = hid;
+      }
+      break;
+    case kCxPicPoly:
+      if (hud) {
+        u16 i = 120, pv = mirrorHandle(g_visible);
+        tFill(h2, pv, 4);
+        ltBlock(h2, pv, i, 104, 60, 112, 68);
+      }
+      break;
+    case kCxPicSwap:
+      if (hud) {
+        u16 a = mirrorHandle(g_visible), b = mirrorHandle(otherBuf(g_visible));
+        u8 d[4] = {(u8)(a >> 8), (u8)a, (u8)(b >> 8), (u8)b}, e[4] = {d[2], d[3], d[0], d[1]};
+        tSend(h2, kSwitchVisibility, d, 4);
+        usleep(300000);
+        tSend(h2, kSwitchVisibility, e, 4);
+      }
+      break;
+    case kCxDist:
+      camHudText(0x1b, "200");
+      break;
+    case kCx25:
+      tHB(h2, kSetVisibility, 0x25, 0);
+      break;
+    case kCxInPlace:  // the shown cell emptied and drawn again, no visibility call, no 20e
+    case kCxOverwrite:  // the shown cell drawn over with the same item numbers, not emptied
+      if (hud && shown) {
+        set = set == 2 ? 0 : set + 1;
+        cur = camGuide(set);
+        if (st.act == kCxInPlace)
+          tHB(h2, kRemoveAll, shown, 0);
+        lcHud(h2, shown, cur, cur.nl, false);
+      }
+      break;
+    case kCxAppear:  // no lanes before: 35 drawn, shown, 36 hidden (as laneCellDraw from nothing)
+      if (hud) {
+        cur = camGuide(1);
+        tHB(h2, kRemoveAll, kLaneA, 0);
+        lcHud(h2, kLaneA, cur, cur.nl, false);
+        tHB(h2, kSetVisibility, kLaneA, 1);
+        tHB(h2, kSetVisibility, kLaneB, 0);
+        g_laneShown[1] = kLaneA;
+      }
+      break;
+    case kCb200:
+      camBar(200);
+      break;
+    case kCb150:
+      camBar(150);
+      break;
+    case kCb100:
+      camBar(100);
+      break;
+    case kCb50:
+      camBar(50);
+      break;
+    case kCb0:
+      camBar(0);
+      break;
+    case kCxRedraw:  // as when driving after a warning: the whole picture again
+      redrawSoon();
+      drawManeuver(cur, "650", "m", 0);
+      break;
+    case kCxPanel:
+      panelFix();
+      break;
+    case kCx17:
+      tHB(h2, kSetVisibility, 0x17, 1);
+      break;
+    case kCxC07Texts:
+    case kTIso:  // the three texts as always (both terminals), the BMW navigation's order
+      if (st.act == kCxC07Texts)
+        camC07();
+      setText(hStreet, cur.road);
+      setText(hUnit, "m");
+      setText(hDist, "650");
+      break;
+    case kTUtf:
+      g_encTest = kEncWide16;
+      g_encTestAll = true;
+      setText(hStreet, cur.road);
+      setText(hUnit, "m");
+      setText(hDist, "650");
+      g_encTest = -1;
+      g_encTestAll = false;
+      break;
+    case kTC07: {
+      u8 d[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
+      tSend(2, 0xC07, d, 5);
+      break;
+    }
+    default:
+      break;
+  }
+}
 // true while a test runs (the worker sends nothing else meanwhile)
 bool scriptStep() {
   if (!g_scAt)
@@ -5470,7 +5729,7 @@ bool scriptStep() {
   u32 i = g_scStep;
   if (i && nowMs() - g_scAt < tb[i - 1].ms)
     return true;
-  static const char *const kName[5] = {"", "quick", "HUD texts", "cluster lanes", "HUD text shift"};
+  static const char *const kName[6] = {"", "quick", "HUD texts", "cluster lanes", "HUD text shift", "camera warning"};
   g_dbg = 0;
   g_probeMs = nowMs();  // the answers to the log
   if (!g_hostOf[0] && !g_hostOf[1]) {
@@ -5487,17 +5746,25 @@ bool scriptStep() {
     memset(g_lastRoad, 0xff, sizeof g_lastRoad);
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: over, the terminals cleared, the guidance drawn again if a route runs",
-             kName[g_scKind < 5 ? g_scKind : 0]);
+             kName[g_scKind < 6 ? g_scKind : 0]);
     logT(m);
     g_scAt = 0;
     redrawSoon();
     return false;
   }
-  scDo(tb[i]);
+  if (g_scKind == 5) {  // v1.7.13: the number once a case, after its guidance (or before a step that draws none)
+    bool first = !i || tb[i - 1].label != tb[i].label;
+    if (first && !camDraws(tb[i].act))
+      scMark2(tb[i].label);
+    camDo(tb[i]);
+    if (first && camDraws(tb[i].act))
+      scMark2(tb[i].label);
+  } else
+    scDo(tb[i]);
   if (g_scKind == 4 && tb[i].act != kScClear && !scDraws(tb[i].act))  // v1.7.12: the number after every step
     scMark(tb[i].label);
   char m[160];
-  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: step %u (number %u), action %u, %u ms", kName[g_scKind < 5 ? g_scKind : 0], i,
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.7.10 test %s: step %u (number %u), action %u, %u ms", kName[g_scKind < 6 ? g_scKind : 0], i,
            tb[i].label, tb[i].act, tb[i].ms);
   logT(m);
   g_scStep = i + 1;
@@ -5542,8 +5809,9 @@ void runCmds() {
       g_ctStep = 0;
       g_ctAt = 1;
       ran++;
-    } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery") || lineIs(l, "shifttest")) {  // v1.7.10 (scriptStep)
-      g_scKind = l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
+    } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery") || lineIs(l, "shifttest") ||
+               lineIs(l, "camtest")) {  // v1.7.10 (scriptStep)
+      g_scKind = l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
       g_scAt = 1;
       ran++;

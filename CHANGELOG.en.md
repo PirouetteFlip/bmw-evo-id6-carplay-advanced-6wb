@@ -22,6 +22,44 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.8 (2026-12-08)
+
+**In short: the lanes are drawn where the built-in navigation draws its own, in the cluster's and the HUD's lane cells. The arrows fill the picture, and at the end of a route "목적지 도착" (destination reached) shows for a moment before the screen is cleared. Speed-camera warnings no longer go early, and the HUD's distance text no longer sits too far right.** (Everything from the test builds v1.7.01-v1.7.14. Changes apply with the menu's car type BMW 6WB or 6WB + HUD.)
+
+**Lanes**
+- **In the built-in lane cells**: the cluster's lane row under the picture (283 x 40) and the HUD's lane cell right under the picture (184 x 17), where the built-in navigation shows its lanes. Before, they were drawn under the arrow inside the picture.
+- The lane row is centred on the arrow.
+- **Cluster lane arrows**: bigger heads (23 px, slight turns 17 px), even steps on the curves, sharp tips (the tips were cut blunt before). Only the way to go is bright; with a recommended lane, only its way.
+- **HUD lane arrows**: one way per lane (straight, left, right, U-turn) for the small cell.
+- The lanes are drawn in the hidden cell and then swapped in: the cluster's lanes no longer dim.
+
+**Arrows**
+- The whole picture: 158 x 158 on the cluster, 72 x 72 on the HUD (105 and 48 before), drawn again at those pixels.
+- The cluster's arrow is centred in the picture (6 px too far right before, from upstream's box).
+
+**Speed-camera warnings**
+- **Warnings no longer go early.** When the turn changed during a warning, the warning could go and the directions come back before the camera. Now during a warning the HUD's lane cells are not shown or hidden; the lanes are drawn again in the cell shown. The warning stays until it is over, and the HUD's lanes still change during it.
+
+**HUD distance text**
+- After the ignition the HUD's distance and unit sat too far right, against the arrow. Fixed at every route's start.
+
+**At the end of a route**
+- Within 200 m of the destination: the arrival picture and **"목적지 도착"** for 5 s, then the screen is cleared; elsewhere it is cleared after 8 s (the picture, street, distance, unit, distance bar and lane cells).
+- Before, the last picture stayed when the route ended together with a speed-camera warning.
+
+<details>
+<summary>Details</summary>
+
+- Lane cells: cells 35/36 (0x23/0x24) on the cluster 82/00 and the HUD 82/02. The HUD's cell uses the coordinates continuing below the picture (120 x 72), y 73-89, not its own. Lane cell x = picture x + 31 (cluster), + 32 (HUD). Show 35 and then hide 36, or the cluster's 35 dims. Findings: [docs/hud-lane-band.md](docs/hud-lane-band.md#english).
+- Cluster lane pictures: the cluster leaves the top 2-3 rows of a slanted edge at y 0 unfilled, so the top 3 rows are drawn again as staircases (horizontal and vertical edges only). Curves: a pixel is on when its centre is in the ring.
+- On a 6WB the switches `hud_box_1` and `hud_box_2` are not read.
+- HUD lanes during a camera warning: the cell shown is emptied and drawn again (no 204, no 20e). Lanes appearing come after the warning, lanes going are only emptied. With 8 lanes the cell is empty about 0.07 s and filled in about 0.3 s.
+- Distance text: at a route's first picture, c07 (`00 26 00 17 02`) to the HUD and the street, unit and distance written again; not while the HUD yields to a warning.
+- End of a route: when the route state goes to 0, `distance_remaining` decides. Naver Map goes from 1 to 0 without the arrived state (2).
+- The owner's Tests folder is gone.
+
+</details>
+
 ## v1.7.14 (2026-12-08, test build)
 
 - **HUD distance text shift fixed**: after the ignition the HUD's distance and unit sat too far right; now at every route's start (its first picture) a c07 goes to the HUD and the three texts are written again, which puts them back (two tests in the car on 2026-12-08).

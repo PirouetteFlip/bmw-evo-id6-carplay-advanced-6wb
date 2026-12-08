@@ -1,12 +1,12 @@
-# HUD 차선 안내 칸 분석: 왜 CarPlay 차선을 그 자리에 그릴 수 없는가
+# HUD 차선 안내 칸 분석: CarPlay 차선을 순정 차선 자리에 그리기
 
 English: [below](#english)
 
 대상 차량: BMW F33 LCI (iDrive 6, 6WB 디지털 계기판 + HUD)
-작성: PirouetteFlip · 최종 정리: 2026-12-01
-상태: **보류**. 지금 쓰는 방법으로는 할 수 없다는 결론이고, 다른 방법은 아직 찾는 중입니다.
+작성: PirouetteFlip · 처음 정리: 2026-12-01 · 최종 정리: 2026-12-08
+상태: **해결** (v1.8). HUD 차선 안내 칸에 그릴 수 있고, v1.8부터 계기판과 HUD 모두 순정 차선 자리에 CarPlay 차선을 그립니다.
 
-> **2026-12-06 고침: HUD 차선 안내 칸에 그릴 수 있습니다.** 예전 시험은 칸 자기 좌표(y 0–16)에 그려서 안 보였던 것입니다. 이 칸은 그림 칸(120×72) 아래로 이어지는 좌표를 씁니다. 아래 [2026-12-06 시험](#2026-12-06-시험-v1702)을 보십시오. 아래 본문의 "그릴 수 없다"는 결론은 이 시험 전의 기록입니다.
+> **2026-12-06 고침: HUD 차선 안내 칸에 그릴 수 있습니다.** 예전 시험은 칸 자기 좌표(y 0–16)에 그려서 안 보였던 것입니다. 이 칸은 그림 칸(120×72) 아래로 이어지는 좌표를 씁니다. 네이버 카페 "BMW 코딩 배움터"의 **울산ll푸른산** 님이 알려 주신 방법입니다. 아래 [2026-12-06 시험](#2026-12-06-시험-v1702)과 [그 뒤 찾은 것](#2026-12-072026-12-08-찾은-것-v1703v1714)을 보십시오. 그 사이의 "그릴 수 없다"는 결론은 이 시험 전의 기록입니다.
 
 ## 한눈에 보기
 
@@ -46,7 +46,7 @@ English: [below](#english)
 
 ## 지금 이 수정판이 하는 것
 
-HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안**에 그립니다. 이 칸은 화면에 확실히 나오는 칸입니다. 계기판도 같은 방식입니다 (v1.5).
+v1.8부터 차선을 **순정 차선 자리**에 그립니다: 계기판은 차선 줄(35·36번, 283×40), HUD는 차선 칸(35·36번, y 73–89). 보이지 않는 쪽 칸에 그린 뒤 켜고, 다른 칸을 끕니다. 단속카메라 경고 중 HUD에서는 보이는 칸에 다시 그리기만 합니다. (v1.5–v1.7: 길 안내 화살표 바로 밑, 같은 그림 칸 안)
 
 ## 해 본 시험 전체
 
@@ -75,7 +75,27 @@ HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안*
 - 색은 [design/colours-6wb.png](design/colours-6wb.png)의 표와 같습니다.
 - 다음 시험(v1.7.04): 차선 칸과 그림 칸의 가로 위치 맞추기.
 
+## 2026-12-07–2026-12-08 찾은 것 (v1.7.03–v1.7.14)
+
+주차 중 시험 영상과 운행 로그로 확인했습니다. 이 내용으로 v1.8의 차선을 그립니다.
+
+| 찾은 것 | 내용 | 그래서 |
+| --- | --- | --- |
+| 칸 크기와 자리 | 계기판 그림 칸 221×158, 계기판 차선 줄(35·36번) 283×40(y 0–39), HUD 그림 칸 120×72, HUD 차선 칸 184×17(y 73–89). 차선 칸은 그림 칸 아래 가운데: x = 그림 칸 x + 31(계기판), + 32(HUD). 정확도 ±1줄 | 차선 줄을 화살표 가운데에 맞춤 |
+| 칸 밖·음수 좌표 | 칸보다 크게 그려도 칸 경계에서 잘리고, 밖에는 아무것도 안 보임. −3…0에서 시작한 막대도 받고 그려짐 | 알던 크기 밖에는 그릴 곳이 없음 |
+| 계기판 차선 줄 흐림 | 36번 칸이 켜져 있으면 그 아래 35번이 위가 더 어두운 그라데이션으로 흐려짐(36에 그린 그림은 안 흐려짐). 36을 끈 채 35만 다시 켜도(`204`), `20e`만 보내도 다시 흐려짐. 35에 더 그리기·비우고 다시 그리기·판 23 껐다 켜기로는 안 생김. HUD는 흐림 없음 | 새 칸을 켠 **뒤에** 다른 칸을 끔 (순서가 중요) |
+| 그림 칸 양옆 가림 | 33·34번 칸을 켜면 그림 칸 양옆을 사다리꼴로 어둡게 가림 | 켜지 않음 |
+| 화살표 끝 뭉툭 | 계기판 차선 줄에서 비스듬한 변이 맨 윗줄(y 0)에 닿으면 위 약 2~3줄이 칠해지지 않음. 같은 도형을 3줄 내리거나, 위 2~3줄을 가로·세로 변만 있는 계단 도형으로 덧그리면 뾰족함. 칸이 가리는 것도 번짐도 아님(원인은 모름). HUD 차선 칸과 그림 칸 큰 화살표는 문제없음 | 위 3줄을 계단 도형으로 덧그림 |
+| 채우기 | 다각형 가장자리 화소까지 칠함(x..x+1 = 2 px). 넓이 0 도형은 안 그려짐 | 화소 단위로 그린 그림을 그대로 보냄 |
+| 단속카메라 경고 중 | 순정 경고(제한속도를 길 이름 칸에, 카메라까지 거리를 거리 칸에, 화살표 자리에 카메라 그림, 속도 옆 막대)가 떠 있는 동안 우리가 HUD 차선 칸을 켜고 끄면(`204` 35 켜기, 36 끄기) 카메라 그림이 사라지고 우리 화살표가 다시 보임(두 번). 경고 중에 칸을 켜고 끄지 않은 경고는 모두 끝까지 남음 | 경고 중에는 보이는 칸을 비우고 다시 그리기만 함(v1.8, 운행 4번 확인) |
+| 같은 번호로 덮어 그리기 | 같은 항목 번호로 다각형을 다시 보내면 바꿔치기가 아니라 겹쳐 그려짐 | 다시 그릴 때는 먼저 비움(`220`) |
+| HUD 거리 글자 밀림 | 이 차에서는 시동 뒤 HUD의 거리·단위 글자가 오른쪽으로 밀려 화살표에 붙어 나옴. `c07`(`00 26 00 17 02`)을 HUD로 보내면 거리·단위가 사라지고, 글자를 다시 쓰면 제자리에 나옴. UTF-16은 필요 없음. 한 번 바로잡히면 그 시동 동안 유지 | 경로의 첫 그림마다 `c07` + 글자 다시 쓰기 |
+
+- 순정 경고는 HUD 글자 칸 1a·1c·1b, 막대 `227`, `c07` 두 번, 글자 한 번 더로 보입니다. 같은 호출을 우리가 보내 보았지만 글자만 바뀌고 카메라 그림·막대는 나오지 않았습니다. 경고 화면의 나머지는 우리 쪽에 답이 오지 않는 호출로 그려지는 것으로 보입니다(추정).
+
 ## 아직 남은 방법
+
+v1.8에서 해결해서, 아래는 처음 정리 때의 기록입니다.
 
 1. **계기판이 차선 정보를 받는 경로 찾기.** 순정 내비가 계기판에 차선 정보를 보내는 통로를 찾는 것입니다. 순정 내비로 안내를 받으면서 차선이 나오는 교차로를 지난 기록이 있어야 확인할 수 있습니다. 후보는 아래 "개발자용 자세한 내용"에 적어 두었습니다.
 2. **경로를 찾으면 그 정보를 직접 보내 보기.** 순정 내비인 척하는 방식이라 계기판이 받아 줄지 모르고, 순정 내비와 부딪칠 위험이 있습니다.
@@ -153,11 +173,11 @@ HUD에서는 차선을 **길 안내 화살표 바로 밑, 같은 그림 칸 안*
 
 ## English
 
-# HUD lane guidance cell: why CarPlay's lanes cannot be drawn there
+# HUD lane guidance cell: CarPlay's lanes in the built-in lane place
 
 Car: BMW F33 LCI (iDrive 6, 6WB digital cluster + HUD)
-By PirouetteFlip · last compiled 2026-12-01
-Status: **on hold**. Not possible with the method this build uses; other ways are still open.
+By PirouetteFlip · first compiled 2026-12-01 · last compiled 2026-12-08
+Status: **solved** (v1.8). The HUD's lane guidance cell can be drawn in; from v1.8 CarPlay's lanes go to the built-in lane places on the cluster and the HUD. The way was shown by **울산ll푸른산** (Naver cafe "BMW 코딩 배움터"). The "cannot" below is the record from before the 2026-12-06 test.
 
 ## At a glance
 
@@ -189,7 +209,7 @@ On G-series cars (Ethernet cluster) the head unit is known to send **guidance da
 
 ## What this build does now
 
-On the HUD the lanes go **right under the turn arrow, in the same picture cell**, which certainly shows. The cluster works the same way (v1.5).
+From v1.8 the lanes go to **the built-in lane places**: the cluster's lane row (cells 35/36, 283 x 40) and the HUD's lane cell (cells 35/36, y 73-89), drawn in the hidden cell, then shown, then the other hidden; during a speed-camera warning the HUD's cell shown is only drawn again. (v1.5 to v1.7: right under the turn arrow, in the same picture cell.)
 
 ## All tests
 
@@ -218,7 +238,27 @@ On the HUD the lanes go **right under the turn arrow, in the same picture cell**
 - The colours are as in [design/colours-6wb.png](design/colours-6wb.png).
 - Next (v1.7.04): the lane cell's position across against the picture cell.
 
+## 2026-12-07 to 2026-12-08: what was found (v1.7.03-v1.7.14)
+
+From test videos (parked) and driving logs. v1.8 draws the lanes by these.
+
+| Finding | Detail | So |
+| --- | --- | --- |
+| Sizes and places | Cluster picture 221 x 158, cluster lane row (cells 35/36) 283 x 40 (y 0-39), HUD picture 120 x 72, HUD lane cell 184 x 17 (y 73-89). The lane cells sit centred under the picture: x = picture x + 31 (cluster), + 32 (HUD). +-1 row | The lane row centred on the arrow |
+| Outside, negative | Drawn bigger than the cell, it is cut at the cell's edge; nothing shows outside. Bars starting at -3...0 are taken and drawn | No place outside the known sizes |
+| Cluster lane row dimming | While cell 36 is shown, 35 under it dims, darker at the top (what is drawn in 36 does not). Showing 35 again with 36 hidden (`204`), or `20e` alone, dims it again. Drawing more in 35, emptying and drawing again, or the panel 23 hidden and shown do not. No dimming on the HUD | Show the new cell **first**, then hide the other (order matters) |
+| Masks beside the picture | Showing cells 33/34 darkens both sides of the picture with trapezoids | Leave them hidden |
+| Blunt tips | In the cluster's lane row a slanted edge touching the top row (y 0) leaves about its top 2-3 rows unfilled. The same shape 3 rows lower, or its top 2-3 rows drawn again as staircases (horizontal and vertical edges only), is sharp. Not the cell masking nor bleeding (cause unknown). Fine in the HUD's lane cell and for the big arrows in the picture | The top 3 rows drawn again as staircases |
+| Fill | Edge pixels are filled (x..x+1 = 2 px); a polygon with no area is not drawn | Pictures drawn at pixels sent as they are |
+| During a speed-camera warning | While the built-in warning is up (the speed limit in the street text, the distance to the camera in the distance text, a camera symbol in the arrow's place, the bar beside the speed), showing and hiding the HUD's lane cells (`204` 35 on, 36 off) took the camera symbol away and brought our arrow back (twice). Every warning without such calls stayed to the end | During a warning the cell shown is emptied and drawn again only (v1.8, four warnings driven) |
+| Drawing over with the same item numbers | Polygons sent again with the same item numbers are overlaid, not replaced | Empty first (`220`) |
+| HUD distance text shift | In this car, after the ignition the HUD's distance and unit sat too far right, against the arrow. `c07` (`00 26 00 17 02`) to the HUD takes them away, and writing the texts again puts them in place. UTF-16 not needed. Once right, they stay for that drive | At every route's first picture, `c07` and the texts again |
+
+- The built-in warning shows in our logs as the HUD texts 1a 1c 1b, the bar `227`, `c07` twice and the texts again. Sending the same calls ourselves changed the texts only, no camera symbol or bar: the rest of the warning seems drawn by calls whose answers never reach us (presumed).
+
 ## Ways still open
+
+Solved in v1.8; the list below is the first compilation's.
 
 1. **Find how the lane data reaches the cluster**: needs a log of built-in guidance through a junction with lanes. Candidates are in the developer details.
 2. **Once found, send that data ourselves**: this means acting as the navigation; the cluster may refuse it and it may clash with the built-in navigation.

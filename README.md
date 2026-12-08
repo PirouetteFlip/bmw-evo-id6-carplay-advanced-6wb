@@ -9,10 +9,11 @@
 원본(ghackt)과 비교해 운전할 때 달라지는 점입니다. 누르면 그림과 설명으로 갑니다.
 
 - [**휴대폰도 노트북도 필요 없어요.**](#usb로-설치로그-복사재시작) 업데이트 설치, 로그 꺼내기, 헤드유닛 재시작을 모두 차 메뉴와 USB 메모리로 해요. (v1.5)
-- [**단속카메라 경고가 가려지지 않아요.**](#단속카메라-경고) HUD는 경고가 끝날 때까지 경고만 보여 줘요.
+- [**단속카메라 경고가 가려지지 않아요.**](#단속카메라-경고) HUD는 경고가 끝날 때까지 경고를 보여 주고, 그동안에도 HUD 차선은 바뀌어요. (v1.8)
 - [**경고 중에도 계기판에는 길 안내가 계속 나와요.**](#단속카메라-경고) HUD만 경고에 양보해요.
 - [**길안내 화살표가 더 보기 좋아졌어요.**](#길-안내-화살표) 네이버지도와 비슷한 모양을 계기판·HUD 화소에 맞춰 그리고, 회전교차로도 제대로 그려요.
-- [**차선 안내가 화살표 바로 밑에 칸으로 나와요.**](#차선-안내) 추천 차선은 다른 색으로, 8차선까지 모두 보여 줘요.
+- [**차선 안내가 순정 내비와 같은 자리에 나와요.**](#차선-안내) 계기판 아래 차선 줄과 HUD 차선 칸에 8차선까지 모두 보여 줘요. (v1.8)
+- [**길 안내가 끝나면 "목적지 도착"을 보여 주고 화면을 비워요.**](#원본과-차이) 마지막 화살표가 남아 있지 않아요. (v1.8)
 - [**다음 회전까지 남은 거리를 막대로 보여 줘요.**](#거리-막대) 500 m부터 계기판과 HUD의 거리 막대가 줄어들어요. (v1.7)
 - [**순정 내비가 계기판 그림을 다시 만들어도 화살표가 사라지지 않아요.**](#원본과-차이) 이 차에서 확인한 칸에만 그리고, 다시 만드는 동안 기다렸다가 전체를 새로 그려요. (v1.7)
 
@@ -43,6 +44,8 @@ v1.5부터는 다음 버전을 USB만으로 설치할 수 있습니다.
 
 CarPlay는 차에 단속카메라 정보를 보내지 않으므로, 경고 자체는 순정 내비가 띄우는 것입니다. HUD 없는 차(6WA, MINI, HUD 없는 6WB)는 경고 동안 CarPlay 그림 전체가 멈춥니다.
 
+v1.8부터는 경고 중에 회전 안내가 바뀌어도 **경고가 카메라를 지날 때까지 남고, HUD 차선은 그대로 바뀝니다.** v1.7까지는 경고 중에 차선이 바뀌면 경고가 일찍 사라지고 길 안내가 먼저 나올 때가 있었습니다. 경고 중에는 HUD 차선 칸을 켜고 끄지 않고, 지금 보이는 칸에 다시 그려서 고쳤습니다.
+
 ### 거리 막대
 
 v1.7부터 다음 회전까지 **500 m 이하**가 되면, 순정 내비가 단속카메라 때 쓰는 거리 막대에 CarPlay 남은 거리를 보여 줍니다. 계기판은 그림 오른쪽, HUD는 속도 옆(막대가 있는 동안 km/h 자리)에 나옵니다.
@@ -63,18 +66,20 @@ v1.7부터 다음 회전까지 **500 m 이하**가 되면, 순정 내비가 단�
 
 ### 차선 안내
 
-![v1.5 계기판과 HUD의 길 안내와 차선 (낮 색)](docs/design/v1.5-lanes.png)
+![순정 내비가 HUD 차선 칸에 띄운 차선. v1.8부터 CarPlay 차선도 이 자리에 나옵니다](docs/design/hud-lanes-stock.jpg)
 
-계기판과 HUD 모두 **화살표 바로 밑, 가운데에** 차선을 그립니다.
+v1.8부터 차선을 **순정 내비가 차선을 띄우는 바로 그 자리**에 그립니다. 계기판은 그림 아래 차선 줄, HUD는 그림 바로 아래 차선 칸입니다(사진은 순정 내비의 차선). 차선 줄은 화살표 가운데에 맞춰 놓입니다.
 
-- **색** (그림은 낮 색): 내비가 추천하는 차선은 낮에 주황·밤에 빨강, 갈 수 있는 차선은 낮에 흰색·밤에 주황, 가지 않는 차선과 가지 않는 갈래는 어두운 색(낮 진회색, 밤 진빨강)입니다. 번호별 색은 [색 번호표](docs/design/colours.md)에 있습니다.
-- **차선 수**: 8차선까지 묶지 않고 모두 그립니다. 차선이 많을수록 작아집니다.
-- **모양**: 작은 칸에서 잘 보이도록 화살촉 크기를 모두 같게, 끝은 뭉툭하게, 뒤쪽 모서리는 각지게 그리고, 화살표가 겹치는 곳에는 1 px 틈을 둡니다(v1.7). 모든 차선을 같은 굵기로 그리고 색으로만 구분합니다.
+- **색**: 내비가 추천하는 차선은 낮에 주황·밤에 빨강, 갈 수 있는 차선은 낮에 흰색·밤에 주황, 가지 않는 차선과 가지 않는 갈래는 어두운 색(낮 진회색, 밤 진빨강)입니다. 계기판은 갈 방향만 밝게 그리고, 추천 차선이 있으면 추천 차선의 갈 방향만 밝게 그립니다. 번호별 색은 [색 번호표](docs/design/colours.md)에 있습니다.
+- **차선 수**: 8차선까지 묶지 않고 모두 그립니다.
+- **계기판 모양**: 화살촉을 크게(23 px, 약한 회전 17 px), 휘는 부분은 계단이 고르게, 끝은 뾰족하게 그립니다(v1.8).
+- **HUD 모양**: 칸이 작아서(17줄) 차선마다 한 방향(직진·좌·우·유턴)만 그립니다.
+- 차선은 보이지 않는 쪽 칸에 다 그린 뒤 한 번에 바꿔 보여 줍니다.
 - 네이버지도처럼 차선을 한 번만 보내는 앱에서도 회전할 때까지 차선이 남아 있습니다. **(ghackt 버전 반영)**
 
-**계기판 아래 차선 줄 방식은 v1.5에서 없앴습니다.** v1.4는 계기판 맨 아래 차선 정보 줄에 차선을 그렸는데, 버전이 올라갈수록 화살표 쪽과 따로 손볼 곳이 늘었고, 실제 주행에서도 화살표 밑이 더 잘 보였습니다. 이 방식이 꼭 필요하신 분은 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)로 남겨 주시면 다시 넣는 것을 검토하겠습니다.
+v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD 차선 칸에 그리는 방법을 찾아서(아래 [HUD 차선 안내 칸](#hud-차선-안내-칸-찾은-것-개발용)) 자리를 옮겼습니다.
 
-<details><summary>원본 차선 화살표와 비교</summary>
+<details><summary>원본 차선 화살표와 비교 (v1.1 그림)</summary>
 
 ![원본 차선 화살표(왼쪽)와 이 수정판(오른쪽) 비교](docs/design/compare-lanes-v1.0-v1.1.png)
 
@@ -82,30 +87,35 @@ v1.7부터 다음 회전까지 **500 m 이하**가 되면, 순정 내비가 단�
 
 ## 원본과 차이
 
-**이 수정판 최신: v1.7.01** / **비교 기준: bugfinderx 1.6.4** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
+**이 수정판 최신: v1.8** / **비교 기준: bugfinderx 1.6.4** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
 | 업데이트 | 휴대폰 설치 앱, 노트북이나 SSH | USB 메모리를 꽂고 메뉴 버튼 (v1.5부터) |
 | 헤드유닛 재시작 | 메뉴의 Restart to apply (appreset 5초 뒤 ECU 리셋까지 겹쳐 보냄) | 메뉴 버튼 (CarPlay 연결 중, appreset 한 가지만) |
 | 문제가 생겼을 때 | 노트북이나 SSH로 로그 꺼내기 | 메뉴 버튼으로 로그를 USB에 복사. 이전 시동 4번 분량까지 남음 |
-| 단속카메라 경고 때 HUD | 경고와 길 안내가 번갈아 깜빡임 | 경고만 깔끔하게, 끝나면 길 안내로 돌아옴 |
+| 단속카메라 경고 때 HUD | 경고와 길 안내가 번갈아 깜빡임 | 경고가 끝날 때까지 남고(그동안 HUD 차선은 바뀜), 끝나면 길 안내로 돌아옴 |
 | 단속카메라 경고 때 계기판 | 경고와 길 안내가 섞임 | 길 안내가 계속 나옴 |
 | 길 안내 화살표 | 테두리가 있는 예전 그림 | 네이버지도와 비슷한 새 그림 |
-| 차선 안내 | 화살표 밑 작은 줄 | 화살표 밑 가운데에 크게, 8차선까지. 추천 차선은 다른 색(낮 주황, 밤 빨강) |
+| 차선 안내 | 화살표 밑 작은 줄 | 순정 차선 자리(계기판 차선 줄, HUD 차선 칸)에 8차선까지 (v1.8). 추천 차선은 다른 색(낮 주황, 밤 빨강) |
+| 길 안내 화살표 크기 | 그림 칸의 일부 | 그림 칸 가득 (v1.8) |
+| 길 안내가 끝날 때 | 마지막 화살표가 남을 수 있음 | 목적지 근처면 "목적지 도착" 5초 뒤, 아니면 8초 뒤 화면을 비움 (v1.8) |
+| HUD 거리 글자 | 시동 뒤 오른쪽으로 밀려 나올 때가 있음 (이 차) | 경로가 시작될 때마다 바로잡음 (v1.8) |
 | 회전교차로 | 네이버지도가 직진으로 보내면 직진 화살표 | 회전교차로 그림 |
 | 순정 내비가 계기판 그림을 다시 만들 때 | HUD가 멈추거나 화살표·차선이 사라질 수 있음 | 확인한 칸에만 그리고, 끝날 때까지 기다렸다가 전체를 다시 그림 (v1.7) |
 | 다음 회전까지 남은 거리 | 숫자만 | 숫자 + 500 m부터 거리 막대 (v1.7) |
 
 <details><summary>자세한 비교 (설정·개발용)</summary>
 
-| 항목 | bugfinderx 1.6.4 | 이 수정판 v1.7 |
+| 항목 | bugfinderx 1.6.4 | 이 수정판 v1.8 |
 | --- | --- | --- |
-| 단속카메라 경고 (6WB + HUD) | 순정 경고와 CarPlay 그림·글자가 HUD에서 번갈아 덮어씀 (거리 숫자가 카메라 거리와 번갈아 보임) | 경고 중 HUD는 순정 경고를 그대로 두고, 계기판은 CarPlay 안내를 계속 갱신 |
+| 단속카메라 경고 (6WB + HUD) | 순정 경고와 CarPlay 그림·글자가 HUD에서 번갈아 덮어씀 (거리 숫자가 카메라 거리와 번갈아 보임) | 경고 중 HUD는 순정 경고를 그대로 두고, 계기판은 CarPlay 안내를 계속 갱신. v1.8: HUD 차선은 보이는 칸에 다시 그리기만 함(칸 켜기 204·맞바꾸기 20e 없음. 이것이 경고를 일찍 지웠음) |
 | 단속카메라 경고 (6WA·MINI, HUD 없는 6WB) | 순정이 그리는 동안 잠깐 멈추고, 4초 조용하면 다시 그림 | 경고 중 CarPlay 그림 전체를 멈춤 (6WA 미확인) |
 | 경고가 끝난 뒤 | - | 막대 0 뒤 순정 글자가 3초 조용하거나 100 m를 가면 다시 그림. 막대 신호 없이 150 m를 가거나 경로가 끝나도 끝. 5초 뒤 한 번 더 전체를 그림 |
-| 길 안내 그림 | Mapbox 그림 (테두리 있음) | 네이버지도 비율로 새로 그린 54종, 테두리 없이 채우기만. v1.7: 계기판(화살표 105 px)·HUD(48 px)에는 그 크기에 맞춰 화소 단위로 그린 그림 (`hud_px` 0이면 예전처럼 줄여 그림) |
-| 차선 정보 | 화살표 아래 줄 (Mapbox 그림). 원본의 "큰 차선 화살표"(1.5.4)는 넣지 않음 | 새로 그린 35종을 화살표 밑 가운데에 (최대 8칸, 계기판 그림판 221×158과 HUD 120×72 안) |
+| 길 안내 그림 | Mapbox 그림 (테두리 있음) | 네이버지도 비율로 새로 그린 54종, 테두리 없이 채우기만. 계기판·HUD 크기에 맞춰 화소 단위로 그린 그림 (v1.7: 화살표 105 / 48 px, v1.8: 그림 칸 가득 158 / 72 px, 계기판은 그림 칸 가운데; `hud_px` 0이면 예전처럼 줄여 그림) |
+| 차선 정보 | 화살표 아래 줄 (Mapbox 그림). 원본의 "큰 차선 화살표"(1.5.4)는 넣지 않음 | v1.8: 순정 차선 칸 35/36(계기판 283×40, HUD 184×17을 y 73–89로)에 최대 8칸, 숨은 칸에 그린 뒤 켜고 다른 칸 끔. 계기판 35가지(화살촉 23 px, 맨 윗줄 계단 덧그림), HUD는 차선마다 한 방향 |
+| 길 안내 끝 | 그대로 둠 | v1.8: 경로 0이 되면 목적지 200 m 안이면 도착 그림 + "목적지 도착" 5초 뒤, 아니면 8초 뒤 모두 비움 |
+| HUD 거리 글자 | - | v1.8: 경로의 첫 그림에서 HUD로 c07(`00 26 00 17 02`)을 보내고 글자 셋을 다시 씀 (이 차에서 시동 뒤 거리·단위가 밀려 나옴) |
 | 차선 색 | 갈 차선 흰색, 나머지 회색 | 추천 차선 5번(낮 주황, 밤 빨강), 갈 수 있는 차선 4번(낮 흰색, 밤 주황), 못 가는 차선과 안 가는 갈래 3번(낮 진회색, 밤 진빨강) |
 | 회전교차로 | 아이폰이 보낸 종류대로 | 직진 종류로 오면서 안내 문구에 "회전교차로"가 있으면 회전교차로 그림 (문구의 직진·우회전·좌회전·유턴·N시 방향으로 출구) |
 | 새 그림이 나오는 차 | - | 모든 6WB (설정 없이). 좌측통행은 좌우 반전. 6WA·MINI는 [예전 그림](#내-차에-맞을까) |
@@ -190,31 +200,25 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 
 ## 문제가 생겼을 때
 
-1. 메뉴의 **Copy logs to USB**로 로그를 USB에 받습니다. 이전 시동 4번 분량까지 함께 들어 있으니, 문제가 생긴 뒤 재시작했어도 괜찮습니다.
+1. 메뉴의 **Copy logs to USB**로 로그를 USB에 받습니다. 이전 시동 4번 분량까지 함께 들어 있으니, 문제가 생긴 뒤 재시작했어도 괜찮습니다. USB는 **FAT32**로 포맷해 주세요. NTFS USB에는 설치는 되지만 로그가 복사되지 않았습니다.
 2. [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)에 차종, 계기판(6WA / 6WB / MINI), HUD 여부, 내비 앱, 무엇이 어떻게 보였는지(사진이 있으면 좋습니다)와 로그를 올려 주세요.
 
 ## 아직 안 되는 것
 
-- **HUD 자체의 차선 안내 칸에는 그릴 수 없습니다.** 그래서 HUD에서는 차선 정보를 화살표 밑에 그립니다. v1.5 시험으로 확인한 결과, 그 자리는 헤드유닛이 그리는 곳이 아니라 계기판이 직접 그리는 곳으로 보입니다 ([아래](#hud-차선-안내-칸-확인한-것-개발용)). 다른 방법을 아시는 분은 이슈나 PR로 알려 주십시오. 지금까지 해 본 시험과 분석 전체: [docs/hud-lane-band.md](docs/hud-lane-band.md)
 - **CarPlay는 단속카메라 정보를 차로 보내지 않습니다.** 카메라 경고는 순정 내비의 것을 그대로 씁니다.
 
-### HUD 차선 안내 칸: 확인한 것 (개발용)
+### HUD 차선 안내 칸: 찾은 것 (개발용)
 
-**목표였던 것**: 순정 내비는 HUD 그림 칸 바로 아래의 차선 안내 칸에 차선 정보를 띄웁니다 (첫 사진, 노란 테두리). 이 자리에 CarPlay 차선 정보를 그리는 것이 목표였습니다 (두 번째, 합성 이미지).
+v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 HUD가 "받았음"으로 답만 하고 보이지 않아서, 그릴 수 없는 자리라고 결론 내렸습니다. 2026-12-06에 **그릴 수 있다는 것**을 알았습니다. 네이버 카페 "BMW 코딩 배움터"의 **울산ll푸른산** 님이 알려 주신 방법입니다.
 
-![순정 내비가 HUD에 띄운 차선 정보](docs/design/hud-lanes-stock.jpg)
+- **좌표**: 이 칸은 칸 자기 좌표(y 0–16)가 아니라 그림 칸(31·32번, 120×72) 아래로 이어지는 좌표(y 73–89)를 씁니다. 차선 칸은 그림 칸 아래 가운데에 있어서 x는 그림 칸 x + 32입니다(계기판 차선 줄은 + 31).
+- **계기판 차선 줄 위쪽이 흐려지는 것**: 36번 칸이 켜져 있으면 그 아래 35번이 흐려집니다(36에 그린 그림은 안 흐려짐). 35를 켠 **뒤에** 36을 끄면 맑습니다. 35만 다시 켜거나 20e(맞바꾸기)만 보내도 다시 흐려집니다.
+- **그림 칸 양옆이 어둡게 가려지는 것**: 33·34번 칸을 켜면 그림 칸 양옆을 사다리꼴로 가립니다. 켜지 않으면 됩니다.
+- **화살표 끝이 뭉툭해지는 것**: 계기판 차선 줄에서 비스듬한 변이 맨 윗줄(y 0)에 닿으면 위 2~3줄이 칠해지지 않습니다. 위 3줄을 가로·세로 변만 있는 계단 도형으로 덧그리면 뾰족해집니다. HUD 칸과 그림 칸에서는 생기지 않았습니다.
+- **칸 크기와 음수 좌표**: 계기판 그림 칸 221×158, 차선 줄 283×40(y 0–39), HUD 그림 칸 120×72, 차선 칸 184×17(y 73–89). 밖으로 넘친 부분은 칸 경계에서 잘리고, 음수 좌표도 받습니다.
+- **단속카메라 경고 중**: 순정 경고 화면(카메라 그림, 막대, 화살표 숨김)이 떠 있는 동안 차선 칸을 켜거나 끄면(204) 경고가 사라지고 우리 화살표가 다시 보였습니다. 보이는 칸에 다시 그리기만 하면 경고가 남습니다.
 
-![목표: 같은 자리에 CarPlay 차선 정보 (합성 이미지)](docs/design/hud-lanes-goal.jpg)
-
-**확인한 것** (칸 번호는 10진수, 82/00 = 계기판, 82/02 = HUD)
-
-- HUD(82/02)의 차선 안내 칸 35, 36번(184×17)에 지우기(220), 색(21b), 다각형(21d) 32개, 보이기(204)를 보내면 HUD가 모두 "받았음"으로 답합니다. 그런데 화면에는 아무것도 나오지 않습니다 (v0.9–v1.1, v1.5 시험: 색 0–31번을 모두 칠해 봄).
-- 순정 내비가 차선을 보여 주는 중에 35, 36번을 지우면 순정 차선이 사라집니다. 그러니 이 칸이 순정 차선 자리인 것은 맞습니다.
-- 그런데 순정 내비가 길 안내 중 HUD(82/02)로 보낸 것은 글자(도로·거리·단위), 거리 막대, C07 한 가지뿐이었습니다 (2026-11-30, 12-01 로그 전체). 차선을 그리는 다각형 호출은 한 번도 없었습니다.
-- 그래서 순정 차선 안내 칸의 차선은 헤드유닛이 MOST로 그리는 것이 아니라, 계기판이 다른 경로로 차선 정보를 받아 그 칸에 직접 그리는 것으로 보입니다. 같은 칸에 우리가 보낸 다각형은 받아들여지지만 그려지지 않습니다.
-- C07(순정이 보내는 `00 26 00 17 02`)을 흉내 내는 것도 해 보았지만 차선은 나오지 않았습니다.
-- 시험 목록, 칸 구성, 아직 안 해 본 방법은 [HUD 차선 안내 칸 분석](docs/hud-lane-band.md)에 정리해 두었습니다.
-- HUD는 크기 질문(C04)에 42칸이 답합니다. 42칸 전부에 테두리를 그리고 보이게 켜 보았을 때 보인 것은 그림 칸(31–34번, 120×72)과 세로 막대(14×54)뿐이었습니다.
+시험 목록과 자세한 기록: [docs/hud-lane-band.md](docs/hud-lane-band.md).
 
 ## 자세한 내용 (설정·개발용)
 
@@ -237,8 +241,8 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 | `hud_art_big` | 0 | 1이면 차선 정보가 없을 때 화살표를 그림 칸 가득 그림 |
 | `hud_art` | 1 | 0이면 예전 그림 (새 그림이 이상할 때 비교용, v1.3) |
 | `hud_px` | 1 | 0이면 화소 단위 그림 대신 v1.6처럼 줄여 그림 (v1.7) |
-| `hud_box_1` | 자동 | 계기판 그림 상자 "x0 y0 x1 y1". 없으면 그림판 안의 가장 큰 정사각형, 그림판보다 크면 안으로 줄임 (v1.3) |
-| `hud_box_2` | 자동 | HUD 그림 상자 "x0 y0 x1 y1". 없으면 HUD가 답한 크기에 맞춤. `full`이면 계기판과 같은 좌표 |
+| `hud_box_1` | 자동 | 계기판 그림 상자 "x0 y0 x1 y1". 없으면 그림판 안의 가장 큰 정사각형, 그림판보다 크면 안으로 줄임 (v1.3). 차종이 6WB이면 읽지 않음 (v1.8) |
+| `hud_box_2` | 자동 | HUD 그림 상자 "x0 y0 x1 y1". 없으면 HUD가 답한 크기에 맞춤. `full`이면 계기판과 같은 좌표. 차종이 6WB이면 읽지 않음 (v1.8) |
 | `hud_linewidth` | 3 | 예전 그림의 테두리 두께. 6WB의 새 그림은 테두리가 없어서 효과 없음 |
 | `hud_log_other` | 1 | 82번 외 기록. 0 안 함, 2 전부 |
 | `debug_log` | 없음 | 파일이 있으면 아이폰 신호를 전부 기록 |
@@ -292,7 +296,7 @@ Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버�
 - `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 소스에 이 수정판의 변경을 더한 것. 주로 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `plugin/usb.sh`, `build.sh`, `carplay-advanced.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`와 `tools/hud_art_fit.py`가 `tools/art`의 그림 코드로 만듦)와 화면별 화소 그림 `src/hudartpx.h`(`tools/hud_art_px.py`, v1.7)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.4` … `v1.7`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
+- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.4` … `v1.8`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
 - `docs/install/`: 설치 안내서. `docs/design/`: 그림과 [색 번호표](docs/design/colours.md).
 
 </details>
@@ -311,10 +315,11 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 **What's better than upstream (ghackt).** Click for pictures and details.
 - [**No phone and no laptop needed.**](#usb-install-logs-and-restart) Install updates, copy the logs and restart the head unit from the car's menu with a USB stick (v1.5).
-- [**Speed-camera warnings stay readable.**](#speed-camera-warnings) The HUD shows the warning alone until it is over.
+- [**Speed-camera warnings stay readable.**](#speed-camera-warnings) The HUD shows the warning until it is over, and its lanes still change meanwhile (v1.8).
 - [**The cluster keeps the directions during a warning.**](#speed-camera-warnings) Only the HUD gives way.
 - [**Clearer turn arrows**](#turn-arrows), redrawn in Naver Map's style; roundabouts drawn as roundabouts.
-- [**Lanes right under the arrow**](#lanes), the recommended lane in its own colour, up to 8 lanes.
+- [**Lanes where the built-in navigation shows its own**](#lanes): the cluster's lane row and the HUD's lane cell, up to 8 lanes (v1.8).
+- [**At the end of a route "목적지 도착" (destination reached), then the screen is cleared**](#what-you-see-differently): no last arrow left behind (v1.8).
 - [**The distance to the next turn on a bar**](#distance-bar): from 500 m the cluster's and the HUD's distance bar shrinks (v1.7).
 - [**The arrows stay when the built-in navigation rebuilds the cluster's screen**](#what-you-see-differently): drawn on the cells checked in this car; while it rebuilds, it waits, then draws everything again (v1.7).
 
@@ -340,6 +345,8 @@ From v1.5 on, later versions install from a USB stick alone.
 
 In Korea the built-in navigation shows speed-camera warnings on the HUD (a distance bar and the speed limit). Upstream drew the warning and the CarPlay directions on the same screen in turn, so the HUD's distance kept switching between the camera's distance and the next turn's. This build **holds CarPlay back on the HUD while the warning is up**, and **the cluster keeps showing the next turn and distance**. When the warning is over (the built-in navigation stops drawing, or the car has gone about 100 m), the HUD shows the directions again. CarPlay sends no speed-camera data, so the warning itself is the built-in navigation's. Cars without a HUD (6WA, MINI, a 6WB without HUD) pause the whole CarPlay picture during a warning.
 
+From v1.8 the warning **stays until the camera even when the turn changes during it, and the HUD's lanes still change.** Up to v1.7 a lane change during a warning could take the warning away and bring the directions back early. During a warning the HUD's lane cells are no longer shown or hidden; the lanes are drawn again in the cell shown.
+
 ### Distance bar
 
 From v1.7, from **500 m** before the next turn, CarPlay's distance shows on the distance bar the built-in navigation uses for speed cameras: on the cluster right of the picture, on the HUD next to the speed (in the km/h place while it shows).
@@ -359,34 +366,39 @@ All 54 turn pictures are redrawn after Naver Map's proportions: filled without o
 
 ### Lanes
 
-![v1.5 cluster and HUD with lanes (day colours)](docs/design/v1.5-lanes.png)
+![The built-in navigation's lanes in the HUD's lane cell. From v1.8 CarPlay's lanes show there too](docs/design/hud-lanes-stock.jpg)
 
-On the cluster and the HUD the lanes are drawn **right under the arrow, centred**.
-- **Colours** (the picture is by day): the recommended lane orange by day and red at night, lanes you can take white by day and orange at night, lanes and ways not to take dark (grey by day, dark red at night). The colour numbers: [docs/design/colours.md](docs/design/colours.md).
-- **Lane count**: up to 8 lanes, all drawn (smaller the more there are).
-- **Shape**: for the small cells, one head size, blunt tips, square back corners and a 1 px gap where arrows overlap (v1.7); one stroke width, told apart by colour only.
+From v1.8 the lanes are drawn **where the built-in navigation shows its own**: the cluster's lane row under the picture and the HUD's lane cell right under the picture (the photo shows the built-in navigation's lanes). The lane row is centred on the arrow.
+- **Colours**: the recommended lane orange by day and red at night, lanes you can take white by day and orange at night, lanes and ways not to take dark (grey by day, dark red at night). On the cluster only the way to go is bright; with a recommended lane, only its way. The colour numbers: [docs/design/colours.md](docs/design/colours.md).
+- **Lane count**: up to 8 lanes, all drawn.
+- **Cluster shapes**: bigger heads (23 px, slight turns 17 px), even steps on the curves, sharp tips (v1.8).
+- **HUD shapes**: the cell is 17 rows high, so one way per lane (straight, left, right, U-turn).
+- The lanes are drawn in the hidden cell and then swapped in.
 - With apps that send the lanes only once (Naver Map) they stay until the turn. **(from ghackt's release)**
 
-**The cluster's bottom lane row (v1.4) is gone in v1.5.** It drifted from the arrow's lanes with every version, and in the car the lanes under the arrow read better. If you need it, please open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) and bringing it back will be considered.
+v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way found to draw in the HUD's lane cell (below, [HUD lane guidance cell](#hud-lane-guidance-cell-what-was-found-development)), they moved.
 
-<details><summary>Upstream's lane arrows compared</summary>
+<details><summary>Upstream's lane arrows compared (v1.1 drawings)</summary>
 
 ![Upstream's lane arrows (left) and this build's (right)](docs/design/compare-lanes-v1.0-v1.1.png)
 
 </details>
 
 <a id="what-you-see-differently"></a>
-**What you see differently** (this build v1.7.01 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
+**What you see differently** (this build v1.8 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
 
 | Where | Upstream | This build |
 | --- | --- | --- |
 | Updates | The phone installer app, a laptop or SSH | A USB stick and a menu row (from v1.5) |
 | Restarting the head unit | The app or SSH, or an ignition cycle | A menu row (CarPlay connected) |
 | When something goes wrong | Logs taken off over a laptop or SSH | A menu row copies the logs to USB, the four previous starts' too |
-| HUD during a speed-camera warning | The warning and the directions flicker in turn | The warning alone, then the directions again |
+| HUD during a speed-camera warning | The warning and the directions flicker in turn | The warning until it is over (the HUD's lanes still change), then the directions again |
 | Cluster during a speed-camera warning | The warning and the directions mixed | The directions go on |
 | Turn arrows | The old drawings with outlines | New drawings in Naver Map's style |
-| Lanes | A small strip under the arrow | Larger, centred under the arrow, up to 8; the recommended lane in its own colour (orange by day, red at night) |
+| Lanes | A small strip under the arrow | In the built-in lane places (the cluster's lane row, the HUD's lane cell), up to 8 (v1.8); the recommended lane in its own colour (orange by day, red at night) |
+| Turn arrow size | Part of the picture | The whole picture (v1.8) |
+| End of a route | The last arrow may stay | Near the destination "목적지 도착" for 5 s, else 8 s, then cleared (v1.8) |
+| HUD distance text | Sometimes too far right after the ignition (this car) | Put right at every route's start (v1.8) |
 | Roundabouts | A straight arrow when Naver Map sends a straight maneuver | The roundabout picture |
 | The built-in navigation rebuilding the cluster's screen | The HUD may freeze, arrows and lanes may vanish | Drawn on the checked cells; waits, then draws everything again (v1.7) |
 | Distance to the next turn | The number | The number + the distance bar from 500 m (v1.7) |
@@ -397,21 +409,25 @@ On the cluster and the HUD the lanes are drawn **right under the arrow, centred*
 
 **Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A): CarPlay directions in HUD; > Setup (> Car and HUD type, > Debug logs, *Show the next turn* and *Shorten long street names*, both off by default and **from ghackt's release**); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 
-**When something goes wrong.** Copy the logs to USB with the menu row (the four previous starts are kept too) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
+**When something goes wrong.** Copy the logs to USB with the menu row (the four previous starts are kept too; use a **FAT32** stick: an NTFS stick installed but took no logs) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
 
-**Not working.** The HUD's own lane guidance cell cannot be drawn on, so on the HUD the lanes are under the arrow. The v1.5 tests point to the cluster drawing that cell itself (details below). CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
+**Not working.** CarPlay sends no speed-camera data to the car, so the warnings are still the built-in navigation's.
 
 ### HUD lane guidance cell: what was found (development)
 
-![The built-in navigation's lanes in the HUD's lane guidance cell](docs/design/hud-lanes-stock.jpg)
+Up to v1.7 the HUD answered every call to its lane guidance cell (35/36, 184 x 17) and showed nothing, so it was taken for a place that cannot be drawn on. On 2026-12-06 it turned out it **can**: **울산ll푸른산** (Naver cafe "BMW 코딩 배움터") showed how.
+- **Coordinates**: the cell uses the coordinates continuing below the picture (cells 31/32, 120 x 72), y 73-89, not its own (y 0-16). It sits centred under the picture: x = picture x + 32 (the cluster's lane row: + 31).
+- **The cluster's lane row dimming at the top**: while cell 36 is shown, 35 under it dims (what is drawn in 36 does not). Show 35 **first**, then hide 36. Showing 35 again, or a 20e swap alone, dims it again.
+- **Dark wedges beside the picture**: showing cells 33/34 masks both sides of the picture with trapezoids. Leave them hidden.
+- **Blunt arrow tips**: in the cluster's lane row a slanted edge touching the top row (y 0) leaves its top 2-3 rows unfilled. Drawing the top 3 rows again as staircases (horizontal and vertical edges only) makes them sharp. Not seen in the HUD's cell or in the picture.
+- **Sizes and negative coordinates**: cluster picture 221 x 158, lane row 283 x 40 (y 0-39), HUD picture 120 x 72, lane cell 184 x 17 (y 73-89). What spills over is cut at the cell's edge; negative coordinates are taken.
+- **During a speed-camera warning**: showing or hiding a lane cell (204) while the built-in warning (camera symbol, bar, our arrow hidden) is up took the warning away and brought our arrow back. Drawing again in the cell shown keeps the warning.
 
-![The goal: CarPlay's lanes in the same place (composite)](docs/design/hud-lanes-goal.jpg)
-
-The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colours 0..31) and SetVisibility on its lane guidance cell 35/36 (184 x 17) and answers every call with ResultAck, yet nothing shows (v0.9 to v1.1, and the v1.5 tests). Emptying those cells while the built-in navigation shows its lanes takes them away, so that is the lane guidance cell. But in every log of 2026-11-30 and 12-01 the built-in navigation sent the HUD only texts (street, distance, unit), the distance bar and one C07 during guidance, never a polygon: the cluster seems to fill that cell itself from lane data that reaches it another way. Imitating its C07 (`00 26 00 17 02`) did not bring the lanes either. If you know a way, please open an issue or a PR. All tests, the cell layout and what is not tried yet: [docs/hud-lane-band.md](docs/hud-lane-band.md).
+All tests and details: [docs/hud-lane-band.md](docs/hud-lane-band.md#english).
 
 <details><summary>Details (settings and development)</summary>
 
-**Differences from upstream** (this build: v1.7, against bugfinderx 1.6.4). v1.7: pictures drawn at each screen's own pixels (`src/hudartpx.h`, `tools/hud_art_px.py`; the switch `hud_px` 0 scales as before); the distance bar from 500 m (cell 53: PotentiometerSetRange fkt 229, 0..500, once when it shows and again after a camera warning, then PotentiometerSetValue 227 in metres); fixed cells with the car type 6WB / 6WB + HUD (23, 26-28, 31/32, 53; the navigation's cells neither learnt nor kept); the copies of earlier versions removed after a good USB update; log names that say what they are. v1.6: when the built-in navigation deletes and re-creates its cluster instances (203, then 200 / 22B), the drawing waits until 6 s quiet (2 min at most) and then draws the whole picture again; lane arrows in one stroke, told apart by colour only; a street change alone rewrites only the street; *Restart head unit* restarts with appreset only (upstream's appreset followed 5 s later by an ECU reset was reported to reset a head unit's settings) and leaves safe mode; an owner key check in the installer (for owner-only features later). Earlier: The camera-warning hold (the HUD copies wait, the cluster goes on); 54 turn pictures and 35 lane arrows after Naver Map's proportions at the cluster's own pixels on every 6WB (v1.1 to v1.3; v1.5: the basic arrows scaled to fill the box by `tools/hud_art_fit.py`, the lane arrows with round joints); the lanes under the arrow, centred, up to 8 (v1.5; v1.4's lane row and its `hud_lane_row` / `hud_lane_h` are gone); a straight maneuver whose description names a roundabout drawn as one (v1.4); the menu's USB rows run by mm-ipod during a CarPlay session (v1.4, fixed for the car in v1.5) and *Restart head unit* (v1.5, `usb.sh reboot`); the logs kept on the head unit across restarts (v1.5: the menu's, USB and install logs 8 MB a start for five starts, `rghook.log` 20 MB a session for five sessions); the installer keeps only its last backup (v1.5). Upstream 1.5.2 to 1.5.6 merged; upstream's *Large lane arrows* (1.5.4) and *Restart CarPlay* left out.
+**Differences from upstream** (this build: v1.8, against bugfinderx 1.6.4). v1.8: the lanes in the built-in lane cells 35/36 (cluster 283 x 40; HUD 184 x 17 at y 73-89), drawn in the hidden cell, then 35 shown before 36 hidden; the cluster's 35 lane pictures with 23 px heads, curves by pixel centres and the top rows drawn again as staircases; the arrows filling the picture (158 / 72 px), the cluster's centred; during a camera warning the HUD's lane cells drawn again in place (no 204, no 20e); at a route's first picture c07 to the HUD and the texts again (this car's HUD distance sat too far right after the ignition); at the end of a route the arrival picture and "목적지 도착" for 5 s within 200 m of the destination, else cleared after 8 s; `hud_box_1` / `hud_box_2` not read on a 6WB. v1.7: pictures drawn at each screen's own pixels (`src/hudartpx.h`, `tools/hud_art_px.py`; the switch `hud_px` 0 scales as before); the distance bar from 500 m (cell 53: PotentiometerSetRange fkt 229, 0..500, once when it shows and again after a camera warning, then PotentiometerSetValue 227 in metres); fixed cells with the car type 6WB / 6WB + HUD (23, 26-28, 31/32, 53; the navigation's cells neither learnt nor kept); the copies of earlier versions removed after a good USB update; log names that say what they are. v1.6: when the built-in navigation deletes and re-creates its cluster instances (203, then 200 / 22B), the drawing waits until 6 s quiet (2 min at most) and then draws the whole picture again; lane arrows in one stroke, told apart by colour only; a street change alone rewrites only the street; *Restart head unit* restarts with appreset only (upstream's appreset followed 5 s later by an ECU reset was reported to reset a head unit's settings) and leaves safe mode; an owner key check in the installer (for owner-only features later). Earlier: The camera-warning hold (the HUD copies wait, the cluster goes on); 54 turn pictures and 35 lane arrows after Naver Map's proportions at the cluster's own pixels on every 6WB (v1.1 to v1.3; v1.5: the basic arrows scaled to fill the box by `tools/hud_art_fit.py`, the lane arrows with round joints); the lanes under the arrow, centred, up to 8 (v1.5; v1.4's lane row and its `hud_lane_row` / `hud_lane_h` are gone); a straight maneuver whose description names a roundabout drawn as one (v1.4); the menu's USB rows run by mm-ipod during a CarPlay session (v1.4, fixed for the car in v1.5) and *Restart head unit* (v1.5, `usb.sh reboot`); the logs kept on the head unit across restarts (v1.5: the menu's, USB and install logs 8 MB a start for five starts, `rghook.log` 20 MB a session for five sessions); the installer keeps only its last backup (v1.5). Upstream 1.5.2 to 1.5.6 merged; upstream's *Large lane arrows* (1.5.4) and *Restart CarPlay* left out.
 
 **Removed switches** (ignored when the file is still there): `hud_lane_row`, `hud_lane_h` (v1.5), `hud_fill`, `hud_blink`, `hud_colour`, `hud_convex` (v1.3), `hud_lane_swap`, `hud_lane_box_1/2`, `hud_outline`, `hud_log_all`, `hud_log_after`, `hud_log_lines`, `hud_panel_fix`, `hud_hide_marker` (v1.2).
 
@@ -421,7 +437,7 @@ The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colour
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base), 1.5.1 (since v1.3), 1.5.2 to 1.5.6 (since v1.5: the transmission type 4 for clusters refusing with code 41, MINI + HUD, a crash on long Hangul text fixed, the next turn and street shortening, lanes kept until the turn with Naver Map, exit names on Ethernet KOMBIs). bugfinderx 1.5.7 to 1.6.4 checked, parts of 1.5.7 to 1.6.3 in (since v1.6; 1.6.4's lane set kept with its own turn is not: Naver Map changes the lanes before the maneuver, so the next turn's lanes could go): the street-only update and the picture log (1.5.9), the Restart CarPlay watcher removed (1.6.0), the polygon clean-up (1.6.2, old pictures only), a maneuver update without its type keeps the rest (1.6.3), the Ethernet KOMBI parts. Left out: 1.5.8 (upstream 1.5.0's features: menu ids clash, nothing for a 6WB + HUD), the pacing of 1.5.9 / 1.6.3, the lane-hold changes of 1.5.7 / 1.6.1, 1.6.0's new Restart to apply. A version not listed is not in yet.
 
-**History.** One tag per version (`v0.4` … `v1.7`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
+**History.** One tag per version (`v0.4` … `v1.8`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 
@@ -437,8 +453,9 @@ The HUD (82/02) takes RemoveAll, SetFillColor, AddPolygon (32 rectangles, colour
 - **[NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)** (nanaisu): 원본이 딛고 선 NBT EVO 분석.
 - **[nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto)** (JayJay3071): 6WB 계기판의 HUDTerminal 배치와 호출 형식.
 - **[Mapbox Navigation SDK for iOS](https://github.com/mapbox/mapbox-navigation-ios)**: 원본의 길 안내·차선 그림.
+- **울산ll푸른산** 님 (네이버 카페 "BMW 코딩 배움터"): HUD 차선 안내 칸에 그리는 방법(그림 칸 아래로 이어지는 좌표). v1.8의 차선 자리는 이 덕분입니다.
 - 원본 README의 [Credits](docs/upstream/README-1.5.0.md#credits)에 적힌 모든 분.
 
-This build adds a few lines on top of their work. Thank you to **st1ng** (the original author of nbtevo-carplay-advanced), **ghackt** (the 1.4.x to 1.5.6 releases and the installer app, and the fixes for the issues reported from this 6WB + HUD car), **bugfinderx** (the 1.5.7 to 1.6.4 releases), **nanaisu** (NBT-AAD), **JayJay3071** (nbt-android-auto), **Mapbox**, and everyone listed in the upstream [Credits](docs/upstream/README-1.5.0.md#credits).
+This build adds a few lines on top of their work. Thank you to **st1ng** (the original author of nbtevo-carplay-advanced), **ghackt** (the 1.4.x to 1.5.6 releases and the installer app, and the fixes for the issues reported from this 6WB + HUD car), **bugfinderx** (the 1.5.7 to 1.6.4 releases), **nanaisu** (NBT-AAD), **JayJay3071** (nbt-android-auto), **Mapbox**, **울산ll푸른산** (Naver cafe "BMW 코딩 배움터", who showed how to draw in the HUD's lane guidance cell: the coordinates continuing below the picture), and everyone listed in the upstream [Credits](docs/upstream/README-1.5.0.md#credits).
 
 — PirouetteFlip

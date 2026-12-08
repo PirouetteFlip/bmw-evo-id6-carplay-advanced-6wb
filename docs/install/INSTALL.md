@@ -2,7 +2,7 @@
 
 **English is [below](#english).**
 
-릴리즈의 zip 하나(예: `CPA_own_v1.7.zip`)를 받아 풉니다. 풀면 `CPA_own_v1.7` 폴더가 나오고, 그 안에 설치 스크립트 `carplay-advanced.sh`와 설치 파일 폴더 `plugin/`이 있습니다. 아래에서 `v1.7`은 받은 버전으로 바꿔 읽으십시오.
+릴리즈의 zip 하나(예: `CPA_own_v1.8.zip`)를 받아 풉니다. 풀면 `CPA_own_v1.8` 폴더가 나오고, 그 안에 설치 스크립트 `carplay-advanced.sh`와 설치 파일 폴더 `plugin/`이 있습니다. 아래에서 `v1.8`은 받은 버전으로 바꿔 읽으십시오.
 
 ## 준비
 
@@ -20,7 +20,7 @@ ENET 케이블로 컴퓨터와 차를 연결합니다. macOS는 케이블에 `16
 푼 폴더 안에서 실행합니다.
 
 ```bash
-cd CPA_own_v1.7
+cd CPA_own_v1.8
 sh carplay-advanced.sh install --hud --dry-run    # 점검과 계획만 보여 주고 아무것도 바꾸지 않음
 sh carplay-advanced.sh install --hud              # 설치
 ```
@@ -37,7 +37,7 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
 
 ## 방법 2: USB와 SSH로 (휴대폰 SSH 앱 또는 Windows)
 
-1. 푼 `CPA_own_v1.7` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
+1. 푼 `CPA_own_v1.8` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
 2. 휴대폰 또는 Windows PC를 ENET 케이블(이더넷 어댑터)로 차에 연결하고 `root@169.254.199.99`에 SSH로 접속합니다.
    - 휴대폰: SSH 앱으로 접속합니다.
    - Windows 10·11: PowerShell에서 아래처럼 접속합니다. 헤드유닛 SSH가 오래된 방식(ssh-rsa)만 써서 옵션이 필요합니다.
@@ -58,10 +58,10 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
 
    ```sh
    mkdir -p /fs/sda1/opt/cpa-own
-   cp -r /mnt/umass01200t12/CPA_own_v1.7 /fs/sda1/opt/cpa-own/
-   cd /fs/sda1/opt/cpa-own/CPA_own_v1.7
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud --dry-run
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud
+   cp -r /mnt/umass01200t12/CPA_own_v1.8 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v1.8
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.8/plugin --kind id6 --mode hud --dry-run
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.8/plugin --kind id6 --mode hud
    ```
 
    `--dry-run`이 붙은 줄은 점검만 합니다. 문제가 없다고 나오면 마지막 줄을 실행합니다.
@@ -71,7 +71,7 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
 
 v1.5부터는 메뉴만으로 업데이트합니다. **SSH도 컴퓨터도 휴대폰 앱도 필요 없습니다.** HUD 전용 설치에서만 됩니다. (v1.4에도 같은 버튼이 있었지만 실제 차에서 동작하지 않았습니다. v1.4에서 올라올 때는 방법 1이나 2로 한 번 설치하십시오.)
 
-1. 푼 `CPA_own_v…` 폴더를 USB 맨 위에 복사합니다 (zip을 풀어 생긴 같은 이름 이중 폴더 그대로여도 됩니다). 버전이 여러 개 있으면 가장 높은 버전을 설치합니다.
+1. USB 메모리는 **FAT32**로 포맷된 것을 씁니다 (NTFS에서는 설치는 되지만 로그 복사가 안 됐습니다). 푼 `CPA_own_v…` 폴더를 USB 맨 위에 복사합니다 (zip을 풀어 생긴 같은 이름 이중 폴더 그대로여도 됩니다). 버전이 여러 개 있으면 가장 높은 버전을 설치합니다.
 2. CarPlay를 연결한 채로 USB를 차에 꽂고 Media/Radio → CarPlay Advanced Settings → **Install update from USB**를 누릅니다.
 3. 1–2분 뒤 체크 표시가 5초 켜지면 성공입니다. USB에 `cpa_…_update.log`(설치 기록)가 생깁니다.
 4. 같은 화면의 **Restart head unit**을 눌러 헤드유닛을 다시 시작합니다 (CarPlay가 연결되어 있어야 합니다).
@@ -101,7 +101,7 @@ grep -e "personal build" /var/iap/rghook.log
 
 ## English
 
-Download one release zip (for example `CPA_own_v1.7.zip`) and unzip it. The `CPA_own_v1.7` folder holds the installer `carplay-advanced.sh` and the payload folder `plugin/`. Read `v1.7` below as the version you downloaded.
+Download one release zip (for example `CPA_own_v1.8.zip`) and unzip it. The `CPA_own_v1.8` folder holds the installer `carplay-advanced.sh` and the payload folder `plugin/`. Read `v1.8` below as the version you downloaded.
 
 ### Before you start
 
@@ -117,7 +117,7 @@ The installer backs up every file before it replaces it. This build installs as 
 Connect the computer to the car with the ENET cable. macOS picks a `169.254.x.x` address by itself; on Linux set the wired connection's IPv4 method to "Link-Local Only".
 
 ```bash
-cd CPA_own_v1.7
+cd CPA_own_v1.8
 sh carplay-advanced.sh install --hud --dry-run    # every check and the plan, nothing changed
 sh carplay-advanced.sh install --hud              # install
 ```
@@ -126,7 +126,7 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 
 ### Way 2: USB stick and SSH (an SSH app on a phone, or Windows)
 
-1. Copy the unzipped `CPA_own_v1.7` folder to the top of a USB stick and plug it into the car.
+1. Copy the unzipped `CPA_own_v1.8` folder to the top of a USB stick and plug it into the car.
 2. Connect the phone or a Windows PC to the car with the ENET cable (through an Ethernet adapter) and open an SSH session to `root@169.254.199.99`.
    - Phone: an SSH app.
    - Windows 10 / 11: PowerShell's built-in SSH. The head unit offers only the old `ssh-rsa` host key, so allow it:
@@ -141,10 +141,10 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 
    ```sh
    mkdir -p /fs/sda1/opt/cpa-own
-   cp -r /mnt/umass01200t12/CPA_own_v1.7 /fs/sda1/opt/cpa-own/
-   cd /fs/sda1/opt/cpa-own/CPA_own_v1.7
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud --dry-run
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.7/plugin --kind id6 --mode hud
+   cp -r /mnt/umass01200t12/CPA_own_v1.8 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v1.8
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.8/plugin --kind id6 --mode hud --dry-run
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v1.8/plugin --kind id6 --mode hud
    ```
 
    The `--dry-run` line only checks. Run the last line when it reports no problem.
@@ -152,7 +152,7 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 
 ### Way 3: the USB stick alone (updates once v1.5 is installed)
 
-From v1.5 updates need only the car's menu: **no SSH, no computer, no phone app** (HUD-only installs). v1.4 had the same row but it did not work in the car: coming from v1.4, install once with way 1 or 2. Copy the unzipped `CPA_own_v...` folder to the top of a stick (the nested folder of the zip is fine; with several, the highest version is installed), plug it in with CarPlay connected, press Media/Radio -> CarPlay Advanced Settings -> Install update from USB, wait for the tick (5 s), then press **Restart head unit** on the same page (CarPlay connected). The installer's output is on the stick as `cpa_..._update.log`. **Copy logs to USB** copies the logs to the stick, the four previous starts' too.
+From v1.5 updates need only the car's menu: **no SSH, no computer, no phone app** (HUD-only installs). v1.4 had the same row but it did not work in the car: coming from v1.4, install once with way 1 or 2. Use a stick formatted **FAT32** (an NTFS stick installed but took no logs). Copy the unzipped `CPA_own_v...` folder to the top of it (the nested folder of the zip is fine; with several, the highest version is installed), plug it in with CarPlay connected, press Media/Radio -> CarPlay Advanced Settings -> Install update from USB, wait for the tick (5 s), then press **Restart head unit** on the same page (CarPlay connected). The installer's output is on the stick as `cpa_..._update.log`. **Copy logs to USB** copies the logs to the stick, the four previous starts' too.
 
 ### Check
 

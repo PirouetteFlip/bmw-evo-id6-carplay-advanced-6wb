@@ -258,8 +258,9 @@ class HudV1710(unittest.TestCase):
         sc = self.scenes('cdraw 0', 'clock 21000', 'cdraw 1', 'cclr', 'clock 22000', 'cdraw 0', 'cclr', 'chold', 'clock 23000', 'cdraw 0')
         first = sc[0]
         c07 = [k for k, (i, f, d) in enumerate(first) if f == 0xC07]
-        self.assertEqual([(first[k][0], bytes(first[k][2])) for k in c07], [(2, b'\x00\x26\x00\x17\x02')])
-        after = [(i, d[1]) for i, f, d in first[c07[0]:] if f == 0x210]
+        # v1.8.02: the session's c07 before its first text comes first, then the route's own (v1.7.14)
+        self.assertEqual([(first[k][0], bytes(first[k][2])) for k in c07], [(2, b'\x00\x26\x00\x17\x02')] * 2)
+        after = [(i, d[1]) for i, f, d in first[c07[-1]:] if f == 0x210]
         self.assertEqual([h for i, h in after if i == 2], [0x1A, 0x1C, 0x1B])
         self.assertEqual([h for i, h in after if i == 0], [0x1A, 0x1C, 0x1B])
         self.assertFalse([1 for i, f, d in sc[1] if f == 0xC07])

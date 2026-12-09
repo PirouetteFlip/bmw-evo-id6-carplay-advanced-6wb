@@ -14,7 +14,7 @@
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
        50       Touchpad sensitivity: Low, Medium, High
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: street texts (v1.8.01) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: v1.8.02 (v1.8.02) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
     <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>

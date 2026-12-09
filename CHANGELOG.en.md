@@ -22,6 +22,31 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.8.02 (2026-12-09, test build)
+
+- **Time left**: while CarPlay guides, the street line starts with the time left to the destination, "0:14 · street". Minutes are always rounded up (59 s left: 0:01). A long street is cut at the end.
+- **The route's first screen**: when a route has started but no turn has come yet (an underground start), the start marker with "0:14 남음 · destination" and the remaining distance in the distance and unit cells. If a turn is already there at the route's start, this screen shows for 5 s first.
+- **Without a route**: besides "dong · road" in the street line, the time since the head unit started ("0:12") in the distance cell, a turning compass card in the picture cell and a heading tape in the lane cells. 16 headings; no change below 5 km/h; with the GPS lost all goes grey and stays. Without a position yet only the street line is empty.
+- **The speed camera warning's end**: measured by the BMW navigation's GPS. 100 m past the bar's last value, or a turn off the road (heading 60 degrees or more away, another road name, no new bar value), and the HUD is ours again at once, with or without a route (before, a turn just before a camera left the HUD empty until the car was parked).
+- **The HUD's text shift**: the fix signal goes to the HUD before the first text of every connection (tests too).
+- **Asking for the position**: with no route and no position, the BMW navigation is asked 3 s after the connection, then every 30 s.
+- **Logs**: the BMW navigation's GPS (position, speed, heading) one line a second, the range when it changes, NowPlaying (5001) whole.
+- **Test menu**: one row, **Test: v1.8.02 (3 min)**: ":" and its fall-backs, a note in front of a song, the compass sent with bridges. Test: street texts is out.
+
+<details>
+<summary>Details</summary>
+
+- Time left = the iPhone's arrival time (0x5201 field 5, seconds since 1970, UTC) minus the head unit's clock (UTC). rghook writes `eta` and `distance_remaining_units` into the route file; the first screen's destination is field 4, the remaining distance fields 8 and 9. Only with the menu's 6WB (addrOn).
+- Text shift: setText sends c07 (00 26 00 17 02) to the HUD before a connection's (an mm-ipod process's) first street, distance or unit text. v1.7.14's fix at a route's first picture and v1.8.01's at the position's first showing stay.
+- GPS: 52/00 fkt c17 op c (about once a second): [8] 04 fixed / 02 not, [12-13] speed in cm/s, [14-15] heading (360 - v * 360 / 65536). The metres are the speeds summed between c17s (a gap over 3 s not counted). Log lines `v1.8.02 gps …` (at most 40000 a connection, apart from the 30000 other MOST lines). The range e0/00 fkt 504 when it changes.
+- The warning's end (barGps): the metres, heading and road name (27b's road, not its dong) at the bar's last value; over after 100 m more, or with the heading 60 degrees or more away for 2 s, 15 m or more gone and another road name (none counts). From the 2026-12-08/09 logs (7 real warnings, 38 steps): 3-67 m and at most 34 degrees between two values, the road kept while the dong changed, a new road name mostly within a second of a turn. With c17, CarPlay's distance (150 m) and the 60 s wait after a new maneuver are not used (a car without c17 keeps them). The 100 m after the bar's 0 by c17 too.
+- Compass: `src/hudcompass.h` (made by `tools/art/compass_px.py`: each cell drawn as a bitmap at its terminal's pixels, then polygons; letters Inter Display Bold, SIL OFL 1.1). Cluster picture 158 x 158 (x 31-188), cluster lane cell 283 x 40 (pointer, two-letter names), HUD picture 72 x 72 (x 24-95), HUD lane cell 184 x 17 (y 73-89, no pointer, N E S W only). Colours: letters 4, N 8 (the HUD at night 6), N E S W and 45 degree ticks 2, 22.5 degree ticks 3, GPS lost 3. 3 degrees past a sector's edge. The driving code sends each piece alone (about 80 calls a change), into the picture buffer and lane cell not shown, then swapped in; during a speed camera warning the cluster's only, both again after it.
+- Asking (posAskStep): Get 52/00 27b, at most 40 times a connection; not by the listening menu.
+- NowPlaying: iAP2 0x5001 messages not 18 bytes long, whole (up to 1200 bytes, 100 a line, 2000 a connection).
+- Test: v1.8.02 (test channel word `v1802test`; the number in the picture's top left, the compass steps at the street line's start): 1-3 ":" (0:14, 13:05, 1:05 in the street and distance cells), 4-8 0'14, 0h14, 0.14, 0-14, 14분, 9 the driving time's fall-back (0h12 + m), 10 the notes on one line (♪♫♬♩▶►▷•), 11-19 each in front of " 가나다라 · 마바사" (15: 🎵 as a UTF-16 pair), 20 none, 21 the compass, pieces alone (NE), 22-23 joined by bridges (NE, SE), 24 joined, GPS lost, 25-26 all 16 headings alone / joined (the times in the log).
+
+</details>
+
 ## v1.8.01 (2026-12-09, test build)
 
 - **District and road without a route**: with no CarPlay guidance (driving without a destination) the street line of the cluster and the HUD shows where the car is, "district · road", from the position the BMW navigation sends whenever the road or the district changes. Without a road the district alone; an empty position shows nothing. The arrow, lane and bar cells stay empty. A route's guidance takes over and its end comes back to it. The HUD yields to speed camera warnings as before. Only with the menu's 6WB car types.

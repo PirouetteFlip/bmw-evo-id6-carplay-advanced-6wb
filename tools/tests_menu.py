@@ -10,7 +10,7 @@ the menu without it. Added: on the main page (state 20), before the version row,
 component 229; v1.6.06-v1.6.08: the bar tests), v1.7.04 "Test: lane alignment" (v1.7.05: "Test: lane cell") (raAction 216, model 217, text model 218,
 component 219; v1.7.01-v1.7.03: "Test: HUD lane cell", the first row; 216 and 226 out in v1.7.09, their tests done). v1.7.10: three
 rows again: 216 "Test: quick" (text 56), 221 "Test: HUD texts" (57, in place of Test: lane probe), 226 "Test: cluster lanes" (58).
-v1.7.12: the one row 221 "Test: HUD text shift" (57); 216 and 226 out again. v1.7.13: 221 "Test: camera warning". v1.8.01: 221 "Test: street texts". Texts 54, 55, 57
+v1.7.12: the one row 221 "Test: HUD text shift" (57); 216 and 226 out again. v1.7.13: 221 "Test: camera warning". v1.8.01: 221 "Test: street texts". v1.8.02: 221 "Test: v1.8.02". Texts 54, 55, 57
 (src/texts.py). (The ids
 180-195 / 201 of v1.5's test builds are not used again.)"""
 import re
@@ -42,7 +42,7 @@ def main(src, dst):
     st = ['<hmiState id="212" text="Tests" textModel="213">', step + '<components>',
           step * 2 + '<checkbox action="221" id="224" model="222" text="" textModel="223"/>', step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: street texts (v1.8.01) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: v1.8.02 (v1.8.02) -->', 1)
     open(dst, 'w').write(s)
 
 

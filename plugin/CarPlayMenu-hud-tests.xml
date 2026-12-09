@@ -5,7 +5,7 @@
       159   Setup: Car and HUD type >, Debug logs >, Show the next turn, Shorten long street names, Lanes in cluster lane row
       121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD
        81     Debug logs: CarPlay debug log, HUD debug log
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: street texts (v1.8.01) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: v1.8.02 (v1.8.02) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
   <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings" />

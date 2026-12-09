@@ -669,6 +669,10 @@ static void publish(void) {
                "dist_to_maneuver_string::%s\ndistance_remaining:n:%u\ndistance_remaining_string::%s\ncurrent_road::%s\ndestination:"
                ":%s\nsource::%s\n",
                st.route_state, st.maneuver_state, dist, st.dist_units, ds, st.rem, st.rem_s, st.road, st.dest, st.src);
+  /* v1.8.02 (CPA_own): the arrival time (0x5201 field 5, seconds since 1970, UTC; its low 32 bits) and the remaining distance's units
+     (field 9: 0 km, 1 mi, 2 m, 3 yd, 4 ft), for hud.h's time left and the screen before the first turn */
+  if (k > 0 && k < (int)sizeof b)
+    k += snprintf(b + k, sizeof b - k, "eta:n:%u\ndistance_remaining_units:n:%u\n", st.eta, st.rem_units);
   if (st.has_cur) {
     const struct rgs_man *M = man_get(cur);
     /* maneuver_step_length: the maneuver's step length (0x5202 field 5, metres), the HUD effects' range (hud.h) */
@@ -1395,6 +1399,25 @@ static void log_mid(const char *dir, u32 mid, u32 ml, const u8 *msg) {
     return;
   b[n++] = '\n';
   b[n] = 0;
+  /* v1.8.02 (the owner, 2026-12-09): NowPlayingUpdate (0x5001) whole, to find the song's title and artist (the many 18-byte ones,
+     the playback position by their size, stay one line), at most 2000 of them a session, 100 bytes a line */
+  static u32 np_lines;
+  if (mid == 0x5001 && dir[0] == 'i' && ml != 18 && msg && np_lines < 2000) {
+    np_lines++;
+    u32 m = ml < 1200 ? ml : 1200;
+    for (u32 o = 0; o < m; o += 100) {
+      char c[360];
+      int q = snprintf(c, sizeof c, "%u.%03u iap2 5001 bytes %u-%u:", t / 1000, t % 1000, o, (o + 100 < m ? o + 100 : m) - 1);
+      for (u32 i = o; i < m && i < o + 100 && q > 0 && (u32)q + 4 < sizeof c; i++)
+        q += snprintf(c + q, sizeof c - (u32)q, " %02x", msg[i]);
+      if (q > 0 && (u32)q + 2 < sizeof c) {
+        c[q++] = '\n';
+        c[q] = 0;
+        mid_bytes += (unsigned long)q;
+        log_text(c);
+      }
+    }
+  }
   mid_bytes += (unsigned long)n;
   if (mid_bytes >= kMidMax) {
     log_text("rghook: v1.8.01: iAP2 message lines full (10 MB this session): no more of them, the rest of the log goes on\n");

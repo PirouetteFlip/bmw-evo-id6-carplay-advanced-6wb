@@ -601,6 +601,7 @@ volatile bool g_posOwn;             // a 27b seen by this process (else the work
 volatile u32 g_posLines, g_posGetLines;
 volatile u16 g_navDev;              // 52/00's device (the MOST registry)
 bool g_addrShown, g_addrRedo;       // the position on show without a route (addrStep, the worker); g_addrRedo: all again
+int g_cmpDir = -1, g_cmpWant = -1;  // v1.8.02: the compass drawn (-1: none on show), the direction chosen (compassStep)
 bool posSame(const PosTexts &a, const PosTexts &b) {
   if (a.n != b.n)
     return false;
@@ -762,6 +763,89 @@ void posAsk() {
   bool ok = nd && send(nd, 0x52, 0x00, 0x27B, 1, 0, 0, g_tx);
   logf1("CarPlayMenu: HUD: v1.8.01 Get 52/00 fkt 27b sent to device %04x: %u", nd, ok ? 1 : 0);
 }
+// ---- v1.8.02: the BMW navigation's GPS (52/00 fkt c17, op c, about once a second, to the HMI) ----
+// [0-3] longitude and [4-7] latitude (i32, 2^32 = 360 degrees), [8] 04 fixed / 02 not (the last position, its heading kept), [12-13]
+// speed in cm/s, [14-15] heading (bearing = 360 - v * 360 / 65536), [17-23] the UTC time (bmw-nav-signals, the 2026-12-08/09 logs).
+// Kept for the speed camera warning's end (the metres gone since the bar's last value, the heading) and the compass without a
+// route. Each one is a short line in the log (debug_log; at most kGpsLines a session, apart from the 30000 other lines), with the
+// range the cluster sends (e0/00 fkt 504, logged when it changes).
+const u32 kGpsLines = 40000;
+volatile u32 g_gpsMs;     // the last c17 (0: none yet)
+volatile u32 g_gpsFix;    // its byte 8
+volatile u32 g_gpsSpd;    // cm/s
+volatile u32 g_gpsHdg;    // tenths of a degree, 0..3599
+volatile u32 g_odoCm;     // centimetres gone since this process started (the speeds summed over the time between c17s)
+volatile u32 g_gpsLines, g_rangeLines;
+u8 g_range[8];
+u32 g_rangeN;
+inline bool gpsLive() {  // a c17 in the last 3 s
+  u32 t = g_gpsMs;
+  return t && nowMs() - t < 3000;
+}
+bool sameS(const char *a, const char *b) {
+  while (*a && *a == *b)
+    a++, b++;
+  return *a == *b;
+}
+u32 angDiff10(u32 a, u32 b) {  // tenths of a degree, 0..1800
+  u32 d = a > b ? a - b : b - a;
+  return d > 1800 ? 3600 - d : d;
+}
+__attribute__((noinline)) u32 div1000(u32 v) {
+  return v / 1000u;
+}
+__attribute__((noinline)) u32 div2000(u32 v) {
+  return v / 2000u;
+}
+__attribute__((noinline)) u32 div100(u32 v) {
+  return v / 100u;
+}
+__attribute__((noinline)) u32 mod3600(u32 v) {
+  return v % 3600u;
+}
+void gpsSeen(const u8 *d, u32 n) {
+  if (n < 16)
+    return;
+  u32 now = nowMs() ? nowMs() : 1;
+  u32 spd = (u32)(d[12] << 8 | d[13]), raw = (u32)(d[14] << 8 | d[15]);
+  u32 hdg = mod3600(3600 - ((raw * 3600u) >> 16));
+  u32 last = g_gpsMs;
+  if (last) {
+    u32 dt = now - last;
+    if (dt <= 3000)  // a longer gap is not counted (no c17 meanwhile: unknown)
+      g_odoCm += div2000((g_gpsSpd + spd) * dt);
+  }
+  g_gpsSpd = spd;
+  g_gpsHdg = hdg;
+  g_gpsFix = d[8];
+  g_gpsMs = now;
+  if (g_gpsLines < kGpsLines && !g_listenOnly && verbose() && g_log) {  // the drawing process's log only
+    g_gpsLines++;
+    int lon = (int)((u32)d[0] << 24 | d[1] << 16 | d[2] << 8 | d[3]), lat = (int)((u32)d[4] << 24 | d[5] << 16 | d[6] << 8 | d[7]);
+    long long lo = (long long)lon * 360000000LL, la = (long long)lat * 360000000LL;
+    int lo6 = (int)(lo >> 32), la6 = (int)(la >> 32);  // millionths of a degree
+    u32 kmh10 = div100(spd * 36u);
+    char m[200];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 gps fix %02x %u.%u km/h heading %u.%u odo %u m at %d.%06d %d.%06d", d[8], kmh10 / 10, kmh10 % 10,
+             hdg / 10, hdg % 10, div100(g_odoCm), la6 / 1000000, (la6 < 0 ? -la6 : la6) % 1000000, lo6 / 1000000,
+             (lo6 < 0 ? -lo6 : lo6) % 1000000);
+    logT(m);
+  }
+}
+void rangeSeen(const u8 *d, u32 n) {  // e0/00 fkt 504 (byte 3 about the range in km): a line when it changes
+  u32 k = n < sizeof g_range ? n : sizeof g_range;
+  bool same = k == g_rangeN;
+  for (u32 i = 0; same && i < k; i++)
+    same = g_range[i] == d[i];
+  if (same)
+    return;
+  memcpy(g_range, d, k);
+  g_rangeN = k;
+  if (g_rangeLines < 2000 && !g_listenOnly && verbose() && g_log) {
+    g_rangeLines++;
+    dbgLine("v1.8.02 range e0/00", 0x504, 0xC, d, n, true);
+  }
+}
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
 void rebuildSeen(u16 fkt, u8 inst);  // v1.6, below
 void onData(void *, void *is) {
@@ -851,6 +935,14 @@ void onData(void *, void *is) {
       carClock(p + 32, an);
     if (fb == 0x52 && inst == 0)  // v1.8.01: the BMW navigation's position (posSeen)
       posSeen(src, dst, fkt, op, p + 32, an);
+    if (fb == 0x52 && inst == 0 && fkt == 0xC17 && op == 0xC) {  // v1.8.02: its GPS, a short line of its own (not the other lines)
+      gpsSeen(p + 32, an);
+      return;
+    }
+    if (fb == 0xe0 && fkt == 0x504 && op == 0xC) {  // v1.8.02: the range, logged when it changes
+      rangeSeen(p + 32, an);
+      return;
+    }
     if (fb != kFBlock) {
       // v0.9: the other function blocks' messages that pass by (up to 30000 lines; hud_log_other 0: none)
       if (g_logOther && (g_logOther == 2 || fb == 0x52 || fb == 0xe0 || fb == 0xab) && g_otherN < 30000 && verbose() && g_dbg < g_dbgMax && g_log) {
@@ -1107,6 +1199,7 @@ bool dsiOpen() {
 #include "hudart.h"  // v1.1: the turn pictures and lane arrows after the navigation app's look
 #include "hudartpx.h"  // v1.6: the same pictures drawn at a terminal's own pixels
 #include "probeart.h"  // v1.7.09: the tips as runs, for Test: lane probe
+#include "hudcompass.h"  // v1.8.02: the compass without a route (tools/art/compass_px.py)
 namespace hud {
 
 // ---- HUDTerminal: calls -------------------------------------------------------------------------------------------------------------
@@ -1527,7 +1620,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.8.01 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.8.02 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2444,9 +2537,22 @@ u32 textChar(u32 c, bool dist) {
 // handle, coding (00 UTF-16BE, 01 ISO-8859-15, 02 UTF-8), the text, its end (00 00 / 00). The street names come from the iPhone in UTF-8; the MINI F54 cluster shows Latin with diacritics and
 // Cyrillic (tested in the car with "ŽĐ Бул"), so they are converted, not stripped. Up to 32 characters; outside the BMP, control
 // characters and broken sequences become a space. hud_text_handles may set a text's handle to 0: not drawn.
+void tSend(u8 inst, u16 fkt, const u8 *d, u32 k);
+// v1.8.02 (the owner, 2026-12-09: the text shift fix in every case): the HUD's distance and unit sit too far right from the ignition
+// until a c07 (v1.7.14). Before the first text this session (the process: one per CarPlay connection) writes to the HUD, the c07
+// goes first; the text written right after it lands in place (car 2026-12-08: c07, then texts written as always: right). The route's
+// first picture and the position's first showing still do their own c07 and texts again (v1.7.14, v1.8.01), as before.
+bool g_shiftFixed;
+u32 g_textAstral;  // v1.8.02 Test only: a code point beyond U+FFFF goes as a UTF-16 pair (otherwise a space, as always)
 bool setText(u16 h, const char *s) {
   if (!h)
     return true;
+  if (!g_shiftFixed && (h == hDist || h == hUnit || h == hStreet) && fixedHandles() && g_mirror && g_hostOf[1] && !held()) {
+    g_shiftFixed = true;
+    u8 c7[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
+    tSend(2, 0xC07, c7, 5);
+    logT("CarPlayMenu: HUD: v1.8.02 c07 to the HUD before this connection's first text (the HUD's text shift)");
+  }
   if ((h == hDist || h == hUnit || h == hStreet) && held())  // v1.1: written to the cluster only (mirrorHost); again on both afterwards
     g_barWas = true;
   // the code points first (at most 32), then the coding: UTF-16BE (6WA, MINI); on a 6WB ISO-8859-15 when they all fit, else the
@@ -2470,7 +2576,7 @@ bool setText(u16 h, const char *s) {
     }
     for (; more && (*q & 0xc0) == 0x80; more--)
       c = c << 6 | (*q++ & 0x3f);
-    c = more ? ' ' : textChar(c, h == hDist);
+    c = more ? ' ' : g_textAstral && c > 0xffff && c < 0x110000 ? c : textChar(c, h == hDist);
     if (!c)
       continue;
     if (c > 0xff && c != 0x20ac)
@@ -2530,11 +2636,26 @@ bool setText(u16 h, const char *s) {
       else if (c < 0x800) {
         d[n++] = (u8)(0xc0 | c >> 6);
         d[n++] = (u8)(0x80 | (c & 0x3f));
+      } else if (c > 0xffff) {  // v1.8.02 Test only (g_textAstral)
+        if (n + 4 + 2 > sizeof d)
+          break;
+        d[n++] = (u8)(0xf0 | c >> 18);
+        d[n++] = (u8)(0x80 | (c >> 12 & 0x3f));
+        d[n++] = (u8)(0x80 | (c >> 6 & 0x3f));
+        d[n++] = (u8)(0x80 | (c & 0x3f));
       } else {
         d[n++] = (u8)(0xe0 | c >> 12);
         d[n++] = (u8)(0x80 | (c >> 6 & 0x3f));
         d[n++] = (u8)(0x80 | (c & 0x3f));
       }
+    } else if (c > 0xffff) {  // v1.8.02 Test only (g_textAstral): a UTF-16 pair; the buffer's room kept for the end
+      if (n + 4 + 2 > sizeof d)
+        break;
+      u32 v = c - 0x10000, hi = 0xd800 | v >> 10, lo = 0xdc00 | (v & 0x3ff);
+      d[n++] = (u8)(hi >> 8);
+      d[n++] = (u8)hi;
+      d[n++] = (u8)(lo >> 8);
+      d[n++] = (u8)lo;
     } else {
       d[n++] = (u8)(c >> 8);
       d[n++] = (u8)c;
@@ -2639,6 +2760,11 @@ struct Guide {
   int angle, ang[8];
   char distS[24], road[96];
   u32 rem;  // v1.7.10: distance_remaining (0x5201 field 7): metres to the destination (0: not sent)
+  // v1.8.02: the route itself (route state 1, 5, 6), with or without a maneuver yet; the destination's name (field 4), the arrival
+  // time (field 5, seconds since 1970 UTC, 0: not sent), the remaining distance as the iPhone writes it (field 8) and its units (9)
+  bool routeOn;
+  u32 eta, remUnits;
+  char dest[96], remS[24];
   u32 roadFrom;  // 1.3.11: 0 the road after the maneuver, 1 the current road, 2 the maneuver's description, 3 none
   Lane lanes[8];
   // 1.5.4 (ghackt issue #44): the maneuver after this one (librghook's next_maneuver_*): type, exit angle, driving side, its step
@@ -2772,6 +2898,14 @@ bool readGuide(Guide &g) {
       g.dist = num(v);
     else if (keyIs(l, "distance_remaining"))
       g.rem = num(v);
+    else if (keyIs(l, "distance_remaining_string"))  // v1.8.02
+      copyS(g.remS, sizeof g.remS, v);
+    else if (keyIs(l, "distance_remaining_units"))
+      g.remUnits = num(v);
+    else if (keyIs(l, "eta"))
+      g.eta = num(v);
+    else if (keyIs(l, "destination"))
+      copyS(g.dest, sizeof g.dest, v);
     else if (keyIs(l, "dist_to_maneuver_string"))
       copyS(g.distS, sizeof g.distS, v);
     else if (keyIs(l, "dist_to_maneuver_units"))
@@ -2889,7 +3023,8 @@ bool readGuide(Guide &g) {
   }
   if (!g.road[0])
     g.roadFrom = 3;
-  g.active = man && (rs == 1 || rs == 5 || rs == 6);  // route active, recalculating, heading to the route
+  g.routeOn = rs == 1 || rs == 5 || rs == 6;          // v1.8.02
+  g.active = man && g.routeOn;                         // route active, recalculating, heading to the route
   g.hold = rs == 3 || rs == 4;                        // Loading / Locating (seen in the car between routes): keep the last picture
   g.arrived = rs == 2;
   return true;
@@ -3124,6 +3259,86 @@ void composeStreet(Guide &g) {
   while (k && all[k - 1] == ' ')  // no street: the prefix alone
     k--;
   utf8Enc(all, k, g.road, sizeof g.road);
+}
+// ---- v1.8.02 (the owner, 2026-12-09): the time left on the street line ----
+// The time left = the iPhone's arrival time (eta, UTC) - the head unit's clock (UTC), "h:mm", the minutes always rounded up (59 s
+// left: 0:01; 0 or less: 0:00). Before the route's first turn (and for kRouteFirstMs at a route's start even with one): the street
+// line "0:14 남음 · destination", the distance and unit cells the remaining distance as the iPhone writes it, the start marker's
+// picture (type 11; the owner's choice). While guiding: "0:14 · street" (cut at the cell's end, as any long street). Only with the
+// menu's 6WB (addrOn); without an arrival time the street line is as before.
+const u32 kRouteFirstMs = 5000;
+#ifdef HUD_FAKE_CLOCK
+u32 g_fakeUtc;  // tests: the UTC clock, set by hand
+u32 utcSec() {
+  return g_fakeUtc;
+}
+#else
+u32 utcSec() {  // 0: the head unit's clock not set
+  hud_timespec t;
+  if (clock_gettime(0 /* CLOCK_REALTIME */, &t) != 0 || t.sec < 1500000000L)
+    return 0;
+  return (u32)t.sec;
+}
+#endif
+__attribute__((noinline)) u32 div60(u32 v) {
+  return v / 60u;
+}
+u32 minutesLeft(u32 eta) {  // ~0: not known
+  u32 now = utcSec();
+  if (!eta || !now)
+    return ~0u;
+  u32 left = eta > now ? eta - now : 0;
+  return div60(left + 59);
+}
+void hmText(u32 min, char *o, u32 cap) {  // 75 -> "1:15"
+  u32 h = div60(min);
+  snprintf(o, cap, "%u:%02u", h, min - h * 60);
+}
+void catS(char *d, u32 cap, const char *a) {
+  u32 k = 0;
+  while (k < cap && d[k])
+    k++;
+  for (const char *q = a; *q && k + 1 < cap; q++)
+    d[k++] = *q;
+  if (k < cap)
+    d[k] = 0;
+}
+void timeFront(Guide &g) {  // while guiding: "0:14 · street"
+  u32 m = minutesLeft(g.eta);
+  if (m == ~0u)
+    return;
+  char t[16], o[96];
+  hmText(m, t, sizeof t);
+  copyS(o, sizeof o, t);
+  if (g.road[0]) {
+    catS(o, sizeof o, " \xc2\xb7 ");
+    catS(o, sizeof o, g.road);
+  }
+  copyS(g.road, sizeof g.road, o);
+}
+void routeFirst(Guide &g) {  // before the first turn: the start marker, "0:14 남음 · destination", the remaining distance
+  char o[96] = "";
+  u32 m = minutesLeft(g.eta);
+  if (m != ~0u) {
+    hmText(m, o, sizeof o);
+    catS(o, sizeof o, " \xeb\x82\xa8\xec\x9d\x8c");  // " 남음"
+  }
+  if (g.dest[0]) {
+    if (o[0])
+      catS(o, sizeof o, " \xc2\xb7 ");
+    catS(o, sizeof o, g.dest);
+  }
+  copyS(g.road, sizeof g.road, o);
+  g.roadFrom = 0;
+  g.active = true;
+  g.type = 11;
+  g.index = 0xfffdu;
+  g.angle = 0;
+  g.nl = g.nang = g.jtype = 0;
+  g.dist = g.step = 0;
+  g.hasNext = false;
+  copyS(g.distS, sizeof g.distS, g.remS[0] ? g.remS : " ");
+  g.units = g.remS[0] ? g.remUnits : 5;
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------------------------------------
@@ -3887,6 +4102,7 @@ bool g_firstDone;
 void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0) {
   bool start = !g_onScreen;  // v1.7.14: a route's first picture (nothing of ours on screen)
   g_addrShown = false;  // v1.8.01: the route's guidance in place of the position
+  g_cmpDir = -1;        // v1.8.02: and of the compass
   u16 hidden = otherBuf(g_visible);
   drawPicture(hidden, g, level, false);
   showBuf(g_visible, hidden);
@@ -3954,6 +4170,7 @@ void drawClear() {  // the state the BMW navigation leaves the terminal in at th
   g_blinking = false;
   g_level = ~0u;
   g_addrShown = false;  // v1.8.01
+  g_cmpDir = -1;        // v1.8.02
 }
 // ---- v1.8.01: the position without a route (the owner, 2026-12-09) ----
 // No CarPlay route and nothing of ours on show: the panel (23) with the BMW navigation's position (posSeen) in the street line,
@@ -3979,10 +4196,170 @@ void addrText(const PosTexts &t, char *o, u32 cap) {  // field 2 the dong, field
     o[k++] = *q;
   o[k] = 0;
 }
+// ---- v1.8.02 (the owner, 2026-12-09): the compass without a route ----
+// The picture cell: a card that turns under a fixed pointer; the lane cells: a tape (the cluster's with a pointer and NE etc., the
+// HUD's with N E S W only). 16 headings (22.5 degrees), drawn from src/hudcompass.h (at each terminal's pixels, made by
+// tools/art/compass_px.py). The heading is the BMW navigation's (c17): a new direction only at 5 km/h or more and 3 degrees past the
+// sector's edge; with the GPS lost (byte 8 not 04, or no c17 for 3 s) it stays where it was, all in colour 3 and without the
+// pointer. The HUD at night: the N in colour 6 (8 is orange like 4 there), so a day / night change draws it again. Each piece goes
+// as a polygon of its own (cmpCell; the car-verified way, about 80 calls a change); Test: v1.8.02 joins a colour's pieces with
+// zero-width bridges instead (merge) to see whether the car leaves the bridges out. Into the picture buffer not shown and the lane
+// cell not shown, then swapped in, as a maneuver's picture and lanes are. During a speed camera warning only the cluster's.
+bool g_cmpLost, g_cmpNight;
+u32 g_cmpLogs;
+__attribute__((noinline)) u32 div225(u32 v) {
+  return v / 225u;
+}
+// one cell's pieces for a heading into handle h; returns the polygons sent
+u32 cmpCell(u8 inst, u16 h, int cell, int dir, bool lost, bool night6, int ox, int oy, bool merge) {
+  const compass::Dir &D = compass::kDir[cell][dir & 15];
+  static short buf[2 * kPolyPts];
+  short ent[2 * 64];
+  u32 bn = 0, cnt = 0, sum = 0, sent = 0;
+  int cur = -1;
+  u16 idx = 1;
+  auto flush = [&]() {
+    if (!cnt)
+      return;
+    for (int i = (int)cnt - 2; i >= 1; i--) {  // back along the bridges to the first piece (the ring closes to it)
+      buf[2 * bn] = ent[2 * i];
+      buf[2 * bn + 1] = ent[2 * i + 1];
+      bn++;
+    }
+    if (cnt == 1)
+      bn--;  // a piece alone: without its first corner again
+    lcPoly(inst, h, idx++, buf, bn, ox, oy, false, 0);
+    sent++;
+    bn = cnt = sum = 0;
+  };
+  for (u32 i = 0; i < D.n; i++) {
+    const compass::Piece &P = compass::kPiece[D.at + i];
+    if (lost && P.flag == 1)
+      continue;
+    int col = lost ? 3 : P.flag == 2 && night6 ? 6 : P.col;
+    const short *pp = compass::kPts + 2 * P.at;
+    if (col != cur) {
+      if (merge)
+        flush();
+      lcFill(inst, h, (u8)col);
+      cur = col;
+    }
+    if (!merge) {
+      lcPoly(inst, h, idx++, pp, P.n, ox, oy, false, 0);
+      sent++;
+      continue;
+    }
+    if (cnt && (sum + P.n + 1 + cnt - 1 > kPolyPts || cnt >= 64))  // the joined polygon would pass 96 corners
+      flush();
+    for (u32 k = 0; k < P.n; k++) {
+      buf[2 * bn] = pp[2 * k];
+      buf[2 * bn + 1] = pp[2 * k + 1];
+      bn++;
+    }
+    buf[2 * bn] = pp[0];
+    buf[2 * bn + 1] = pp[1];
+    bn++;
+    ent[2 * cnt] = pp[0];
+    ent[2 * cnt + 1] = pp[1];
+    cnt++;
+    sum += P.n + 1;
+  }
+  if (merge)
+    flush();
+  return sent;
+}
+// the whole compass for a heading: the picture (card) and the lane cells (tape); returns the polygons sent
+u32 cmpDraw(int dir, bool lost, bool merge) {
+  u32 sent = 0;
+  bool night6 = g_night == 1;
+  u16 hidden = otherBuf(g_visible);
+  for (int sl = 0; sl < 2; sl++) {
+    if (!g_hostOf[sl] || (sl != slotOf(g_inst) && (!g_mirror || held())))
+      continue;
+    u8 inst = instOf(sl);
+    u16 hh = sl == slotOf(g_inst) ? hidden : mirrorHandle(hidden);
+    tHB(inst, kRemoveAll, hh, 0);
+    sent += cmpCell(inst, hh, sl ? 2 : 0, dir, lost, sl && night6, sl ? 24 : 31, 0, merge);
+  }
+  showBuf(g_visible, hidden);
+  callH(kRemoveAll, g_visible);
+  g_visible = hidden;
+  if (!laneCellMode())
+    return sent;
+  for (int sl = 0; sl < 2; sl++) {
+    if (!g_hostOf[sl] || (sl && (!g_mirror || held())))
+      continue;
+    u8 inst = instOf(sl);
+    u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
+    tHB(inst, kRemoveAll, next, 0);
+    sent += cmpCell(inst, next, sl ? 3 : 1, dir, lost, sl && night6, 0, kLcY0[sl], merge);
+    if (shown) {
+      u8 d[4] = {(u8)(shown >> 8), (u8)shown, (u8)(next >> 8), (u8)next};
+      tSend(inst, kSwitchVisibility, d, 4);
+    }
+    tHB(inst, kSetVisibility, next, 1);
+    tHB(inst, kSetVisibility, next == kLaneA ? kLaneB : kLaneA, 0);  // v1.7.09's rule: the other cell hidden every time
+    if (shown)
+      tHB(inst, kRemoveAll, shown, 0);
+    g_laneShown[sl] = next;
+  }
+  return sent;
+}
+// the direction to show (with the hysteresis) and whether the GPS is lost
+void cmpPick(bool &lost) {
+  lost = !gpsLive() || g_gpsFix != 4;
+  if (!gpsLive()) {
+    if (g_cmpWant < 0)
+      g_cmpWant = 0;  // no c17 yet: north, grey
+    return;
+  }
+  u32 h = g_gpsHdg;
+  int near = (int)(div225(h + 112) & 15);
+  if (g_cmpWant < 0)
+    g_cmpWant = near;
+  else if (!lost && g_gpsSpd >= 139 && angDiff10(h, (u32)g_cmpWant * 225) > 112 + 30)  // 5 km/h; 3 degrees past the edge
+    g_cmpWant = near;
+}
+void compassStep(bool force) {
+  bool lost;
+  cmpPick(lost);
+  bool night = g_night == 1 && g_mirror;
+  if (!force && g_cmpDir == g_cmpWant && lost == g_cmpLost && (lost || night == g_cmpNight))
+    return;
+  u32 t0 = nowMs();
+  u32 n = cmpDraw(g_cmpWant, lost, false);
+  if (held())
+    g_addrRedo = true;  // drawn on the cluster only: all again on both when the warning is over
+  g_cmpDir = g_cmpWant;
+  g_cmpLost = lost;
+  g_cmpNight = night;
+  if (g_cmpLogs < 400 && g_log) {
+    g_cmpLogs++;
+    char m[200];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 compass: heading %u.%u, %u cm/s, fix %02x: direction %d%s%s%s, %u polygons, %u ms",
+             g_gpsHdg / 10, g_gpsHdg % 10, g_gpsSpd, g_gpsFix, g_cmpDir, lost ? ", GPS lost (grey, no pointer)" : "",
+             night && !lost ? ", the HUD's N at night" : "", held() ? ", the cluster only (camera warning)" : "", n, nowMs() - t0);
+    logT(m);
+  }
+}
+// the driving time since the head unit started (its monotonic clock), "h:mm", in the distance cell
+__attribute__((noinline)) u32 div60000(u32 v) {
+  return v / 60000u;
+}
+void driveText(char *o, u32 cap) {
+  hmText(div60000(nowMs()), o, cap);
+}
 void addrHide() {
   callHB(kSetVisibility, hFrame, 0);
   setText(hStreet, "");
+  setText(hDist, "");
   callHB(kSetVisibility, hStreet, 0);
+  if (g_cmpDir >= 0) {  // v1.8.02: the compass taken away
+    callH(kRemoveAll, hBufA);
+    callH(kRemoveAll, hBufB);
+    laneCellHide();
+    g_cmpDir = -1;
+  }
   g_addrShown = false;
   g_fresh = true;
   logT("CarPlayMenu: HUD: v1.8.01 position hidden");
@@ -3997,23 +4374,16 @@ void addrStep() {
   PosTexts t;
   u32 seq = 0;
   static u32 shownSeq;
-  static char shown[kPosL * 2 + 8];
-  if (!posSnap(t, seq)) {
-    if (g_addrShown)
-      addrHide();
-    return;
-  }
-  char txt[kPosL * 2 + 8];
+  static char shown[kPosL * 2 + 8], shownTime[16];
+  // v1.8.02: shown without a position too (the street line empty): the driving time and the compass
+  if (!posSnap(t, seq))
+    memset(&t, 0, sizeof t);
+  char txt[kPosL * 2 + 8], drv[16];
   addrText(t, txt, sizeof txt);
+  driveText(drv, sizeof drv);
   if (g_barWas && !held()) {  // texts written to the cluster only during a warning: all again
     g_barWas = false;
     g_addrRedo = true;
-  }
-  if (!txt[0]) {
-    if (g_addrShown)
-      addrHide();
-    shownSeq = seq;
-    return;
   }
   bool same = true;
   for (u32 i = 0; i < sizeof txt; i++) {
@@ -4024,11 +4394,16 @@ void addrStep() {
     if (!txt[i])
       break;
   }
-  if (g_addrShown && !g_addrRedo) {
+  if (g_addrShown && (!g_addrRedo || held())) {  // v1.8.02: during a warning the cluster's part only, all again after it
     if (!same) {
       setText(hStreet, txt);
       memcpy(shown, txt, sizeof shown);
     }
+    if (!sameS(drv, shownTime)) {
+      setText(hDist, drv);
+      copyS(shownTime, sizeof shownTime, drv);
+    }
+    compassStep(false);
     shownSeq = seq;
     return;
   }
@@ -4040,7 +4415,7 @@ void addrStep() {
   callHB(kSetVisibility, hDist, 1);
   callHB(kSetVisibility, hUnit, 1);
   setText(hStreet, txt);
-  setText(hDist, "");
+  setText(hDist, drv);
   setText(hUnit, "");
   callHB(kSetVisibility, hFrame, 1);
   bool fix = fixedHandles() && g_mirror && g_hostOf[1] && !held();
@@ -4049,8 +4424,11 @@ void addrStep() {
     tSend(2, 0xC07, d, 5);
     setText(hStreet, txt);
     setText(hUnit, "");
-    setText(hDist, "");
+    setText(hDist, drv);
   }
+  copyS(shownTime, sizeof shownTime, drv);
+  g_cmpDir = -1;  // v1.8.02: the pictures and lane cells were emptied above
+  compassStep(true);
   if (g_log) {
     static u32 said;
     if (said < 60) {
@@ -4066,6 +4444,26 @@ void addrStep() {
   g_addrShown = true;
   g_addrRedo = held();  // during a warning: all once more when it is over
   g_fresh = true;
+}
+// v1.8.02 (the owner, 2026-12-09): no position yet (no 27b seen, none in the menu's file): the BMW navigation is asked (Get 52/00
+// 27b; car 2026-12-09: answered at once, before a GPS fix too) 3 s after the worker starts, then every 30 s while none has come
+// (at most 40 times a connection). Not by the listening menu (it draws nothing).
+void posAskStep() {
+  static u32 startAt, askAt, asks;
+  if (g_listenOnly || !addrOn() || !g_navDev || !g_registered || asks >= 40)
+    return;
+  PosTexts t;
+  u32 sq;
+  if (posSnap(t, sq))
+    return;
+  u32 now = nowMs() ? nowMs() : 1;
+  if (!startAt)
+    startAt = now;
+  if (askAt ? now - askAt < 30000 : now - startAt < 3000)
+    return;
+  askAt = now;
+  asks++;
+  posAsk();
 }
 
 // v1.1 test commands (test channel, one word on a line; "@2" before them: on 82/02, else 82/00):
@@ -6065,62 +6463,54 @@ void camDo(const ScStep &st) {
       break;
   }
 }
-// v1.8.01 Test: street texts ("streettest", about 2 min, parked, no route, both terminals filmed): which texts the street (26),
-// distance (27) and unit (28) cells show, for the position without a route. The step's number in the picture's top left (scMark2).
-// Made-up names only (the repository is public). Hypotheses: 1 the distance cell shows letters, Hangul (1-8); 3 the unit cell shows
-// Hangul (9-12); 2 a long street line is cut, shrunk or not shown (13-20, up to the 32 characters setText sends); 4 which
-// separator the font has (21-28: a "?" or a gap means not); the layouts to choose from (29-37: dong and road in the street line,
-// the dong in the distance or the unit cell, the city and district too, from the district, without a road); 5 the look as driven
-// (38: the panel with only the street line); 7 the BMW navigation answers a Get of its position (39: the answer in the log). 6
-// after the test: the real position shown again (addrStep).
+// v1.8.02 Test: v1.8.02 ("v1802test", about 3 min, parked, no route, both terminals filmed): only the choices and fall-backs of
+// v1.8.02 (the owner, 2026-12-09: everything decided goes into the driving code). The step's number in the picture's top left
+// (scMark2) for the text steps, at the street line's start for the compass steps. Made-up names only (the repository is public).
+//   1-8   ":" in the street and the distance cell (the driving code writes "0:14"), and the fall-backs "0'14", "0h14", "0.14",
+//         "0-14", "14분" (the street line only: the HUD's distance cell has no Hangul)
+//   9     the driving time's fall-back: "0h12" in the distance cell, "m" in the unit cell
+//   10-20 a note in front of a song's title and artist: all on one line, then each in front of "가나다라 · 마바사" (♪ ♫ ♬ ♩, 🎵 as a
+//         UTF-16 pair, ▶ ► ▷, •), then none
+//   21-24 the compass with a colour's pieces joined by zero-width bridges (the driving code sends each piece alone): 21 alone, NE;
+//         22 joined, NE; 23 joined, SE; 24 joined, GPS lost (one colour: the longest bridges)
+//   25-26 all 16 headings one after another, pieces alone, then joined: the time each takes in the log
 struct StScene {
-  unsigned char label, act;  // act: 0 the three texts, 1 the look as driven, 2 Get 52/00 27b
+  unsigned char label, act;  // act: 0 the three texts, 3 the same with a code point beyond U+FFFF, 4 the compass (arg: heading | 16
+                             // joined | 32 GPS lost), 5 all 16 headings (arg: 16 joined)
   const char *street, *dist, *unit;
+  unsigned char arg;
 };
-#define SEP(x) "\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x8f\x99" x "\xea\xb0\x80\xeb\x82\x98\xeb\xa1\x9c" "12\xeb\xb2\x88\xea\xb8\xb8"
+#define SONG " \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc \xc2\xb7 \xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac"  // " 가나다라 · 마바사"
 const StScene kSt[] = {
-    {1, 0, "가나로", "650", "m"},
-    {2, 0, "가나로", "ABC", "m"},
-    {3, 0, "가나로", "12번길", "m"},
-    {4, 0, "가나로", "가나다", "m"},
-    {5, 0, "가나로", "가나다라", "m"},
-    {6, 0, "가나로", "가나다라마바", "m"},
-    {7, 0, "가나로", "가나다라마바사아", "m"},
-    {8, 0, "가나로", "가나다라마바사아자차", "m"},
-    {9, 0, "가나로", "650", "km"},
-    {10, 0, "가나로", "650", "동"},
-    {11, 0, "가나로", "650", "동동"},
-    {12, 0, "가나로", "650", "가나다"},
-    {13, 0, "가나다라", "", ""},
-    {14, 0, "가나다라마바사아", "", ""},
-    {15, 0, "가나다라마바사아자차카타", "", ""},
-    {16, 0, "가나다라마바사아자차카타파하가나", "", ""},
-    {17, 0, "가나다라마바사아자차카타파하가나다라마바", "", ""},
-    {18, 0, "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라", "", ""},
-    {19, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234", "", ""},
-    {20, 0, "가나다동 · 가나다라로123번길", "", ""},
-    {21, 0, SEP(" \xc2\xb7 "), "", ""},       // U+00B7 middle dot
-    {22, 0, SEP(" \xe3\x86\x8d "), "", ""},   // U+318D Hangul araea
-    {23, 0, SEP(" | "), "", ""},
-    {24, 0, SEP(" / "), "", ""},
-    {25, 0, SEP(" - "), "", ""},
-    {26, 0, SEP("  "), "", ""},
-    {27, 0, SEP(" \xe2\x88\x99 "), "", ""},   // U+2219 bullet operator
-    {28, 0, SEP(" \xe2\x80\xa2 "), "", ""},   // U+2022 bullet
-    {29, 0, SEP(" \xc2\xb7 "), "", ""},       // the layout of v1.8.01: dong · road in the street line
-    {30, 0, "가나로12번길", "가나다동", ""},   // the dong in the distance cell
-    {31, 0, "가나로12번길", "", "가나다동"},   // the dong in the unit cell
-    {32, 0, "가나로12번길", "가나다", "동"},   // the dong split as a distance and its unit
-    {33, 0, "가나 가나구 " SEP(" \xc2\xb7 "), "", ""},  // from the city
-    {34, 0, "가나구 " SEP(" \xc2\xb7 "), "", ""},       // from the district
-    {35, 0, "가나다동", "", ""},                       // the dong alone (no road)
-    {36, 0, "가나구 가나다동", "", ""},                 // from the district, no road
-    {37, 0, "가나 가나구 가나다동", "", ""},            // from the city, no road
-    {38, 1, SEP(" \xc2\xb7 "), "", ""},       // the look as driven: the number for 1 s, then the panel with the street line only
-    {39, 2, "", "", ""},                      // Get 52/00 27b
+    {1, 0, "0:14", "0:14", "", 0},
+    {2, 0, "13:05", "13:05", "", 0},
+    {3, 0, "1:05", "1:05", "", 0},
+    {4, 0, "0'14", "0'14", "", 0},
+    {5, 0, "0h14", "0h14", "", 0},
+    {6, 0, "0.14", "0.14", "", 0},
+    {7, 0, "0-14", "0-14", "", 0},
+    {8, 0, "14\xeb\xb6\x84", "", "", 0},                                       // "14분"
+    {9, 0, "\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x8f\x99 \xc2\xb7 \xea\xb0\x80\xeb\x82\x98\xeb\xa1\x9c", "0h12", "m", 0},  // "가나다동 · 가나로"
+    {10, 0, "\xe2\x99\xaa\xe2\x99\xab\xe2\x99\xac\xe2\x99\xa9\xe2\x96\xb6\xe2\x96\xba\xe2\x96\xb7\xe2\x80\xa2", "", "", 0},  // ♪♫♬♩▶►▷•
+    {11, 0, "\xe2\x99\xaa" SONG, "", "", 0},      // ♪ U+266A
+    {12, 0, "\xe2\x99\xab" SONG, "", "", 0},      // ♫ U+266B
+    {13, 0, "\xe2\x99\xac" SONG, "", "", 0},      // ♬ U+266C
+    {14, 0, "\xe2\x99\xa9" SONG, "", "", 0},      // ♩ U+2669
+    {15, 3, "\xf0\x9f\x8e\xb5" SONG, "", "", 0},  // 🎵 U+1F3B5
+    {16, 0, "\xe2\x96\xb6" SONG, "", "", 0},      // ▶ U+25B6
+    {17, 0, "\xe2\x96\xba" SONG, "", "", 0},      // ► U+25BA
+    {18, 0, "\xe2\x96\xb7" SONG, "", "", 0},      // ▷ U+25B7
+    {19, 0, "\xe2\x80\xa2" SONG, "", "", 0},      // • U+2022
+    {20, 0, SONG + 1, "", "", 0},                    // none
+    {21, 4, "21 \xeb\x94\xb0\xeb\xa1\x9c", "", "", 2},                          // "21 따로": alone, NE
+    {22, 4, "22 \xed\x95\xa9\xec\xb9\xa8", "", "", 2 | 16},                     // "22 합침": joined, NE
+    {23, 4, "23 \xed\x95\xa9\xec\xb9\xa8", "", "", 6 | 16},                     // joined, SE
+    {24, 4, "24 \xed\x95\xa9\xec\xb9\xa8 GPS", "", "", 6 | 16 | 32},            // joined, GPS lost
+    {25, 5, "25 \xeb\x94\xb0\xeb\xa1\x9c 16", "", "", 0},                       // all 16, alone
+    {26, 5, "26 \xed\x95\xa9\xec\xb9\xa8 16", "", "", 16},                      // all 16, joined
 };
-#undef SEP
-const u32 kStN = sizeof kSt / sizeof kSt[0], kStMs = 2500;
+#undef SONG
+const u32 kStN = sizeof kSt / sizeof kSt[0], kStMs = 3000;
 volatile u32 g_stStep, g_stAt, g_stPhase;
 void stTexts(const char *street, const char *dist, const char *unit) {
   setText(hStreet, street);
@@ -6132,22 +6522,16 @@ void stMark(u32 label) {  // the picture shown and emptied, then the number
   callHB(kSetVisibility, g_visible, 1);
   scMark2(label);
 }
-// true while it runs; one scene a kStMs (38: 1 s with the number, then the rest without)
+// true while it runs; one scene a kStMs (the compass steps 5 s)
 bool streetStep() {
   u32 i = g_scStep;
   u32 now = nowMs();
-  if (i && i <= kStN && kSt[i - 1].act == 1 && g_stPhase == 1 && now - g_scAt >= 1000) {
-    g_stPhase = 2;
-    callH(kRemoveAll, hBufA);
-    callH(kRemoveAll, hBufB);
-    logT("CarPlayMenu: HUD: v1.8.01 test street texts: step 38, the number taken away (the look as driven)");
-  }
-  if (i && now - g_scAt < (i <= kStN && kSt[i - 1].act == 2 ? 4000u : kStMs + (i <= kStN && kSt[i - 1].act == 1 ? 2500u : 0u)))
+  if (i && now - g_scAt < (i <= kStN && kSt[i - 1].act >= 4 ? 5000u : kStMs))
     return true;
   g_dbg = 0;
   g_probeMs = now;
   if (!g_hostOf[0] && !g_hostOf[1]) {
-    logT("CarPlayMenu: HUD: v1.8.01 test street texts: no HUDTerminal in the registry, nothing drawn");
+    logT("CarPlayMenu: HUD: v1.8.02 test: no HUDTerminal in the registry, nothing drawn");
     g_scAt = 0;
     return false;
   }
@@ -6170,23 +6554,46 @@ bool streetStep() {
     memset(g_lastNum, 0xff, sizeof g_lastNum);
     memset(g_lastUnit, 0xff, sizeof g_lastUnit);
     memset(g_lastRoad, 0xff, sizeof g_lastRoad);
-    logT("CarPlayMenu: HUD: v1.8.01 test street texts: over, the terminals cleared; the position or the route's guidance drawn again");
+    logT("CarPlayMenu: HUD: v1.8.02 test: over, the terminals cleared; the position or the route's guidance drawn again");
     g_scAt = 0;
     redrawSoon();
     return false;
   }
   const StScene &sc = kSt[i];
-  stMark(sc.label);
-  if (sc.act == 2)
-    posAsk();
-  else
-    stTexts(sc.street, sc.dist, sc.unit);
-  g_stPhase = sc.act == 1 ? 1 : 0;
   char m[400];
-  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.01 test street texts: step %u: street \"%s\", distance \"%s\", unit \"%s\"%s", sc.label,
-           sc.street, sc.dist, sc.unit, sc.act == 2 ? " (Get 52/00 27b)" : sc.act == 1 ? " (the look as driven)" : "");
-  logT(m);
+  if (sc.act <= 3) {
+    stMark(sc.label);
+    g_textAstral = sc.act == 3;
+    stTexts(sc.street, sc.dist, sc.unit);
+    g_textAstral = 0;
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 test: step %u: street \"%s\", distance \"%s\", unit \"%s\"%s", sc.label, sc.street, sc.dist,
+             sc.unit, sc.act == 3 ? " (U+1F3B5 as a UTF-16 pair)" : "");
+    logT(m);
+  } else {
+    stTexts(sc.street, "", "");
+    bool merge = sc.arg & 16;
+    if (sc.act == 4) {
+      u32 t0 = nowMs(), n = cmpDraw(sc.arg & 15, sc.arg & 32, merge);
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 test: step %u: the compass, heading %u, %s%s: %u polygons, %u ms", sc.label, sc.arg & 15,
+               merge ? "pieces joined by bridges" : "pieces alone", sc.arg & 32 ? ", GPS lost" : "", n, nowMs() - t0);
+      logT(m);
+    } else {
+      u32 all = nowMs(), polys = 0;
+      for (int d = 0; d < 16; d++) {
+        u32 t0 = nowMs(), n = cmpDraw(d, false, merge);
+        polys += n;
+        snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 test: step %u: heading %d, %s: %u polygons, %u ms", sc.label, d,
+                 merge ? "joined" : "alone", n, nowMs() - t0);
+        logT(m);
+      }
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 test: step %u: 16 headings %s: %u polygons, %u ms in all", sc.label,
+               merge ? "joined" : "alone", polys, nowMs() - all);
+      logT(m);
+    }
+    g_cmpDir = -1;
+  }
   g_scStep = i + 1;
+  now = nowMs();
   g_scAt = now ? now : 1;
   return true;
 }
@@ -6194,7 +6601,7 @@ bool streetStep() {
 bool scriptStep() {
   if (!g_scAt)
     return false;
-  if (g_scKind == 6)  // v1.8.01
+  if (g_scKind == 6)  // v1.8.02 (v1.8.01: Test: street texts)
     return streetStep();
   u32 n;
   const ScStep *tb = scTable(g_scKind, n);
@@ -6282,8 +6689,8 @@ void runCmds() {
       g_ctAt = 1;
       ran++;
     } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery") || lineIs(l, "shifttest") ||
-               lineIs(l, "camtest") || lineIs(l, "streettest")) {  // v1.7.10 (scriptStep), v1.8.01 streettest
-      g_scKind = l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[1] == 't' && l[2] == 'r' ? 6 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
+               lineIs(l, "camtest") || lineIs(l, "v1802test")) {  // v1.7.10 (scriptStep), v1.8.02 v1802test (v1.8.01: streettest)
+      g_scKind = l[0] == 'c' ? 5 : l[0] == 'v' ? 6 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
       g_scAt = 1;
       ran++;
@@ -7039,6 +7446,85 @@ bool rebuildStep(u32 now) {  // true: the navigation builds its layout, send not
     logT(m);
   return false;
 }
+// v1.8.02: the road of the BMW navigation's position (27b field 3; "" without one)
+void roadNow(char *o) {
+  PosTexts t;
+  u32 sq;
+  o[0] = 0;
+  if (posSnap(t, sq) && t.n >= 4)
+    copyS(o, kPosL, t.f[3]);
+}
+// v1.8.02: before the route's first turn, and for kRouteFirstMs at its start, the route's first screen; while guiding the time
+// left in front of the street (routeFirst, timeFront). Returns whether there is something to draw (have).
+bool routeScreen(Guide &g, bool got, bool have) {
+  static u32 routeAt;
+  static bool routeWas, firstSaid;
+  bool rOn = got && g.routeOn;
+  if (rOn && !routeWas) {
+    u32 t0 = nowMs();
+    routeAt = t0 ? t0 : 1;
+    firstSaid = false;
+  }
+  routeWas = rOn;
+  if (rOn && addrOn() && (!g.active || (routeAt && nowMs() - routeAt < kRouteFirstMs))) {
+    bool turns = g.active;
+    routeFirst(g);
+    if (!firstSaid && g_log) {
+      firstSaid = true;
+      char m[260];
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 the route's first screen (%s): \"%s\", remaining \"%s\" units %u, arrival %u",
+               turns ? "a turn already there: for 5 s" : "no turn yet", g.road, g.remS, g.remUnits, g.eta);
+      logT(m);
+    }
+    return true;
+  }
+  if (have && addrOn())
+    timeFront(g);
+  return have;
+}
+// v1.8.02 (the owner, 2026-12-09): with the BMW navigation's GPS (c17) a speed camera warning also ends when, since the bar's last
+// value, the car went kBarGoneCm, or it turned off the camera's road: the heading kBarTurnDeg10 or more away for kBarTurnMs, the road
+// name (27b's road, not its dong) another (or none), at least kBarTurnCm gone. Logs of 2026-12-08/09 (7 warnings, 38 steps): between
+// two values 3-67 m and at most 34 degrees; the road stayed while the dong changed; a turn's new road name came within a second of
+// the turn (4 of 5), and on 2026-12-09 a left turn 30 m before the camera (no route, no 0) left the HUD waiting till the car was
+// parked. With it, CarPlay's distance (150 m) and the 60 s wait after a new maneuver are not used (they stay for a car without c17).
+// newBar: a new bar value since the last call. Returns -1 without the GPS, 0 to go on holding, 4 gone on, 5 turned off.
+const u32 kBarGoneCm = 10000, kBarTurnCm = 1500, kBarTurnDeg10 = 600, kBarTurnMs = 2000;
+int barGps(bool newBar) {
+  static u32 gOdo, gHdg, turnAt;
+  static bool gOk;
+  static char gRoad[kPosL];
+  if (newBar) {
+    gOk = false;
+    turnAt = 0;
+  }
+  if (!gOk && gpsLive()) {  // the place, heading and road at the bar's last value
+    gOk = true;
+    gOdo = g_odoCm;
+    gHdg = g_gpsHdg;
+    roadNow(gRoad);
+  }
+  if (!gOk || !gpsLive())
+    return -1;
+  u32 gone = g_odoCm - gOdo, turnDeg = angDiff10(g_gpsHdg, gHdg);
+  if (turnDeg >= kBarTurnDeg10) {
+    if (!turnAt)
+      turnAt = nowMs() ? nowMs() : 1;
+  } else
+    turnAt = 0;
+  char rNow[kPosL];
+  roadNow(rNow);
+  bool turned = turnAt && nowMs() - turnAt >= kBarTurnMs && gone >= kBarTurnCm && !sameS(rNow, gRoad);
+  if (gone < kBarGoneCm && !turned)
+    return 0;
+  if (g_log) {
+    char m[kPosL * 2 + 200];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 warning over by the GPS (%s): %u m gone since the bar's last value, heading %u.%u degrees away, road \"%s\" then, \"%s\" now",
+             gone < kBarGoneCm ? "turned off" : "gone on", div100(gone), turnDeg / 10, turnDeg % 10, gRoad, rNow);
+    logT(m);
+  }
+  return gone < kBarGoneCm ? 5 : 4;
+}
 void *worker(void *) {
   u32 lastLog = 0;
   bool probed = false;
@@ -7144,6 +7630,7 @@ void *worker(void *) {
       use6wb("the BMW navigation draws on 0x18..0x35");
     if (scriptStep())  // v1.7.10: a test of the owner's Tests folder runs: nothing else is drawn meanwhile
       continue;
+    posAskStep();  // v1.8.02
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)
@@ -7205,11 +7692,13 @@ void *worker(void *) {
       }
       static u32 mvBar, mvDist = ~0u, mvIdx, mvAcc;  // v1.0: metres gone by CarPlay's distance since the bar's last answer
       u32 bm = g_barMs;
-      if (bm != mvBar) {
+      bool newBar = bm != mvBar;
+      if (newBar) {
         mvBar = bm;
         mvAcc = 0;
         mvDist = ~0u;
       }
+      int ge = barGps(newBar);  // v1.8.02: -1 no GPS, 0 none, 4 gone on, 5 turned off
       if (gotH && hg.active) {
         if (mvDist != ~0u && hg.index == mvIdx && hg.dist < mvDist && mvDist - hg.dist <= 300)
           mvAcc += mvDist - hg.dist;
@@ -7217,12 +7706,18 @@ void *worker(void *) {
         mvIdx = hg.index;
       }
       u32 ta = g_barTurnAt;
-      if (g_barMoveM && mvAcc >= g_barMoveM) {
+      bool gps = ge >= 0;
+      if (ge > 0) {  // v1.8.02
+        g_barEnd = (u32)ge;
+        g_barMs = 0;
+        g_barTurnAt = 0;
+        mvAcc = 0;
+      } else if (!gps && g_barMoveM && mvAcc >= g_barMoveM) {
         g_barEnd = 4;
         g_barMs = 0;
         g_barTurnAt = 0;
         mvAcc = 0;
-      } else if (ta && nowT - ta >= g_barTurnMs) {
+      } else if (!gps && ta && nowT - ta >= g_barTurnMs) {
         g_barEnd = 2;
         g_barMs = 0;
         g_barTurnAt = 0;
@@ -7235,13 +7730,23 @@ void *worker(void *) {
       barHeld = true;
       heldNow = true;
       static u32 tlFrom, tlDist = ~0u, tlIdx, tlAcc;  // v1.1: metres gone by CarPlay's distance since the 0
+      static u32 tlOdo;  // v1.8.02: by the GPS (c17) when it comes, CarPlay's distance otherwise
+      static bool tlGps;
       if (tlFrom != g_tailFrom) {
         tlFrom = g_tailFrom;
         tlAcc = 0;
         tlDist = ~0u;
+        tlGps = gpsLive();
+        tlOdo = g_odoCm;
       }
       Guide tg;
-      if (g_tailMoveM && g_enabled && readGuide(tg) && tg.active) {
+      if (g_tailMoveM && tlGps && gpsLive()) {
+        if (g_odoCm - tlOdo >= g_tailMoveM * 100) {
+          g_tailBy = g_tailFrom;
+          g_tailFrom = 0;
+          heldNow = barHold();
+        }
+      } else if (g_tailMoveM && g_enabled && readGuide(tg) && tg.active) {
         if (tlDist != ~0u && tg.index == tlIdx && tg.dist < tlDist && tlDist - tg.dist <= 300)
           tlAcc += tlDist - tg.dist;
         tlDist = tg.dist;
@@ -7282,7 +7787,7 @@ void *worker(void *) {
         u32 end = g_barEnd;
         snprintf(m, sizeof m,
                  "CarPlayMenu: HUD: speed camera warning over (%s): last bar %u m, %u answers, longest gap %u ms, %u ms in all; waited %u ms after the 0 (last BMW text %d ms after it); CarPlay picture drawn again; detailed log %u s more",
-                 end == 1 ? (tby ? "the bar said 0, then the car went on" : "the bar said 0") : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : end == 4 ? "the car went on without a bar answer" : "no bar answer for the hold time", g_barLast, g_barCnt,
+                 end == 1 ? (tby ? "the bar said 0, then the car went on" : "the bar said 0") : end == 2 ? "no bar answer after a new CarPlay maneuver" : end == 3 ? "the route is over" : end == 4 ? "the car went on without a bar answer" : end == 5 ? "the car turned off the camera's road" : "no bar answer for the hold time", g_barLast, g_barCnt,
                  g_barGap, nowMs() - g_barSince, tf ? la - tf : tby ? la - tby : 0, tf && lt && lt - tf < 0x80000000u ? (int)(lt - tf) : tby && lt && lt - tby < 0x80000000u ? (int)(lt - tby) : -1, kLogAfterMs / 1000);
         logT(m);
       }
@@ -7332,6 +7837,7 @@ void *worker(void *) {
     if (got)
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
     bool have = got && g.active;
+    have = routeScreen(g, got, have);  // v1.8.02
     // v1.7.10: the route's end (the owner, 2026-12-07: the last picture stayed on both terminals after the route). Naver goes from
     // route state 1 to 0 at the end (no 2). Within kArriveNearM of the destination (its last distance_remaining while guiding, or
     // state 2) the destination flag (maneuver type 10's picture, no lanes, no distance, the street line "목적지 도착") shows for kArriveFlagMs and then both

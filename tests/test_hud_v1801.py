@@ -1,5 +1,5 @@
 """v1.8.01 (CPA_own): the BMW navigation's position (52/00 fkt 27b) and the position shown without a route (hud.h posSeen,
-addrStep), the owner's Test: street texts (streettest) and rghook's iAP2 message lines, on test_hud_6wb_path.py's fake cluster."""
+addrStep) and rghook's iAP2 message lines (Test: street texts went out in v1.8.02), on test_hud_6wb_path.py's fake cluster."""
 import importlib.util
 import re
 import shutil
@@ -112,7 +112,8 @@ class HudV1801(unittest.TestCase):
 
     def test_shown_without_route(self):
         """dong · road in the street line on both terminals, the panel shown, c07 and the texts again (the HUD's shift), the
-        distance and unit empty; a new road: the street line only; no road: the dong alone; empty: the panel hidden"""
+        unit empty (v1.8.02: the distance cell the driving time, the compass drawn); a new road: the street line only; no road:
+        the dong alone; empty: v1.8.02 the street line empty, the rest stays (v1.8.01: the panel hidden)"""
         sc, out = self.scenes('pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로12번길'), 'addr',
                               'pos ' + pos_bytes('가나', '가나구', '가나다동', '다라로'), 'addr', 'addr',
                               'pos ' + pos_bytes('가나', '가나구', '가나다동'), 'addr',
@@ -120,19 +121,21 @@ class HudV1801(unittest.TestCase):
         first = sc[0]
         for inst in (0, 2):
             self.assertIn('가나다동' + DOT + '가나로12번길', self.texts(first, inst, STREET))
-            self.assertIn('', self.texts(first, inst, DIST))
+            self.assertIn('0:00', self.texts(first, inst, DIST))  # v1.8.02: the driving time
             self.assertIn((F, 1), [(d[1], d[2]) for i, f, d in first if f == 0x204 and i == inst])
         c07 = [k for k, (i, f, d) in enumerate(first) if f == 0xC07]
-        self.assertEqual([(first[k][0], bytes(first[k][2])) for k in c07], [(2, b'\x00\x26\x00\x17\x02')])
-        self.assertEqual([d[1] for i, f, d in first[c07[0]:] if f == 0x210 and i == 2], [STREET, UNIT, DIST])
-        self.assertFalse([1 for i, f, d in first if f == 0x21D])  # no picture
+        # v1.8.02: the session's c07 before its first text, then the position's own (v1.8.01)
+        self.assertEqual([(first[k][0], bytes(first[k][2])) for k in c07], [(2, b'\x00\x26\x00\x17\x02')] * 2)
+        self.assertEqual([d[1] for i, f, d in first[c07[-1]:] if f == 0x210 and i == 2], [STREET, UNIT, DIST])
+        self.assertTrue([1 for i, f, d in first if f == 0x21D])  # v1.8.02: the compass
         # a new road: one text, no c07
         self.assertEqual([(i, f, d[1]) for i, f, d in sc[1]], [(0, 0x210, STREET), (2, 0x210, STREET)])
         self.assertEqual(self.texts(sc[1], 2, STREET), ['가나다동' + DOT + '다라로'])
         self.assertEqual(sc[2], [])  # nothing new: nothing sent
         self.assertEqual(self.texts(sc[3], 0, STREET), ['가나다동'])
-        self.assertIn((F, 0), [(d[1], d[2]) for i, f, d in sc[4] if f == 0x204 and i == 0])
-        self.assertIn('position hidden', '\n'.join(out))
+        self.assertEqual(self.texts(sc[4], 0, STREET), [''])  # v1.8.02: kept shown
+        self.assertNotIn((F, 0), [(d[1], d[2]) for i, f, d in sc[4] if f == 0x204 and i == 0])
+        self.assertNotIn('position hidden', '\n'.join(out))
 
     def test_from_the_file_until_its_own(self):
         """before a 27b of its own, the worker shows the other process's (the menu's listener, from the boot)"""
@@ -141,7 +144,7 @@ class HudV1801(unittest.TestCase):
         self.assertIn('가나다동' + DOT + '가나로', self.texts(sc[0], 0, STREET))
         self.posfile.write_text('pos1\n가나\n')  # being written: not whole, not used
         sc, _ = self.scenes('forget', 'own 0', 'addr')
-        self.assertEqual(sc[0], [])
+        self.assertEqual(set(self.texts(sc[0], 0, STREET)), {''})  # v1.8.02: shown without a position (driving time, compass)
 
     def test_route_takes_over_and_back(self):
         """a CarPlay route's first picture replaces it (with its own c07 fix); after the route's clear it is shown again"""
@@ -158,30 +161,7 @@ class HudV1801(unittest.TestCase):
         self.assertFalse([1 for i, f, d in sc[0] + sc[1] if i == 2])
         self.assertFalse([1 for i, f, d in sc[0] if f == 0xC07])
         self.assertIn('가나다동' + DOT + '다라로', self.texts(sc[2], 2, STREET))
-        self.assertEqual(len([1 for i, f, d in sc[2] if f == 0xC07]), 1)
-
-    def test_street_texts(self):
-        """Test: street texts: 39 numbered scenes on both terminals, Get 52/00 27b at the end, then cleared"""
-        src = (ROOT / 'src' / 'hud.h').read_text()
-        body = re.search(r'const StScene kSt\[\] = \{(.*?)\n\};', src, re.S).group(1)
-        labels = [int(x) for x in re.findall(r'^\s*\{(\d+), \d', body, re.M)]
-        self.assertEqual(labels, list(range(1, 40)))
-        cmds, t = ['navdev', 'sttask'], 20000
-        for k in range(len(labels)):
-            t += 7000
-            cmds += ['clock %d' % t, 'scstep']
-        sc, out = self.scenes(*cmds)
-        text = '\n'.join(out)
-        self.assertIn('test street texts: over', text)
-        self.assertIn('step 33: street "가나 가나구 가나다동 · 가나로12번길"', text)
-        self.assertIn('step 34: street "가나구 가나다동 · 가나로12번길"', text)
-        for inst in (0, 2):
-            self.assertIn((F, 1), [(d[1], d[2]) for i, f, d in sc[0] if f == 0x204 and i == inst])
-        self.assertIn('ABC', self.texts(sc[1], 0, DIST))  # step 2
-        self.assertIn('동', self.texts(sc[9], 2, UNIT))  # step 10
-        get = [(i, f, d) for i, f, d in sc[38] if f == 0x27B]
-        self.assertEqual(len(get), 1)
-        self.assertIn('Get 52/00 fkt 27b sent to device 200d: 1', text)
+        self.assertEqual(len([1 for i, f, d in sc[2] if f == 0xC07]), 2)  # v1.8.02: the session's first HUD text, the position's
 
 
 class RghookIap2Lines(unittest.TestCase):

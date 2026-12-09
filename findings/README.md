@@ -16,7 +16,7 @@ BMW F 시리즈 **6WB 디지털 계기판 + HUD**에 순정 내비가 아닌 프
 | [lane-cells.md](lane-cells.md) | **차선 칸**: HUD 차선 칸에 그리는 좌표(y 73–89), 계기판 차선 줄, 두 칸 바꾸는 순서, 흐려짐, 양옆 가림 |
 | [drawing-rules.md](drawing-rules.md) | **그리기 규칙**: 채우기, 칸 경계, 음수 좌표, 덮어 그리기, 맨 윗줄 끝 빠짐 |
 | [camera-warning.md](camera-warning.md) | **단속카메라 경고**: 순정 경고가 HUD에 무엇을 띄우는지, 경고를 지우는 호출과 지우지 않는 방법 |
-| [hud-texts.md](hud-texts.md) | **HUD 글자**: 거리 글자 밀림과 고치는 법(`c07`), 글자 코드, 한글 |
+| [hud-texts.md](hud-texts.md) | **HUD 글자**: 길 이름·거리·단위 칸에 쓸 수 있는 글자와 보이는 길이(화면 폭 규칙), 기호, 거리 글자 밀림과 고치는 법(`c07`), 순정 내비가 글자 칸에 쓰는 때 |
 | [distance-bar.md](distance-bar.md) | **거리 막대**: 53번 칸, 값과 범위, 순정 막대와 구분 |
 | [naver-map-iap2.md](naver-map-iap2.md) | **네이버지도가 CarPlay로 보내는 것**: 경로 상태, 차선 상태, 보내지 않는 값 |
 | [head-unit.md](head-unit.md) | **헤드유닛(NBT Evo)**: USB, 시계, 권한 등 만들 때 걸린 것 |
@@ -48,7 +48,7 @@ What was found in a real car while drawing route guidance from a program other t
 | [lane-cells.md](lane-cells.md#english) | **Lane cells**: the HUD lane cell's coordinates (y 73-89), the cluster's lane row, the order for swapping, dimming, side masks |
 | [drawing-rules.md](drawing-rules.md#english) | **Drawing rules**: fill, cell edges, negative coordinates, drawing over, the missing tip at the top row |
 | [camera-warning.md](camera-warning.md#english) | **Speed-camera warnings**: what the built-in warning shows on the HUD, the call that takes it away and how not to |
-| [hud-texts.md](hud-texts.md#english) | **HUD texts**: the shifted distance text and its fix (`c07`), text codings, Hangul |
+| [hud-texts.md](hud-texts.md#english) | **HUD texts**: what the street, distance and unit cells take and how much shows (the width rule), symbols, the shifted distance text and its fix (`c07`), when the built-in navigation writes the text cells |
 | [distance-bar.md](distance-bar.md#english) | **Distance bar**: cell 53, value and range, telling it apart from the built-in bar |
 | [naver-map-iap2.md](naver-map-iap2.md#english) | **What Naver Map sends over CarPlay**: route states, lane states, values it does not send |
 | [head-unit.md](head-unit.md#english) | **The head unit (NBT Evo)**: USB, clock, permissions and other things that got in the way |

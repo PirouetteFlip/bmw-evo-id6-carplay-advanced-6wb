@@ -24,7 +24,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 
 ## v1.9 (2026-12-10)
 
-**In short: without a route the cluster and the HUD show the district and road you are on, the driving time and a compass. While guiding, the time left goes before the street name, a new route gets a departure line, and a new song its title. All four can be switched in Setup.** (The test builds v1.8.01-v1.8.06, all but the driving time with the engine off. Only with the menu's car type BMW 6WB or 6WB + HUD.)
+**In short: without a route the cluster and the HUD show the district and road you are on, the driving time and a compass. While guiding, the time left goes before the street name, a new route gets a departure line, and a new song its title. All four can be switched in Setup.** (Only with the menu's car type BMW 6WB or 6WB + HUD.)
 
 **Without a route**
 - The street line shows **"district · road"** where you are, from the position the built-in navigation sends when either changes. With CarPlay connected and no position yet, the built-in navigation is asked for it.
@@ -53,11 +53,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 - **The cluster's compass**: the tape in the HUD's look (N E S W letters and bars), the card filling the picture cell. The N is white at night (it was red among orange ticks, hard to see).
 - **USB log copy**: the file names carry each log's start (the menu's log: the engine start; a CarPlay log: its connection). A log still being written keeps its name however often it is copied, the longer copy taking the place of the older one, and a file already on the stick is not copied again.
 - **An orange N at night when it was dark from the start**: the head unit tells day or night once about 30 s after the boot, then only on a change; CarPlay's side often missed that and took it for day until the next change. It now takes the value the menu (listening from the boot) saw.
-- The owner-only Tests folder is out.
-- The test builds v1.8.05-v1.8.06's **driving time with the engine off** is out: the cluster answered that it took the text, but never showed it while the engine was off.
 - **findings**: [HUD texts](findings/hud-texts.md) now has what each text cell takes, how much shows (the width rule), symbols, and when the built-in navigation writes the text cells.
-
-The details are in the test builds v1.8.01-v1.8.06 below.
 
 ## v1.8.06 (2026-12-10, test build)
 

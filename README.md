@@ -45,6 +45,10 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 ### 길 이름 줄: 남은 시간·출발 안내·노래 제목
 
+![실제 차: 곡이 바뀌었을 때 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v1.9-song-cluster-hud.jpg)
+
+*시험판 v1.8.04, 실제 차, 경로 없이: 곡이 바뀌면 길 이름 줄에 "♬ 제목 - 가수"가 5초 뜨고, 그 아래 주행 시간과 나침반이 그대로 있습니다. 계기판(왼쪽)과 HUD(오른쪽)는 다른 곡일 때 찍었습니다. 사진은 낮 색입니다.*
+
 ![계기판과 HUD에 나오는 것: 길 안내 중, 출발 안내, 곡이 바뀜, 길 안내 끝, 경로 없을 때](docs/design/v1.9-screens-ko.png)
 
 - **길 안내 중**: 길 이름 앞에 도착까지 남은 시간을 "0:12 · 길 이름"으로 붙입니다. 분은 네이버지도처럼 버림입니다.
@@ -404,6 +408,10 @@ Without CarPlay directions (just driving) the cluster's and the HUD's guidance p
 At night the cluster's ticks are orange, so a red N was hard to see. From v1.9 the N is white at night on both screens.
 
 ### The street line: time left, departure, song
+
+![In the car: a new song on the cluster (left) and the HUD (right)](docs/design/v1.9-song-cluster-hud.jpg)
+
+*The test build v1.8.04 in the car, without a route: a new song shows "♬ title - artist" in the street line for 5 s, the driving time and the compass staying below it. The cluster (left) and the HUD (right) were taken during different songs. Day colours.*
 
 ![What the cluster and the HUD show: guiding, departure, a new song, the route's end, no route](docs/design/v1.9-screens.png)
 - **Guiding**: the time left before the street name, "0:12 · street", minutes rounded down as Naver Map shows them.

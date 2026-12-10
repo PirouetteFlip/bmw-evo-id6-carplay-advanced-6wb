@@ -23,8 +23,13 @@
 //                                           163 / 164: MINI + HUD = mini_hud (ghackt 1.5.3, issue #45: the picture on both terminals)
 //       80 > Debug logs (v1.3; "HUD effects" until v1.2): 147 / 148 CarPlay debug log, 108 / 109 HUD debug log. Fill (84 / 85),
 //                                           Blink (88 / 89) and Effect colour (96-98 / 99-101) stay defined, without a row (v1.1)
-//       167 / 168 Show the next turn        hud_next (ghackt 1.5.4, issue #44): the next turn's arrow and distance, then the street
-//       171 / 172 Shorten long street names hud_street_fit (v1.5): ghackt 1.5.4's street fitting (hud_street_max, else 24)
+//       (167 / 168 Show the next turn, hud_next, and 171 / 172 Shorten long street names, hud_street_fit: v1.5 .. v1.8.02, taken
+//        out in v1.8.03 with what they did; the ids and file names stay unused)
+//       v1.8.03 (the owner, 2026-12-09), on by default (the file present = off), hud.h reads them every 5 s (optRead):
+//       230 / 231 Time left before street name           hud_time_off: "0:14 · street" while guiding
+//       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
+//       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
+//       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
 //       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
 //                                           (ghackt 1.5.4's "Large lane arrows" is left out: our own lanes on a 6WB)
 //     iDrive control
@@ -242,6 +247,7 @@ struct Option {
   unsigned action, model;
   const char *label;
   bool on;
+  bool inv;  // v1.8.03: the file says off (on by default)
 };
 // The files and ids of earlier versions stay (an update keeps what was on; loadOptions converts the old menu).
 enum {
@@ -256,8 +262,10 @@ enum {
   OPT_BLINK,
   OPT_HUDDBG,
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
-  OPT_NEXT,     // v1.5 (ghackt 1.5.4, issue #44): Setup > Show the next turn
-  OPT_FIT,      // v1.5: Setup > Shorten long street names (hud_street_fit; ghackt 1.5.4's hud_street_max with a default count)
+  OPT_TIME,     // v1.8.03: Setup > Time left before street name (v1.5 .. v1.8.02: OPT_NEXT, OPT_FIT, taken out)
+  OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
+  OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
+  OPT_SONG,     // v1.8.03: Setup > Song title on change
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -272,8 +280,11 @@ Option g_options[OPT_N] = {
   { "hud_blink", 88, 89, "Blink near the turn", false },
   { "hud_debug", 108, 109, "HUD debug log", false },  // hud.h checks the file every 5 s: in the HMI and in mm-ipod (HUD-only)
   { "debug_log", 147, 148, "CarPlay debug log", false },  // v1.1: read when the CarPlay session starts (rghook) / the HMI starts
-  { "hud_next", 167, 168, "Show the next turn", false },   // v1.5: hud.h composeStreet, read when the HUD starts
-  { "hud_street_fit", 171, 172, "Shorten long street names", false },  // v1.5: hud.h readStreetSwitches
+  // v1.8.03: on unless the file is there; hud.h reads them every 5 s (in mm-ipod with the HUD-only menu)
+  { "hud_time_off", 230, 231, "Time left before street name", true, true },
+  { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
+  { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
+  { "hud_song_off", 242, 243, "Song title on change", true, true },
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -365,7 +376,7 @@ void loadOptions() {
   char p[128];
   for (int i = 0; i < OPT_N; i++) {
     optPath(i, p, sizeof p);
-    g_options[i].on = flagGet(p);
+    g_options[i].on = g_options[i].inv ? !flagGet(p) : flagGet(p);
   }
   snprintf(p, sizeof p, "%s/hud_lane_row", kCfgDir);  // v1.5: the cluster's lane row is gone (hud.h no longer reads it)
   unlink(p);
@@ -1723,7 +1734,8 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_NEXT || i == OPT_FIT;  // v1.1: fill, blink
+  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS ||
+         i == OPT_SONG;  // v1.1: fill, blink
                                                                                                                  // and colour left
 }
 
@@ -1787,7 +1799,7 @@ void setOpt(int i, bool on) {
   char p[128];
   optPath(i, p, sizeof p);
   mkdir(kCfgDir, 0777);
-  flagSet(p, on);
+  flagSet(p, o.inv ? !on : on);
   g_app->updateModel(o.model, on);
 }
 // What applies at once: the HUD drawing and "Tap touchpad as click" / "Two fingers" with the touchpad hook already installed (it reads the
@@ -1800,6 +1812,12 @@ bool toggle(int i) {
   if (g_safe) {  // saved only: applied after Restart to apply, which leaves safe mode
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (safe mode: applies after restart)", g_options[i].label, on ? "ON" : "OFF");
+    logLine(b);
+    return true;
+  }
+  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG) {  // v1.8.03: the HUD reads them every 5 s
+    char b[160];
+    snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies within 5 s)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
     return true;
   }
@@ -1849,7 +1867,7 @@ bool toggle(int i) {
       routeGuidanceOff();
     hud::enable(on);
   }
-  if (i == OPT_FILL || i == OPT_BLINK || i == OPT_NEXT || i == OPT_FIT) {  // read when the HUD starts
+  if (i == OPT_FILL || i == OPT_BLINK) {  // read when the HUD starts
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies after restart)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -1989,11 +2007,17 @@ bool onBlink(void *, const bmw::Parcel &) {
 bool onDbg(void *, const bmw::Parcel &) {
   return toggle(OPT_DBG);
 }
-bool onNext(void *, const bmw::Parcel &) {
-  return toggle(OPT_NEXT);
+bool onTime(void *, const bmw::Parcel &) {  // v1.8.03
+  return toggle(OPT_TIME);
 }
-bool onFit(void *, const bmw::Parcel &) {
-  return toggle(OPT_FIT);
+bool onOffNavi(void *, const bmw::Parcel &) {
+  return toggle(OPT_OFFNAVI);
+}
+bool onCompass(void *, const bmw::Parcel &) {
+  return toggle(OPT_COMPASS);
+}
+bool onSong(void *, const bmw::Parcel &) {
+  return toggle(OPT_SONG);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2226,7 +2250,8 @@ void *g_vtbl[2 + kVtblSlots];
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
   static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
-                                     onFill,       onBlink, onHudDbg, onDbg, onNext, onFit };
+                                     onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
+                                     onCompass,    onSong };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     if (kHudOnly && !inHudMenu(i))

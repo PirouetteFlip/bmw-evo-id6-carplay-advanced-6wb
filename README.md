@@ -12,14 +12,61 @@
 
 원본(ghackt)과 비교해 운전할 때 달라지는 점입니다. 누르면 그림과 설명으로 갑니다.
 
+- [**경로가 없어도 계기판과 HUD가 쉬지 않아요.**](#경로가-없을-때-동도로주행-시간나침반) 지금 달리는 동·도로, 주행 시간, 나침반과 방위띠를 보여 줘요. (v1.9)
+- [**길 이름 앞에 남은 시간이 나와요.**](#길-이름-줄-남은-시간출발-안내노래-제목) "0:12 · 길 이름"처럼 도착까지 남은 시간을 붙여요. (v1.9)
+- [**출발할 때 남은 시간·거리·목적지를 알려 줘요.**](#길-이름-줄-남은-시간출발-안내노래-제목) 경로를 새로 시작하면 10초 보여 줘요. (v1.9)
+- [**곡이 바뀌면 노래 제목이 잠깐 떠요.**](#길-이름-줄-남은-시간출발-안내노래-제목) "♬ 제목 - 가수"를 5초 보여 줘요. (v1.9)
+- [**이 네 가지는 Setup에서 하나씩 켜고 끌 수 있어요.**](#setup에서-켜고-끄기) 바꾸면 5초 안에 적용돼요. (v1.9)
 - [**휴대폰도 노트북도 필요 없어요.**](#usb로-설치로그-복사재시작) 업데이트 설치, 로그 꺼내기, 헤드유닛 재시작을 모두 차 메뉴와 USB 메모리로 해요. (v1.5)
 - [**단속카메라 경고가 가려지지 않아요.**](#단속카메라-경고) HUD는 경고가 끝날 때까지 경고를 보여 주고, 그동안에도 HUD 차선은 바뀌어요. (v1.8)
 - [**경고 중에도 계기판에는 길 안내가 계속 나와요.**](#단속카메라-경고) HUD만 경고에 양보해요.
 - [**길안내 화살표가 더 보기 좋아졌어요.**](#길-안내-화살표) 네이버지도와 비슷한 모양을 계기판·HUD 화소에 맞춰 그려요.
 - [**차선 안내가 순정 내비와 같은 자리에 나와요.**](#차선-안내) 계기판 아래 차선 줄과 HUD 차선 칸에 8차선까지 모두 보여 줘요. (v1.8)
-- [**길 안내가 끝나면 "목적지 도착"을 보여 주고 화면을 비워요.**](#원본과-차이) 마지막 화살표가 남아 있지 않아요. (v1.8)
+- [**길 안내가 끝나면 "목적지 도착"을 보여 주고 화면을 비워요.**](#원본과-차이) 마지막 화살표가 남아 있지 않아요. 길 안내를 멈추면 1초 뒤 비워요. (v1.8, v1.9)
 - [**다음 회전까지 남은 거리를 막대로 보여 줘요.**](#거리-막대) 500 m부터 계기판과 HUD의 거리 막대가 줄어들어요. (v1.7)
 - [**순정 내비가 계기판 그림을 다시 만들어도 화살표가 사라지지 않아요.**](#원본과-차이) 이 차에서 확인한 칸에만 그리고, 다시 만드는 동안 기다렸다가 전체를 새로 그려요. (v1.7)
+
+### 경로가 없을 때: 동·도로·주행 시간·나침반
+
+![실제 차: 경로가 없을 때 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v1.9-no-route-cluster-hud.jpg)
+
+*시험판 v1.8.03, 실제 차: 경로 없이 달릴 때 계기판(왼쪽)과 HUD(오른쪽). 맨 위 "동 · 도로"(가렸습니다), 그 아래 주행 시간, 나침반판과 방위띠. 사진은 낮 색입니다.*
+
+CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 안내 자리를 씁니다.
+
+- **길 이름 칸**: 지금 달리는 곳의 "동 · 도로". 순정 내비가 동이나 도로가 바뀔 때 보내는 위치를 씁니다. 도로가 없으면 동만 보여 줍니다.
+- **거리 칸**: 주행 시간("0:05"). 헤드유닛이 켜진 채 시동만 껐다 켜면 0:00부터 다시 셉니다.
+- **그림 칸과 차선 칸**: 진행 방향이 위로 오는 나침반판과 방위띠. 순정 GPS의 진행 방향으로 16방위를 그리고, 시속 5 km 미만에서는 방향을 바꾸지 않습니다. GPS가 끊기면 회색으로 멈춥니다.
+- 길 안내가 시작되면 길 안내 화면으로 바뀌고, 끝나면 다시 돌아옵니다. 단속카메라 경고 때는 HUD가 경고에 양보합니다.
+
+![경로 없을 때 나침반: 낮, 밤(v1.8.03까지), 밤(v1.9)](docs/design/v1.9-compass-ko.png)
+
+밤에는 계기판 눈금이 주황이라 빨강 N이 잘 안 보였습니다. v1.9부터 밤에는 계기판과 HUD 모두 N을 흰색으로 그립니다.
+
+### 길 이름 줄: 남은 시간·출발 안내·노래 제목
+
+![계기판과 HUD에 나오는 것: 길 안내 중, 출발 안내, 곡이 바뀜, 길 안내 끝, 경로 없을 때](docs/design/v1.9-screens-ko.png)
+
+- **길 안내 중**: 길 이름 앞에 도착까지 남은 시간을 "0:12 · 길 이름"으로 붙입니다. 분은 네이버지도처럼 버림입니다.
+- **출발 안내**: 경로를 새로 불러오면 길 이름 줄에 "0:12 · 3.2km 남음 · 목적지"를 10초 보여 줍니다. GPS를 잡기 전이면 출발 그림과 함께 첫 회전이 올 때까지 보여 줍니다. 남은 시간이나 거리가 아직 없으면 목적지만 보여 줍니다.
+- **노래 제목**: 곡이 바뀌면 "♬ 제목 - 가수"를 5초 보여 줍니다. 괄호 부분(Feat. 등)은 뺍니다. 경로가 없을 때도 뜨고, 단속카메라 경고 중에는 계기판에만 띄웁니다. CarPlay를 연결할 때 이미 나오던 곡은 띄우지 않습니다.
+- **길 안내 끝**: 목적지 근처면 "목적지 도착"을 5초 보여 주고 비웁니다. 길 안내를 직접 멈추면 1초 뒤 비웁니다.
+- 긴 줄은 화면 폭에서 잘립니다(계기판 한글 약 10자, HUD 약 12자). 칸마다 쓸 수 있는 글자와 길이는 [findings/hud-texts.md](findings/hud-texts.md)에 정리했습니다.
+
+### Setup에서 켜고 끄기
+
+![Setup 메뉴 예시: 네 옵션](docs/design/menu-setup-v1.9-ko.png)
+
+Media/Radio → CarPlay Advanced Settings → Setup의 네 줄입니다. 처음 설치하면 모두 켜져 있고, 바꾸면 5초 안에 적용됩니다.
+
+| 옵션 | 켜면 | 끄면 |
+| --- | --- | --- |
+| Time left before street name | 길 안내 중 "0:12 · 길 이름" | 길 이름만 (출발 안내에는 늘 시간이 나옴) |
+| Street name and drive time (off navi) | 경로 없을 때 "동 · 도로"와 주행 시간 | 글자 칸을 비움 |
+| Compass (off navi) | 경로 없을 때 나침반판과 방위띠 | 그림 칸·차선 칸을 비움 |
+| Song title on change | 곡이 바뀌면 "♬ 제목 - 가수" 5초 | 띄우지 않음 |
+
+길 이름과 나침반은 따로 켜고 끌 수 있습니다. 둘 다 끄면 경로가 없을 때 v1.8처럼 화면을 비웁니다.
 
 ### USB로 설치·로그 복사·재시작
 
@@ -88,7 +135,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 
 ## 원본과 차이
 
-**이 수정판 최신: v1.8** / **비교 기준: bugfinderx 1.6.4** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
+**이 수정판 최신: v1.8.03** / **비교 기준: bugfinderx 1.6.4** (원본 최신). 6WB 계기판 + HUD 차에서 보이는 차이입니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
@@ -100,8 +147,12 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | 길 안내 화살표 | 테두리가 있는 예전 그림 | 네이버지도와 비슷한 새 그림 |
 | 차선 안내 | 화살표 밑 작은 줄 | 순정 차선 자리(계기판 차선 줄, HUD 차선 칸)에 8차선까지 (v1.8). 갈 방향만 밝게, 추천 차선이 있으면 그 차선만 밝게 |
 | 길 안내 화살표 크기 | 그림 칸의 일부 | 그림 칸 가득 (v1.8) |
-| 길 안내가 끝날 때 | 마지막 화살표가 남을 수 있음 | 목적지 근처면 "목적지 도착" 5초 뒤, 아니면 8초 뒤 화면을 비움 (v1.8) |
-| HUD 거리 글자 | 시동 뒤 오른쪽으로 밀려 나올 때가 있음 (이 차) | 경로가 시작될 때마다 바로잡음 (v1.8) |
+| 길 안내가 끝날 때 | 마지막 화살표가 남을 수 있음 | 목적지 근처면 "목적지 도착" 5초 뒤 화면을 비움 (v1.8). 길 안내를 멈추면 1초 뒤 (v1.9) |
+| 경로가 없을 때 | 비어 있음 | "동 · 도로", 주행 시간, 나침반과 방위띠 (v1.9) |
+| 길 이름 줄 | 길 이름 | 앞에 남은 시간 "0:12 · 길 이름", 출발 안내 10초, 곡이 바뀌면 노래 제목 5초 (v1.9) |
+| 설정 | 다음 회전 보기, 긴 길 이름 줄이기 | 남은 시간, 경로 없을 때 길 이름·주행 시간, 나침반, 노래 제목을 따로 켜고 끔 (v1.9) |
+| HUD 거리 글자 | 시동 뒤 오른쪽으로 밀려 나올 때가 있음 (이 차) | 경로가 시작될 때마다 바로잡음 (v1.8), CarPlay 연결 뒤 첫 글자 전에도 (v1.9) |
+| 시동 직후 HUD | - | 순정 내비가 부팅 40초쯤 HUD를 준비하며 지운 화면을 다시 그림 (v1.9) |
 | 순정 내비가 계기판 그림을 다시 만들 때 | HUD가 멈추거나 화살표·차선이 사라질 수 있음 | 확인한 칸에만 그리고, 끝날 때까지 기다렸다가 전체를 다시 그림 (v1.7) |
 | 다음 회전까지 남은 거리 | 숫자만 | 숫자 + 500 m부터 거리 막대 (v1.7) |
 
@@ -180,17 +231,19 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 | > Setup | 아래 설정 모음 |
 | &nbsp;&nbsp;> Car and HUD type | 계기판·HUD 종류. 보통 Automatic 그대로 둡니다 |
 | &nbsp;&nbsp;> Debug logs | 문제를 찾을 때 켜는 자세한 로그 두 가지 |
-| &nbsp;&nbsp;Show the next turn | 도로 이름 줄에 그다음 회전과 거리를 붙여 보여 줌 (기본 꺼짐) **(ghackt 버전 반영)** |
-| &nbsp;&nbsp;Shorten long street names | 긴 도로 이름을 칸에 맞게 줄임 (기본 꺼짐) **(ghackt 버전 반영)** |
+| &nbsp;&nbsp;Time left before street name | 길 안내 중 도로 이름 앞에 남은 시간 "0:14 · 도로" (기본 켜짐) |
+| &nbsp;&nbsp;Street name and drive time (off navi) | 경로가 없을 때 "동 · 도로"와 주행 시간 (기본 켜짐) |
+| &nbsp;&nbsp;Compass (off navi) | 경로가 없을 때 나침반과 방위띠 (기본 켜짐). v1.8.04: 위 줄과 따로 동작하고, 이것만 켜면 글자 칸은 비웁니다. 밤에는 N이 흰색 |
+| &nbsp;&nbsp;Song title on change | 곡이 바뀌면 도로 이름 칸에 "♬ 제목 - 가수" 5초 (기본 켜짐) |
 | Copy logs to USB | 로그를 꽂아 둔 USB 맨 위에 복사 |
 | Install update from USB | USB 맨 위의 `CPA_own_v…` 폴더 중 가장 높은 버전 설치 |
 | Restart head unit | 헤드유닛 재시작 (CarPlay 연결 중에만) |
 
-Setup의 설정은 다음 CarPlay 연결부터 적용됩니다. 아래 세 버튼은 줄 옆 네모 상자에 체크 표시가 떠야 완료된 것이고, 체크 표시는 5초 뒤 사라집니다. 로그 복사는 체크 표시가 뜬 뒤 몇 초 더 기다렸다가 USB를 빼 주세요.
+Car and HUD type과 Debug logs는 다음 CarPlay 연결부터, 아래 네 줄(v1.8.03)은 5초 안에 적용됩니다. 아래 세 버튼은 줄 옆 네모 상자에 체크 표시가 떠야 완료된 것이고, 체크 표시는 5초 뒤 사라집니다. 로그 복사는 체크 표시가 뜬 뒤 몇 초 더 기다렸다가 USB를 빼 주세요.
 
 <details><summary>USB 버튼 자세히</summary>
 
-- **Copy logs to USB**: 파일 이름은 `cpa_월일_시분_이름.log`입니다. `rghook_now`(이번 CarPlay 연결의 HUD 로그)와 `rghook_prev1`–`4`(그 전 연결), `menu`·`usb`·`update`의 `_now`(이번 시동)와 `_boot0`–`4`(헤드유닛에 보관된 시동별 로그)를 복사합니다. 폴더는 만들지 않습니다.
+- **Copy logs to USB**: 파일 이름은 `cpa_월일_시분_종류.log`이고, v1.9부터 시간은 각 로그가 시작한 시간입니다(메뉴 로그는 시동, CarPlay 로그는 연결). 같은 로그를 여러 번 복사하면 같은 이름으로 늘어난 내용이 덮어쓰고, USB에 같은 파일이 있으면 건너뜁니다(결과에 "already there"). 이번 CarPlay 연결과 그 전 4번의 HUD 로그(`rghook`), 메뉴·USB·설치 로그(`menu`·`usb`·`update`)의 이번 시동과 헤드유닛에 보관된 이전 시동 4번을 복사합니다. 폴더는 만들지 않습니다.
 - **Install update from USB**: 폴더 이름은 `CPA_own_v1.5`처럼 버전이 붙어 있으면 되고, zip을 풀면 생기는 같은 이름 이중 폴더(`CPA_own_v1.5/CPA_own_v1.5`)도 찾습니다. 그 안에 `plugin/`, `VERSION.txt`, `carplay-advanced.sh`가 있어야 합니다. 헤드유닛 안(`/fs/sda1/opt/cpa-own`)으로 복사한 뒤 SSH 설치와 같은 명령(`install --mode hud --yes`)으로 설치하고, 설치 로그를 USB에 `cpa_…_update.log`로 남깁니다. HUD 전용 설치에서만 됩니다 (전체 설치는 HMI 확인에 컴퓨터가 필요해서 거절합니다). 설치에 성공하면 헤드유닛 안에 남아 있던 예전 버전 폴더를 지웁니다(v1.7).
 - **Restart head unit**: 다른 USB 작업(설치)이 끝나기를 최대 2분 기다린 뒤 헤드유닛을 다시 시작합니다(`OnOffDSICommander appreset`, 안 되면 20초 뒤 `sysmgr_reboot`). 안전 모드도 풀어 줍니다(v1.6부터, 예전의 Restart to apply 대신). CarPlay가 연결되어 있지 않으면 하지 않고 로그에 이유를 남깁니다.
 - 세 버튼 모두 CarPlay가 연결되어 있으면 mm-ipod 쪽(`librghook`)이 일을 맡습니다. 연결이 없으면 메뉴(HMI)가 직접 해 보지만 헤드유닛 권한 때문에 안 될 수 있으니, CarPlay를 연결한 채로 누르십시오. 로그: `/dev/shmem/carplaymenu-usb.log`.
@@ -236,8 +289,8 @@ v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 H
 | `hud_tail_move` | 100 | 막대 0 뒤 이만큼 가면 바로 다시 그림(m). 0이면 끔 |
 | `hud_bar_again` | 5 | 복귀 뒤 한 번 더 전체를 그리기까지(초). 0이면 끔 |
 | `hud_log_mb` | 20 | CarPlay 연결 한 번의 HUD 로그 최대 크기(MB). 남은 공간의 절반을 넘지 않음 |
-| `hud_next` | 없음 | 메뉴 *Show the next turn*. 안에 `unicode`라고 쓰면 꺾인 화살표(↰ ↱ ↶), `ascii`면 `< > ^ U`. 그냥 두면 ← → ↖ ↗ ↑ U |
-| `hud_street_fit` | 없음 | 메뉴 *Shorten long street names*. `hud_street_max`(6–64)에 칸 폭을 넣으면 그 값, 없으면 반각 24자 |
+| `hud_time_off`, `hud_offnavi_off`, `hud_compass_off`, `hud_song_off` | 없음 | Setup의 네 줄(v1.8.03). 파일이 있으면 꺼짐 |
+| `hud_street_max` | 없음 | 6–64: 긴 도로 이름을 반각 그만큼으로 줄임 (v1.8.03까지의 *Show the next turn*, *Shorten long street names*는 뺐음) |
 | `hud_art_big` | 0 | 1이면 차선 정보가 없을 때 화살표를 그림 칸 가득 그림 |
 | `hud_art` | 1 | 0이면 예전 그림 (새 그림이 이상할 때 비교용, v1.3) |
 | `hud_px` | 1 | 0이면 화소 단위 그림 대신 v1.6처럼 줄여 그림 (v1.7) |
@@ -320,14 +373,59 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
 **What's better than upstream (ghackt).** Click for pictures and details.
+- [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, a compass and a heading tape (v1.9).
+- [**The time left before the street name.**](#the-street-line-time-left-departure-song) "0:12 · street" (v1.9).
+- [**A departure line**](#the-street-line-time-left-departure-song) with the time, distance and destination for 10 s when a route starts (v1.9).
+- [**A new song's title for 5 s.**](#the-street-line-time-left-departure-song) "♬ title - artist" (v1.9).
+- [**Each of these four switches in Setup**](#setup-options), applied within 5 s (v1.9).
 - [**No phone and no laptop needed.**](#usb-install-logs-and-restart) Install updates, copy the logs and restart the head unit from the car's menu with a USB stick (v1.5).
 - [**Speed-camera warnings stay readable.**](#speed-camera-warnings) The HUD shows the warning until it is over, and its lanes still change meanwhile (v1.8).
 - [**The cluster keeps the directions during a warning.**](#speed-camera-warnings) Only the HUD gives way.
 - [**Clearer turn arrows**](#turn-arrows), redrawn in Naver Map's style at the cluster's and the HUD's own pixels.
 - [**Lanes where the built-in navigation shows its own**](#lanes): the cluster's lane row and the HUD's lane cell, up to 8 lanes (v1.8).
-- [**At the end of a route "목적지 도착" (destination reached), then the screen is cleared**](#what-you-see-differently): no last arrow left behind (v1.8).
+- [**At the end of a route "목적지 도착" (destination reached), then the screen is cleared**](#what-you-see-differently): no last arrow left behind (v1.8); a stopped route is cleared after 1 s (v1.9).
 - [**The distance to the next turn on a bar**](#distance-bar): from 500 m the cluster's and the HUD's distance bar shrinks (v1.7).
 - [**The arrows stay when the built-in navigation rebuilds the cluster's screen**](#what-you-see-differently): drawn on the cells checked in this car; while it rebuilds, it waits, then draws everything again (v1.7).
+
+### Without a route: district, road, driving time, compass
+
+![In the car: the cluster (left) and the HUD (right) without a route](docs/design/v1.9-no-route-cluster-hud.jpg)
+
+*The test build v1.8.03 in the car, driving without a route: the cluster (left) and the HUD (right). On top "district · road" (blurred), below it the driving time, the compass card and the heading tape. Day colours.*
+
+Without CarPlay directions (just driving) the cluster's and the HUD's guidance places are used too.
+- **Street line**: "district · road" where you are, from the position the built-in navigation sends when either changes; the district alone without a road.
+- **Distance cell**: the driving time ("0:05"). Switching the engine off and on with the head unit still on starts it again from 0:00.
+- **Picture and lane cells**: a compass card with your heading up, and a heading tape. 16 points from the built-in GPS's heading, held below 5 km/h, grey when the GPS is lost.
+- A route switches to the guidance screen and back at its end. During a speed-camera warning the HUD gives way.
+
+![The compass without a route: day, night up to v1.8.03, night v1.9](docs/design/v1.9-compass.png)
+
+At night the cluster's ticks are orange, so a red N was hard to see. From v1.9 the N is white at night on both screens.
+
+### The street line: time left, departure, song
+
+![What the cluster and the HUD show: guiding, departure, a new song, the route's end, no route](docs/design/v1.9-screens.png)
+- **Guiding**: the time left before the street name, "0:12 · street", minutes rounded down as Naver Map shows them.
+- **Departure**: a newly loaded route shows "0:12 · 3.2km 남음 · destination" in the street line for 10 s; before a GPS fix with the start picture, until the first turn; the destination alone while the time or distance is not known yet.
+- **Song title**: a new song shows "♬ title - artist" for 5 s, without the parts in brackets (Feat. and the like); without a route too; on the cluster only during a speed-camera warning; not for the song already playing when CarPlay connects.
+- **End of a route**: near the destination "목적지 도착" for 5 s, then cleared; a route you stop is cleared after 1 s.
+- A long line is cut at the screen's width (about 10 Hangul on the cluster, 12 on the HUD). What each text cell takes: [findings/hud-texts.md](findings/hud-texts.md#english).
+
+### Setup options
+
+![The Setup menu, an illustration: the four options](docs/design/menu-setup-v1.9.png)
+
+The four rows of Media/Radio -> CarPlay Advanced Settings -> Setup, all on after the install, applied within 5 s of a change.
+
+| Option | On | Off |
+| --- | --- | --- |
+| Time left before street name | "0:12 · street" while guiding | the street alone (the departure line always has the time) |
+| Street name and drive time (off navi) | "district · road" and the driving time without a route | the text cells empty |
+| Compass (off navi) | the compass card and tape without a route | the picture and lane cells empty |
+| Song title on change | "♬ title - artist" for 5 s on a new song | not shown |
+
+The street and the compass switch apart; both off clears the screens without a route, as v1.8 did.
 
 ### USB: install, logs and restart
 
@@ -388,7 +486,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 ![Lane arrows compared: the original's (ghackt) in the picture, v1.8's cluster lane row, v1.8's HUD lane cell](docs/design/compare-lane-arrows-v1.8.png)
 
 <a id="what-you-see-differently"></a>
-**What you see differently** (this build v1.8 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
+**What you see differently** (this build v1.8.03 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
 
 | Where | Upstream | This build |
 | --- | --- | --- |
@@ -400,8 +498,12 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 | Turn arrows | The old drawings with outlines | New drawings in Naver Map's style |
 | Lanes | A small strip under the arrow | In the built-in lane places (the cluster's lane row, the HUD's lane cell), up to 8 (v1.8); only the way to go bright, only the recommended lane when there is one |
 | Turn arrow size | Part of the picture | The whole picture (v1.8) |
-| End of a route | The last arrow may stay | Near the destination "목적지 도착" for 5 s, else 8 s, then cleared (v1.8) |
-| HUD distance text | Sometimes too far right after the ignition (this car) | Put right at every route's start (v1.8) |
+| End of a route | The last arrow may stay | Near the destination "목적지 도착" for 5 s, then cleared (v1.8); a stopped route after 1 s (v1.9) |
+| Without a route | Empty | "district · road", the driving time, a compass and a heading tape (v1.9) |
+| Street line | The street | The time left before it, a departure line for 10 s, a new song's title for 5 s (v1.9) |
+| Setup | Show the next turn, shorten long street names | Time left, street and driving time without a route, compass, song title, each on its own (v1.9) |
+| HUD distance text | Sometimes too far right after the ignition (this car) | Put right at every route's start (v1.8), and before the first text after CarPlay connects (v1.9) |
+| The HUD right after the engine start | - | Drawn again after the built-in navigation's start-up (about 40 s after the boot) wiped it (v1.9) |
 | The built-in navigation rebuilding the cluster's screen | The HUD may freeze, arrows and lanes may vanish | Drawn on the checked cells; waits, then draws everything again (v1.7) |
 | Distance to the next turn | The number | The number + the distance bar from 500 m (v1.7) |
 
@@ -409,7 +511,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 
 **Install.** With v1.5 or later on the car: the unzipped `CPA_own_v…` folder at the top of a USB stick, menu row *Install update from USB*, then *Restart head unit*. The first time (or from v1.4 and older) once over SSH: an ENET cable, the ignition on and the head unit's SSH open ([Bavarian SSH client](https://ssh.bavarian-aa.uk/), free; SSH closes again when the head unit restarts); then from a computer (Mac, Linux) with the installer script, or from a USB stick over SSH (an SSH app on a phone, or Windows' built-in SSH in PowerShell): [docs/install/INSTALL.md](docs/install/INSTALL.md#english). A failed install puts the previous files back by itself. ghackt's installer app installs ghackt's build, not this one.
 
-**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A): CarPlay directions in HUD; > Setup (> Car and HUD type, > Debug logs, *Show the next turn* and *Shorten long street names*, both off by default and **from ghackt's release**); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
+**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A): CarPlay directions in HUD; > Setup (> Car and HUD type, > Debug logs; v1.8.03: *Time left before street name*, *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 
 **When something goes wrong.** Copy the logs to USB with the menu row (the four previous starts are kept too; use a **FAT32** stick: an NTFS stick installed but took no logs) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
 

@@ -46,7 +46,7 @@ def main():
     src = (ROOT / 'src' / 'texts.py').read_text()
     texts = ast.literal_eval(re.search(r'TEXTS = (\{.*?\n\})', src, re.S).group(1))
     cpp = (ROOT / 'src' / 'cpm.cpp').read_text()
-    opt = [(int(a), int(m), f) for f, a, m in re.findall(r'\{ "(\w+)", (\d+), (\d+), "[^"]*", false \}', cpp)]
+    opt = [(int(a), int(m), f) for f, a, m in re.findall(r'\{ "(\w+)", (\d+), (\d+), "[^"]*", (?:false|true)(?:, (?:false|true))? \}', cpp)]
     sens = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), \d+, "\w+"(?:, 0)? \}', cpp)]  # kSens, kColours
     cars = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), "\w+", "[^"]*" \}', cpp)]  # kCars (Car and HUD type)
     commands = {int(a) for a in re.findall(r'kActRestart(?:CarPlay)? = (\d+)', cpp)}  # v1.6: Restart to apply gone

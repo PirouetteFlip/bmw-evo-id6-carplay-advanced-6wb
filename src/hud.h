@@ -57,6 +57,9 @@ void (*g_log)(const char *) = 0;
 // Switch debug_log (the library's cached check): the per-event lines (every HUDTerminal message, every maneuver and fill step) only
 // with it; none = off. Without it the log keeps start-up, errors (the cluster's op f / op 9 answers) and the rare state changes.
 bool (*g_debug)() = 0;
+// v1.8.03: the song now playing (rghook.c rg_song: title, artist, its change count; 1 = one known), set by rghud.cpp in mm-ipod;
+// none in the HMI (no songs there)
+int (*g_song)(char *, char *, unsigned, unsigned *) = 0;
 // Menu "HUD debug log" (switch file hud_debug, checked by the worker every 5 s): the HUD's own debug lines without debug_log
 volatile int g_hudDebug;
 bool verbose() {
@@ -207,6 +210,42 @@ volatile int g_learnt[2];
 // CarPlaySetNightMode, CD7), as it passes; Vehicle 05/00 DayNight_ChangeOver (C31) is only logged (its values are not known).
 volatile int g_night = -1;
 volatile u32 g_dnLogged;
+// v1.9 (the owner, 2026-12-10: the N not white at night): the HMI sends CarPlaySetNightMode once about 24-33 s after the boot and then
+// only on a change (every menu log of 2026-12-08/09); mm-ipod's client listens from CarPlay's start (about 30 s) and often missed it
+// (2026-12-09 18:40: night -1 from 30 s to 640 s, in the dark: day colours, an orange N). The menu's listener (from the boot) writes
+// the last value to kNightFile; the worker in mm-ipod takes it until it sees one of its own (nightStep).
+#ifndef HUD_NIGHT
+#define HUD_NIGHT "/dev/shmem/carplaymenu-night"
+#endif
+const char *const kNightFile = HUD_NIGHT;
+volatile bool g_nightOwn;  // a CarPlaySetNightMode seen by this process
+void nightWrite(int n) {  // "night1\n" / "night0\n", in place (/dev/shmem takes no rename)
+#if defined(O_CREAT)
+  int fd = open(kNightFile, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+#elif defined(__arm__)
+  int fd = open(kNightFile, 0x301 /* QNX: O_WRONLY | O_CREAT | O_TRUNC */, 0666);
+#else
+  int fd = open(kNightFile, 0x241 /* the tests' host (Linux) */, 0666);
+#endif
+  if (fd < 0)
+    return;
+  char b[8] = {'n', 'i', 'g', 'h', 't', (char)(n ? '1' : '0'), '\n', 0};
+  long w = write(fd, b, 7);
+  (void)w;
+  close(fd);
+}
+int nightRead() {  // -1 none (or not whole)
+  int fd = open(kNightFile, 0);
+  if (fd < 0)
+    return -1;
+  char b[8];
+  long n = read(fd, b, sizeof b);
+  close(fd);
+  if (n != 7 || b[0] != 'n' || b[1] != 'i' || b[2] != 'g' || b[3] != 'h' || b[4] != 't' || b[6] != '\n' ||
+      (b[5] != '0' && b[5] != '1'))  // (no memcmp in the plugin's own libc stubs)
+    return -1;
+  return b[5] - '0';
+}
 
 #ifdef HUD_FAKE_CLOCK
 u32 g_fakeMs = 1000;  // tests: the clock is set by hand
@@ -527,6 +566,8 @@ volatile int g_txtPend[2];
 // filled only, no outlines (v1.2: always; hud_outline removed). (4) the navigation's position marker 0x25 hidden when our picture is
 // drawn (NBT-AAD PR 179, F31 6WB; v1.2: always, hud_hide_marker removed).
 volatile u32 g_tailFrom, g_txtSentMs[2], g_barMoveM = 150;
+const u32 kBootFixMs = 120000, kBootFixWaitMs = 1500;  // v1.8.04: the BMW navigation's start-up on the terminals (onData, bootFixStep)
+volatile u32 g_bootFixAt;
 // v1.1: (1) during the hold and the tail only the HUD (the copies' terminal, 82/02) yields to the navigation; the cluster (82/00) is
 // drawn as without a warning, its texts too (mirrorHost gives 0 while held). (2) The tail also ends when the car went g_tailMoveM by
 // CarPlay's distance after the 0 (hud_tail_move, 0 off, default 100 m). (3) g_againMs after the picture came back (hud_bar_again,
@@ -846,6 +887,27 @@ void rangeSeen(const u8 *d, u32 n) {  // e0/00 fkt 504 (byte 3 about the range i
     dbgLine("v1.8.02 range e0/00", 0x504, 0xC, d, n, true);
   }
 }
+// v1.8.03 (the owner, 2026-12-09): the ignition, e0/00 fkt 543 op c, its second byte 00 off, 01 on (car 2026-12-09 15:52: 03 00 when
+// the engine was switched off at a stop, 03 01 six seconds later when it was started; 03 00 at every drive's end in the other
+// logs). The head unit stays on about 15 minutes after the ignition goes off: an "on" after an "off" seen here starts the driving
+// time again (driveText); the head unit starting starts it anyway (its clock).
+volatile u32 g_driveBase;
+u8 g_ignWas = 0xff;
+// v1.9 (car 2026-12-10, v1.8.05 and v1.8.06): with the engine off the cluster stays on, its cells wiped, CarPlay goes on (music)
+// until a door opens (the head unit goes off then). The driving time written to its street cell then was answered (op d) every time
+// but never shown, so nothing is drawn after the "off" (the v1.8.05/v1.8.06 try is out).
+void ignSeen(const u8 *d, u32 n) {
+  if (n < 2)
+    return;
+  u8 on = d[1];
+  if (on == 1 && g_ignWas == 0) {
+    g_driveBase = nowMs();
+    logT("CarPlayMenu: HUD: v1.8.03 ignition on again (e0/00 543): the driving time starts again");
+  } else if (on == 0 && g_ignWas != 0) {
+    logT("CarPlayMenu: HUD: v1.8.03 ignition off (e0/00 543)");
+  }
+  g_ignWas = on;
+}
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
 void rebuildSeen(u16 fkt, u8 inst);  // v1.6, below
 void onData(void *, void *is) {
@@ -922,6 +984,9 @@ void onData(void *, void *is) {
       }
       if (fb == 0x24 && an >= 1 && (op == 0 || op == 2 || op == 6 || op == 0xC)) {
         int n = p[32 + an - 1] != 0;
+        g_nightOwn = true;
+        if (g_listenOnly)
+          nightWrite(n);  // v1.9: for mm-ipod's worker
         if (n != g_night) {
           g_night = n;
           if (g_log)
@@ -939,6 +1004,8 @@ void onData(void *, void *is) {
       gpsSeen(p + 32, an);
       return;
     }
+    if (fb == 0xe0 && fkt == 0x543 && op == 0xC)  // v1.8.03: the ignition (the driving time)
+      ignSeen(p + 32, an);
     if (fb == 0xe0 && fkt == 0x504 && op == 0xC) {  // v1.8.02: the range, logged when it changes
       rangeSeen(p + 32, an);
       return;
@@ -1004,6 +1071,17 @@ void onData(void *, void *is) {
         g_txtPend[ts]--;  // the answer to a text of ours
       else
         g_navTextMs = tn ? tn : 1;  // v0.8: another client's text (the BMW navigation's)
+    }
+    // v1.8.04 (the owner, 2026-12-09): in the head unit's first kBootFixMs the BMW navigation sets the terminals up (82/00: 0x200,
+    // 0x22B, 0x226 answers to it until ~36 s) and writes texts on the HUD (the street, distance and unit cells, then 0x29-0x2B, at
+    // 38-45 s after the boot in every log of 12-08/09; no call of ours then): the street, the time and the compass we drew before it
+    // were gone until something of ours drew again. Its answers (not to us; a text of ours unsent for 2 s) set a whole redraw
+    // kBootFixWaitMs after the last of them (worker: bootFixStep). Not during a warning.
+    if (op == kOpResultAck && src != g_self && dst != g_self && slotOf(inst) >= 0 && nowMs() < kBootFixMs && !held()) {
+      u32 tn = nowMs();
+      bool txt = fkt == 0x210 && tn - g_txtSentMs[slotOf(inst)] > 2000;
+      if (txt || fkt == 0x200 || fkt == 0x22B || fkt == 0x226)
+        g_bootFixAt = tn + kBootFixWaitMs;
     }
     if (dst != g_self && src != g_self && fkt == 0x210 && slotOf(inst) >= 0 && op == kOpResultAck && held()) {
       u32 tn = nowMs();
@@ -1482,21 +1560,11 @@ void readTx() {
     g_log(k == 4 ? "CarPlayMenu: HUD: transmission type 4 (automatic, kept in hud_tx_found: this terminal took 4 before)"
                  : "CarPlayMenu: HUD: transmission type 0 (automatic: 4 if the terminal refuses 0 with code 41; hud_tx fixes it)");
 }
-// 1.5.4 (ghackt issue #44): hud_next, hud_street_max, hud_street_ruler (composeStreet)
-const u32 kStreetFitDefault = 24;  // CPA_own v1.5: hud_street_fit without hud_street_max (a guess; the 6WB field is not measured)
-extern bool g_nextOn, g_nextAscii, g_nextBasic, g_streetRuler;
+// 1.5.4 (ghackt issue #44): hud_street_max, hud_street_ruler (composeStreet). v1.8.03 (the owner): hud_next (Setup > Show the
+// next turn) and hud_street_fit (Setup > Shorten long street names) taken out, the rows and what they did; old files are ignored.
+extern bool g_streetRuler;
 extern u32 g_streetMax;
 void readStreetSwitches() {
-  char w[8];
-  g_nextOn = readSwitch("hud_next", 0, 0);
-  readWord("hud_next", w, sizeof w);
-  g_nextAscii = g_nextOn && wordIs(w, "ascii");
-  // CPA_own v1.5 car test: the 6WB showed '?' for the bent arrows. v1.5.02: the plain arrows are the default, "unicode" the bent ones
-  g_nextBasic = g_nextOn && !g_nextAscii && !wordIs(w, "unicode");
-  if (g_nextOn && g_log)
-    g_log(g_nextAscii   ? "CarPlayMenu: HUD: the next turn in front of the street, as < > ^ U (switch hud_next ascii)"
-          : g_nextBasic ? "CarPlayMenu: HUD: the next turn in front of the street, as the plain arrows U+2190-2197 and U (switch hud_next; \"unicode\" for the bent arrows, \"ascii\" for < > ^ U)"
-                        : "CarPlayMenu: HUD: the next turn in front of the street, as the bent arrows (switch hud_next unicode)");
   u32 mx = 0;
   g_streetMax = 0;
   if (readNums("hud_street_max", &mx, 1) == 1) {
@@ -1511,13 +1579,6 @@ void readStreetSwitches() {
     g_log("CarPlayMenu: HUD: street ruler: 1234567890... instead of the street (switch hud_street_ruler; the last digit seen whole "
           "goes into hud_street_max)");
   // CPA_own v1.5: upstream's "Large lane arrows" (hud_lanes_large) is left out: the lanes are ours on a 6WB (hudart.h).
-  // Menu Setup > Shorten long street names (hud_street_fit): the street fitted to kStreetFitDefault when hud_street_max has no
-  // number of its own (measure the field with hud_street_ruler, then put the count into hud_street_max).
-  if (!g_streetMax && readSwitch("hud_street_fit", 0, 0)) {
-    g_streetMax = kStreetFitDefault;
-    logf1("CarPlayMenu: HUD: the street fitted to %u half-width characters (switch hud_street_fit; hud_street_max sets the count)",
-          g_streetMax);
-  }
 }
 void chooseBox() {
   readCar();
@@ -1620,7 +1681,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.8.02 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2764,6 +2825,7 @@ struct Guide {
   // time (field 5, seconds since 1970 UTC, 0: not sent), the remaining distance as the iPhone writes it (field 8) and its units (9)
   bool routeOn;
   u32 eta, remUnits;
+  u32 rs, loadMs;  // v1.8.03: the route state as sent; when rghook last saw state 3 (Loading) this session (0: not yet)
   char dest[96], remS[24];
   u32 roadFrom;  // 1.3.11: 0 the road after the maneuver, 1 the current road, 2 the maneuver's description, 3 none
   Lane lanes[8];
@@ -2904,6 +2966,8 @@ bool readGuide(Guide &g) {
       g.remUnits = num(v);
     else if (keyIs(l, "eta"))
       g.eta = num(v);
+    else if (keyIs(l, "route_load_ms"))  // v1.8.03
+      g.loadMs = num(v);
     else if (keyIs(l, "destination"))
       copyS(g.dest, sizeof g.dest, v);
     else if (keyIs(l, "dist_to_maneuver_string"))
@@ -3023,6 +3087,7 @@ bool readGuide(Guide &g) {
   }
   if (!g.road[0])
     g.roadFrom = 3;
+  g.rs = rs;                                          // v1.8.03
   g.routeOn = rs == 1 || rs == 5 || rs == 6;          // v1.8.02
   g.active = man && g.routeOn;                         // route active, recalculating, heading to the route
   g.hold = rs == 3 || rs == 4;                        // Loading / Locating (seen in the car between routes): keep the last picture
@@ -3060,20 +3125,16 @@ void splitDist(const Guide &g, char *num_, char *unit) {
 }
 
 // ---- 1.5.4 (ghackt/Carplay-advanced-installer issue #44: BMW F31, NBT Evo retrofit, 6WA cluster, windscreen HUD, Korea) -----
-// The street line as it goes to the cluster (composeStreet, in the worker after readGuide). Switches, read when the HUD starts:
-//   * hud_next (menu HUD effects > Show the next turn): the maneuver after this one in front of the street, as an arrow and its
-//     distance from this one, "↱ 2.0km 서하남IC", as another user's 6WB HUD showed it in the issue's photo. The arrows are Unicode
-//     (U+2191, 2196, 2197, 21B0, 21B1, 21B6, 21B7), sent as UTF-16 (a 6WB too: not ISO-8859-15); a cluster whose font lacks
-//     them may show nothing or a box for them: hud_next "ascii" writes < > ^ U instead. Nothing in front for an arrival, the start
-//     marker or a ferry next.
+// The street line as it goes to the cluster (composeStreet, in the worker after readGuide). Switches, read when the HUD starts
+// (v1.8.03: hud_next, the next turn in front of the street, taken out):
 //   * hud_street_max <n> (6..64): the street fitted to n half-width characters (a Hangul / CJK character, a full-width form or an
 //     arrow counts 2): the parts in brackets go first, then the trailing items of an "A/B/C" or "A, B" list, then trailing
-//     words, then the end is cut. The next-turn prefix is kept whole. Without the switch nothing is shortened (the cluster cuts
+//     words, then the end is cut. Without the switch nothing is shortened (the cluster cuts
 //     its field).
 //   * hud_street_ruler: the street line is "1234567890..." (31 digits): the last digit seen whole is the field's width in digits,
 //     for hud_street_max (as kombi_road_ruler for the KOMBI).
 // Only the text changes: no picture call, no new import, no division.
-bool g_nextOn, g_nextAscii, g_nextBasic, g_streetRuler;
+bool g_streetRuler;
 u32 g_streetMax;
 u32 cpWidth(u32 c) {  // half-width characters a code point takes (estimated: the clusters' fonts are not known)
   return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2190 && c <= 0x21FF) || (c >= 0x2E80 && c <= 0xA4CF) ||
@@ -3188,85 +3249,33 @@ void fitStreetCp(u32 *cp, u32 &n, u32 budget) {
     n--;
   tidySpaces(cp, n);
 }
-// the arrow for the next maneuver (hud_next), 0 = none. Types as shapeOf (hudshapes.h); roundabouts and ramps by the exit angle
-u32 nextArrow(u32 t, int a, bool lht, bool ascii) {
-  enum {
-    kL = 1,
-    kR,
-    kSL,
-    kSR,
-    kS,
-    kU
-  };
-  int m = a < 0 ? -a : a, k = 0;
-  if (t == 1 || t == 20 || t == 47)
-    k = kL;
-  else if (t == 2 || t == 21 || t == 48)
-    k = kR;
-  else if (t == 49 || t == 13 || t == 22 || t == 52)
-    k = kSL;
-  else if (t == 50 || t == 14 || t == 23 || t == 53)
-    k = kSR;
-  else if (t == 0 || t == 3 || t == 5 || t == 51)
-    k = kS;
-  else if (t == 4 || t == 18 || t == 19 || t == 26)
-    k = kU;
-  else if (t == 8)
-    k = a < 0 ? kSL : a > 0 ? kSR : lht ? kSL : kSR;
-  else if (t == 9)
-    k = a < 0 ? kSL : a > 0 ? kSR : kS;
-  else if (t == 6 || t == 7 || (t >= 28 && t <= 46))
-    k = m <= 20 ? kS : m >= 160 ? kU : a < 0 ? kL : kR;
-  if (!k)
-    return 0;
-  if (ascii)
-    return k == kL || k == kSL ? '<' : k == kR || k == kSR ? '>' : k == kS ? '^' : 'U';
-  if (g_nextBasic)  // CPA_own v1.5: the arrows of KS X 1001 (a Korean cluster font has them; the bent ones it lacked: '?')
-    return k == kL ? 0x2190 : k == kR ? 0x2192 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : 'U';
-  return k == kL ? 0x21B0 : k == kR ? 0x21B1 : k == kSL ? 0x2196 : k == kSR ? 0x2197 : k == kS ? 0x2191 : lht ? 0x21B7 : 0x21B6;
-}
 const char *const kRuler = "1234567890123456789012345678901";
 void composeStreet(Guide &g) {
   if (g_streetRuler) {
     copyS(g.road, sizeof g.road, kRuler);
     return;
   }
-  u32 pre[24], np = 0;
-  if (g_nextOn && g.hasNext && !held()) {  // CPA_own v1.5: not during a speed camera warning (its own text and bar come first)
-    u32 arrow = nextArrow(g.nType, g.nAngle, g.nSide == 1, g_nextAscii);
-    if (arrow) {
-      pre[np++] = arrow;
-      pre[np++] = ' ';
-      for (const char *q = g.nStr; *q && np < 20; q++)  // "2.0 km" -> "2.0km" (librghook's fmt_dist: ASCII)
-        if (*q != ' ' && (u8)*q < 0x80)
-          pre[np++] = (u8)*q;
-      if (pre[np - 1] != ' ')
-        pre[np++] = ' ';
-    }
-  }
-  if (!np && !g_streetMax)
+  if (!g_streetMax)
     return;
   u32 cp[48], n = utf8Dec(g.road, cp, 48);
-  if (g_streetMax) {
-    u32 pw = cpsWidth(pre, np), b = g_streetMax > pw + 4 ? g_streetMax - pw : 4;
-    fitStreetCp(cp, n, b);
-  }
-  u32 all[72], k = 0;
-  for (u32 i = 0; i < np; i++)
-    all[k++] = pre[i];
-  for (u32 i = 0; i < n && k < 72; i++)
-    all[k++] = cp[i];
-  while (k && all[k - 1] == ' ')  // no street: the prefix alone
-    k--;
-  utf8Enc(all, k, g.road, sizeof g.road);
+  fitStreetCp(cp, n, g_streetMax);
+  while (n && cp[n - 1] == ' ')
+    n--;
+  utf8Enc(cp, n, g.road, sizeof g.road);
 }
 // ---- v1.8.02 (the owner, 2026-12-09): the time left on the street line ----
-// The time left = the iPhone's arrival time (eta, UTC) - the head unit's clock (UTC), "h:mm", the minutes always rounded up (59 s
-// left: 0:01; 0 or less: 0:00). Before the route's first turn (and for kRouteFirstMs at a route's start even with one): the street
-// line "0:14 남음 · destination", the distance and unit cells the remaining distance as the iPhone writes it, the start marker's
-// picture (type 11; the owner's choice). While guiding: "0:14 · street" (cut at the cell's end, as any long street). Only with the
-// menu's 6WB (addrOn); without an arrival time the street line is as before.
-const u32 kRouteFirstMs = 5000;
+// The time left = the iPhone's arrival time (eta, UTC) - the head unit's clock (UTC), "h:mm". v1.8.03 (the owner: as Naver Map
+// shows it): the minutes rounded down (59 s left: 0:00). While guiding: "0:14 · street" (cut at the cell's end, as any long
+// street), with Setup > Time left before street name (hud_time_off: off). Only with the menu's 6WB (addrOn); without an arrival
+// time the street line is as before.
+// v1.8.03 departure screen (the owner, 2026-12-09), for a route loaded in this session (route state 3 seen by rghook, route_load_ms:
+// not for one already running when CarPlay connects again): the street line "0:12 · 3.2km 남음 · destination" for kDepartMs from the
+// route's start, whatever the time left switch says; the destination alone while the time left is 0:00 (Naver's first ticks before
+// a route is found: the arrival time = now, no remaining distance) or there is no remaining distance. With a turn already there
+// (the GPS has a fix) the turn's picture and distance at once, only the street line changes; without one (no GPS yet) the start
+// marker's picture (type 11) and the distance and unit cells empty (the remaining distance is in the street line) until the first
+// turn comes.
+const u32 kDepartMs = 10000;
 #ifdef HUD_FAKE_CLOCK
 u32 g_fakeUtc;  // tests: the UTC clock, set by hand
 u32 utcSec() {
@@ -3288,7 +3297,7 @@ u32 minutesLeft(u32 eta) {  // ~0: not known
   if (!eta || !now)
     return ~0u;
   u32 left = eta > now ? eta - now : 0;
-  return div60(left + 59);
+  return div60(left);  // v1.8.03: rounded down
 }
 void hmText(u32 min, char *o, u32 cap) {  // 75 -> "1:15"
   u32 h = div60(min);
@@ -3303,6 +3312,7 @@ void catS(char *d, u32 cap, const char *a) {
   if (k < cap)
     d[k] = 0;
 }
+bool g_optTime = true, g_optAddr = true, g_optCompass = true, g_optSong = true;  // v1.8.03: Setup's four options (optRead)
 void timeFront(Guide &g) {  // while guiding: "0:14 · street"
   u32 m = minutesLeft(g.eta);
   if (m == ~0u)
@@ -3316,18 +3326,37 @@ void timeFront(Guide &g) {  // while guiding: "0:14 · street"
   }
   copyS(g.road, sizeof g.road, o);
 }
-void routeFirst(Guide &g) {  // before the first turn: the start marker, "0:14 남음 · destination", the remaining distance
-  char o[96] = "";
+// "0:12 · 3.2km 남음 · destination" (the destination alone: see above; the owner: middle dots, no comma, which the street line
+// would send as a space)
+void departText(const Guide &g, char *o, u32 cap) {
+  o[0] = 0;
   u32 m = minutesLeft(g.eta);
-  if (m != ~0u) {
-    hmText(m, o, sizeof o);
-    catS(o, sizeof o, " \xeb\x82\xa8\xec\x9d\x8c");  // " 남음"
+  if (m != ~0u && m > 0 && g.remS[0]) {
+    hmText(m, o, cap);
+    catS(o, cap, " \xc2\xb7 ");
+    for (const char *q = g.remS; *q; q++) {  // "3.2" (or "3.2 km"): no space
+      char c[2] = {*q, 0};
+      if (*q != ' ')
+        catS(o, cap, c);
+    }
+    static const char *const kU[5] = {"km", "mi", "m", "yd", "ft"};
+    bool unit = false;
+    for (const char *q = g.remS; *q; q++)
+      if ((*q >= 'a' && *q <= 'z') || (u8)*q >= 0x80)
+        unit = true;
+    if (!unit && g.remUnits < 5)
+      catS(o, cap, kU[g.remUnits]);
+    catS(o, cap, " \xeb\x82\xa8\xec\x9d\x8c");  // " 남음"
   }
   if (g.dest[0]) {
     if (o[0])
-      catS(o, sizeof o, " \xc2\xb7 ");
-    catS(o, sizeof o, g.dest);
+      catS(o, cap, " \xc2\xb7 ");
+    catS(o, cap, g.dest);
   }
+}
+void routeFirst(Guide &g) {  // before the first turn: the start marker, the departure text, the distance and unit cells empty
+  char o[96];
+  departText(g, o, sizeof o);
   copyS(g.road, sizeof g.road, o);
   g.roadFrom = 0;
   g.active = true;
@@ -3337,8 +3366,8 @@ void routeFirst(Guide &g) {  // before the first turn: the start marker, "0:14 �
   g.nl = g.nang = g.jtype = 0;
   g.dist = g.step = 0;
   g.hasNext = false;
-  copyS(g.distS, sizeof g.distS, g.remS[0] ? g.remS : " ");
-  g.units = g.remS[0] ? g.remUnits : 5;
+  copyS(g.distS, sizeof g.distS, " ");
+  g.units = 5;
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------------------------------------
@@ -4279,7 +4308,7 @@ u32 cmpDraw(int dir, bool lost, bool merge) {
     u8 inst = instOf(sl);
     u16 hh = sl == slotOf(g_inst) ? hidden : mirrorHandle(hidden);
     tHB(inst, kRemoveAll, hh, 0);
-    sent += cmpCell(inst, hh, sl ? 2 : 0, dir, lost, sl && night6, sl ? 24 : 31, 0, merge);
+    sent += cmpCell(inst, hh, sl ? 2 : 0, dir, lost, night6, sl ? 24 : 31, 0, merge);  // v1.8.04: N white at night on both
   }
   showBuf(g_visible, hidden);
   callH(kRemoveAll, g_visible);
@@ -4292,7 +4321,7 @@ u32 cmpDraw(int dir, bool lost, bool merge) {
     u8 inst = instOf(sl);
     u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
     tHB(inst, kRemoveAll, next, 0);
-    sent += cmpCell(inst, next, sl ? 3 : 1, dir, lost, sl && night6, 0, kLcY0[sl], merge);
+    sent += cmpCell(inst, next, sl ? 3 : 1, dir, lost, night6, 0, kLcY0[sl], merge);
     if (shown) {
       u8 d[4] = {(u8)(shown >> 8), (u8)shown, (u8)(next >> 8), (u8)next};
       tSend(inst, kSwitchVisibility, d, 4);
@@ -4323,7 +4352,7 @@ void cmpPick(bool &lost) {
 void compassStep(bool force) {
   bool lost;
   cmpPick(lost);
-  bool night = g_night == 1 && g_mirror;
+  bool night = g_night == 1;  // v1.8.04: the cluster's N too (night: its 8 red beside 4 and 2 orange)
   if (!force && g_cmpDir == g_cmpWant && lost == g_cmpLost && (lost || night == g_cmpNight))
     return;
   u32 t0 = nowMs();
@@ -4338,7 +4367,7 @@ void compassStep(bool force) {
     char m[200];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 compass: heading %u.%u, %u cm/s, fix %02x: direction %d%s%s%s, %u polygons, %u ms",
              g_gpsHdg / 10, g_gpsHdg % 10, g_gpsSpd, g_gpsFix, g_cmpDir, lost ? ", GPS lost (grey, no pointer)" : "",
-             night && !lost ? ", the HUD's N at night" : "", held() ? ", the cluster only (camera warning)" : "", n, nowMs() - t0);
+             night && !lost ? ", N white (night)" : "", held() ? ", the cluster only (camera warning)" : "", n, nowMs() - t0);
     logT(m);
   }
 }
@@ -4347,8 +4376,22 @@ __attribute__((noinline)) u32 div60000(u32 v) {
   return v / 60000u;
 }
 void driveText(char *o, u32 cap) {
-  hmText(div60000(nowMs()), o, cap);
+  hmText(div60000(nowMs() - g_driveBase), o, cap);  // v1.8.03: from the ignition's last "on" (ignSeen)
 }
+// v1.8.03: the compass only with Setup > Compass (off navi) (hud_compass_off: off); switched off, it is taken away at once
+void cmpStepOpt(bool force) {
+  if (g_optCompass) {
+    compassStep(force);
+    return;
+  }
+  if (g_cmpDir >= 0) {
+    callH(kRemoveAll, hBufA);
+    callH(kRemoveAll, hBufB);
+    laneCellHide();
+    g_cmpDir = -1;
+  }
+}
+bool g_addrTexts;  // v1.8.03: the texts once more (not the pictures) after a speed camera warning (the worker)
 void addrHide() {
   callHB(kSetVisibility, hFrame, 0);
   setText(hStreet, "");
@@ -4364,7 +4407,7 @@ void addrHide() {
   g_fresh = true;
   logT("CarPlayMenu: HUD: v1.8.01 position hidden");
 }
-void addrStep() {
+void addrStep(const char *song = 0) {  // v1.8.03: song: the song's line in place of the position's (songStep), 0 = none
   static u32 fileTick;
   if (!g_posOwn && ++fileTick % 2 == 1) {  // before a 27b of its own: the other process's (kPosFile), every 2 ticks
     PosTexts ft;
@@ -4381,6 +4424,10 @@ void addrStep() {
   char txt[kPosL * 2 + 8], drv[16];
   addrText(t, txt, sizeof txt);
   driveText(drv, sizeof drv);
+  if (!g_optAddr)  // v1.8.04: the compass alone (Street name and drive time off, Compass on): the texts empty
+    txt[0] = drv[0] = 0;
+  if (song)
+    copyS(txt, sizeof txt, song);
   if (g_barWas && !held()) {  // texts written to the cluster only during a warning: all again
     g_barWas = false;
     g_addrRedo = true;
@@ -4403,7 +4450,15 @@ void addrStep() {
       setText(hDist, drv);
       copyS(shownTime, sizeof shownTime, drv);
     }
-    compassStep(false);
+    if (g_addrTexts && !held()) {  // v1.8.03: after a warning the texts once more, the pictures left as they are (no flicker)
+      g_addrTexts = false;
+      setText(hStreet, txt);
+      setText(hDist, drv);
+      setText(hUnit, "");
+      memcpy(shown, txt, sizeof shown);
+      logT("CarPlayMenu: HUD: v1.8.03 position: the texts written again (the pictures stay)");
+    }
+    cmpStepOpt(false);
     shownSeq = seq;
     return;
   }
@@ -4428,7 +4483,8 @@ void addrStep() {
   }
   copyS(shownTime, sizeof shownTime, drv);
   g_cmpDir = -1;  // v1.8.02: the pictures and lane cells were emptied above
-  compassStep(true);
+  g_addrTexts = false;
+  cmpStepOpt(true);
   if (g_log) {
     static u32 said;
     if (said < 60) {
@@ -4444,6 +4500,174 @@ void addrStep() {
   g_addrShown = true;
   g_addrRedo = held();  // during a warning: all once more when it is over
   g_fresh = true;
+}
+// ---- v1.8.03 (the owner, 2026-12-09): Setup's four options and the song's title ----
+// Switch files in the menu's folder, present = off (all on by default, so a car updated shows them at once), read when the worker
+// starts and every 5 s with hud_debug (a menu change shows within 5 s):
+//   hud_time_off     Time left before street name: "0:14 · street" while guiding (the departure screen keeps its time anyway)
+//   hud_offnavi_off  Street name and drive time (off navi): the position screen without a route (off: nothing, as up to v1.8)
+//   hud_compass_off  Compass (off navi): the compass and the tape without a route (v1.8.04: also with hud_offnavi_off, the texts empty)
+//   hud_song_off     Song title on change: "♬ title - artist" for kSongMs in the street line when the song changes
+const char *const kOptDir = HUD_SWITCHES;
+bool optOff(const char *name) {
+  char p[96];
+  copyS(p, sizeof p, kOptDir);
+  catS(p, sizeof p, name);
+  int f = open(p, 0);
+  if (f < 0)
+    return false;
+  close(f);
+  return true;
+}
+void optRead() {
+  static bool said;
+  bool t = !optOff("hud_time_off"), a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
+  if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong)
+    return;
+  said = true;
+  g_optTime = t;
+  g_optAddr = a;
+  g_optCompass = c;
+  g_optSong = so;
+  char m[200];
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 options: time left %s, position off navi %s, compass %s, song title %s",
+           t ? "on" : "off", a ? "on" : "off", c ? "on" : "off", so ? "on" : "off");
+  logT(m);
+}
+// The song: when rghook counts a new one (rg_song: not the session's first song, not the same song again), its line goes in place
+// of the street line for kSongMs, whatever is on show (the route's, the departure's, the position's; the pictures, lanes and compass
+// stay); during the departure screen's kDepartMs it waits for its end. During a speed camera warning it goes to the cluster only (as
+// any text then) and is dropped when the warning ends (never late on the HUD; the warning's redraw has the street line). Without the
+// position screen (hud_offnavi_off) the panel shows with the song's line alone for kSongMs. In the HMI there is no song (g_song 0).
+extern u32 g_departAt;  // routeScreen
+const u32 kSongMs = 5000, kSongWaitMs = 15000;
+u32 g_songUntil;
+bool g_songPanel;
+void songTidy(const char *in, char *o, u32 cap) {  // the parts in round brackets out, spaces tidied; all out: as it was
+  u32 k = 0;
+  int depth = 0;
+  bool sp = true;
+  for (const char *q = in; *q && k + 1 < cap; q++) {
+    if (*q == '(') {
+      depth++;
+      continue;
+    }
+    if (*q == ')' && depth) {
+      depth--;
+      continue;
+    }
+    if (depth)
+      continue;
+    if (*q == ' ') {
+      if (!sp)
+        o[k++] = ' ';
+      sp = true;
+      continue;
+    }
+    o[k++] = *q;
+    sp = false;
+  }
+  while (k && o[k - 1] == ' ')
+    k--;
+  o[k] = 0;
+  if (!k)
+    copyS(o, cap, in);
+}
+const char *songStep() {
+  static u32 seqSeen, pendAt;
+  static bool init, heldSeen;
+  static char line[96];
+  if (!g_song)
+    return 0;
+  char t[128], a[128];
+  unsigned seq = 0;
+  int known = g_song(t, a, sizeof t, &seq);
+  u32 now = nowMs() ? nowMs() : 1;
+  if (!init || !g_optSong) {  // nothing older than this shows when it is switched on
+    init = true;
+    seqSeen = seq;
+    pendAt = 0;
+    g_songUntil = 0;
+    return 0;
+  }
+  if (known && seq != seqSeen) {
+    seqSeen = seq;
+    char tt[96], aa[96];
+    songTidy(t, tt, sizeof tt);
+    songTidy(a, aa, sizeof aa);
+    copyS(line, sizeof line, "\xe2\x99\xac ");  // "♬ "
+    catS(line, sizeof line, tt);
+    if (aa[0]) {
+      catS(line, sizeof line, " - ");
+      catS(line, sizeof line, aa);
+    }
+    pendAt = now;
+    g_songUntil = 0;
+  }
+  if (pendAt) {
+    bool departing = g_departAt && now - g_departAt < kDepartMs;
+    if (now - pendAt > kSongWaitMs)
+      pendAt = 0;  // waited too long (the BMW navigation or a test had the terminal): dropped
+    else if (!departing) {
+      pendAt = 0;
+      g_songUntil = now + kSongMs;
+      if (!g_songUntil)
+        g_songUntil = 1;
+      heldSeen = held();
+      char m[160];
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 song title for %u s%s: %s", kSongMs / 1000,
+               heldSeen ? " (camera warning: the cluster only)" : "", line);
+      logT(m);
+    }
+  }
+  if (!g_songUntil)
+    return 0;
+  if (held())
+    heldSeen = true;
+  if ((int)(now - g_songUntil) >= 0 || (heldSeen && !held())) {
+    g_songUntil = 0;
+    return 0;
+  }
+  return line;
+}
+// the song's line alone, without the position screen (hud_offnavi_off) and without a route
+void songPanelStep(const char *song) {
+  static char was[96];
+  if (song) {
+    if (!g_songPanel) {
+      callHB(kSetVisibility, hStreet, 1);
+      setText(hStreet, song);
+      setText(hDist, "");
+      setText(hUnit, "");
+      callHB(kSetVisibility, hFrame, 1);
+      g_songPanel = true;
+      copyS(was, sizeof was, song);
+    } else if (!sameS(song, was)) {
+      setText(hStreet, song);
+      copyS(was, sizeof was, song);
+    }
+  } else if (g_songPanel) {
+    callHB(kSetVisibility, hFrame, 0);
+    setText(hStreet, "");
+    callHB(kSetVisibility, hStreet, 0);
+    g_songPanel = false;
+  }
+}
+// v1.8.04: the BMW navigation's start-up wrote over ours (onData): everything of ours once more, kBootFixWaitMs after its last call
+void bootFixStep() {
+  static u32 fixes;
+  u32 at = g_bootFixAt;
+  if (!at || (int)(nowMs() - at) < 0)
+    return;
+  g_bootFixAt = 0;
+  if (held() || fixes >= 5)
+    return;
+  fixes++;
+  redrawSoon();
+  memset(g_lastRoad, 0xff, sizeof g_lastRoad);
+  memset(g_lastNum, 0xff, sizeof g_lastNum);
+  memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+  logf1("CarPlayMenu: HUD: v1.8.04 the BMW navigation's start-up wrote on the terminals: everything of ours drawn again (%u)", fixes);
 }
 // v1.8.02 (the owner, 2026-12-09): no position yet (no 27b seen, none in the menu's file): the BMW navigation is asked (Get 52/00
 // 27b; car 2026-12-09: answered at once, before a GPS fix too) 3 s after the worker starts, then every 30 s while none has come
@@ -7454,33 +7678,47 @@ void roadNow(char *o) {
   if (posSnap(t, sq) && t.n >= 4)
     copyS(o, kPosL, t.f[3]);
 }
-// v1.8.02: before the route's first turn, and for kRouteFirstMs at its start, the route's first screen; while guiding the time
-// left in front of the street (routeFirst, timeFront). Returns whether there is something to draw (have).
+// v1.8.02: the route's first screen and the time left; v1.8.03: the departure screen (above), only for a route loaded in this session
+// (g.loadMs new since the last one taken, while the route is on). Returns whether there is something to draw (have).
+u32 g_departAt;  // v1.8.03: the departure screen's route started then (0: none); the song waits for its kDepartMs (songStep)
 bool routeScreen(Guide &g, bool got, bool have) {
-  static u32 routeAt;
-  static bool routeWas, firstSaid;
+  static u32 loadSeen;
+  static bool firstSaid;
   bool rOn = got && g.routeOn;
-  if (rOn && !routeWas) {
+  if (got && !rOn)
+    g_departAt = 0;
+  if (rOn && g.loadMs && g.loadMs != loadSeen) {  // a route loaded (state 3) since the last departure: this is its start
+    loadSeen = g.loadMs;
     u32 t0 = nowMs();
-    routeAt = t0 ? t0 : 1;
+    g_departAt = t0 ? t0 : 1;
     firstSaid = false;
   }
-  routeWas = rOn;
-  if (rOn && addrOn() && (!g.active || (routeAt && nowMs() - routeAt < kRouteFirstMs))) {
-    bool turns = g.active;
+  if (!rOn || !addrOn())
+    return have;
+  bool dep = g_departAt != 0, depText = dep && nowMs() - g_departAt < kDepartMs;
+  if (!g.active) {  // no turn yet: the start marker for a route loaded here; else nothing of the route yet
+    if (!dep)
+      return have;
     routeFirst(g);
-    if (!firstSaid && g_log) {
-      firstSaid = true;
-      char m[260];
-      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 the route's first screen (%s): \"%s\", remaining \"%s\" units %u, arrival %u",
-               turns ? "a turn already there: for 5 s" : "no turn yet", g.road, g.remS, g.remUnits, g.eta);
-      logT(m);
-    }
-    return true;
+  } else if (depText) {
+    char o[96];
+    departText(g, o, sizeof o);
+    copyS(g.road, sizeof g.road, o);
+    g.roadFrom = 0;
+  } else {
+    if (have && g_optTime)
+      timeFront(g);
+    return have;
   }
-  if (have && addrOn())
-    timeFront(g);
-  return have;
+  if (!firstSaid && g_log) {
+    firstSaid = true;
+    char m[300];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 departure screen (%s): \"%s\", remaining \"%s\" units %u, arrival %u",
+             g.type == 11 ? "no turn yet: the start marker" : "a turn already there: its picture, the street line for 10 s", g.road,
+             g.remS, g.remUnits, g.eta);
+    logT(m);
+  }
+  return true;
 }
 // v1.8.02 (the owner, 2026-12-09): with the BMW navigation's GPS (c17) a speed camera warning also ends when, since the bar's last
 // value, the car went kBarGoneCm, or it turned off the camera's road: the heading kBarTurnDeg10 or more away for kBarTurnMs, the road
@@ -7530,6 +7768,7 @@ void *worker(void *) {
   bool probed = false;
   u32 dbgTick = 0;
   int lastNight = -1;
+  u32 nightTick = 0;
   bool kombi = kombiOnly();
   u32 since = nowMs();
   bool waitLogged = false, navLogged = false;
@@ -7538,6 +7777,7 @@ void *worker(void *) {
   const u32 kArriveNearM = 200, kArriveFlagMs = 5000;  // v1.7.10: the route's end (below)
   if (kombi && g_log)
     logT("CarPlayMenu: HUD: cluster 'kombi': the directions go to the KOMBI from librghook-kombi.so, nothing drawn on MOST");
+  optRead();  // v1.8.03
   for (;;) {
     // without a route every 1 s (the file only exists in a session with guidance); 300 ms while an effect runs (the blink's 600 ms phase)
     usleep(g_noFile && !g_shown ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000);
@@ -7595,12 +7835,22 @@ void *worker(void *) {
     }
     if (g_measureDue && !g_shown && !(g_navMs && nowMs() - g_navMs < 5000))
       measureBox();
+    if (!g_nightOwn && !g_listenOnly && ++nightTick % 4 == 1) {  // v1.9: the menu listener's day / night until one of our own
+      int fn = nightRead();
+      if (fn >= 0 && fn != g_night && !g_nightOwn) {
+        g_night = fn;
+        if (g_log)
+          logT(fn ? "CarPlayMenu: HUD: v1.9 night (CarPlay night mode, as the menu's listener saw it from the boot)"
+                  : "CarPlayMenu: HUD: v1.9 day (CarPlay night mode, as the menu's listener saw it from the boot)");
+      }
+    }
     if (g_night != lastNight) {  // day / night: an effect on show is drawn again in its colour
       lastNight = g_night;
       g_level = ~0u;
       g_blinking = false;
     }
     if (++dbgTick % 10 == 1) {  // about every 5 s: the menu's "HUD debug log"
+      optRead();  // v1.8.03: Setup's options too
       int f = open("/var/opt/hmi/data/rw/carplaymenu/hud_debug", 0);
       int on = f >= 0;
       if (f >= 0)
@@ -7631,6 +7881,7 @@ void *worker(void *) {
     if (scriptStep())  // v1.7.10: a test of the owner's Tests folder runs: nothing else is drawn meanwhile
       continue;
     posAskStep();  // v1.8.02
+    bootFixStep();  // v1.8.04
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)
@@ -7721,9 +7972,9 @@ void *worker(void *) {
         g_barEnd = 2;
         g_barMs = 0;
         g_barTurnAt = 0;
-      } else if (gotH && !hg.active && (hg.arrived || (!hg.hold && nowMs() - lastLive >= kGuideGapMs))) {
+      } else if (!gps && gotH && !hg.active && (hg.arrived || (!hg.hold && nowMs() - lastLive >= kGuideGapMs))) {
         g_barEnd = 3;  // v0.5: the route is over: the picture is cleared as without a warning
-        g_barMs = 0;
+        g_barMs = 0;  // v1.8.03: not with the GPS (c17): the warning goes on (below the cluster is cleared, the HUD after it)
       } else
         heldNow = true;
     } else if (tailHold()) {  // v1.0: the bar said 0, the navigation's texts are still going
@@ -7793,7 +8044,11 @@ void *worker(void *) {
       }
     }
     u32 ag = g_againAt;
-    if (ag && !heldNow && nowMs() - ag >= g_againMs) {  // v1.1: the safety net: everything once more
+    if (ag && !heldNow && nowMs() - ag >= g_againMs && !g_onScreen) {  // v1.8.03: without a route the texts only, no redraw
+      g_againAt = 0;
+      g_addrTexts = g_addrShown;
+      logf1("CarPlayMenu: HUD: v1.8.03 %u s after the camera warning, no route: the texts once more (no redraw)", g_againMs / 1000);
+    } else if (ag && !heldNow && nowMs() - ag >= g_againMs) {  // v1.1: the safety net: everything once more
       g_againAt = 0;
       redrawSoon();
       memset(g_lastNum, 0xff, sizeof g_lastNum);
@@ -7806,14 +8061,21 @@ void *worker(void *) {
     if (pf) {  // v0.9: after that drawing, the HUD's panel shown again
       if (nowMs() - pf >= 800) {
         g_panelFixAt = 0;
-        panelFix();
+        if (g_onScreen)
+          panelFix();
+        else  // v1.8.03: without a route the position's redraw sent its own c07 (addrStep): no panel off and on again
+          logT("CarPlayMenu: HUD: v1.8.03 no route: no panel fix (the position's redraw had its c07)");
       }
     }
     if (u32 qf = heldNow ? 0 : g_quietFrom) {  // v0.8: the second drawing after the warning
       u32 nq = nowMs(), lt = g_navTextMs;
       u32 since = lt && lt - qf < 0x80000000u ? nq - lt : nq - qf;  // quiet since the later of the 0 and the last text
       bool quiet = since >= g_quietMs, late = nq - qf >= g_quietMaxMs;
-      if (quiet || late) {
+      if ((quiet || late) && !g_onScreen) {  // v1.8.03 (the owner): without a route one redraw after a warning (its end): the texts
+        g_quietFrom = 0;                    // only here (the compass blinked with three)
+        g_addrTexts = g_addrShown;
+        logT("CarPlayMenu: HUD: v1.8.03 BMW texts quiet after the camera warning, no route: the texts once more (no redraw)");
+      } else if (quiet || late) {
         g_quietFrom = 0;
         redrawSoon();
         u32 pa = nowMs();
@@ -7838,6 +8100,13 @@ void *worker(void *) {
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
     bool have = got && g.active;
     have = routeScreen(g, got, have);  // v1.8.02
+    const char *song = songStep();      // v1.8.03
+    if (have && song) {
+      copyS(g.road, sizeof g.road, song);
+      g.roadFrom = 0;
+    }
+    if (have)
+      g_songPanel = false;  // the route draws the panel and texts itself
     // v1.7.10: the route's end (the owner, 2026-12-07: the last picture stayed on both terminals after the route). Naver goes from
     // route state 1 to 0 at the end (no 2). Within kArriveNearM of the destination (its last distance_remaining while guiding, or
     // state 2) the destination flag (maneuver type 10's picture, no lanes, no distance, the street line "목적지 도착") shows for kArriveFlagMs and then both
@@ -7858,6 +8127,20 @@ void *worker(void *) {
     // cleared it at once, and it came back only with the next maneuver. Loading / Locating keeps it as long as they last.
     if ((have || (got && g.hold)) && g_onScreen)
       lastLive = nowMs();
+    // v1.8.03 (the owner): guiding (1, 5, 6), then No Route Set (0): the route was stopped (or ended): cleared kCancelMs later, unless
+    // another state comes meanwhile. Naver sends no 0 while guiding, rerouting included (2026-12-08/09 logs: 1 to 0 only at a
+    // route's end); its loading goes 3 0 3 0 3 1, and a 0 after a 3 keeps kGuideGapMs as before.
+    const u32 kCancelMs = 1000;
+    static u32 zeroAt;
+    static bool wasRoute;
+    if (got) {
+      if (g.rs == 0 && wasRoute && g_onScreen && !zeroAt) {
+        u32 z = nowMs();
+        zeroAt = z ? z : 1;
+      } else if (g.rs != 0)
+        zeroAt = 0;
+      wasRoute = g.routeOn;
+    }
     if (!have && got && g_onScreen && !g.arrived && g.hold)
       continue;
     if (!have) {
@@ -7865,10 +8148,15 @@ void *worker(void *) {
         lastOk = false;
         lastRem = ~0u;
         flagAt = 0;
-        if (g_enabled && !g_onScreen && addrOn())  // v1.8.01
-          addrStep();
-        else if (g_addrShown)
-          addrHide();
+        if (g_enabled && !g_onScreen && addrOn() && (g_optAddr || g_optCompass)) {  // v1.8.01; v1.8.04: either option
+          g_songPanel = false;
+          addrStep(song);
+        } else {
+          if (g_addrShown)
+            addrHide();
+          if (g_enabled && !g_onScreen && addrOn())  // v1.8.03: the song alone
+            songPanelStep(song);
+        }
         continue;
       }
       u32 t = nowMs();
@@ -7892,12 +8180,14 @@ void *worker(void *) {
         if (g_log)
           logf1("CarPlayMenu: HUD: v1.7.10: route over %u m from the destination: the destination flag for %u s, then cleared",
                 lastRem == ~0u ? 0 : lastRem, kArriveFlagMs / 1000);
-      } else if (flagAt ? t - flagAt < kArriveFlagMs : t - lastLive < kGuideGapMs)
+      } else if (flagAt ? t - flagAt < kArriveFlagMs : zeroAt ? t - zeroAt < kCancelMs : t - lastLive < kGuideGapMs)
         continue;
       else {
         drawClear();
         if (g_log)
-          logT(flagAt ? "CarPlayMenu: HUD: cleared (v1.7.10: after the destination flag)" : "CarPlayMenu: HUD: cleared");
+          logT(flagAt ? "CarPlayMenu: HUD: cleared (v1.7.10: after the destination flag)"
+                      : zeroAt ? "CarPlayMenu: HUD: cleared (v1.8.03: the route stopped, 1 s after its 0)" : "CarPlayMenu: HUD: cleared");
+        zeroAt = 0;
         lastOk = false;
         lastRem = ~0u;
         flagAt = 0;

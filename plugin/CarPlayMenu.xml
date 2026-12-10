@@ -8,7 +8,9 @@
           (v1.6: "Restart to apply", action 9 / button 25 / model 16 / text 6, taken out; the ids stay unused)
           (v1.5: the folder buttons have texts of their own with a leading "> ", models 200-206; the pages' titles keep theirs.
           Unused since v1.5, never to be reused: 144/145/146/179 Restart CarPlay, 175-178 lane row, 180-195/201 the test builds' Tests)
-      159   Setup (v1.5): Car and HUD type >, Debug logs >, Show the next turn, Shorten long street names
+      159   Setup (v1.5): Car and HUD type >, Debug logs >, Time left before street name, Street name and drive time (off navi),
+            Compass (off navi), Song title on change (v1.8.03; Show the next turn 167-170 and Shorten long street names 171-174,
+            v1.5 .. v1.8.02, taken out: never to be reused)
       121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD
        81     Debug logs (v1.3; "HUD effects" until v1.2): CarPlay debug log, HUD debug log (v1.1; the Effect colour page is gone, its actions and models stay defined, unused)
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
@@ -56,8 +58,10 @@
       <raAction id="155"/>
       <hmiAction id="161" target="159"/>
       <raAction id="163"/>
-      <raAction id="167"/>
-      <raAction id="171"/>
+      <raAction id="230"/>
+      <raAction id="234"/>
+      <raAction id="238"/>
+      <raAction id="242"/>
       <raAction id="196"/>
       <raAction id="207"/>
     </actions>
@@ -120,10 +124,14 @@
       <textIdModel id="160" textId="36"><synonyms/></textIdModel>
       <raBoolModel id="164"/>
       <textIdModel id="165" textId="37"><synonyms/></textIdModel>
-      <raBoolModel id="168"/>
-      <textIdModel id="169" textId="38"><synonyms/></textIdModel>
-      <raBoolModel id="172"/>
-      <textIdModel id="173" textId="39"><synonyms/></textIdModel>
+      <raBoolModel id="231"/>
+      <textIdModel id="232" textId="59"><synonyms/></textIdModel>
+      <raBoolModel id="235"/>
+      <textIdModel id="236" textId="60"><synonyms/></textIdModel>
+      <raBoolModel id="239"/>
+      <textIdModel id="240" textId="61"><synonyms/></textIdModel>
+      <raBoolModel id="243"/>
+      <textIdModel id="244" textId="62"><synonyms/></textIdModel>
       <raBoolModel id="197"/>
       <textIdModel id="198" textId="45"><synonyms/></textIdModel>
       <raBoolModel id="209"/>
@@ -168,8 +176,10 @@
         <components>
           <button action="120" id="123" model="205" text=""/>
           <button action="80" id="83" model="206" text=""/>
-          <checkbox action="167" id="170" model="168" text="" textModel="169"/>
-          <checkbox action="171" id="174" model="172" text="" textModel="173"/>
+          <checkbox action="230" id="233" model="231" text="" textModel="232"/>
+          <checkbox action="234" id="237" model="235" text="" textModel="236"/>
+          <checkbox action="238" id="241" model="239" text="" textModel="240"/>
+          <checkbox action="242" id="245" model="243" text="" textModel="244"/>
         </components>
       </hmiState>
       <hmiState id="81" text="Debug logs" textModel="82">

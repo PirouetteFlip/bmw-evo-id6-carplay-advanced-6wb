@@ -12,6 +12,12 @@ lanearrows8 compare-lane-arrows-v1.8.png    lane arrows: the original's in the p
 camera      camera-warning-timeline.png     what the HUD and the cluster show during a speed-camera warning (a drawing, not the code)
 menu8       menu-v1.8.png                   an illustration of the menu (not a screenshot)
 colours     findings/colours-6wb.png        SetFillColor's numbers on this car (findings/colours.md)
+The README's (v1.9):
+screens9    v1.9-screens.png                the cluster and the HUD while guiding, at a departure, on a new song, at a route's end and
+                                            without a route (cells from the code, texts in a stand-in font cut at each screen's width)
+compass9    v1.9-compass.png                the compass without a route: by day, at night up to v1.8.03 and from v1.8.04
+menu9       menu-setup-v1.9.png             an illustration of Setup's four options
+(v1.9-no-route-cluster-hud.jpg is a car photo with the street line blurred, not made here.)
 Older (English only, linked from the changelog): lanes (v1.5-lanes.png), roundabout (roundabout-straight-v1.5.png), menu
 (menu-v1.5.png).
 
@@ -23,7 +29,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hudsim import draw, draw8, up, DAY  # noqa: E402
+from hudsim import draw, draw8, draw9, up, DAY  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'docs' / 'design'
@@ -356,8 +362,199 @@ def lane_glyphs8():
     save(S, 'compare-lane-arrows-v1.8.png')
 
 
+# ---- v1.9 ----------------------------------------------------------------------------------------------------------------------
+POS9 = ('가나', '가나구', '가나다동', '가나로')  # made-up names (no real street in the repository)
+LIMIT9 = {0: 10.0, 2: 12.0}  # the street cell's width in Hangul (findings/hud-texts.md: cluster 10.0-10.6, HUD 12.0-13.0)
+
+
+def _v1802():
+    import importlib.util
+    sys.path.insert(0, str(ROOT / 'tests'))
+    spec = importlib.util.spec_from_file_location('v1802', ROOT / 'tests' / 'test_hud_v1802.py')
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def cut9(text, inst, font):
+    """the street line as the screen shows it: whole characters while the width (one Hangul = 1) stays within the cell's"""
+    d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
+    one = d.textlength('가', font=font)
+    out = ''
+    for ch in text:
+        if d.textlength(out + ch, font=font) / one > LIMIT9[inst]:
+            break
+        out += ch
+    return out.rstrip()
+
+
+def mock9(inst, pic, lane, street, dist='', unit='', sc=2):
+    """an illustration of one screen: the street line, the distance and unit, the picture and its lane cell (cells from hudsim,
+    texts in a stand-in font, cut as the screen cuts them)"""
+    if inst == 0:  # the cluster: the street on top, the distance right above the picture's right edge, the lane row below
+        fs, fd, fu = f(25 * sc, True), f(21 * sc, True), f(13 * sc, True)
+        W, top = 300 * sc, 74 * sc
+        S = Image.new('RGB', (W, top + 158 * sc + 50 * sc), (0, 0, 0))
+        d = ImageDraw.Draw(S)
+        d.text((W // 2, 18 * sc), cut9(street, 0, fs), font=fs, fill=(250, 250, 250), anchor='mm')
+        px = (W - 221 * sc) // 2
+        right = px + 205 * sc
+        if dist or unit:
+            uw = d.textlength(unit, font=fu)
+            d.text((right - uw - (3 * sc if unit else 0), 52 * sc), dist, font=fd, fill=(250, 250, 250), anchor='rs')
+            d.text((right - uw, 52 * sc), unit, font=fu, fill=(250, 250, 250), anchor='ls')
+        S.paste(up(pic, sc), (px, top))
+        if lane:
+            S.paste(up(lane, sc), ((W - 283 * sc) // 2, top + 158 * sc + 6 * sc))
+        return S
+    # the HUD: the street on top, the distance left of the picture, the lane cell under the picture (32 px wider each side)
+    fs, fd, fu = f(17 * sc, True), f(19 * sc, True), f(13 * sc, True)
+    W, top, px = 300 * sc, 34 * sc, 150 * sc
+    S = Image.new('RGB', (W, top + 92 * sc), (0, 0, 0))
+    d = ImageDraw.Draw(S)
+    d.text((W // 2, 14 * sc), cut9(street, 2, fs), font=fs, fill=(250, 250, 250), anchor='mm')
+    if dist or unit:
+        uw = d.textlength(unit, font=fu)
+        d.text((px - 8 * sc - uw - (2 * sc if unit else 0), top + 36 * sc), dist, font=fd, fill=(250, 250, 250), anchor='rs')
+        d.text((px - 8 * sc - uw, top + 36 * sc), unit, font=fu, fill=(250, 250, 250), anchor='ls')
+    S.paste(up(pic, sc), (px, top))
+    if lane:
+        S.paste(up(lane, sc), (px - 32 * sc, top + 73 * sc))
+    return S
+
+
+def nav9(cmd):
+    o = draw8(cmd, DAY)
+    return o[(0, 'pic')], o.get((0, 'lane')), o[(2, 'pic')], o.get((2, 'lane'))
+
+
+def screens9():
+    v = _v1802()
+    ims, texts = draw9(['clock 320000', 'pos ' + v.pos_bytes(*POS9), v.c17(300, 30), 'addr'])  # driven 5 min, a GPS fix
+    blank = lambda inst: Image.new('RGB', (221, 158) if inst == 0 else (120, 72), (0, 0, 0))
+    turn = nav9('drawm 2 0 0/1000/-90;0/1000/0;2/90/0,90')
+    start = nav9('drawm 11 0 ')
+    flag = nav9('drawm 10 0 ')
+    rows = [
+        (T('Guiding', '길 안내 중'), T('time left before the street (an option)', '길 이름 앞에 남은 시간 (옵션)'),
+         turn, '0:12 · 가나로', '300', 'm'),
+        (T('Departure, 10 s', '출발 안내 10초'), T('a new route, before the GPS fix', '새 경로, GPS 잡기 전'),
+         start, '0:12 · 3.2km 남음 · 가나다공원', '', ''),
+        (T('A new song, 5 s', '곡이 바뀜 5초'), T('then the street line again', '그 뒤 다시 길 이름 줄'), turn, '♬ 노래 제목 - 가수', '300', 'm'),
+        (T('The route ends', '길 안내 끝'), T('near the destination, then cleared', '목적지 근처, 5초 뒤 비움'), flag, '목적지 도착', '', ''),
+        (T('No route', '경로 없을 때'), T('district · road, drive time, compass', '동 · 도로, 주행 시간, 나침반'),
+         (ims[(0, 'pic')], ims[(0, 'lane')], ims[(2, 'pic')], ims[(2, 'lane')]), texts[(0, 0x1a)], texts[(0, 0x1b)], ''),
+    ]
+    sc, pad, gap = 1.5, 36, 40
+    sc2 = 3  # drawn at 3x, shown at 1.5x
+    built = [(t, sub, mock9(0, c[0], c[1], st, di, un, sc2), mock9(2, c[2], c[3], st, di, un, sc2)) for t, sub, c, st, di, un in rows]
+    half = lambda im: im.resize((round(im.size[0] * sc / sc2), round(im.size[1] * sc / sc2)), Image.LANCZOS)
+    built = [(t, sub, half(c), half(h)) for t, sub, c, h in built]
+    cw, ch, hh = built[0][2].size[0], built[0][2].size[1], built[0][3].size[1]
+    colw = cw + gap
+    W = pad + 3 * colw - gap + pad
+    grouph = 70 + ch + 46 + hh + 50
+    S = Image.new('RGB', (W, 130 + 2 * grouph + 10), BG)
+    d = ImageDraw.Draw(S)
+    d.text((pad, 24), T('What the cluster and the HUD show (v1.9, day colours)', '계기판과 HUD에 나오는 것 (v1.9, 낮 색)'), font=f(34, True),
+           fill=(255, 255, 255))
+    d.text((pad, 80), T('Drawn from the code: the cells as hud.h sends them; the texts in a stand-in font, cut where each screen cuts them.',
+                        '코드로 그린 예시: 칸 그림은 hud.h가 보내는 그대로, 글자는 비슷한 글꼴로 각 화면이 자르는 곳에서 잘라 그렸습니다.'),
+           font=f(19), fill=SUB)
+    for k, (title, sub, cl, hu) in enumerate(built):
+        x, y = pad + (k % 3) * colw, 130 + (k // 3) * grouph
+        d.text((x, y + 6), title, font=f(25, True), fill=TXT)
+        d.text((x, y + 42), sub, font=f(17), fill=SUB)
+        y0 = y + 70
+        for im, lab in ((cl, T('Cluster', '계기판')), (hu, T('HUD (enlarged)', 'HUD (확대)'))):
+            d.rounded_rectangle((x - 8, y0 - 4, x + im.size[0] + 8, y0 + im.size[1] + 26), 10, fill=PANEL)
+            S.paste(im, (x, y0))
+            d.text((x + 4, y0 + im.size[1] + 12), lab, font=f(15, True), fill=SUB, anchor='lm')
+            y0 += im.size[1] + 46
+    x, y = pad + 2 * colw, 130 + grouph + 70
+    for line in (T('Made-up names.', '이름은 지어낸 것입니다.'),
+                 T('A long street line is cut at the', '긴 길 이름 줄은 화면 폭에서'),
+                 T('screen\'s width: cluster about 10', '잘립니다: 계기판 한글 약 10자,'),
+                 T('Hangul, HUD about 12.', 'HUD 약 12자.'),
+                 '', T('The departure line: the destination', '출발 안내: 계기판에서는 목적지가'),
+                 T('is mostly cut on the cluster.', '거의 잘립니다.')):
+        d.text((x, y), line, font=f(19), fill=SUB)
+        y += 30
+    save(S, 'v1.9-screens.png')
+
+
+def compass9():
+    """the compass without a route: by day, and at night before v1.8.04 (the cluster's N red among orange) and from it (white)"""
+    v = _v1802()
+    cmds = ['pos ' + v.pos_bytes(*POS9), v.c17(300, 30), 'addr']
+    day, _ = draw9(cmds, 0)
+    night, _ = draw9(cmds, 1)
+    old = {k: im.copy() for k, im in night.items()}
+    for k in ((0, 'pic'), (0, 'lane')):  # before v1.8.04 the cluster's N stayed colour 8 at night (red): white now -> red again
+        px = old[k].load()
+        for x in range(old[k].size[0]):
+            for y in range(old[k].size[1]):
+                if px[x, y] == (248, 248, 245):
+                    px[x, y] = (225, 45, 40)
+    cols = [(T('Day', '낮'), day), (T('Night, up to v1.8.03', '밤, v1.8.03까지'), old), (T('Night, v1.9', '밤, v1.9'), night)]
+    sc, hs, pad, gap = 1, 2, 36, 36
+    cells = []
+    for title, o in cols:
+        c = Image.new('RGB', (283 * sc, (158 + 46) * sc), (0, 0, 0))
+        c.paste(up(o[(0, 'pic')], sc), ((283 - 221) * sc // 2, 0))
+        c.paste(up(o[(0, 'lane')], sc), (0, (158 + 6) * sc))
+        h = Image.new('RGB', (184 * hs, 92 * hs), (0, 0, 0))
+        h.paste(up(o[(2, 'pic')], hs), (32 * hs, 0))
+        h.paste(up(o[(2, 'lane')], hs), (0, 73 * hs))
+        cells.append((title, c, h))
+    cw = max(cells[0][1].size[0], cells[0][2].size[0])
+    W = pad + len(cells) * (cw + gap) - gap + pad
+    H = 130 + cells[0][1].size[1] + 40 + cells[0][2].size[1] + 90
+    S = Image.new('RGB', (W, H), BG)
+    d = ImageDraw.Draw(S)
+    d.text((pad, 22), T('Compass without a route: cluster (top) and HUD (bottom, 2x)', '경로 없을 때 나침반: 계기판(위)과 HUD(아래, 2배)'),
+           font=f(30, True), fill=(255, 255, 255))
+    for i, (title, c, h) in enumerate(cells):
+        x = pad + i * (cw + gap)
+        d.text((x + cw // 2, 92), title, font=f(22, True), fill=(150, 220, 150) if i == 2 else TXT, anchor='mm')
+        S.paste(c, (x + (cw - c.size[0]) // 2, 120))
+        S.paste(h, (x + (cw - h.size[0]) // 2, 120 + c.size[1] + 40))
+    d.text((pad, H - 52), T('Colours as photographed (findings/colours.md). From v1.8.04 the N is white at night on both screens.',
+                            '색은 사진에 맞춘 대표 색(findings/colours.md). v1.8.04부터 밤에는 두 화면 모두 N이 흰색입니다.'),
+           font=f(18), fill=SUB)
+    save(S, 'v1.9-compass.png')
+
+
+def menu9():
+    W, H = 760, 700
+    S = Image.new('RGB', (W, H), (22, 26, 32))
+    d = ImageDraw.Draw(S)
+    d.text((30, 20), 'Setup', font=f(30, True), fill=(255, 255, 255))
+    rows = [('> Car and HUD type', None, None), ('> Debug logs', None, None),
+            ('Time left before street name', True, T('0:12 · street', '0:12 · 길 이름')),
+            ('Street name and drive time (off navi)', True, T('district · road, 0:05', '동 · 도로, 0:05')),
+            ('Compass (off navi)', True, T('compass and tape', '나침반과 방위띠')),
+            ('Song title on change', True, T('♬ title - artist, 5 s', '♬ 제목 - 가수, 5초'))]
+    for i, (r, box, note) in enumerate(rows):
+        y = 80 + i * 78
+        d.rounded_rectangle((25, y, W - 25, y + 64), 8, fill=(45, 60, 85) if box else (36, 40, 48))
+        if box:
+            d.rectangle((45, y + 20, 69, y + 44), outline=(220, 220, 220), width=2)
+            d.line((49, y + 32, 56, y + 40, 66, y + 24), fill=(255, 255, 255), width=3)
+            d.text((90, y + 22), r, font=f(23), fill=(255, 255, 255), anchor='lm')
+            d.text((90, y + 48), note, font=f(17), fill=(185, 195, 210), anchor='lm')
+        else:
+            d.text((50, y + 32), r, font=f(23), fill=(255, 255, 255), anchor='lm')
+    d.text((30, H - 76), T('Blue rows (v1.9): on from the start; a change applies within 5 s.',
+                         '파란 줄(v1.9): 처음부터 켜져 있고, 바꾸면 5초 안에 적용됩니다.'), font=f(19), fill=(220, 220, 220))
+    d.text((30, H - 42), T('Illustration (the car looks different). Media/Radio -> CarPlay Advanced Settings -> Setup',
+                         '예시 그림 (실제 화면과 다름). Media/Radio → CarPlay Advanced Settings → Setup'), font=f(18), fill=(180, 180, 180))
+    save(S, 'menu-setup-v1.9.png')
+
+
 JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu, 'lanes8': lanes8, 'arrows8': arrows8,
-        'menu8': menu8, 'colours': colours, 'lanearrows8': lane_glyphs8}
+        'menu8': menu8, 'colours': colours, 'lanearrows8': lane_glyphs8,
+        'screens9': screens9, 'compass9': compass9, 'menu9': menu9}
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]

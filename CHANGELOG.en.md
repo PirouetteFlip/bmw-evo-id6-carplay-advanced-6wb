@@ -22,6 +22,102 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9 (2026-12-10)
+
+**In short: without a route the cluster and the HUD show the district and road you are on, the driving time and a compass. While guiding, the time left goes before the street name, a new route gets a departure line, and a new song its title. All four can be switched in Setup.** (The test builds v1.8.01-v1.8.06, all but the driving time with the engine off. Only with the menu's car type BMW 6WB or 6WB + HUD.)
+
+**Without a route**
+- The street line shows **"district · road"** where you are, from the position the built-in navigation sends when either changes. With CarPlay connected and no position yet, the built-in navigation is asked for it.
+- The distance cell shows the **driving time** ("0:05"). Switching the engine off and on with the head unit still on starts it again from 0:00.
+- A turning **compass card** in the picture cell and a **heading tape** in the lane cell, 16 points from the built-in GPS's heading, held below 5 km/h. When the GPS is lost they turn grey at the last heading. The N is white at night.
+- A route switches to the guidance screen; at its end this screen comes back.
+
+**While guiding**
+- The **time left** goes before the street name: "0:12 · street". Minutes rounded down (as Naver Map shows them).
+- **Departure line**: a route loaded in this connection shows "0:12 · 3.2km 남음 · destination" in the street line for 10 s; before a GPS fix with the start picture, until the first turn.
+- **Song title**: a new song shows "♬ title - artist" in the street line for 5 s (parts in brackets left out), without a route too. Not for the song already playing when CarPlay connects, nor the same song again.
+- **Stopping a route** clears the screens after 1 s (was 8 s). The destination flag near the destination stays 5 s.
+
+**Four Setup options** (all on from the start; a change applies within 5 s)
+- Time left before street name, Street name and drive time (off navi), Compass (off navi), Song title on change. The street and the compass switch apart.
+- Upstream's "Show the next turn" and "Shorten long street names" are out.
+
+**Speed-camera warnings**
+- The warning's end is measured by the built-in GPS: 100 m past the last distance bar, or turning off the road, gives the HUD back at once, without a route too (before, turning off right before a camera could leave the HUD empty for long).
+- A route ending during a warning keeps the HUD yielding.
+- Without a route the screen is drawn once after a warning (the compass blinked).
+
+**Also**
+- **The HUD after the engine start**: the built-in navigation's start-up (about 40 s after the boot) wiped our street, time and compass; they are drawn again 1.5 s later (within 2 min of the boot, not during a warning).
+- **The HUD's shifted distance text** is put right before the first text after CarPlay connects too.
+- **The cluster's compass**: the tape in the HUD's look (N E S W letters and bars), the card filling the picture cell. The N is white at night (it was red among orange ticks, hard to see).
+- **USB log copy**: the file names carry each log's start (the menu's log: the engine start; a CarPlay log: its connection). A log still being written keeps its name however often it is copied, the longer copy taking the place of the older one, and a file already on the stick is not copied again.
+- **An orange N at night when it was dark from the start**: the head unit tells day or night once about 30 s after the boot, then only on a change; CarPlay's side often missed that and took it for day until the next change. It now takes the value the menu (listening from the boot) saw.
+- The owner-only Tests folder is out.
+- The test builds v1.8.05-v1.8.06's **driving time with the engine off** is out: the cluster answered that it took the text, but never showed it while the engine was off.
+- **findings**: [HUD texts](findings/hud-texts.md) now has what each text cell takes, how much shows (the width rule), symbols, and when the built-in navigation writes the text cells.
+
+The details are in the test builds v1.8.01-v1.8.06 below.
+
+## v1.8.06 (2026-12-10, test build)
+
+- **USB log copy**: a log still being written was not copied again when it had grown (09:41). The sizes came from `wc`, apparently empty on the head unit (guess); `ls` gives them now.
+- **The driving time with the engine off**: not seen at 09:41 (why is not known: that log was not copied). As a try it is written to the street line every 3 s in the first 30 s after the engine is switched off (nothing else drawn).
+
+## v1.8.05 (2026-12-10, test build)
+
+- **An orange N at night when it was dark from the start**: the head unit tells day or night once about 30 s after the boot, then only on a change. At the engine start CarPlay connects briefly and then again, and only the brief first connection got it: the real one took it for day (switching the headlights off and on put it right). The value the menu (listening from the boot) saw is now taken over through `/dev/shmem/carplaymenu-night`.
+- **With the engine off**: once the cluster has wiped its cells (1.5 s, 5 s), "주행 시간 0:25" alone on the street line, while guiding too; nothing else drawn, no song titles. Starting the engine again draws everything again and counts from 0:00.
+- **USB log names**: each log's start (its first "the car's clock" line: the menu's log the engine start, a CarPlay log its connection). The same log copied again keeps its name, a longer copy replacing the shorter ("replaced"). Logs without that line: their last write, as in v1.8.04.
+- The owner-only Tests folder is out.
+
+## v1.8.04 (2026-12-09, test build)
+
+- **The HUD gone after the engine start**: in the head unit's first 2 min the BMW navigation sets up the HUD (38–45 s after the boot) and wiped our street, time and compass. Now everything of ours (the panel, the texts, the compass and tape, or the route's picture) is drawn again 1.5 s after its last call. Only in the first 2 min after the boot, not during a speed camera warning, at most 5 times (other HUD messages such as voice control, ice or seatbelt are left alone).
+- **N at night**: the cluster's compass card and tape show the N white (colour 6) at night too. The HUD's was white already.
+- **Setup options**: "Street name and drive time (off navi)" and "Compass (off navi)" work apart. The compass alone shows the compass and tape with the text cells empty.
+- **USB log copy**: the file names carry each log's last write time (`cpa_MMDD_HHMM_kind.log`). A file of the same name and size already on the stick is not copied again; the same name with another size gets `_2`, `_3`. The result says how many were "already there".
+
+<details>
+<summary>Details</summary>
+
+- The BMW navigation's start-up (every boot log of 2026-12-08/09): answers to 0x200, 0x22B and 0x226 on 82/00 until about 36 s, then texts 1a/1c/1b on 82/02 (about 39 s) and 0x29/0x2b/0x2a (about 40 s), with no call of ours then. hud.h's onData takes these answers not meant for us (0x210 only when no text of ours went out for 2 s) and sets a redraw 1.5 s later; the worker's bootFixStep calls redrawSoon and forgets the texts sent. Log: "v1.8.04 the BMW navigation's start-up wrote on the terminals: everything of ours drawn again (n)".
+- What the BMW navigation draws in the picture cells is not in the log (our MOST client sees only the answers), so everything is drawn again, not the texts only.
+- N at night: cmpDraw uses colour 6 at night on the cluster's cells too. By day 8 on both, as before.
+- Options: the position screen is drawn with either option on. With "Street name and drive time" off the street and driving time texts are empty (the song title still shows).
+- usb.sh: the name from `ls -ld`'s month, day and time, in the time zone of `/dev/shmem/carplaymenu-tz` (written by hud.h) as before. Without `ls`, or a time it cannot read, the old names (the copy's time and the kind). A route's lone 0 right after loading is still cleared after 1 s.
+- The test menu stays v1.8.02's (Test: v1.8.02).
+
+</details>
+
+## v1.8.03 (2026-12-09, test build)
+
+- **Time left**: minutes rounded down now (as Naver Map shows them: 59 s left is 0:00).
+- **Departure screen**: only for a route loaded in this connection (not when CarPlay connects again mid-route). The street line shows "0:12 · 3.2km 남음 · destination" for 10 s from the route's start. With a turn already there (GPS fix) the turn's picture and distance come at once; before the GPS the start marker with the distance cell empty, until the first turn. With the time left at 0:00 or no remaining distance yet: the destination alone.
+- **Stopping a route**: when a route ends while guiding, the arrow is cleared after 1 s (was 8 s). The destination flag near the destination stays.
+- **A route ending during a speed camera warning**: the HUD keeps yielding, only the cluster is cleared; the HUD is drawn once with the screen of then when the warning is over (before, our screen covered the HUD mid-warning).
+- **After a warning without a route**: one redraw only (the compass blinked); after that the texts only.
+- **Song title**: when the song changes, "♬ title - artist" in the street line for 5 s, without the parts in brackets. Not for the song already playing when CarPlay connects, nor the same song again. After the departure screen if it is on; on the cluster only during a speed camera warning.
+- **Compass**: the cluster's tape in the HUD's look (N E S W letters and bars), the cluster's card grown to fill its cell top to bottom. The HUD's unchanged.
+- **Ignition**: switching the engine off and on with the head unit still on starts the driving time of the screen without a route again from 0:00.
+- **Setup menu**: "Show the next turn" and "Shorten long street names" taken out (and what they did). Four new options, all on from the start: Time left before street name, Street name and drive time (off navi), Compass (off navi), Song title on change. A change applies within 5 s.
+
+<details>
+<summary>Details</summary>
+
+- Departure: rghook writes a new `route_load_ms` into the route file each time it sees route state 3 (Loading); hud.h starts the departure screen only when that value changed while the route is on. Naver sends 3 0 3 0 3 1 when it loads a route and no 3 while guiding, rerouting included (2026-12-08/09 logs).
+- Departure text: the time left (rounded down, left out at 0:00) + " · " + the remaining distance (5201 field 8 + field 9's unit, no space) + " 남음 · " + the destination (field 4). Always with the time, whatever the time left option says.
+- 1 s clear: route state 1, 5 or 6 followed by 0 clears 1 s later, unless another state comes meanwhile. A 0 after a 3 keeps 8 s as before.
+- Camera warning: with the BMW navigation's GPS (c17) the route's end no longer ends the hold (the GPS rules, the bar's 0 and the rest stay). Cars without c17: as before.
+- After a warning without a route: the whole screen once at the warning's end; at "BMW texts quiet" and 5 s later only the texts (street, driving time, unit), no pictures. No HUD panel off and on (v0.9's panel fix) either: the redraw sent its c07.
+- Song: rghook reads iAP2 0x5001 parameter 0 (MediaItem), its 1 (title) and 12 (artist). Only changed fields come, so the last ones are kept; a change of (title, artist) of a song with a title is counted. hud.h takes it with rg_song() in the same mm-ipod (no file; none in the HMI). A warning's end drops a song still showing. Without a route and with the position screen off, the panel shows the song's line alone for 5 s.
+- Ignition: the cluster's e0/00 fkt 543 op c, second byte 00 off, 01 on (seen in the car 2026-12-09). An "on" after an "off" sets the driving time's start to then.
+- Compass: `src/hudcompass.h` made again by `tools/art/compass_px.py`. Cluster card radius 69.6 px (0.44 of the cell), letters 20 px, the pointer's tip at y 0, the ring's end at y 157. Cluster tape: N E S W 23 px (N in colour 8), 45 degrees a bar in colour 2 at y 7-33, 22.5 degrees in colour 3 at y 12-28, 5 px wide, no pointer. Both HUD cells the same pieces as before. Pieces per heading: cluster card at most 21, tape at most 9 (was 14), at most 74 corners a piece.
+- Option files (present = off, in the menu's folder): `hud_time_off`, `hud_offnavi_off`, `hud_compass_off`, `hud_song_off`, read by hud.h at its start and every 5 s. Menu ids 230-245, texts 59-62. Old `hud_next` and `hud_street_fit` files are ignored (`hud_street_max` and `hud_street_ruler` stay).
+- The Tests menu is v1.8.02's (Test: v1.8.02).
+
+</details>
+
 ## v1.8.02 (2026-12-09, test build)
 
 - **Time left**: while CarPlay guides, the street line starts with the time left to the destination, "0:14 · street". Minutes are always rounded up (59 s left: 0:01). A long street is cut at the end.

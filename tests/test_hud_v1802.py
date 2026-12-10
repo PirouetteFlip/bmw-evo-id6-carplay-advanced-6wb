@@ -134,41 +134,8 @@ class HudV1802(unittest.TestCase):
                   'maneuver_description::\nmaneuver_step_length:n:500\n') % (man, road)
         self.rg.write_text(t)
 
-    # ---- the time left and the route's first screen ----
-    def test_route_first_screen_before_a_turn(self):
-        """route state 1 without a maneuver: the start marker's picture, "0:14 남음 · destination" (13 min 1 s rounded up), the
-        remaining distance and its units in the distance and unit cells"""
-        self.route(eta=1000000000 + 13 * 60 + 1)
-        sc, out = self.scenes('utc 1000000000', 'rs')
-        rs = [l for l in out if l.startswith('RS')][0]
-        self.assertIn('have 1 type 11 index 65533', rs)
-        self.assertIn('road [0:14 %s%s가나다수영장]' % (NAMUM, DOT), rs)
-        self.assertIn('dist [3.2] unit [km]', rs)
-        for inst in (0, 2):
-            self.assertIn('0:14 %s%s가나다수영장' % (NAMUM, DOT), self.texts(sc[0], inst, STREET))
-            self.assertIn('3.2', self.texts(sc[0], inst, DIST))
-        self.assertIn("v1.8.02 the route's first screen (no turn yet)", '\n'.join(out))
-
-    def test_route_first_screen_rounding(self):
-        """59 s left: 0:01; past the arrival: 0:00; 1 h 5 min: 1:05; no arrival time: the destination alone"""
-        for left, want in ((59, '0:01 '), (-30, '0:00 '), (65 * 60, '1:05 ')):
-            self.route(eta=1000000000 + left)
-            out = self.run_h('clock 20000', 'car6', 'utc 1000000000', 'rs')
-            self.assertIn('road [%s%s' % (want, NAMUM), [l for l in out if l.startswith('RS')][0])
-        self.route(eta=0)
-        out = self.run_h('clock 20000', 'car6', 'utc 1000000000', 'rs')
-        self.assertIn('road [가나다수영장]', [l for l in out if l.startswith('RS')][0])
-
-    def test_turn_already_there_five_seconds(self):
-        """a maneuver at the route's start: the first screen for 5 s, then the turn with "0:14 · road" """
-        self.route(man=3, eta=1000000000 + 14 * 60)
-        out = self.run_h('clock 20000', 'car6', 'utc 1000000000', 'rs', 'clock 24000', 'rs', 'clock 25100', 'rs')
-        rs = [l for l in out if l.startswith('RS')]
-        self.assertIn('type 11', rs[0])
-        self.assertIn('type 11', rs[1])
-        self.assertIn('type 2 index 3 road [0:14%s가나로]' % DOT, rs[2])
-        self.assertIn('a turn already there: for 5 s', '\n'.join(out))
-
+    # ---- the time left and the route's first screen: v1.8.03 changed them (the departure screen, the minutes rounded down), see
+    # test_hud_v1803.py ----
     def test_no_time_without_the_menu_6wb(self):
         """another car type (not the menu's 6WB): no first screen, the street as before"""
         self.route(man=3, eta=1000000000 + 14 * 60)
@@ -255,7 +222,8 @@ class HudV1802(unittest.TestCase):
         self.assertTrue(tape0 and tape2)
         self.assertTrue(all(73 <= y <= 89 for p in tape2 for x, y in p))
         self.assertTrue(all(len(p) <= 96 for p in tape0 + tape2))
-        self.assertEqual(set(fills(s, 0, LA) + fills(s, 0, LB)), {2, 3, 4, 8})  # N, the pointer, the ticks, the letters
+        # v1.8.03: the cluster's tape in the HUD's look: N, the bars (no pointer; E and W are beyond its 150 degrees at north)
+        self.assertEqual(set(fills(s, 0, LA) + fills(s, 0, LB)), {2, 3, 8})
         self.assertIn('0:00', self.texts(s, 0, DIST))
         self.assertIn('v1.8.02 compass: heading 0.0', '\n'.join(out))
 
@@ -279,14 +247,18 @@ class HudV1802(unittest.TestCase):
         self.assertLess(len(polys(sc[1], 0, BUFA) + polys(sc[1], 0, BUFB)), len(polys(sc[0], 0, BUFA) + polys(sc[0], 0, BUFB)))
 
     def test_compass_night_hud(self):
-        """the HUD at night: the N in colour 6 (the cluster's stays 8); a day / night change draws it again"""
+        """the HUD at night: the N in colour 6; a day / night change draws it again (v1.8.04: the cluster's N white at night too,
+        card and tape, the owner: an 8 was not told apart at night)"""
         pos = 'pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로')
         sc, _ = self.scenes(pos, c17(0, 30), 'addr', 'night 1', 'clock 21000', c17(0, 30), 'addr')
         self.assertIn(8, fills(sc[0], 2, BUFA) + fills(sc[0], 2, BUFB))
         hud = fills(sc[1], 2, BUFA) + fills(sc[1], 2, BUFB)
         self.assertIn(6, hud)
         self.assertNotIn(8, hud)
-        self.assertIn(8, fills(sc[1], 0, BUFA) + fills(sc[1], 0, BUFB))
+        kombi = fills(sc[1], 0, BUFA) + fills(sc[1], 0, BUFB) + fills(sc[1], 0, LA) + fills(sc[1], 0, LB)
+        self.assertIn(6, kombi)
+        self.assertNotIn(8, kombi)
+        self.assertIn(8, fills(sc[0], 0, BUFA) + fills(sc[0], 0, BUFB) + fills(sc[0], 0, LA) + fills(sc[0], 0, LB))  # by day: 8
 
     def test_compass_during_warning(self):
         """during a speed camera warning only the cluster's compass; after it all again on both"""
@@ -316,7 +288,7 @@ class HudV1802(unittest.TestCase):
                     for j in range(cn):
                         x, y = pts[2 * (cat + j)], pts[2 * (cat + j) + 1]
                         self.assertTrue(0 <= x < size[c][0] and 0 <= y < size[c][1], (c, k, x, y))
-            self.assertTrue(any(f == 1 for col, f, cn, cat in pcs[int(dirs[c * 16][0]):int(dirs[c * 16][0]) + int(dirs[c * 16][1])]) or c == 3)
+            self.assertTrue(any(f == 1 for col, f, cn, cat in pcs[int(dirs[c * 16][0]):int(dirs[c * 16][0]) + int(dirs[c * 16][1])]) or c in (1, 3))  # v1.8.03: no pointer on the tapes
 
     # ---- Test: v1.8.02 ----
     def test_v1802_test(self):

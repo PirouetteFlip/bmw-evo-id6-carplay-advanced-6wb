@@ -461,6 +461,7 @@ struct rgs_lanes {
 };
 static struct {
   u32 route_state, maneuver_state, dist, dist_units, rem, rem_units, eta, cur_idx, has_cur, next_idx, has_next;
+  u32 load_ms; /* v1.8.03: when the route state last went to 3 (Loading) in this session (rg_now_ms, never 0); 0 = not yet */
   char road[128], dest[128], dist_s[32], rem_s[32], src[64];
   struct rgs_man man[RG_MANS];
   /* lane guidance: RouteGuidanceUpdate 16 LaneGuidanceIndex, 18 LaneGuidanceShowing; LaneGuidanceInformation (0x5204) sets, by index */
@@ -673,6 +674,10 @@ static void publish(void) {
      (field 9: 0 km, 1 mi, 2 m, 3 yd, 4 ft), for hud.h's time left and the screen before the first turn */
   if (k > 0 && k < (int)sizeof b)
     k += snprintf(b + k, sizeof b - k, "eta:n:%u\ndistance_remaining_units:n:%u\n", st.eta, st.rem_units);
+  /* v1.8.03 (CPA_own): when this session last saw route state 3 (Loading): hud.h shows its departure screen only for a route that
+     was loaded in this session (not for one already running when CarPlay connects again) */
+  if (k > 0 && k < (int)sizeof b)
+    k += snprintf(b + k, sizeof b - k, "route_load_ms:n:%u\n", st.load_ms);
   if (st.has_cur) {
     const struct rgs_man *M = man_get(cur);
     /* maneuver_step_length: the maneuver's step length (0x5202 field 5, metres), the HUD effects' range (hud.h) */
@@ -986,9 +991,15 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     }
     if (mid == 0x5201) {
       switch (id) {
-        case 1:
-          st.route_state = uint_be(d, dn);
+        case 1: {
+          u32 rs = uint_be(d, dn);
+          if (rs == 3 && st.route_state != 3) { /* v1.8.03: a route being loaded: hud.h's departure screen follows it */
+            u32 t = rg_now_ms();
+            st.load_ms = t ? t | 1 : (st.load_ms + 2) | 1; /* never 0, another each time */
+          }
+          st.route_state = rs;
           break;
+        }
         case 2:
           st.maneuver_state = uint_be(d, dn);
           break;
@@ -1425,6 +1436,88 @@ static void log_mid(const char *dir, u32 mid, u32 ml, const u8 *msg) {
   }
   log_text(b);
 }
+/* v1.8.03 (the owner, 2026-12-09): the song now playing, for hud.h's "Song title on change" (the street line for 5 s). NowPlayingUpdate
+   (0x5001): parameter 0 the MediaItem attributes, inside it 1 the title and 12 the artist (UTF-8, NUL-terminated; 2026-12-09 log:
+   9 songs). Only the fields that changed come (the artist left out when it stays the same), so the last of each is kept. A new
+   title or artist counts as a change (np.seq); the first song of the session (playing when CarPlay connects) and the same song
+   again (paused and played, or a stop's empty title in between) do not. hud.h takes it with rg_song() (librghook-most: the same
+   process). */
+static void copy_z(char *d, u32 cap, const char *s);
+static struct {
+  char title[128], artist[128];   /* the last ones sent (the title may be "" after a stop) */
+  char ktitle[128], kartist[128]; /* the last song with a title, as counted */
+  u32 seq, known;
+} np;
+static void np_str(char *d, u32 cap, const u8 *s, u32 n) {
+  cpstr(d, cap, s, n);
+}
+static void on_np(const u8 *p, u32 n) {
+  int got = 0;
+  st_lock();
+  for (u32 i = 0; i + 4 <= n;) {
+    u32 ln = be16(p + i), id = be16(p + i + 2);
+    if (ln < 4 || i + ln > n)
+      break;
+    if (id == 0) { /* MediaItem attributes */
+      const u8 *g = p + i + 4;
+      u32 gn = ln - 4;
+      for (u32 j = 0; j + 4 <= gn;) {
+        u32 l2 = be16(g + j), id2 = be16(g + j + 2);
+        if (l2 < 4 || j + l2 > gn)
+          break;
+        if (id2 == 1) {
+          np_str(np.title, sizeof np.title, g + j + 4, l2 - 4);
+          got = 1;
+        } else if (id2 == 12) {
+          np_str(np.artist, sizeof np.artist, g + j + 4, l2 - 4);
+          got = 1;
+        }
+        j += l2;
+      }
+    }
+    i += ln;
+  }
+  int changed = 0, first = 0;
+  if (got && np.title[0]) {
+    int same = 1;
+    for (u32 k = 0; same && k < sizeof np.title; k++) {
+      if (np.title[k] != np.ktitle[k])
+        same = 0;
+      if (!np.title[k])
+        break;
+    }
+    for (u32 k = 0; same && k < sizeof np.artist; k++) {
+      if (np.artist[k] != np.kartist[k])
+        same = 0;
+      if (!np.artist[k])
+        break;
+    }
+    if (!same) {
+      copy_z(np.ktitle, sizeof np.ktitle, np.title);
+      copy_z(np.kartist, sizeof np.kartist, np.artist);
+      if (np.known)
+        np.seq++, changed = 1;
+      else
+        first = 1;
+      np.known = 1;
+    }
+  }
+  st_unlock();
+  if (changed || first) {
+    char b[320];
+    snprintf(b, sizeof b, "rghook: v1.8.03 song %s: \"%s\" by \"%s\"\n", first ? "at the start (not shown)" : "changed", np.ktitle,
+             np.kartist);
+    log_text(b);
+  }
+}
+int rg_song(char *title, char *artist, unsigned cap, unsigned *seq) {
+  st_lock();
+  copy_z(title, cap, np.ktitle);
+  copy_z(artist, cap, np.kartist);
+  *seq = np.seq;
+  st_unlock();
+  return np.known != 0;
+}
 /* StartRouteGuidanceUpdates waits for both IdentificationAccepted (0x1D02) and AuthenticationSucceeded (0xAA05): a real iPhone (2026-11-11,
    MINI F54, wireless) identifies first and authenticates afterwards, and ignored the request sent between the two (no reply at all). */
 static void packet_done(void) {
@@ -1446,6 +1539,8 @@ static void packet_done(void) {
       log_text("IdentificationRejected\n");
     else if ((mid == 0x5201 || mid == 0x5202 || mid == 0x5204) && ml >= 6)
       on_rg(mid, pkt_buf + 6, ml - 6);
+    else if (mid == 0x5001 && ml > 6)
+      on_np(pkt_buf + 6, ml - 6);
   }
   accepted = ident_ok && auth_ok;
   if (accepted && !injected) {

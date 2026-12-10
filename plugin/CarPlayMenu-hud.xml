@@ -29,8 +29,10 @@
     <raAction id="155" />
     <hmiAction id="161" target="159" />
     <raAction id="163" />
-    <raAction id="167" />
-    <raAction id="171" />
+    <raAction id="230" />
+    <raAction id="234" />
+    <raAction id="238" />
+    <raAction id="242" />
     <raAction id="196" />
     <raAction id="207" />
   </actions>
@@ -91,12 +93,20 @@
     <textIdModel id="165" textId="37">
       <synonyms />
     </textIdModel>
-    <raBoolModel id="168" />
-    <textIdModel id="169" textId="38">
+    <raBoolModel id="231" />
+    <textIdModel id="232" textId="59">
       <synonyms />
     </textIdModel>
-    <raBoolModel id="172" />
-    <textIdModel id="173" textId="39">
+    <raBoolModel id="235" />
+    <textIdModel id="236" textId="60">
+      <synonyms />
+    </textIdModel>
+    <raBoolModel id="239" />
+    <textIdModel id="240" textId="61">
+      <synonyms />
+    </textIdModel>
+    <raBoolModel id="243" />
+    <textIdModel id="244" textId="62">
       <synonyms />
     </textIdModel>
     <raBoolModel id="197" />
@@ -133,8 +143,10 @@
       <components>
         <button action="120" id="123" model="205" text="" />
         <button action="80" id="83" model="206" text="" />
-        <checkbox action="167" id="170" model="168" text="" textModel="169" />
-        <checkbox action="171" id="174" model="172" text="" textModel="173" />
+        <checkbox action="230" id="233" model="231" text="" textModel="232" />
+        <checkbox action="234" id="237" model="235" text="" textModel="236" />
+        <checkbox action="238" id="241" model="239" text="" textModel="240" />
+        <checkbox action="242" id="245" model="243" text="" textModel="244" />
       </components>
     </hmiState>
     <hmiState id="81" text="Debug logs" textModel="82">

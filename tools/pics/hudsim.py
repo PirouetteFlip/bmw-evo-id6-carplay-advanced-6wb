@@ -122,6 +122,61 @@ def draw(cmd, knobs='0 0', colours=NIGHT):
     return render(r.stdout.splitlines(), colours)
 
 
+# v1.9: the screen without a route (the position, the compass and its tape) as hud.h draws it, on tests/test_hud_v1803.py's harness
+# (pos / gps / night / addr), and each screen's own palette for the compass's colours 6 and 8 (findings/colours.md)
+PAL9 = {  # (terminal, night): SetFillColor -> RGB
+    (0, 0): {2: (205, 205, 200), 3: (110, 106, 100), 4: (248, 248, 245), 6: (248, 248, 245), 8: (225, 45, 40)},
+    (0, 1): {2: (251, 116, 59), 3: (149, 39, 27), 4: (251, 116, 59), 6: (248, 248, 245), 8: (225, 45, 40)},
+    (2, 0): {2: (205, 205, 200), 3: (110, 106, 100), 4: (248, 248, 245), 6: (248, 248, 245), 8: (251, 116, 59)},
+    (2, 1): {2: (251, 116, 59), 3: (149, 39, 27), 4: (251, 116, 59), 6: (248, 248, 245), 8: (251, 116, 59)},
+}
+
+
+def _binary9():
+    WORK.mkdir(parents=True, exist_ok=True)
+    exe = WORK / 'h9'
+    tests = ROOT / 'tests'
+    deps = [Path(__file__)] + [tests / n for n in ('test_hud_6wb_path.py', 'test_hud_v1801.py', 'test_hud_v1802.py', 'test_hud_v1803.py')]
+    deps += list((ROOT / 'src').glob('*.h'))
+    if exe.exists() and exe.stat().st_mtime > max(p.stat().st_mtime for p in deps):
+        return exe
+    sys.path.insert(0, str(tests))
+    spec = importlib.util.spec_from_file_location('v1803', tests / 'test_hud_v1803.py')
+    v = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v)
+    h = v.p6.HARNESS
+    anchor = '    else if (!strcmp(cmd, "shown"))'
+    h = h.replace(anchor, v.v1802.EXTRA + v.EXTRA + anchor, 1).replace('char line[256]', 'char line[1024]')
+    main = 'int main() {\n  g_log = logLine;'
+    h = h.replace(main, v.FAKE + main + '\n  g_song = fakeSong;', 1)
+    (WORK / 'h9.cpp').write_text(h)
+    subprocess.run(['clang++', '-std=c++11', '-w', '-DHUD_FAKE_CLOCK', '-DHUD_SWITCHES="%s/"' % WORK, '-DHUD_PPS="%s/rg9"' % WORK,
+                    '-DHUD_POS="%s/pos9"' % WORK, '-I', str(ROOT), '-I', str(ROOT / 'src'), '-o', str(exe), str(WORK / 'h9.cpp')],
+                   check=True)
+    return exe
+
+
+def draw9(cmds, night=0):
+    """v1.9's screen without a route: {(0|2, 'pic'|'lane'): Image} and the texts written {(inst, handle): text}"""
+    r = subprocess.run([str(_binary9())], input='\n'.join(['clock 20000', 'car6', 'night %d' % night] + cmds) + '\n',
+                       capture_output=True, text=True, timeout=60)
+    lines = r.stdout.splitlines()
+    ims = {}
+    for inst in (0, 2):
+        part = [l for l in lines if len(l.split()) > 1 and l.split()[1] == '%02x' % inst]
+        for k, im in render(part, PAL9[(inst, night)], exact=True).items():
+            ims[k] = im
+    texts = {}
+    for l in lines:
+        p = l.split()
+        if len(p) > 4 and p[0].isdigit() and len(p[1]) == 2 and p[2] == '210':
+            b = bytes(int(x, 16) for x in p[3:])
+            h, enc, body = b[0] << 8 | b[1], b[2], b[3:]
+            t = body.decode('utf-16-be' if enc == 0 else 'latin-1' if enc == 1 else 'utf-8', 'replace').split('\x00')[0]
+            texts[(int(p[1], 16), h)] = t
+    return ims, texts
+
+
 def up(im, s):
     return im.resize((im.size[0] * s, im.size[1] * s), Image.NEAREST)
 

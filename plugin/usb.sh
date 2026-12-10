@@ -1,6 +1,7 @@
 #!/bin/ksh
 # CarPlay Advanced Settings (plugin CarPlayMenu), v1.4: the menu's "Copy logs to USB" and "Install update from USB", without SSH.
-#   usb.sh copy   [who]   the logs to the USB stick's top folder, as cpa_<MMDD>_<HHMM>_<what>.log (log_name; no folder made)
+#   usb.sh copy   [who]   the logs to the USB stick's top folder, as cpa_<MMDD>_<HHMM>_<kind>.log by each log's start (v1.9;
+#                         v1.8.04: its last write), one already there not again, a longer copy of it in its place; no folder made
 #   usb.sh reboot [who]   v1.5.02: restarts the head unit (the menu's "Restart head unit"), after any other run (2 minutes at most)
 #   usb.sh update [who]   the newest CPA_own_v<version> folder at the stick's top (or the same name inside it, as a zip unpacks), with
 #                         plugin/, VERSION.txt and carplay-advanced.sh in it: copied to /fs/sda1/opt/cpa-own and installed like the
@@ -138,9 +139,61 @@ log_name() {
     echo "${k}_now.log"
   fi
 }
+# v1.8.04 (the owner, 2026-12-09: every copy made the same old logs again under a new name): a log is named by the time it was last
+# written (ls -l, the car's clock), cpa_<MMDD>_<HHMM>_<kind>.log (rghook, menu, usb, update), and one already on the stick with that
+# name and size is not copied again; another log with the same name and another size gets _2, _3 ... Without ls's time (an old
+# file shows its year, or no ls) the name is as before: the copy's time and log_name. v1.9: the time is the log's start where it has
+# one (start_clock): the same log copied again keeps its name, the longer copy taking the place of the shorter.
+log_kind() {
+  case "${1##*/}" in
+    rghook*) echo rghook ;;
+    carplaymenu-usb*) echo usb ;;
+    carplaymenu-update*) echo update ;;
+    *) echo menu ;;
+  esac
+}
+file_stamp() {  # MMDD_HHMM of the file's last write, else nothing
+  set -- $(ls -ld "$1" 2>/dev/null)
+  [ $# -ge 8 ] || return 0
+  d=$7
+  t=$8
+  case $t in [0-9]:[0-5][0-9]) t=0$t ;; [0-2][0-9]:[0-5][0-9]) ;; *) return 0 ;; esac
+  case $6 in
+    Jan) m=01 ;; Feb) m=02 ;; Mar) m=03 ;; Apr) m=04 ;; May) m=05 ;; Jun) m=06 ;;
+    Jul) m=07 ;; Aug) m=08 ;; Sep) m=09 ;; Oct) m=10 ;; Nov) m=11 ;; Dec) m=12 ;;
+    *) return 0 ;;
+  esac
+  case $d in [1-9]) d=0$d ;; [0-3][0-9]) ;; *) return 0 ;; esac
+  echo "${m}${d}_${t%%:*}${t#*:}"
+}
+# v1.9: the size from ls (seen working on hu-omap: file_stamp), wc only where ls gives none (wc not seen working there: 2026-12-10
+# 09:41 the growing logs of a running boot were not copied again, as if both sizes were empty)
+fsize() {
+  set -f
+  set -- $(ls -ld "$1" 2>/dev/null)
+  set +f
+  case $5 in [0-9]*) echo "$5"; return 0 ;; esac
+  wc -c < "$1" 2>/dev/null | tr -d ' '
+}
+# v1.9 (the owner, 2026-12-10: a log still being written got a new name at every copy): a log is named by its start, the car's
+# clock its first "the car's clock HH:MM:SS" line holds (hud.h, at the menu's start about 14 s after the boot, at a CarPlay
+# session's start), so every copy of it has the same name; HH:MM:SS, else nothing
+start_clock() {
+  set -f  # the words as they are (no file names made of them)
+  set -- $(grep "the car's clock" "$1" 2>/dev/null)
+  set +f
+  while [ $# -gt 1 ]; do
+    if [ "$1" = clock ]; then
+      case $2 in [0-2][0-9]:[0-5][0-9]:[0-5][0-9]) echo "$2"; return 0 ;; esac
+    fi
+    shift
+  done
+}
 copy_logs() {
   ts=$(stamp)
   n=0
+  same=0
+  grown=0
   for u in $(usb_dirs); do
     if ! (: > "$u/.cpa_test") 2>/dev/null; then  # v1.5: no touch on hu-omap
       log "copy: $u cannot be written"
@@ -156,14 +209,48 @@ copy_logs() {
              $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2 \
              $KEEP/carplaymenu-update.log.3 $KEEP/carplaymenu-update.log.4; do
       [ -f "$f" ] || continue
-      b=$(log_name "$f")
-      if cp "$f" "$u/cpa_${ts}_$b" 2>/dev/null; then
+      ft=$(file_stamp "$f")
+      if [ -n "$ft" ]; then
+        # v1.9: the date of the last write, the time of the start (start_clock) where the log has one
+        sc=$(start_clock "$f")
+        [ -n "$sc" ] && { h=${sc%%:*}; r=${sc#*:}; ft="${ft%_*}_$h${r%%:*}"; }
+        base="cpa_${ft}_$(log_kind "$f")"
+        sz=$(fsize "$f")
+        b="$base.log"
+        i=1
+        dup=
+        while [ -f "$u/$b" ]; do
+          if [ -n "$sc" ]; then  # v1.9: the same log (the same start to the second): the longer copy stays
+            if [ "$(start_clock "$u/$b")" = "$sc" ]; then
+              o=$(fsize "$u/$b")
+              if [ "${sz:-0}" -gt "${o:-0}" ]; then dup=grown; else dup=1; fi
+              break
+            fi
+          elif [ "$(fsize "$u/$b")" = "$sz" ]; then
+            dup=1
+            break
+          fi
+          i=$((i + 1))
+          b="${base}_$i.log"
+        done
+        if [ "$dup" = 1 ]; then
+          same=$((same + 1))
+          continue
+        fi
+        [ "$dup" = grown ] && grown=$((grown + 1))
+      else
+        b="cpa_${ts}_$(log_name "$f")"
+      fi
+      if cp "$f" "$u/$b" 2>/dev/null; then
         n=$((n + 1))
       else
         log "copy: $f -> $u failed"
       fi
     done
-    [ "$n" -gt 0 ] && { result "ok $n files to $u (cpa_${ts}_...)"; return 0; }
+    g=
+    [ "$grown" -gt 0 ] && g=" ($grown longer than the copy there, replaced)"
+    [ "$n" -gt 0 ] && { result "ok $n files to $u$g, $same already there"; return 0; }
+    [ "$same" -gt 0 ] && { result "ok 0 files to $u, all $same already there"; return 0; }
   done
   [ -n "$(usb_dirs)" ] && result "fail no log copied (the stick cannot be written?)" || result "fail no USB stick (/mnt/umass*)"
   return 1

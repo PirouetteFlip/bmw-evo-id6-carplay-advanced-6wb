@@ -2,7 +2,7 @@
 under 10 s old), the request and result files the same on both sides, both rows in both menus, and plugin/usb.sh run under sh in a
 fake tree (USB_TEST_ROOT): the logs copied to the stick's top, the newest CPA_own_v folder (nested too) installed, a full install
 refused."""
-import datetime, os, shutil, subprocess, tempfile, unittest
+import datetime, os, re, shutil, subprocess, tempfile, time, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -140,11 +140,13 @@ class Usb(unittest.TestCase):
             r = Path(d)
             for p in ('dev/shmem', 'mnt/umassT', 'var/iap', 'var/opt/hmi/data/rw/Plugins/CarPlayMenu'):
                 (r / p).mkdir(parents=True)
-            self.assertTrue(self.run_usb(r, 'copy').startswith('ok 2 files'))           # usb.sh's own log only (and its kept copy)
+            # v1.8.04: usb.sh's own log only; its kept copy is the same (name by the file's time, same size: not again)
+            res = self.run_usb(r, 'copy')
+            self.assertTrue(res.startswith('ok 1 files') and res.endswith(', 1 already there'), res)
             (r / 'var/iap/rghook.log').write_text('x')
             res = self.run_usb(r, 'copy')
-            self.assertTrue(res.startswith('ok 3 files'), res)                          # rghook.log and usb.sh's own log (and kept)
-            self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_') and f.endswith('_rghook_now.log')])
+            self.assertTrue(res.startswith('ok 2 files'), res)                          # rghook.log and usb.sh's log (longer now)
+            self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if re.fullmatch(r'cpa_\d{4}_\d{4}_rghook\.log', f)])
             for v in ('CPA_own_v1.3', 'CPA_own_v1.4', 'CPA_own_v1.10/CPA_own_v1.10', 'CPA_own_v1.9', 'CPA_own_v2.0'):
                 f = r / 'mnt/umassT' / v
                 (f / 'plugin').mkdir(parents=True)
@@ -179,6 +181,36 @@ class Usb(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.11', 'keep.txt'])
             self.assertIn('update: 1 earlier copies removed', (r / 'dev/shmem/carplaymenu-usb.log').read_text())
 
+    def test_v19_named_by_the_start(self):
+        """v1.9 (the owner: a log still being written got a new name at each copy): named by its start ("the car's clock" line), the
+        same log copied again keeps its name, the longer copy in place of the shorter; two logs started in the same minute: _2"""
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            self.tree(r)
+            k = r / 'var/opt/hmi/data/rw/carplaymenu/logs'
+            k.mkdir(parents=True)
+            menu = "CarPlayMenu: boot.sh: start\nCarPlayMenu: HUD: v1.5: the car's clock 06:38:58 is UTC+9:00 (TZ CAR-9)\n13.9 x\n"
+            (r / 'dev/shmem/carplaymenu.log').write_text(menu)
+            (k / 'carplaymenu.log').write_text(menu)  # the same boot's, on the disk
+            (r / 'var/iap/rghook.log').write_text("transport fd 6\n31.0 CarPlayMenu: HUD: v1.5: the car's clock 06:39:40 is UTC+9:00\n")
+            (r / 'var/iap/rghook.log.1').write_text("transport fd 6\n27.5 CarPlayMenu: HUD: v1.5: the car's clock 06:39:10 is UTC+9:00\nx\n")
+            res = self.run_usb(r, 'copy')
+            names = sorted(f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
+            self.assertEqual(len([n for n in names if re.fullmatch(r'cpa_\d{4}_0638_menu\.log', n)]), 1, names)
+            self.assertEqual(len([n for n in names if re.fullmatch(r'cpa_\d{4}_0639_rghook(_2)?\.log', n)]), 2, names)
+            self.assertTrue(res.endswith(', 2 already there'), res)  # the disk's copy of the menu log, the kept usb.sh log
+            # the menu log grew: copied again under the same name, in place of the shorter copy
+            (r / 'dev/shmem/carplaymenu.log').write_text(menu + '500.0 more\n')
+            with tempfile.TemporaryDirectory() as b:  # v1.9: as on hu-omap (2026-12-10: wc not seen working there): ls, no wc
+                for c in ('cat', 'cp', 'rm', 'mkdir', 'date', 'grep', 'sh', 'ls', 'tr'):
+                    os.symlink(shutil.which(c, path='/usr/bin:/bin'), Path(b, c))
+                res = self.run_usb(r, 'copy', path=b)
+            self.assertIn('(1 longer than the copy there, replaced)', res)
+            names2 = sorted(f for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
+            self.assertEqual([n for n in names2 if '_menu' in n], [n for n in names if '_menu' in n])
+            m = [n for n in names2 if '_menu' in n][0]
+            self.assertIn('500.0 more', (r / 'mnt/umassT' / m).read_text())
+
     def test_v1502_kept_logs_copied(self):
         # v1.5.02: the logs kept on the disk (and their .1 .. .4) go to the stick as cpa_<time>_kept_<name>; usb.sh's lines and the
         # installer's output are kept there too
@@ -187,14 +219,20 @@ class Usb(unittest.TestCase):
             self.tree(r)
             k = r / 'var/opt/hmi/data/rw/carplaymenu/logs'
             k.mkdir(parents=True)
-            for n in ('carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2', 'carplaymenu.log.4', 'carplaymenu-update.log.1'):
-                (k / n).write_text(n + '\n')
+            for i, n in enumerate(('carplaymenu.log', 'carplaymenu.log.1', 'carplaymenu.log.2', 'carplaymenu.log.4', 'carplaymenu-update.log.1')):
+                (k / n).write_text(n + '\n' + 'x' * i)
+            old = time.time() - 3 * 3600  # v1.8.04: a log kept from before is named by its own time
+            os.utime(k / 'carplaymenu.log.4', (old, old))
             res = self.run_usb(r, 'copy')
-            self.assertTrue(res.startswith('ok 8 files'), res)  # rghook.log, usb.sh's log, 5 kept, the kept usb.sh log
+            self.assertTrue(res.startswith('ok 7 files'), res)  # rghook.log, usb.sh's log, 5 kept (the kept usb.sh log the same)
             names = sorted(f.split('_', 3)[3] for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
-            # v1.6.03: every name says what it is and ends in .log
-            self.assertEqual(names, ['menu_boot0.log', 'menu_boot1.log', 'menu_boot2.log', 'menu_boot4.log', 'rghook_now.log',
-                                     'update_boot1.log', 'usb_boot0.log', 'usb_now.log'])
+            # v1.8.04: cpa_<MMDD>_<HHMM>_<kind>.log by the log's own time; the same name and another size: _2, _3, ...
+            self.assertEqual(names, ['menu.log', 'menu.log', 'menu_2.log', 'menu_3.log', 'rghook.log', 'update.log', 'usb.log'])
+            t4 = time.strftime('%m%d_%H%M', time.gmtime(old))  # no carplaymenu-tz here: UTC, like the names
+            self.assertTrue(os.path.exists(r / 'mnt/umassT' / ('cpa_%s_menu.log' % t4)))
+            # copied again: nothing new but usb.sh's own log (it grew)
+            res = self.run_usb(r, 'copy')
+            self.assertTrue(res.startswith('ok 1 files') and res.endswith('7 already there'), res)
             self.assertIn('usb.sh (test): run copy', (k / 'carplaymenu-usb.log').read_text())
             # the installer's output is added to the kept update log
             f = r / 'mnt/umassT/CPA_own_v1.5.02'

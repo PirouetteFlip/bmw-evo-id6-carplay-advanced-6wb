@@ -47,7 +47,8 @@ python3 .claude/skills/hmi-menu/check_menu.py     # prints the tree, the ids in 
 
 - `struct Option { file, action, model, label, on }` and `enum { OPT_FS, ..., OPT_N }` + `Option g_options[OPT_N]`: one row per
   checkbox. `file` is the switch file in `/var/opt/hmi/data/rw/carplaymenu` (present = on; it survives updates and restarts),
-  `label` is only for the log.
+  `label` is only for the log. CPA_own v1.8.03: a sixth field `inv` true makes it an "off" file (present = off), for options on
+  by default (`{ "hud_song_off", 242, 243, "Song title on change", true, true }`).
 - `appOnInit` (the replaced vtable slot 22) registers `addHandler(g_options[i].action, stubs[i])` for every option, `kSens[k].action`
   for the radio buttons and `kActRestart` (9), calls the base `onInit`, then `updateModel` for every option model and the radio
   models. **`stubs[]` is in `OPT_` enum order**: a new option needs its stub at the same index.

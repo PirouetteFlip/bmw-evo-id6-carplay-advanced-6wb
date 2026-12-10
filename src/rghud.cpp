@@ -91,6 +91,7 @@ extern "C" void rgh_kick(void) {
     return;
   hud::g_log = rg_log_line;
   hud::g_debug = debugLog;
+  hud::g_song = rg_song;  // v1.8.03: the song now playing, from rghook.c in this process
   rg_log_line("most: CarPlay directions on the MOST HUDTerminal, from mm-ipod (no menu plugin)");
   int t;
   if (pthread_create(&t, 0, markThread, 0) != 0) {

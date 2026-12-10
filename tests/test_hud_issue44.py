@@ -6,7 +6,9 @@ larger lane arrows.
   * hud.h: readGuide reads it; composeStreet (switches hud_next, hud_next "ascii", hud_street_max, hud_street_ruler) builds the street
     line; nextArrow per maneuver type; fitStreetCp's stages; setText sends the arrow as UTF-16 on a 6WA and a 6WB;
   * hudshapes.h: the lane strip unchanged (CPA_own v1.5 leaves upstream's hud_lanes_large out: our own lanes on a 6WB);
-  * the menu (CPA_own v1.5): Setup > Show the next turn, Shorten long street names (hud_street_fit), in both menus."""
+  * the menu (CPA_own v1.5): Setup > Show the next turn, Shorten long street names (hud_street_fit), in both menus.
+CPA_own v1.8.03 (the owner): the next turn (hud_next) and Shorten long street names (hud_street_fit) taken out, rows and features;
+hud_street_max and hud_street_ruler stay. The tests here now check that the old files change nothing."""
 import os
 import shutil
 import subprocess
@@ -74,11 +76,7 @@ int main() {
     sscanf(line, "%15s", cmd);
     if (!strcmp(cmd, "switches")) readStreetSwitches();
     else if (!strcmp(cmd, "6wb")) g_6wb = true;
-    else if (!strcmp(cmd, "arrow")) {  // arrow <type> <angle> <lht> <ascii>
-      unsigned t; int a, l, as;
-      sscanf(line + 6, "%u %d %d %d", &t, &a, &l, &as);
-      printf("ARROW %x\n", nextArrow(t, a, l != 0, as != 0));
-    } else if (!strcmp(cmd, "guide")) {  // the routeguidance file -> the street line
+    else if (0) {    } else if (!strcmp(cmd, "guide")) {  // the routeguidance file -> the street line
       static Guide g;
       bool ok = readGuide(g);
       composeStreet(g);
@@ -211,79 +209,19 @@ class HudIssue44(unittest.TestCase):
         out = self.run_h('switches', *cmds)
         return [l.split(' ROAD [', 1)[1][:-1] for l in out if l.startswith('GUIDE ')]
 
-    # ---- the next turn ----
-    def test_next_turn_before_the_street(self):
+    # ---- the next turn (v1.8.03: taken out) ----
+    def test_next_turn_gone(self):
+        """hud_next in any form changes nothing; the next maneuver is still parsed (rghook still writes it)"""
         self.route()
-        self.assertEqual(self.road('guide'), ['서하남IC'])  # off: as before
-        (self.dir / 'hud_next').write_text('1\n')  # the menu writes "1"; v1.5.02: the plain arrows by default
-        self.assertEqual(self.road('guide'), ['→ 2.0km 서하남IC'])
-        self.route(next_type=1, step=450, step_s='450 m')
-        self.assertEqual(self.road('guide'), ['← 450m 서하남IC'])
-        self.route(next_type=1, step=0, step_s='')
-        self.assertEqual(self.road('guide'), ['← 서하남IC'])  # no step length: the arrow alone
-        self.route(road='', next_type=2)
-        self.assertEqual(self.road('guide'), ['→ 2.0km'])   # no street: the prefix alone
-        self.route(next_type=None)
-        self.assertEqual(self.road('guide'), ['서하남IC'])  # no next maneuver sent
-        self.route(next_type=12)
-        self.assertEqual(self.road('guide'), ['서하남IC'])  # an arrival next: nothing in front
-
-    def test_next_turn_parsed(self):
+        for w in ('1\n', 'ascii\n', 'unicode\n', 'basic\n'):
+            (self.dir / 'hud_next').write_text(w)
+            self.assertEqual(self.road('guide'), ['서하남IC'], w)
+            out = self.run_h('switches')
+            self.assertFalse(any('hud_next' in l for l in out), out)
         self.route(next_type=28, angle=-90, side=1, step=1234, step_s='1.2 km')
         out = self.run_h('guide')
         self.assertIn('GUIDE 1 NEXT 1 28 -90 1 1234 [1.2 km]', out[-1])
-
-    def test_ascii_arrows(self):
-        (self.dir / 'hud_next').write_text('ascii\n')
-        self.route(next_type=2)
-        self.assertEqual(self.road('guide'), ['> 2.0km 서하남IC'])
-        out = self.run_h('switches')
-        self.assertTrue(any('as < > ^ U (switch hud_next ascii)' in l for l in out), out)
-
-    def test_basic_arrows(self):
-        # CPA_own v1.5 car test (2026-12-01): the 6WB showed '?' for the bent arrows; "basic" uses the plain ones
-        (self.dir / 'hud_next').write_text('basic\n')
-        for t, want in ((2, '\u2192'), (1, '\u2190'), (50, '\u2197'), (49, '\u2196'), (0, '\u2191'), (4, 'U')):
-            self.route(next_type=t)
-            self.assertEqual(self.road('guide'), [want + ' 2.0km 서하남IC'], t)
-        out = self.run_h('switches')
-        self.assertTrue(any('plain arrows U+2190-2197 and U (switch hud_next;' in l for l in out), out)
-
-    def test_unicode_arrows(self):
-        # v1.5.02: the bent arrows only with "unicode" (the default "1" and "basic" are the plain ones)
-        (self.dir / 'hud_next').write_text('unicode\n')
-        for t, want in ((2, '\u21b1'), (1, '\u21b0'), (4, '\u21b6')):
-            self.route(next_type=t)
-            self.assertEqual(self.road('guide'), [want + ' 2.0km 서하남IC'], t)
-        out = self.run_h('switches')
-        self.assertTrue(any('as the bent arrows (switch hud_next unicode)' in l for l in out), out)
-
-    def test_arrows_per_type(self):
-        cases = [  # type, angle, left-hand traffic -> arrow
-            (1, 0, 0, 0x21B0), (20, 0, 0, 0x21B0), (47, 0, 0, 0x21B0), (2, 0, 0, 0x21B1), (21, 0, 0, 0x21B1), (48, 0, 0, 0x21B1),
-            (49, 0, 0, 0x2196), (13, 0, 0, 0x2196), (22, 0, 0, 0x2196), (52, 0, 0, 0x2196),
-            (50, 0, 0, 0x2197), (14, 0, 0, 0x2197), (23, 0, 0, 0x2197), (53, 0, 0, 0x2197),
-            (0, 0, 0, 0x2191), (3, 0, 0, 0x2191), (5, 0, 0, 0x2191), (51, 0, 0, 0x2191),
-            (4, 0, 0, 0x21B6), (4, 0, 1, 0x21B7), (19, 0, 0, 0x21B6), (26, 0, 1, 0x21B7),
-            (8, -40, 0, 0x2196), (8, 40, 0, 0x2197), (8, 0, 0, 0x2197), (8, 0, 1, 0x2196), (9, 0, 0, 0x2191), (9, -30, 0, 0x2196),
-            (28, 0, 0, 0x2191), (29, -90, 0, 0x21B0), (30, 90, 0, 0x21B1), (31, 175, 0, 0x21B6), (6, 15, 0, 0x2191),
-            (10, 0, 0, 0), (11, 0, 0, 0), (12, 0, 0, 0), (15, 0, 0, 0), (24, 0, 0, 0), (27, 0, 0, 0),
-        ]
-        out = self.run_h(*['arrow %d %d %d 0' % c[:3] for c in cases])
-        self.assertEqual([int(l.split()[1], 16) for l in out if l.startswith('ARROW')], [c[3] for c in cases])
-        out = self.run_h('arrow 1 0 0 1', 'arrow 50 0 0 1', 'arrow 3 0 0 1', 'arrow 4 0 0 1', 'arrow 12 0 0 1')
-        self.assertEqual([l.split()[1] for l in out if l.startswith('ARROW')], ['3c', '3e', '5e', '55', '0'])
-
-    def test_arrow_goes_as_utf16_on_6wa_and_6wb(self):
-        (self.dir / 'hud_next').write_text('unicode\n')
-        self.route(road='Main St')
-        for extra in ([], ['6wb']):
-            out = self.run_h('switches', *extra, 'send')
-            calls = [l.split()[2:] for l in out if l.startswith('CALL 210')]
-            self.assertEqual(len(calls), 1, out)
-            d = bytes(int(x, 16) for x in calls[0])
-            self.assertEqual(d[2], 0)  # coding 00: UTF-16BE (a 6WB too: the arrow is not ISO-8859-15)
-            self.assertEqual(d[3:].decode('utf-16-be').rstrip('\0'), '↱ 2.0km Main St')
+        self.assertNotIn('nextArrow', (ROOT / 'src' / 'hud.h').read_text())
 
     # ---- the street fitted ----
     def fit(self, budget, text):
@@ -304,14 +242,11 @@ class HudIssue44(unittest.TestCase):
         self.assertEqual(self.fit(8, '(Jamsil)'), (8, '(Jamsil)'))                             # all in brackets: kept
         self.assertEqual(self.fit(6, 'A  B   (x) C'), (5, 'A B C'))
 
-    def test_street_max_keeps_the_prefix(self):
-        (self.dir / 'hud_next').write_text('unicode\n')
+    def test_street_max(self):
+        (self.dir / 'hud_next').write_text('unicode\n')  # v1.8.03: ignored
         (self.dir / 'hud_street_max').write_text('18\n')
         self.route(road='서울외곽순환고속도로 판교방면')
-        # prefix "↱ 2.0km " = 2 + 1 + 5 + 1 = 9; the street gets 9: "서울외곽" (8)
-        self.assertEqual(self.road('guide'), ['↱ 2.0km 서울외곽'])
-        (self.dir / 'hud_next').unlink()
-        self.assertEqual(self.road('guide'), ['서울외곽순환고속도'])  # 18 alone: 9 syllables
+        self.assertEqual(self.road('guide'), ['서울외곽순환고속도'])  # 18: 9 syllables
         self.route(road='Main St')
         self.assertEqual(self.road('guide'), ['Main St'])            # short: untouched
 
@@ -348,14 +283,13 @@ class HudIssue44(unittest.TestCase):
         self.assertEqual(normal, large)  # hud_lanes_large changes nothing
         self.assertFalse(any('large lane arrows' in l for l in out), out)
 
-    def test_street_fit_switch(self):  # CPA_own v1.5: Setup > Shorten long street names
+    def test_street_fit_switch_gone(self):  # v1.8.03: Setup > Shorten long street names taken out
         (self.dir / 'hud_street_fit').write_text('1\n')
         out = self.run_h('switches')
-        self.assertTrue(any('fitted to 24 half-width characters (switch hud_street_fit' in l for l in out), out)
+        self.assertFalse(any('hud_street_fit' in l or 'fitted to' in l for l in out), out)
         (self.dir / 'hud_street_max').write_text('18\n')
         out = self.run_h('switches')
         self.assertTrue(any('fitted to 18 half-width characters (switch hud_street_max)' in l for l in out), out)
-        self.assertFalse(any('switch hud_street_fit' in l for l in out), out)
 
     # ---- wiring ----
     def test_worker_composes_the_street(self):
@@ -365,25 +299,18 @@ class HudIssue44(unittest.TestCase):
         self.assertLess(w.index('composeStreet(g);'), w.index('bool have = got && g.active;'))
         self.assertIn('readStreetSwitches();', hud[hud.index('void chooseBox() {'):])
 
-    def test_menu_rows(self):  # CPA_own v1.5: in the Setup page (159), in both menus
+    def test_menu_rows_gone(self):  # v1.8.03: out of both menus; ids and files kept unused
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             t = (ROOT / 'plugin' / f).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertIn(('checkbox', '167', '168'), rows, f)
-            self.assertIn(('checkbox', '171', '172'), rows, f)
-            tid = {m.get('id'): m.get('textId') for m in app.find('models') if m.get('textId')}
-            self.assertEqual((tid['169'], tid['173']), ('38', '39'), f)
+            self.assertNotIn(('checkbox', '167', '168'), rows, f)
+            self.assertNotIn(('checkbox', '171', '172'), rows, f)
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        self.assertIn('{ "hud_next", 167, 168, "Show the next turn", false }', cpm)
-        self.assertIn('{ "hud_street_fit", 171, 172, "Shorten long street names", false }', cpm)
+        self.assertNotIn('{ "hud_next"', cpm)
+        self.assertNotIn('{ "hud_street_fit"', cpm)
         self.assertNotIn('hud_lanes_large', cpm[cpm.index('Option g_options[OPT_N]'):][:2000])
-        self.assertIn('i == OPT_NEXT || i == OPT_FIT', cpm[cpm.index('inline bool inHudMenu(int i) {'):][:200])
 
-    def test_next_turn_not_during_a_camera_warning(self):  # CPA_own v1.5
-        hud = (ROOT / 'src' / 'hud.h').read_text()
-        c = hud[hud.index('void composeStreet(Guide &g) {'):]
-        self.assertIn('if (g_nextOn && g.hasNext && !held())', c[:600])
 
 if __name__ == '__main__':
     unittest.main()

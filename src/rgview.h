@@ -32,6 +32,8 @@ long rg_fd_read(int fd, void *buf, unsigned n);            /* rghook.c: libc's r
 void rg_log_line(const char *s);                           /* rghook.c: one line to rghook.log */
 int rg_lower_priority(int max);                            /* rghook.c: the calling thread's priority to at most max; the old one */
 int rg_debug_log(void);                                    /* rghook.c: 1 = switch debug_log set (per-event lines), read once */
+int rg_song(char *title, char *artist, unsigned cap, unsigned *seq); /* rghook.c v1.8.03: the song now playing (title, artist) and
+                                                           its change count (not the session's first song); 1 = one known */
 void rgk_kick(void);                                       /* rgkombi.cpp: guidance arrived; starts the KOMBI worker once */
 void rgh_kick(void);                                       /* rghud.cpp: guidance arrived; starts the MOST HUD drawing once */
 /* rghook.c (KOMBI / MOST variants): once per mm-ipod, a watcher that outlives it and, when its pid has ended, runs libcpprobe.so with

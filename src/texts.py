@@ -37,8 +37,11 @@ TEXTS = {
     30: 'BMW 6WB cluster + HUD',
     31: 'MINI',
     37: 'MINI + HUD',  # v1.5 (ghackt 1.5.3)
-    38: 'Show the next turn',  # v1.5 (ghackt 1.5.4)
-    39: 'Shorten long street names',  # v1.5
+    # 38 'Show the next turn' (v1.5, ghackt 1.5.4) and 39 'Shorten long street names' (v1.5): out in v1.8.03 (ids kept unused)
+    59: 'Time left before street name',  # v1.8.03, Setup
+    60: 'Street name and drive time (off navi)',
+    61: 'Compass (off navi)',
+    62: 'Song title on change',
     # 40: 'Lanes in cluster lane row': v1.5 test builds only (the lane row taken out; id kept unused)
     48: '> iDrive control',
     9: 'iDrive control',

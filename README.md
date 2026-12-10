@@ -21,7 +21,7 @@
 - [**단속카메라 경고가 가려지지 않아요.**](#단속카메라-경고) HUD는 경고가 끝날 때까지 경고를 보여 주고, 그동안에도 HUD 차선은 바뀌어요. (v1.8)
 - [**경고 중에도 계기판에는 길 안내가 계속 나와요.**](#단속카메라-경고) HUD만 경고에 양보해요.
 - [**길안내 화살표가 더 보기 좋아졌어요.**](#길-안내-화살표) 네이버지도와 비슷한 모양을 계기판·HUD 화소에 맞춰 그려요.
-- [**차선 안내가 순정 내비와 같은 자리에 나와요.**](#차선-안내) 계기판 아래 차선 줄과 HUD 차선 칸에 8차선까지 모두 보여 줘요. (v1.8)
+- [**차선 안내가 순정 내비와 같은 자리에 나와요.**](#차선-안내) 계기판 아래 차선 줄과 HUD 차선 칸에 8차선까지 모두 보여 줘요. HUD는 칸이 작아서 일부러 차선마다 화살표 하나만 그려요. (v1.8)
 - [**길 안내가 끝나면 "목적지 도착"을 보여 주고 화면을 비워요.**](#원본과-차이) 마지막 화살표가 남아 있지 않아요. 길 안내를 멈추면 1초 뒤 비워요. (v1.8, v1.9)
 - [**다음 회전까지 남은 거리를 막대로 보여 줘요.**](#거리-막대) 500 m부터 계기판과 HUD의 거리 막대가 줄어들어요. (v1.7)
 - [**순정 내비가 계기판 그림을 다시 만들어도 화살표가 사라지지 않아요.**](#원본과-차이) 이 차에서 확인한 칸에만 그리고, 다시 만드는 동안 기다렸다가 전체를 새로 그려요. (v1.7)
@@ -126,7 +126,10 @@ v1.8부터 차선을 **순정 내비가 차선을 띄우는 바로 그 자리**�
 - **색**: 갈 방향은 밝은 색(낮 흰색, 밤 주황), 가지 않는 차선과 가지 않는 갈래는 어두운 색(낮 진회색, 밤 진빨강)입니다. 내비가 추천 차선을 보내면 추천 차선의 갈 방향만 밝고, 다른 차선은 갈 수 있어도 어둡게 그립니다. 번호별 색은 [색 번호표](findings/colours.md)에 있습니다.
 - **차선 수**: 8차선까지 묶지 않고 모두 그립니다.
 - **계기판 모양**: 화살촉을 크게(23 px, 약한 회전 17 px), 휘는 부분은 계단이 고르게, 끝은 뾰족하게 그립니다(v1.8).
-- **HUD 모양**: 칸이 작아서(17줄) 차선마다 한 방향(직진·좌·우·유턴)만 그립니다.
+- **HUD는 일부러 차선마다 화살표 하나만 그립니다 (버그가 아닙니다).** HUD 차선 칸은 높이가 17줄뿐이라, 직진 + 좌회전 같은 복합 차선을 그대로 그리면 화살표가 뭉개져 알아보기 어렵습니다. 그래서 HUD에는 실제 차선 모양과 다르게, 차선마다 한 방향(직진·좌·우·유턴, 약한 회전은 회전으로)만 그립니다. 실제 차선 모양(복합 차선 포함)은 계기판 차선 줄에 모두 나옵니다.
+  - **갈 수 있는 차선**: 내비가 강조한 방향. 강조가 없으면 그 차선의 방향, 방향이 여럿이면 이번 회전 방향.
+  - **가지 않는 차선**: 다른 차선과 구별되는 방향. 유턴, 없으면 회전, 없으면 직진.
+  - **밝기**: 추천 차선이 있으면 그 차선만 밝게. 없으면 갈 방향 하나만 있는 차선을 밝게 하고, 여러 방향이 섞인 차선은 갈 수 있어도 어둡게 그립니다(그런 차선뿐이면 갈 수 있는 차선을 모두 밝게).
 - 차선은 보이지 않는 쪽 칸에 다 그린 뒤 한 번에 바꿔 보여 줍니다.
 - 네이버지도처럼 차선을 한 번만 보내는 앱에서도 회전할 때까지 차선이 남아 있습니다. **(ghackt 버전 반영)**
 - **출처와 감사**: HUD 차선 칸에 그리는 방법(칸 자기 좌표가 아니라 그림 칸 아래로 이어지는 좌표 y 73–89)은 네이버 카페 "BMW 코딩 배움터"의 **울산ll푸른산** 님이 알려 주셨습니다. 덕분에 순정 차선 자리에 CarPlay 차선을 띄울 수 있게 되었습니다. 감사합니다.
@@ -386,7 +389,7 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 - [**Speed-camera warnings stay readable.**](#speed-camera-warnings) The HUD shows the warning until it is over, and its lanes still change meanwhile (v1.8).
 - [**The cluster keeps the directions during a warning.**](#speed-camera-warnings) Only the HUD gives way.
 - [**Clearer turn arrows**](#turn-arrows), redrawn in Naver Map's style at the cluster's and the HUD's own pixels.
-- [**Lanes where the built-in navigation shows its own**](#lanes): the cluster's lane row and the HUD's lane cell, up to 8 lanes (v1.8).
+- [**Lanes where the built-in navigation shows its own**](#lanes): the cluster's lane row and the HUD's lane cell, up to 8 lanes; the HUD's small cell gets one arrow per lane, on purpose (v1.8).
 - [**At the end of a route "목적지 도착" (destination reached), then the screen is cleared**](#what-you-see-differently): no last arrow left behind (v1.8); a stopped route is cleared after 1 s (v1.9).
 - [**The distance to the next turn on a bar**](#distance-bar): from 500 m the cluster's and the HUD's distance bar shrinks (v1.7).
 - [**The arrows stay when the built-in navigation rebuilds the cluster's screen**](#what-you-see-differently): drawn on the cells checked in this car; while it rebuilds, it waits, then draws everything again (v1.7).
@@ -482,7 +485,10 @@ From v1.8 the lanes are drawn **where the built-in navigation shows its own**: t
 - **Colours**: the way to go bright (white by day, orange at night), lanes and ways not to take dark (grey by day, dark red at night). When the app sends a recommended lane, only its way is bright and every other lane is dark, even one you could take. The colour numbers: [findings/colours.md](findings/colours.md).
 - **Lane count**: up to 8 lanes, all drawn.
 - **Cluster shapes**: bigger heads (23 px, slight turns 17 px), even steps on the curves, sharp tips (v1.8).
-- **HUD shapes**: the cell is 17 rows high, so one way per lane (straight, left, right, U-turn).
+- **The HUD draws one arrow per lane on purpose (not a bug).** The HUD's lane cell is only 17 rows high: a combined lane such as straight + left, drawn as it is, blurs into a shape that is hard to read. So the HUD, unlike the real lanes, draws one way per lane (straight, left, right, U-turn; slight turns as turns). The real lanes, combined ones included, are all on the cluster's lane row.
+  - **A lane you can take**: the way the app highlights; without one, the lane's way, and with several, the way of this turn.
+  - **A lane you cannot take**: the way that tells it apart: a U-turn, else a turn, else straight.
+  - **Brightness**: with a recommended lane, that lane alone is bright. Without one, the lanes whose only way is the way to go are bright, and a lane that mixes ways is dark even when you can take it (if all lanes you can take mix ways, they are all bright).
 - The lanes are drawn in the hidden cell and then swapped in.
 - With apps that send the lanes only once (Naver Map) they stay until the turn. **(from ghackt's release)**
 - **Credit and thanks**: how to draw in the HUD's lane cell (coordinates continuing below the picture cell, y 73-89, not the cell's own) was shown by **울산ll푸른산** (Naver cafe "BMW 코딩 배움터"). It is what put CarPlay's lanes in the built-in lane place. Thank you.

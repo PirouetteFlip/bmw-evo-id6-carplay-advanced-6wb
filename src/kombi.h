@@ -1692,18 +1692,16 @@ const u32 kLaneAwayM = 250;  // G series: the row held for a maneuver goes once 
 // a street with two spellings) was drawn again on each change, 4 s apart for a street. Now another arrow or street on the maneuver
 // already shown (the same index) is drawn once it has been the same on kManTicks ticks in a row (1 s); a new maneuver at once.
 const u32 kManTicks = 2;
-// G series: the worker ticks every 120 ms (rgkombi.cpp), so the same times in more ticks: 1.5 s -> 13 ticks, 1 s -> 9 (the author's
-// 7 and 4 made them 0.84 s and 0.48 s)
+// G series: separate lane and maneuver confirmation counts; see candTicksNeed() and manTicksNeed().
 inline u32 candTicksNeed() {
-  return gSeries() ? 13 : kCandTicks;
+  return gSeries() ? rg_g30_value(CC_LANE) : kCandTicks;
 }
 inline u32 manTicksNeed() {
-  return gSeries() ? 9 : kManTicks;
+  return gSeries() ? rg_g30_value(CC_MAN) : kManTicks;
 }
-// G series: the lane row's position at most every 120 ms (the author's G30 choice, against the HUD's lane row moving up and
-// down); else once a second
+// G series: separate lane position feed interval (feedEveryMs); other cars once a second.
 inline u32 feedEveryMs() {
-  return gSeries() ? 120 : 1000;
+  return gSeries() ? rg_g30_value(CC_FEED) : 1000;
 }
 inline u32 &lanesWithin() {  // g_lanesWithin (rgkombi.cpp: kombi_lanes_within), header-only
   static u32 v = 800;
@@ -1820,7 +1818,7 @@ struct Output {
 
   // a row with a lane of more than one arrow as it would go out now (G series, before a refusal)
   static bool composite(const Lanes *l) {
-    if (!l)
+    if (!l || !rg_g30_value(CC_FALLBACK))
       return false;
     for (u32 i = 0; i < l->n; i++) {
       u8 c[5];
@@ -2064,7 +2062,7 @@ struct Output {
       lanesNear = candValid = lanesGone = laneBlocked = false;
       laneLeast = 0;
     } else if (lastLanes.n && !laneBlocked && m.metres) {
-      if (laneLeast && m.metres > laneLeast && m.metres - laneLeast > kLaneAwayM) {
+      if (laneLeast && m.metres > laneLeast && m.metres - laneLeast > rg_g30_value(CC_AWAY)) {
         laneBlocked = invalidate = true;
         candValid = false;
         if (g_debug && g_debug()) log("LaneFix: moving away; old lanes invalidated");
@@ -2078,7 +2076,7 @@ struct Output {
     if (laneBlocked) mm.lanes.n = 0;
     else if (sameIdx)
       steadyLanesG(mm, now);
-    if (!same || invalidate || (!sameLanes(mm.lanes, lastLanes) && now - tGraph >= kLaneChangeMs)) {
+    if (!same || invalidate || (!sameLanes(mm.lanes, lastLanes) && now - tGraph >= rg_g30_value(CC_GRAPH))) {
       if (showManeuver(mm, now) && g_debug && g_debug()) {
         char d[48];  // "02, 190 (2 lanes)": the lane row as sent (1.5.7)
         u32 k = 0;

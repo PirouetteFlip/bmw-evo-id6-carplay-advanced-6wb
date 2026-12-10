@@ -124,12 +124,12 @@ void stampLog(const char *s) {
 }
 
 // v1.9.01 G series only (the G30 owner's "D1" trace of what goes to the KOMBI and back), with debug_log; observation only. At most
-// 3000 lines a session (the author's 12000).
+// 12000 lines a session.
 static u32 d1Count = 0;
 static bool d1Allowed() {
   if (!rg_debug_log()) return false;
-  if (d1Count >= 3000) {
-    if (d1Count == 3000) { ++d1Count; stampLog("D1 LIMIT reached; later diagnostic events omitted"); }
+  if (d1Count >= rg_g30_value(CC_D1)) {
+    if (d1Count == rg_g30_value(CC_D1)) { ++d1Count; stampLog("D1 LIMIT reached; later diagnostic events omitted"); }
     return false;
   }
   ++d1Count;
@@ -422,6 +422,7 @@ void *worker(void *) {
       stampLog("kombi: digits instead of the street (kombi_road_ruler): the count of whole ones in the HUD goes into "
                "kombi_road_max");
   }
+  if (kombi::gSeries() && rg_g30_profile_valid()) kombi::lanesWithin() = rg_g30_value(CC_WITHIN);
   char mine[16];
   snprintf(mine, sizeof mine, "%d\n", (int)getpid());
   char old[16];
@@ -435,15 +436,20 @@ void *worker(void *) {
     if (ok)
       rg_file_unlink(marker);
   }
-  if (kombi::gSeries())
-    stampLog("kombi: v1.9.01 car type BMW G series (kombi_g): composite lane arrows, the lane row held, position every 120 ms, "
-             "Type 17 / 33 on one position; D1 trace with debug_log");
+  if (kombi::gSeries()) {
+    char msg[250];
+    snprintf(msg,sizeof msg,"kombi: v1.9.03 G series: G30CC1 profile=%d lane=%u man=%u feed=%u worker=%u hold=%u away=%u graph=%u within=%u D1=%u D2=%u trace=%u b3=%u fallback=%u debug=%u",rg_g30_profile_valid(),rg_g30_value(CC_LANE),rg_g30_value(CC_MAN),rg_g30_value(CC_FEED),rg_g30_value(CC_WORKER),rg_g30_value(CC_HOLD),rg_g30_value(CC_AWAY),rg_g30_value(CC_GRAPH),kombi::lanesWithin(),rg_g30_value(CC_D1),rg_g30_value(CC_D2),rg_g30_value(CC_TRACE),rg_g30_value(CC_B3),rg_g30_value(CC_FALLBACK),rg_g30_value(CC_DEBUG));
+    stampLog(msg);
+  }
   bool watching = false, prevHave = false, yielded = false, everActive = false, inGap = false, waiting = false;
   u32 lastActive = 0, waitSince = 0, waitIdx = 0;
+  u32 traceIdx = ~0u, traceEpoch = ~0u, traceCount = 0;
+  int traceAction = -1;
+  u32 lateIdx = ~0u;
   static Slog slog;
   slog.init();
   for (;;) {
-    usleep(kombi::gSeries() ? 120000 : 500000);  // G series: every 120 ms (the G30 owner's); else 500 ms
+    usleep(kombi::gSeries() ? rg_g30_value(CC_WORKER)*1000 : 500000);  // G series: configured worker interval; other cars 500 ms
     rg_view v;
     u32 now = nowMs();
     bool on = exists(enabled), got = on && rg_view_get(&v), active = got && v.active;
@@ -482,6 +488,38 @@ void *worker(void *) {
     if (yielded) {
       stampLog("kombi: BMW route ended: CarPlay arrows back");
       yielded = false;
+    }
+    if (kombi::gSeries() && rg_g30_value(CC_B3)) {
+      // B3-B3 (the G30 owner's, v1.9.03): a new maneuver waits up to 600 ms for its own distance after the change; then it goes
+      // out as it is (RG_TRANS_LATE), never a cleared cluster.
+      // Arrival, disabled HUD, reroute, BMW yield and ordinary ticks bypass this gate.
+      int transition = got ? rg_transition_decide(&v, g_out.shown, g_out.lastIndex, g_out.lastEpoch) : RG_TRANS_PASS;
+      if (rg_debug_log() && got && v.transition_pending && traceCount < rg_g30_value(CC_TRACE) &&
+          (traceIdx != v.index || traceEpoch != v.lane_epoch || traceAction != transition)) {
+        char message[200];
+        snprintf(message, sizeof message, "B3-B3 TRACE mono_ms=%u idx=%u old_idx=%u age=%u ready=%u action=%d lanes=%u dist=%u shown=%u epoch=%u", now, v.index, g_out.lastIndex, v.transition_age, v.transition_ready, transition, v.nl, v.dist, (unsigned)g_out.shown, v.lane_epoch);
+        stampLog(message);
+        traceIdx = v.index; traceEpoch = v.lane_epoch; traceAction = transition; ++traceCount;
+      }
+      if (transition == RG_TRANS_LATE && lateIdx != v.index) {  // v1.9.03: sent as it is, once logged a maneuver
+        lateIdx = v.index;
+        char m[120];
+        snprintf(m, sizeof m, "B3-B3: v1.9.03 no proof for maneuver %u within %u ms: sent as it came (not cleared)", v.index,
+                 rg_g30_value(CC_HOLD));
+        stampLog(m);
+      }
+      if (transition == RG_TRANS_WAIT) continue;
+      // A named new maneuver without its own data must not keep the previous lane row while waiting.
+      if (got && g_out.shown && g_out.lastLanes.n && (!v.known || (within && !v.dist && !v.dist_s[0])) &&
+          (v.index != g_out.lastIndex || v.lane_epoch != g_out.lastEpoch)) {
+        g_out.clear();
+        if (g_out.clearFailed) {
+          stampLog("B3-B3: old maneuver cancel FAILED; stopping G-series output");
+          return 0;
+        }
+        rg_file_unlink(marker);
+        stampLog("LaneFix: cleared old maneuver while waiting for new data");
+      }
     }
     if (!have && !within && got && v.hold && g_out.shown)
       continue;  // Loading / Locating between routes: keep the last arrow

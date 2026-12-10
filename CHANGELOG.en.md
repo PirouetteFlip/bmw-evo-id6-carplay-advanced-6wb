@@ -22,6 +22,26 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.03 (2026-12-11, test build)
+
+**In short: with the G series row chosen, the values 대구ll오사방 tested on a G30 and his transition check are the defaults, and a case that left the cluster empty for a long time is fixed. Cars without the G series row (MOST cars included) do not change.**
+
+**What changes (G series row only)**
+- **Lanes on a new road come sooner**: the same-value counts before lanes and arrows change are **7 / 4** (were 13 / 9; 0.84 s / 0.48 s at 120 ms, the G30's values).
+- **The last or next lane row flashing at a junction**: after a maneuver change the old guidance stays up to 0.6 s until the new maneuver's distance comes **after** the change ("B3-B3"). A new maneuver without its own data no longer keeps the old lane row.
+- **No proof after 0.6 s: what came is sent as it is, the cluster is not cleared.** The author's version cleared it; in his log of 2026-12-10 a reroute's new first turn had the old one's distance (18 m), never counted as proof, and the cluster stayed **empty for about 50 s** (14:38:33-14:39:23). The worst case is now v1.9.01's (a lane row of the last or next junction for a moment).
+- The proof: a distance and its text from the message **after** the change on, not "a value other than the old one". Naver changes the maneuver number first and sends its distance in the next message, so a distance in the changing message may be the old one's.
+- Trace limits (with debug_log): D1 12000 lines, D2 2000, transitions 256.
+- The fallback to one arrow a lane when the cluster refuses composite lanes stays **on**: a G30 accepts them (no effect there); another G car that refuses them goes on instead of stopping (the author asked for off).
+- The values are in the code, no profile file (`g30_cc_profile` reading is not built).
+
+**To check (in the G30)**
+1. No lane row of the last or next junction flashing (symptom 1)
+2. Lanes not late on a new road (symptom 2)
+3. The cluster not empty right after a reroute (as 2026-12-10 14:38)
+4. The log (debug_log on, Copy logs): how often "B3-B3: v1.9.03 no proof ... sent as it came" shows, and whether a wrong lane row showed then. Often means the proof needs another look.
+5. The first line "kombi: v1.9.03 G series: G30CC1 profile=0 lane=7 man=4 ... b3=1 fallback=1" (profile=0: the code's values, no file)
+
 ## v1.9.02 (2026-12-10, test build)
 
 - **The HUD's compass tape during a speed camera warning**: without a route, a warning left the HUD's tape at the heading it had when the warning began. Now it follows the heading during the warning, drawn again in place in the lane cell shown, as the route's lanes are (no cell swap or visibility call, v1.7.14's way). The HUD's compass card still yields to the camera picture.

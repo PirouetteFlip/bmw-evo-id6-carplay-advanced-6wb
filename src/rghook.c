@@ -339,8 +339,47 @@ static int cfg_switch(const char *name) {
   }
   return 0;
 }
+#ifdef G30_CC
+/* Read one bounded, versioned profile exactly once per mm-ipod process. No live changes. */
+static unsigned cc_values[CC_COUNT];
+static int cc_state, cc_valid;
+static int cc_parse(const char *s, unsigned *v) {
+  static const unsigned lo[CC_COUNT]={1,1,100,100,100,1,0,0,100,100,1,0,0,0};
+  static const unsigned hi[CC_COUNT]={100,100,2000,2000,5000,5000,60000,5000,100000,100000,10000,1,1,2};
+  const char *magic="G30CC1 ";
+  while (*magic) if (*s++ != *magic++) return 0;
+  for (unsigned i=0;i<CC_COUNT;i++) {
+    unsigned n=0,d=0;
+    while (*s>='0'&&*s<='9') { if (++d>6) return 0; n=n*10+(unsigned)(*s++-'0'); }
+    if (!d || n<lo[i] || n>hi[i] || (i==CC_WITHIN && n && n<100)) return 0;
+    v[i]=n;
+    if (i+1<CC_COUNT && *s++!=' ') return 0;
+  }
+  if (*s=='\n') ++s;
+  return !*s;
+}
+static void cc_load(void) {
+  if (__atomic_load_n(&cc_state,__ATOMIC_ACQUIRE)==2) return;
+  int expected=0;
+  if (__atomic_compare_exchange_n(&cc_state,&expected,1,0,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) {
+    char p[192], b[256];
+    const char *cfg=getenv("RGHOOK_CFG");
+    snprintf(p,sizeof p,"%s/g30_cc_profile",cfg?cfg:"/var/opt/hmi/data/rw/carplaymenu");
+    int n=rg_file_read(p,b,sizeof b);
+    cc_valid=n>0 && n<(int)sizeof(b)-1 && cc_parse(b,cc_values);
+    if (!cc_valid) for(unsigned i=0;i<CC_COUNT;i++) cc_values[i]=cc_default[i];
+    __atomic_store_n(&cc_state,2,__ATOMIC_RELEASE);
+  } else while(__atomic_load_n(&cc_state,__ATOMIC_ACQUIRE)!=2) usleep(1000);
+}
+unsigned rg_g30_value(unsigned i) { cc_load(); return i<CC_COUNT?cc_values[i]:0; }
+int rg_g30_profile_valid(void) { cc_load(); return cc_valid; }
+#endif
+
 /* Switch debug_log: the per-message lines (every route guidance message, the lanes, the control message ids) only with it. Read once. */
 int rg_debug_log(void) {
+#ifdef G30_CC
+  if (rg_g_series() && rg_g30_value(CC_DEBUG)!=2) return (int)rg_g30_value(CC_DEBUG);
+#endif
   static volatile int on = -1;
   if (on < 0)
     on = cfg_switch("debug_log");
@@ -480,11 +519,13 @@ static struct {
 /* v1.9.01, menu car type "BMW G series" only (rg_g_series; from a BMW G30 owner's work on CPA_own v1.7, TMAP; "LaneFix"):
    never re-use an old lane reference across a maneuver / route boundary. A reference can come before its new set; the same old
    index needs a fresh set, and an omitted reference needs a new explicit one. The publish() file (MOST) keeps lanes_shown (1.5.5);
-   the KOMBI's rg_view_get takes these rules instead, and kombi.h keeps the last row shown (steadyLanes). Not taken: the author's
-   transition wait ("B3-B3": clear the cluster when a new maneuver's data is not proven within 600 ms; bench only by its author). */
+   the KOMBI's rg_view_get takes these rules instead, and kombi.h keeps the last row shown (steadyLanes). B3-B3 adds a bounded
+   old-display hold and an evidence gate for the G series (v1.9.03: on with the G series row; after 600 ms what came goes out). */
 static struct { u32 epoch, need_ref, blocked, blocked_idx; } kl;
+static struct { u32 pending, idx, started, old_dist, dist_evidence, off_evidence; } bt;
 static void kl_boundary(u32 had_lane, u32 lane_idx, int route) {
   if (route) {
+    memset(&bt, 0, sizeof bt);
     ++kl.epoch;
     /* Old route indices can be reused. Fail closed rather than display a cached old row. */
     memset(st.lanes, 0, sizeof st.lanes);
@@ -563,19 +604,21 @@ static u32 uint_be(const u8 *p, u32 n) {
 } /* BE, low 32 bits */
 /* The distance in the iPhone's units, from metres (for a maneuver the iPhone sent no distance text for yet; cur_view). Units: 0 km,
    1 mi, 2 m, 3 yd, 4 ft. Integer only (no soft-float in the car's libc): one decimal for km and mi. */
+static __attribute__((noinline)) u32 round10(u32 x) { return (x + 5) / 10 * 10; }
+static __attribute__((noinline)) u32 round50(u32 x) { return (x + 25) / 50 * 50; }
 static void fmt_dist(char *o, u32 cap, u32 m, u32 units) {
   if (units == 1 || units == 3 || units == 4) {
     u32 ft = (m * 3281 + 500) / 1000, yd = (m * 1094 + 500) / 1000;
     if (units == 3 && yd < 500)
-      snprintf(o, cap, "%u yd", yd < 100 ? (yd + 5) / 10 * 10 : (yd + 25) / 50 * 50);
+      snprintf(o, cap, "%u yd", yd < 100 ? round10(yd) : round50(yd));
     else if (units != 3 && ft < 1000)
-      snprintf(o, cap, "%u ft", ft < 100 ? (ft + 5) / 10 * 10 : (ft + 25) / 50 * 50);
+      snprintf(o, cap, "%u ft", ft < 100 ? round10(ft) : round50(ft));
     else {
       u32 t = (m * 10 + 804) / 1609; /* tenths of a mile, rounded */
       snprintf(o, cap, "%u.%u mi", t / 10, t % 10);
     }
   } else if (m < 1000)
-    snprintf(o, cap, "%u m", m < 100 ? (m + 5) / 10 * 10 : (m + 25) / 50 * 50);
+    snprintf(o, cap, "%u m", m < 100 ? round10(m) : round50(m));
   else {
     u32 t = (m + 50) / 100;
     snprintf(o, cap, "%u.%u km", t / 10, t % 10);
@@ -1000,6 +1043,7 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   u32 old_cur = st.cur_idx, had_cur = st.has_cur, old_rs = st.route_state;
   u32 old_lane = st.lane_idx, had_lane = st.has_lane_idx, explicit_lane = 0;
   u32 d2_fields = 0, d2_old_dist = st.dist;
+  u32 bt_dist = 0, bt_text = 0, bt_show = 0;
   static u32 d2_seq, d2_logged;
   const int gs = rg_g_series(), d2_trace = gs && mid == 0x5201 && rg_debug_log();
   u32 d2_rx_ms = d2_trace ? rg_now_ms() : 0;
@@ -1035,6 +1079,9 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     if (mid == 0x5201) {
 #ifdef RGHOOK_KOMBI
       if (d2_trace && id < 32) d2_fields |= (1u << id);
+      if (gs && id == 10 && dn == 4) bt_dist = 1;
+      if (gs && id == 11 && dn > 1) bt_text = 1;
+      if (gs && id == 18 && dn >= 1) bt_show = 1;
 #endif
       switch (id) {
         case 1: {
@@ -1115,6 +1162,22 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     int route_boundary = st.route_state != old_rs && (st.route_state == 5 || st.route_state == 2);
     if (route_boundary || (had_cur && st.has_cur && old_cur != st.cur_idx))
       kl_boundary(had_lane, old_lane, route_boundary);
+    int bt_new = 0;
+    if (st.route_state != 1 || old_rs != 1) memset(&bt, 0, sizeof bt);
+    else if (had_cur && st.has_cur && old_cur != st.cur_idx) {
+      bt_new = 1; /* v1.9.03: this message's fields may still be the old maneuver's: proof from the next ones */
+      memset(&bt, 0, sizeof bt);
+      bt.started = rg_now_ms();
+      bt.pending = bt.started != 0;
+      bt.idx = st.cur_idx;
+      bt.old_dist = d2_old_dist;
+    }
+    if (bt.pending && bt.idx == st.cur_idx && !bt_new) {
+      /* v1.9.03: a distance and its text that came after the change; not "a value other than the old one" (the author's): a
+         reroute's new first turn at the old one's 18 m never proved itself and the cluster was cleared for 50 s (G30, 2026-12-10) */
+      if (bt_dist && bt_text) bt.dist_evidence = 1;
+      if (bt_show) bt.off_evidence = !st.lane_show;
+    }
     if (explicit_lane && st.route_state != 5 && st.route_state != 2) {
       kl.need_ref = 0;
       if (kl.blocked && st.lane_idx != kl.blocked_idx) kl.blocked = 0;
@@ -1217,8 +1280,8 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
 #ifdef RGHOOK_KOMBI
   if (d2_trace) {
     ++d2_seq;
-    /* observation only (the G30 owner's "D2"); v1.9.01: at most 1000 lines a session (was 2000) */
-    if (d2_logged < 1000) {
+    /* observation only (the G30 owner's "D2"); v1.9.01: at most 2000 lines a session */
+    if (d2_logged < rg_g30_value(CC_D2)) {
       char d2[260];
       ++d2_logged;
       snprintf(d2, sizeof d2,
@@ -1227,7 +1290,7 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
         old_cur, st.cur_idx, st.has_cur, d2_old_dist, st.dist,
         st.lane_idx, st.has_lane_idx, st.lane_show, st.has_lane_show, kl.epoch);
       log_text(d2);
-    } else if (d2_logged == 1000) {
+    } else if (d2_logged == rg_g30_value(CC_D2)) {
       ++d2_logged;
       log_text("D2 LIMIT reached; later RX records omitted\n");
     }
@@ -1806,6 +1869,17 @@ int rg_view_get(struct rg_view *v) {
         }
     }
   }
+#ifdef RGHOOK_KOMBI
+  if (gs && bt.pending && rs == 1 && v->index == bt.idx && st.cur_idx == bt.idx) {
+    u32 now = rg_now_ms();
+    if (now) {
+      v->transition_pending = 1;
+      v->transition_age = now - bt.started;
+      v->transition_ready = bt.dist_evidence && v->known &&
+          (v->nl || (bt.off_evidence && st.has_lane_show && !st.lane_show));
+    }
+  }
+#endif
   st_unlock();
   return have;
 }

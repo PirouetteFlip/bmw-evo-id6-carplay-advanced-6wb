@@ -346,6 +346,14 @@ int rg_debug_log(void) {
     on = cfg_switch("debug_log");
   return on;
 }
+/* v1.9.01: switch kombi_g, written by the menu's car type "BMW G series (Ethernet cluster)" (cpm.cpp setCar): the G30 owner's lane
+   and position changes for the Ethernet KOMBI (kombi.h gSeries, rgkombi.cpp, kl above). Read once (mm-ipod lives one CarPlay session). */
+int rg_g_series(void) {
+  static volatile int on = -1;
+  if (on < 0)
+    on = cfg_switch("kombi_g");
+  return on;
+}
 /* Test switch keep_start_marker: the start marker (type 11) stays shown even when the iPhone already lists the first turn after it
    (cur_view). Read once. */
 static int keep_start_marker(void) {
@@ -468,6 +476,33 @@ static struct {
   u32 lane_idx, has_lane_idx, lane_show, has_lane_show;
   struct rgs_lanes lanes[RG_LANESETS];
 } st;
+#ifdef RGHOOK_KOMBI
+/* v1.9.01, menu car type "BMW G series" only (rg_g_series; from a BMW G30 owner's work on CPA_own v1.7, TMAP; "LaneFix"):
+   never re-use an old lane reference across a maneuver / route boundary. A reference can come before its new set; the same old
+   index needs a fresh set, and an omitted reference needs a new explicit one. The publish() file (MOST) keeps lanes_shown (1.5.5);
+   the KOMBI's rg_view_get takes these rules instead, and kombi.h keeps the last row shown (steadyLanes). Not taken: the author's
+   transition wait ("B3-B3": clear the cluster when a new maneuver's data is not proven within 600 ms; bench only by its author). */
+static struct { u32 epoch, need_ref, blocked, blocked_idx; } kl;
+static void kl_boundary(u32 had_lane, u32 lane_idx, int route) {
+  if (route) {
+    ++kl.epoch;
+    /* Old route indices can be reused. Fail closed rather than display a cached old row. */
+    memset(st.lanes, 0, sizeof st.lanes);
+  }
+  kl.need_ref = 1;
+  kl.blocked = had_lane;
+  kl.blocked_idx = lane_idx;
+}
+void rg_kombi_invalidate_lanes(void) {
+  if (!rg_g_series())
+    return;
+  st_lock();
+  kl_boundary(st.has_lane_idx, st.lane_idx, 1);
+  st_unlock();
+}
+#else
+void rg_kombi_invalidate_lanes(void) {}
+#endif
 static const struct rgs_man no_man; /* a maneuver not received (all zero) */
 struct rgs_key {
   u32 used, idx;
@@ -961,6 +996,14 @@ static void on_rg(u32 mid, const u8 *p, u32 n) {
   kick();
 }
 static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
+#ifdef RGHOOK_KOMBI
+  u32 old_cur = st.cur_idx, had_cur = st.has_cur, old_rs = st.route_state;
+  u32 old_lane = st.lane_idx, had_lane = st.has_lane_idx, explicit_lane = 0;
+  u32 d2_fields = 0, d2_old_dist = st.dist;
+  static u32 d2_seq, d2_logged;
+  const int gs = rg_g_series(), d2_trace = gs && mid == 0x5201 && rg_debug_log();
+  u32 d2_rx_ms = d2_trace ? rg_now_ms() : 0;
+#endif
   char b[600];
   int k = snprintf(b, sizeof b, "RG 0x%04X", mid);
   u32 idx = 0xffffffff;
@@ -990,6 +1033,9 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
         k = (int)sizeof b - 1;
     }
     if (mid == 0x5201) {
+#ifdef RGHOOK_KOMBI
+      if (d2_trace && id < 32) d2_fields |= (1u << id);
+#endif
       switch (id) {
         case 1: {
           u32 rs = uint_be(d, dn);
@@ -1045,6 +1091,9 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
           if (dn >= 1) {
             st.lane_idx = uint_be(d, dn);
             st.has_lane_idx = 1;
+#ifdef RGHOOK_KOMBI
+            explicit_lane = 1;
+#endif
           }
           break;
         case 18:
@@ -1061,8 +1110,26 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     }
     i += ln;
   }
-  if (mid == 0x5204 && idx != 0xffffffff)
+#ifdef RGHOOK_KOMBI
+  if (gs && mid == 0x5201) {
+    int route_boundary = st.route_state != old_rs && (st.route_state == 5 || st.route_state == 2);
+    if (route_boundary || (had_cur && st.has_cur && old_cur != st.cur_idx))
+      kl_boundary(had_lane, old_lane, route_boundary);
+    if (explicit_lane && st.route_state != 5 && st.route_state != 2) {
+      kl.need_ref = 0;
+      if (kl.blocked && st.lane_idx != kl.blocked_idx) kl.blocked = 0;
+    }
+  }
+#endif
+  if (mid == 0x5204 && idx != 0xffffffff) {
     on_lanes(idx, p, n);
+#ifdef RGHOOK_KOMBI
+    if (gs && kl.blocked && idx == kl.blocked_idx) {
+      const struct rgs_lanes *fresh = lanes_get(idx);
+      if (fresh && fresh->n) kl.blocked = 0;
+    }
+#endif
+  }
   if (mid == 0x5202 && idx != 0xffffffff) {
     /* v1.6 (bugfinderx 1.6.3; J29 / A90 Supra, Google Maps and Apple Maps: wrong arrows, flickering): a maneuver already kept that
        comes again without its ManeuverType (field 3) is an update of some of its fields: those are taken and the rest kept. Until
@@ -1147,6 +1214,25 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   snprintf(b + k, sizeof b - k, "\n");
   if (rg_debug_log())
     log_text(b);
+#ifdef RGHOOK_KOMBI
+  if (d2_trace) {
+    ++d2_seq;
+    /* observation only (the G30 owner's "D2"); v1.9.01: at most 1000 lines a session (was 2000) */
+    if (d2_logged < 1000) {
+      char d2[260];
+      ++d2_logged;
+      snprintf(d2, sizeof d2,
+        "D2 RX seq=%u mono_ms=%u fields=%08x rs=%u ms=%u old_idx=%u idx=%u has_cur=%u old_dist=%u dist=%u lane=%u has_lane=%u show=%u has_show=%u epoch=%u\n",
+        d2_seq, d2_rx_ms, d2_fields, st.route_state, st.maneuver_state,
+        old_cur, st.cur_idx, st.has_cur, d2_old_dist, st.dist,
+        st.lane_idx, st.has_lane_idx, st.lane_show, st.has_lane_show, kl.epoch);
+      log_text(d2);
+    } else if (d2_logged == 1000) {
+      ++d2_logged;
+      log_text("D2 LIMIT reached; later RX records omitted\n");
+    }
+  }
+#endif
   static u32 logged_state = 0xffffffff; /* without debug_log: only the route's state changes (started, ended) */
   if (mid == 0x5201 && st.route_state != logged_state) {
     logged_state = st.route_state;
@@ -1649,6 +1735,9 @@ static void rg_clear(void) {
   const char *p = getenv("RGHOOK_PPS");
   st_lock();
   memset(&st, 0, sizeof st);
+#ifdef RGHOOK_KOMBI
+  kl_boundary(0, 0, 1);
+#endif
   st_unlock();
   r_unlink(p ? p : RG_PPS);
   if (!p)
@@ -1671,6 +1760,10 @@ int rg_view_get(struct rg_view *v) {
   int have = st.has_cur;
   u32 rs = st.route_state;
   v->rs = rs;
+#ifdef RGHOOK_KOMBI
+  const int gs = rg_g_series();
+  v->lane_epoch = gs ? kl.epoch : 0;
+#endif
   v->hold = rs == 3 || rs == 4;
   if (have) {
     u32 dist, cur = cur_view(&dist, v->dist_s, sizeof v->dist_s); /* the start marker skipped as in publish() */
@@ -1690,7 +1783,17 @@ int rg_view_get(struct rg_view *v) {
     v->units = st.dist_units;
     copy_z(v->road, sizeof v->road, M->road[0] ? M->road : st.road);
     if (st.has_lane_idx) { /* the lanes the iPhone shows now (or held: 1.5.5), as publish() writes them */
+#ifdef RGHOOK_KOMBI
+      /* G series: the iPhone's own set only (kombi.h keeps the last row shown); when a start marker is skipped, wait for the
+         phone to name the real maneuver. Else as publish() (1.5.5's hold) */
+      const struct rgs_lanes *S =
+          !gs ? lanes_shown(cur, dist)
+              : rs != 5 && rs != 2 && cur == st.cur_idx && !kl.need_ref && !kl.blocked && (!st.has_lane_show || st.lane_show)
+                    ? lanes_get(st.lane_idx)
+                    : 0;
+#else
       const struct rgs_lanes *S = lanes_shown(cur, dist);
+#endif
       v->lane_index = st.lane_idx;
       if (S)
         for (u32 q = 0; q < S->n && q < 8; q++) {

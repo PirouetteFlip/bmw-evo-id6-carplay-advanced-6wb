@@ -22,6 +22,7 @@ struct rg_view {
                                     6 proceed to route) */
   unsigned known;                /* 1 = the current maneuver's own data (0x5202) arrived */
   unsigned lane_index;           /* the iPhone's current lane guidance index */
+  unsigned lane_epoch;           /* v1.9.01 G series (Ethernet only): bumped at a reroute / arrival / ended route (rghook.c kl) */
 };
 
 int rg_view_get(struct rg_view *v);                        /* rghook.c: 1 = guidance state filled in, 0 = none yet */
@@ -32,6 +33,8 @@ long rg_fd_read(int fd, void *buf, unsigned n);            /* rghook.c: libc's r
 void rg_log_line(const char *s);                           /* rghook.c: one line to rghook.log */
 int rg_lower_priority(int max);                            /* rghook.c: the calling thread's priority to at most max; the old one */
 int rg_debug_log(void);                                    /* rghook.c: 1 = switch debug_log set (per-event lines), read once */
+int rg_g_series(void);                                     /* rghook.c v1.9.01: 1 = menu car type "BMW G series" (switch kombi_g) */
+void rg_kombi_invalidate_lanes(void);                      /* rghook.c v1.9.01 G series: a route ended after its grace period */
 int rg_song(char *title, char *artist, unsigned cap, unsigned *seq); /* rghook.c v1.8.03: the song now playing (title, artist) and
                                                            its change count (not the session's first song); 1 = one known */
 void rgk_kick(void);                                       /* rgkombi.cpp: guidance arrived; starts the KOMBI worker once */

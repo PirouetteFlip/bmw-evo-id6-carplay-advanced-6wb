@@ -81,7 +81,7 @@ head = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- CarPlay Advanced Settings,
         'from CarPlayMenu.xml.\n       20 CarPlay Advanced Settings: CarPlay directions in HUD, > Setup, Copy logs to USB,'
         '\n          Install update from USB, Restart CarPlay (Setup), Restart head unit, > Tests'
         '\n      159   Setup: Car and HUD type >, Debug logs >, Show the next turn, Shorten long street names, Lanes in cluster lane row\n'
-        '      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD\n'
+        '      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster)\n'
         '       81     Debug logs: CarPlay debug log, HUD debug log -->\n')
 open(dst, 'w').write(head + '<pluginApps>\n  ' + ET.tostring(app, encoding='unicode').rstrip() + '\n</pluginApps>\n')
 HUDXML

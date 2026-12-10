@@ -330,14 +330,17 @@ struct CarType {
   const char *word, *label;
 };
 // MINI + HUD (mini_hud): 1.5.3, ghackt/Carplay-advanced-installer issue #45 (CPA_own: ids 163/164; upstream's 147/148 are our CarPlay debug log)
-const int kNCars = 6;
+// BMW G series (g_series): v1.9.01, also writes kombi_g (the Ethernet KOMBI's G series changes, rgkombi.cpp / kombi.h); hud.h reads
+// the word as Automatic
+const int kNCars = 7;
 // clang-format off
 const CarType kCars[kNCars] = { { 124, 129, "auto", "Automatic" },
                                 { 125, 130, "6wa", "BMW 6WA cluster" },
                                 { 126, 131, "6wb", "BMW 6WB cluster" },
                                 { 127, 132, "6wb_hud", "BMW 6WB cluster + HUD" },
                                 { 128, 133, "mini", "MINI" },
-                                { 163, 164, "mini_hud", "MINI + HUD" } };
+                                { 163, 164, "mini_hud", "MINI + HUD" },
+                                { 246, 247, "g_series", "BMW G series (Ethernet cluster)" } };
 // clang-format on
 const char *const kHudCar = "/var/opt/hmi/data/rw/carplaymenu/hud_car";
 // the radio button for the word in hud_car (no file or a word it does not know: Automatic)
@@ -1948,6 +1951,19 @@ bool setCar(int k) {
     (void)w;
     close(fd);
   }
+  {  // v1.9.01: kombi_g present only with BMW G series (read by mm-ipod at the next CarPlay connection)
+    char kg[96];
+    snprintf(kg, sizeof kg, "%s/kombi_g", kCfgDir);
+    if (k == kNCars - 1) {
+      int f = open(kg, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+      if (f >= 0) {
+        long w = write(f, "1", 1);
+        (void)w;
+        close(f);
+      }
+    } else
+      unlink(kg);
+  }
   for (int j = 0; j < kNCars; j++)
     g_app->updateModel(kCars[j].model, j == k);
   char b[160];
@@ -1970,6 +1986,9 @@ bool onCar3(void *, const bmw::Parcel &) {
 }
 bool onCar4(void *, const bmw::Parcel &) {
   return setCar(4);
+}
+bool onCar6(void *, const bmw::Parcel &) {
+  return setCar(6);
 }
 bool onCar5(void *, const bmw::Parcel &) {
   return setCar(5);
@@ -2274,7 +2293,7 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cols[k];
     self->addHandler(kColours[k].action, d);
   }
-  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5 };
+  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5, onCar6 };
   for (int k = 0; k < kNCars; k++) {
     bmw::ActionDelegate d;
     d.object = self;

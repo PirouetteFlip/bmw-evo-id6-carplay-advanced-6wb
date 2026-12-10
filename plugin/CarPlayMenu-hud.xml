@@ -3,7 +3,7 @@
        20 CarPlay Advanced Settings: CarPlay directions in HUD, > Setup, Copy logs to USB,
           Install update from USB, Restart CarPlay (Setup), Restart head unit, > Tests
       159   Setup: Car and HUD type >, Debug logs >, Show the next turn, Shorten long street names, Lanes in cluster lane row
-      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD
+      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster)
        81     Debug logs: CarPlay debug log, HUD debug log -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
@@ -29,6 +29,7 @@
     <raAction id="155" />
     <hmiAction id="161" target="159" />
     <raAction id="163" />
+    <raAction id="246" />
     <raAction id="230" />
     <raAction id="234" />
     <raAction id="238" />
@@ -90,7 +91,11 @@
       <synonyms />
     </textIdModel>
     <raBoolModel id="164" />
+    <raBoolModel id="247" />
     <textIdModel id="165" textId="37">
+      <synonyms />
+    </textIdModel>
+    <textIdModel id="248" textId="63">
       <synonyms />
     </textIdModel>
     <raBoolModel id="231" />
@@ -163,6 +168,7 @@
         <radiobutton action="127" id="142" model="132" text="" textModel="137" />
         <radiobutton action="128" id="143" model="133" text="" textModel="138" />
         <radiobutton action="163" id="166" model="164" text="" textModel="165" />
+        <radiobutton action="246" id="249" model="247" text="" textModel="248" />
       </components>
     </hmiState>
   </hmiStates>

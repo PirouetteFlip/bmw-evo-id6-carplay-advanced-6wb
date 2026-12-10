@@ -37,6 +37,7 @@ TEXTS = {
     30: 'BMW 6WB cluster + HUD',
     31: 'MINI',
     37: 'MINI + HUD',  # v1.5 (ghackt 1.5.3)
+    63: 'BMW G series (Ethernet cluster)',  # v1.9.01 (switch kombi_g)
     # 38 'Show the next turn' (v1.5, ghackt 1.5.4) and 39 'Shorten long street names' (v1.5): out in v1.8.03 (ids kept unused)
     59: 'Time left before street name',  # v1.8.03, Setup
     60: 'Street name and drive time (off navi)',

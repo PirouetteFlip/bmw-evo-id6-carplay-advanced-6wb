@@ -1681,7 +1681,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.02 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -4233,7 +4233,8 @@ void addrText(const PosTexts &t, char *o, u32 cap) {  // field 2 the dong, field
 // pointer. The HUD at night: the N in colour 6 (8 is orange like 4 there), so a day / night change draws it again. Each piece goes
 // as a polygon of its own (cmpCell; the car-verified way, about 80 calls a change); Test: v1.8.02 joins a colour's pieces with
 // zero-width bridges instead (merge) to see whether the car leaves the bridges out. Into the picture buffer not shown and the lane
-// cell not shown, then swapped in, as a maneuver's picture and lanes are. During a speed camera warning only the cluster's.
+// cell not shown, then swapped in, as a maneuver's picture and lanes are. During a speed camera warning only the cluster's
+// card; v1.9.02 (the owner, 2026-12-10): the HUD's tape too, in place in its lane cell shown, as the route's lanes (hudLaneHeld).
 bool g_cmpLost, g_cmpNight;
 u32 g_cmpLogs;
 __attribute__((noinline)) u32 div225(u32 v) {
@@ -4316,10 +4317,23 @@ u32 cmpDraw(int dir, bool lost, bool merge) {
   if (!laneCellMode())
     return sent;
   for (int sl = 0; sl < 2; sl++) {
-    if (!g_hostOf[sl] || (sl && (!g_mirror || held())))
+    if (!g_hostOf[sl] || (sl && !g_mirror))
       continue;
     u8 inst = instOf(sl);
     u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
+    if (hudLaneHeld(sl)) {  // v1.9.02: the HUD's tape during a warning as the route's lanes (v1.7.14): in place, none shown: after it
+      if (shown) {
+        tHB(inst, kRemoveAll, shown, 0);
+        sent += cmpCell(inst, shown, 3, dir, lost, night6, 0, kLcY0[sl], merge);
+      }
+      static u32 said;
+      if (said < 20 && g_log) {
+        said++;
+        logT(shown ? "CarPlayMenu: HUD: v1.9.02 compass tape during a speed camera warning: drawn in place in the HUD's lane cell shown"
+                   : "CarPlayMenu: HUD: v1.9.02 compass tape during a speed camera warning: none shown on the HUD, drawn after it");
+      }
+      continue;
+    }
     tHB(inst, kRemoveAll, next, 0);
     sent += cmpCell(inst, next, sl ? 3 : 1, dir, lost, night6, 0, kLcY0[sl], merge);
     if (shown) {
@@ -4367,7 +4381,7 @@ void compassStep(bool force) {
     char m[200];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 compass: heading %u.%u, %u cm/s, fix %02x: direction %d%s%s%s, %u polygons, %u ms",
              g_gpsHdg / 10, g_gpsHdg % 10, g_gpsSpd, g_gpsFix, g_cmpDir, lost ? ", GPS lost (grey, no pointer)" : "",
-             night && !lost ? ", N white (night)" : "", held() ? ", the cluster only (camera warning)" : "", n, nowMs() - t0);
+             night && !lost ? ", N white (night)" : "", held() ? ", camera warning: the HUD's card after it, its tape in place" : "", n, nowMs() - t0);
     logT(m);
   }
 }

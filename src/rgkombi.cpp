@@ -123,6 +123,66 @@ void stampLog(const char *s) {
   rg_log_line(b);
 }
 
+// v1.9.01 G series only (the G30 owner's "D1" trace of what goes to the KOMBI and back), with debug_log; observation only. At most
+// 3000 lines a session (the author's 12000).
+static u32 d1Count = 0;
+static bool d1Allowed() {
+  if (!rg_debug_log()) return false;
+  if (d1Count >= 3000) {
+    if (d1Count == 3000) { ++d1Count; stampLog("D1 LIMIT reached; later diagnostic events omitted"); }
+    return false;
+  }
+  ++d1Count;
+  return true;
+}
+static void d1Log(const char *msg) {
+  char b[1100];
+#ifdef KOMBI_HOST
+  struct timespec t = {};
+  clock_gettime(CLOCK_REALTIME, &t);
+  u32 utc = (u32)t.tv_sec % 86400, ms = (u32)t.tv_nsec / 1000000;
+#else
+  rgk_timespec t = {};
+  clock_gettime(0, &t);
+  u32 utc = (u32)t.sec % 86400, ms = (u32)t.nsec / 1000000;
+#endif
+  snprintf(b, sizeof b, "D1 %02u:%02u:%02u.%03u UTC mono_ms=%u %s", utc/3600, utc/60%60, utc%60, ms, nowMs(), msg);
+  rg_log_line(b);
+}
+static void d1Context(const char *event, u32 idx, u32 metres, u32 lanes, u32 pos, u32 m0, u32 span) {
+  if (!d1Allowed()) return;
+  char b[220];
+  snprintf(b, sizeof b, "CTX %s idx=%u metres=%u lanes=%u pos=%u anchor_m0=%u span=%u", event, idx, metres, lanes, pos, m0, span);
+  d1Log(b);
+}
+static void d1Frame(const char *event, u16 method, u16 sess, const u8 *body, u32 len) {
+  if (!d1Allowed()) return;
+  char b[900];
+  unsigned type = 0, idx = 0;
+  const bool tx = event[0]=='T' && body;
+  if (tx) { type = kombi::modelType(body,len); idx = kombi::modelIndex(body,len); }
+  int k = snprintf(b, sizeof b, "%s method=0x%04x session=%u len=%u type=%u idx=%u", event, (unsigned)method, (unsigned)sess, len, type, idx);
+  if (tx && method == 9 && type == 17 && len >= 30)
+    k += snprintf(b+k, sizeof b-k, " position_m=%u", kombi::f64ToU(body+22));
+  if (tx && method == 10 && type == 29 && len >= 31)
+    k += snprintf(b+k, sizeof b-k, " maneuver_pos_m=%u", kombi::f64ToU(body+23));
+  if (tx && method == 10 && type == 15 && len >= 58)
+    k += snprintf(b+k, sizeof b-k, " lane_ref_bytes=%u", kombi::getU32(body+54));
+  if (tx && method == 9 && type == 33 && len > 30)
+    k += snprintf(b+k, sizeof b-k, " guidance_state_byte=%u", (unsigned)body[30]);
+  // Only navigation control/model frames; no road-name text frames. Bounded hex prefix.
+  if (tx && (method==9 || method==10 || method==16)) {
+    const char *hex="0123456789abcdef";
+    u32 lim=len>256?256:len;
+    k += snprintf(b+k,sizeof b-k," hex%s=",lim<len?"_prefix":"");
+    for (u32 i=0;i<lim && k+2<(int)sizeof b;i++) {b[k++]=hex[body[i]>>4]; b[k++]=hex[body[i]&15];}
+    b[k]=0;
+  } else if (!tx && body && len >= 16) {
+    snprintf(b+k,sizeof b-k," reply_type=0x%02x reply_code=0x%02x",(unsigned)body[14],(unsigned)body[15]);
+  }
+  d1Log(b);
+}
+
 const char *env(const char *n) {
   const char *v = getenv(n);
   return v && *v ? v : 0;
@@ -323,6 +383,16 @@ void *worker(void *) {
   char enabled[160];
   snprintf(enabled, sizeof enabled, "%s/hud_guidance", cfg ? cfg : kCfg);
   stampLog("kombi: CarPlay directions to the Ethernet KOMBI (SOME/IP 0xB006), from mm-ipod");
+  {  // v1.9.01: kombi_g, the menu's car type "BMW G series (Ethernet cluster)" (cpm.cpp setCar), read once per CarPlay session
+    char p[170];
+    snprintf(p, sizeof p, "%s/kombi_g", cfg ? cfg : kCfg);
+    kombi::gSeries() = exists(p);
+    if (kombi::gSeries()) {
+      kombi::lanesWithin() = 0;  // the lane row at any distance (kombi_lanes_within below still decides when it is there)
+      kombi::g_d1_frame = d1Frame;
+      kombi::g_d1_context = d1Context;
+    }
+  }
   {  // The street's width in the windscreen HUD (kombi.h fitRoad), read once per CarPlay session. kombi_road_ruler: a row of digits
      // instead of every street; kombi_road_max: how many of them the HUD showed whole, 8..60 (else kombi::kRoadDigits)
     char p[170], nb[16];
@@ -365,12 +435,15 @@ void *worker(void *) {
     if (ok)
       rg_file_unlink(marker);
   }
+  if (kombi::gSeries())
+    stampLog("kombi: v1.9.01 car type BMW G series (kombi_g): composite lane arrows, the lane row held, position every 120 ms, "
+             "Type 17 / 33 on one position; D1 trace with debug_log");
   bool watching = false, prevHave = false, yielded = false, everActive = false, inGap = false, waiting = false;
   u32 lastActive = 0, waitSince = 0, waitIdx = 0;
   static Slog slog;
   slog.init();
   for (;;) {
-    usleep(500000);
+    usleep(kombi::gSeries() ? 120000 : 500000);  // G series: every 120 ms (the G30 owner's); else 500 ms
     rg_view v;
     u32 now = nowMs();
     bool on = exists(enabled), got = on && rg_view_get(&v), active = got && v.active;
@@ -441,6 +514,8 @@ void *worker(void *) {
       memset(&m, 0, sizeof m);
     bool was = g_out.shown;
     g_out.tick(have, m, now);
+    if (!have && was)
+      rg_kombi_invalidate_lanes();  // G series: the route ended (after the gap's grace); nothing on other cars
     if (g_out.shown && !was) {
       rg_file_write(marker, mine);
       if (!watching) {

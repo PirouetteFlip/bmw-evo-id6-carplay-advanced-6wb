@@ -261,12 +261,19 @@ class HudV1802(unittest.TestCase):
         self.assertIn(8, fills(sc[0], 0, BUFA) + fills(sc[0], 0, BUFB) + fills(sc[0], 0, LA) + fills(sc[0], 0, LB))  # by day: 8
 
     def test_compass_during_warning(self):
-        """during a speed camera warning only the cluster's compass; after it all again on both"""
+        """during a speed camera warning the cluster's compass, and (v1.9.02, the owner 2026-12-10) the HUD's tape in place in
+        its lane cell shown as the route's lanes (v1.7.14): no card on the HUD, no visibility call or swap there; after it all again"""
         pos = 'pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로')
-        sc, _ = self.scenes(pos, c17(0, 30), 'addr', 'hold', 'clock 21000', c17(900, 30), 'addr', 'unhold', 'clock 22000',
-                            c17(900, 30), 'addr')
+        sc, out = self.scenes(pos, c17(0, 30), 'addr', 'hold', 'clock 21000', c17(900, 30), 'addr', 'unhold', 'clock 22000',
+                              c17(900, 30), 'addr')
         self.assertTrue(polys(sc[1], 0, BUFA) + polys(sc[1], 0, BUFB))
-        self.assertFalse([1 for i, f, d in sc[1] if i == 2])
+        shown = LA if polys(sc[0], 2, LA) else LB
+        hud = [(f, d) for i, f, d in sc[1] if i == 2]
+        self.assertFalse(polys(sc[1], 2, BUFA) + polys(sc[1], 2, BUFB))  # the card yields
+        self.assertTrue(polys(sc[1], 2, shown))  # the tape: the new heading, in the cell shown
+        self.assertFalse(polys(sc[1], 2, LB if shown == LA else LA))
+        self.assertFalse([1 for f, d in hud if f in (0x204, 0x20E)])  # no visibility call, no swap
+        self.assertIn('v1.9.02 compass tape during a speed camera warning: drawn in place', '\n'.join(out))
         self.assertTrue(polys(sc[2], 2, BUFA) + polys(sc[2], 2, BUFB))  # after it: both again
         self.assertTrue(polys(sc[2], 2, LA) + polys(sc[2], 2, LB))
 

@@ -22,6 +22,28 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.02 (2026-12-10, test build)
+
+- **The HUD's compass tape during a speed camera warning**: without a route, a warning left the HUD's tape at the heading it had when the warning began. Now it follows the heading during the warning, drawn again in place in the lane cell shown, as the route's lanes are (no cell swap or visibility call, v1.7.14's way). The HUD's compass card still yields to the camera picture.
+
+## v1.9.01 (2026-12-10, test build)
+
+- **A menu row for G series (Ethernet cluster) cars**: Setup > Car and HUD type has **BMW G series (Ethernet cluster)** (off by default). It carries the changes 대구ll오사방 made for a G30. Not chosen, everything works as in v1.9.
+
+<details>
+<summary>Details</summary>
+
+- Chosen, it makes the switch file `kombi_g`, applied after a restart. What changes (on the Ethernet cluster's path only):
+  - Two arrows in a lane (straight + left etc.). If the cluster refuses, the log says "composite lanes rejected" and one arrow per lane is sent until the next restart.
+  - A maneuver without lanes clears the template's lane reference.
+  - Lanes and arrows change only after the same value for longer (13 / 9 times, 120 ms apart), so they do not flicker.
+  - The position (Type 17) and the guidance state (Type 33) are sent to the cluster to match.
+  - The lane row is kept through short gaps and cleared 250 m on or at the next maneuver. The 800 m limit is gone.
+- Left out: the switch right after a turn (B3-B3), the distance rounding change.
+- Thanks: 대구ll오사방 (the G30 changes and their test notes).
+
+</details>
+
 ## v1.9 (2026-12-10)
 
 **In short: without a route the cluster and the HUD show the district and road you are on, the driving time and a compass. While guiding, the time left goes before the street name, a new route gets a departure line, and a new song its title. All four can be switched in Setup.** (Only with the menu's car type BMW 6WB or 6WB + HUD.)

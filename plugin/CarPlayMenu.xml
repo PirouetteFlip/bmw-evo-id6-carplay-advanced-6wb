@@ -11,7 +11,7 @@
       159   Setup (v1.5): Car and HUD type >, Debug logs >, Time left before street name, Street name and drive time (off navi),
             Compass (off navi), Song title on change (v1.8.03; Show the next turn 167-170 and Shorten long street names 171-174,
             v1.5 .. v1.8.02, taken out: never to be reused)
-      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD
+      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster)
        81     Debug logs (v1.3; "HUD effects" until v1.2): CarPlay debug log, HUD debug log (v1.1; the Effect colour page is gone, its actions and models stay defined, unused)
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
@@ -58,6 +58,7 @@
       <raAction id="155"/>
       <hmiAction id="161" target="159"/>
       <raAction id="163"/>
+      <raAction id="246"/>
       <raAction id="230"/>
       <raAction id="234"/>
       <raAction id="238"/>
@@ -123,7 +124,9 @@
       <textIdModel id="157" textId="35"><synonyms/></textIdModel>
       <textIdModel id="160" textId="36"><synonyms/></textIdModel>
       <raBoolModel id="164"/>
+      <raBoolModel id="247"/>
       <textIdModel id="165" textId="37"><synonyms/></textIdModel>
+      <textIdModel id="248" textId="63"><synonyms/></textIdModel>
       <raBoolModel id="231"/>
       <textIdModel id="232" textId="59"><synonyms/></textIdModel>
       <raBoolModel id="235"/>
@@ -196,6 +199,7 @@
           <radiobutton action="127" id="142" model="132" text="" textModel="137"/>
           <radiobutton action="128" id="143" model="133" text="" textModel="138"/>
           <radiobutton action="163" id="166" model="164" text="" textModel="165"/>
+          <radiobutton action="246" id="249" model="247" text="" textModel="248"/>
         </components>
       </hmiState>
       <hmiState id="50" text="Touchpad sensitivity" textModel="51">

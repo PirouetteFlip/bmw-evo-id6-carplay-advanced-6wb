@@ -57,7 +57,22 @@ typedef unsigned u32;
 namespace T = nbt::kombinav::tmpl;
 
 void (*g_log)(const char *) = 0;
+void (*g_d1_frame)(const char *, u16, u16, const u8 *, u32) = 0;
+void (*g_d1_context)(const char *, u32, u32, u32, u32, u32, u32) = 0;
 int (*g_debug)(void) = 0;  // switch debug_log (rg_debug_log): the per-maneuver lines only with it; none = off
+// v1.9.01: the menu's car type "BMW G series (Ethernet cluster)" (switch kombi_g, rgkombi.cpp): the changes a BMW G30 owner made on
+// CPA_own v1.7 with TMAP (composite lane arrows, a 120 ms position feed with Type 17 / 33 kept on one position, the lane row held,
+// a maneuver told by its index and route). Off (every other car): exactly as v1.9. compositeOff: the KOMBI refused a lane row with
+// more than one arrow in a lane once; from then on one arrow a lane, for the session (our fallback; the author's had none).
+inline bool &gSeries() {
+  static bool v = false;
+  return v;
+}
+inline bool &compositeOff() {
+  static bool v = false;
+  return v;
+}
+// diagnostics (the G30 owner's "D1"), set by rgkombi.cpp only for the G series with debug_log
 
 // ---- KOMBI vocabulary (BMW.IC.Guidance; values from NBT-AAD: LEFT 6 / RIGHT 7 / DESTINATION 10 car-verified, the rest by name) -------
 enum {
@@ -391,22 +406,50 @@ inline bool patchText(u8 *b, u32 &n, const char *text, u32 maxChars, u32 *end) {
   return false;
 }
 
+// G series: besides the lane's arrow, its other ways (rg_lane's angles: up to 4 distinct codes) go into the lane model; the order of
+// the pairs straight + left [1,6], right + straight [7,1], U-turn + left [8,6] is the G30's own (its native capture). Other cars and
+// compositeOff: extraCount stays 0, one arrow a lane as before.
 struct Lanes {
   u32 n;
   u8 kind[kLaneMax], arrow[kLaneMax];
+  u8 extraCount[kLaneMax], extra[kLaneMax][4];
 };
+inline u32 laneCodes(const Lanes &l, u32 i, u8 *out) {
+  out[0] = l.arrow[i];
+  u32 n = 1;
+  if (gSeries() && !compositeOff())
+    for (u32 j = 0; j < l.extraCount[i] && j < 4; ++j)
+      out[n++] = l.extra[i][j];
+  // Exact order observed in the G30 native capture for these pairs only.
+  if (n == 2 && ((out[0] == kStraight && out[1] == kRight) ||
+                 (out[0] == kLeft && out[1] == kStraight) ||
+                 (out[0] == kLeft && out[1] == kUturnLeft))) {
+    u8 t = out[0]; out[0] = out[1]; out[1] = t;
+  }
+  return n;
+}
+inline bool sameLaneDirections(const Lanes &a, u32 i, const Lanes &b, u32 j) {
+  u8 x[5], y[5];
+  u32 nx = laneCodes(a, i, x), ny = laneCodes(b, j, y);
+  if (nx != ny) return false;
+  // Compare direction sets (order in incoming iAP2 events need not be stable).
+  for (u32 k = 0; k < nx; ++k) {
+    bool found = false;
+    for (u32 q = 0; q < ny; ++q) if (x[k] == y[q]) found = true;
+    if (!found) return false;
+  }
+  return true;
+}
 inline bool sameLanes(const Lanes &a, const Lanes &b) {
-  if (a.n != b.n)
-    return false;
+  if (a.n != b.n || a.n > kLaneMax) return false;
   for (u32 i = 0; i < a.n; i++)
-    if (a.kind[i] != b.kind[i] || a.arrow[i] != b.arrow[i])
-      return false;
+    if (a.kind[i] != b.kind[i] || !sameLaneDirections(a, i, b, i)) return false;
   return true;
 }
 
 // ---- the lane model 0x1B (method 0x0010), NBT-AAD's decoding of 126 factory frames -------------------------------------------
 //   body = handle | model id (0x1B000000) | 0x1B | len - 17 | 1 | model id | 0x1B | n | lanes | m | boundaries | d0 | d1 | d2 | 0
-//   lane = 1 | kind | 1 | 1 + arrow | 0 (no hint bytes) | 0;  boundary left of each lane + a 0: 0 at the edge / between different
+//   lane = 1 | kind | 1 | count + arrow bytes | 0 (no hint bytes) | 0;  boundary left of each lane + a 0: 0 at the edge / between different
 //   arrows, 2 between the same arrow. d0 = d1 = the route position (metres to the destination) where the section starts, d2 its length.
 const u32 kLaneModel0 = 0x1B000000;
 enum {
@@ -425,9 +468,11 @@ inline u32 encodeLaneModel(u8 *o, u32 handle, const Lanes &l, u32 d0, u32 d2) {
     body[k++] = 1;
     body[k++] = l.kind[i];
     body[k++] = 1;
-    putU32(body + k, 1);
+    u8 codes[5];
+    u32 count = laneCodes(l, i, codes);
+    putU32(body + k, count);
     k += 4;
-    body[k++] = l.arrow[i];
+    for (u32 j = 0; j < count; ++j) body[k++] = codes[j];
     putU32(body + k, 0);
     k += 4;
     putU32(body + k, 0);
@@ -437,7 +482,7 @@ inline u32 encodeLaneModel(u8 *o, u32 handle, const Lanes &l, u32 d0, u32 d2) {
   putU32(body + k, l.n + 1);
   k += 4;
   for (u32 i = 0; i < l.n; i++)
-    body[k++] = i == 0 || l.arrow[i] != l.arrow[i - 1] ? 0 : 2;
+    body[k++] = i == 0 || !sameLaneDirections(l, i, l, i - 1) ? 0 : 2;
   body[k++] = 0;
   uToF64(body + k, d0);
   k += 8;
@@ -562,6 +607,8 @@ struct Graph {
   bool start(int dir, const char *road, const char *dist, int unit, const Lanes *lanes, Batch &out) {
     out.clear();
     bool withLanes = lanes && lanes->n, hasPos = false;
+    if (!withLanes && gSeries())
+      anchor = false;
     u32 pos = 0;
     static u8 b[kBody], lm[kBody];
     for (u32 i = 0; i < T::phase_b_count; i++) {
@@ -594,6 +641,10 @@ struct Graph {
               return false;
           }
         }
+      } else if (gSeries() && t.method == 0x000A && modelType(b, n) == 15 && n >= 58 && getU32(b + 54)) {
+        // G series, no row: the template's maneuver keeps no reference to the template's own lanes (they could show again)
+        if (!withLaneRefs(b, n, 0, 0))
+          return false;
       }
       out.add(t.method, b, n);
     }
@@ -1014,25 +1065,31 @@ struct Client {
     req[14] = 0;
     req[15] = 0;
     memcpy(req + 16, body, len);
+    if (g_d1_frame) g_d1_frame("TX_ATTEMPT", method, sess, body, len);
     if (!sendAll(f, req, 16 + len)) {
+      if (g_d1_frame) g_d1_frame("TX_FAIL", method, sess, 0, 0);
       why("send failed");
       return false;
     }
+    if (g_d1_frame) g_d1_frame("TX_SENT", method, sess, 0, 0);
     static u8 m[kMaxReply];
     u32 n = 0;
     for (u32 c = 0;; c++) {
       int e = readMessage(f, m, n);
       if (e == 1) {
+        if (g_d1_frame) g_d1_frame("RX_MISSING", method, sess, 0, 0);
         why("no reply / connection closed");
         return false;
       }
       if (e == 2) {
+        if (g_d1_frame) g_d1_frame("RX_INVALID", method, sess, 0, 0);
         why("invalid SOME/IP length");
         return false;
       }
       if (!isCookie(m))
         break;
       if (c >= kMaxCookies) {
+        if (g_d1_frame) g_d1_frame("RX_COOKIES_ONLY", method, sess, 0, 0);
         why("only magic cookies received");
         return false;
       }
@@ -1040,9 +1097,11 @@ struct Client {
     u16 svc = (u16)(m[0] << 8 | m[1]), rm = (u16)(m[2] << 8 | m[3]), cid = (u16)(m[8] << 8 | m[9]), rs = (u16)(m[10] << 8 | m[11]);
     if (svc != 0xB006 || rm != method || cid != kClientId || rs != sess || m[14] != 0x80 || m[15] != 0x00) {
       rejected = true;
+      if (g_d1_frame) g_d1_frame("RX_REJECT", method, sess, m, n);
       why("reply is not a matching E_OK");
       return false;
     }
+    if (g_d1_frame) g_d1_frame("RX_OK", method, sess, m, n);
     return true;
   }
   enum Result {
@@ -1099,6 +1158,7 @@ struct Client {
 // ---- what the cluster shows: NBT-AAD's display driver (j29_display.cpp) for the iPhone's guidance ---------------------------
 struct Man {
   int dir;
+  u32 laneEpoch; // Ethernet route boundary, even if the phone reuses the maneuver index
   u32 index;  // the iPhone's maneuver index (1.6.3: another arrow or street on the same maneuver waits for kManTicks ticks)
   int unit;
   char road[96];
@@ -1514,6 +1574,7 @@ inline void manOf(const rg_view &v, Man &m) {
   memset(&m, 0, sizeof m);
   m.dir = direction(v.type, v.angle, v.side);
   m.index = v.index;
+  m.laneEpoch = v.lane_epoch;
   m.roadFb = v.roadfb != 0;
   u32 width = roadWidth();
   {
@@ -1588,12 +1649,23 @@ inline void manOf(const rg_view &v, Man &m) {
     for (u32 i = 0; i < v.nl; i++) {
       const rg_lane &L = v.lanes[i];
       int a = L.hl != 1000 ? L.hl : L.na ? L.ang[0] : 1000;
-      if (a == 1000) {
+      if (gSeries() ? a < -180 || a > 180 : a == 1000) {
         m.lanes.n = 0;
         break;
       }
       m.lanes.kind[i] = L.status ? kLaneTake : kLaneOther;
       m.lanes.arrow[i] = (u8)laneArrow(a);
+      // G series: every way the lane has, not only the highlighted (or first) one; the highlight stays the lane's own arrow
+      for (u32 j = 0; gSeries() && j < L.na && j < 4; ++j) {
+        int angle = L.ang[j];
+        if (angle < -180 || angle > 180) continue;
+        u8 code = (u8)laneArrow(angle);
+        bool duplicate = code == m.lanes.arrow[i];
+        for (u32 q = 0; q < m.lanes.extraCount[i]; ++q)
+          if (m.lanes.extra[i][q] == code) duplicate = true;
+        if (!duplicate && m.lanes.extraCount[i] < 4)
+          m.lanes.extra[i][m.lanes.extraCount[i]++] = code;
+      }
     }
   }
 }
@@ -1613,12 +1685,26 @@ inline void manOf(const rg_view &v, Man &m) {
 // rghook.c's hold (LANE_HOLD_BACK) gives way to a GPS jump of up to 250 m (was 50).
 const u32 kLaneGapMs = 2500;
 const u32 kLanesSlackM = 200, kCandTicks = 3, kLaneChangeMs = 5000;
+const u32 kLaneAwayM = 250;  // G series: the row held for a maneuver goes once the car is this much further from it than it was
 // 1.6.3 (J29 / A90 Supra, Google Maps and Apple Maps: "the turn-by-turn shows wrong directional arrows and constant flickering"):
 // every new arrow or street is a maneuver block on the KOMBI (a whole graph when in-place updates are refused), which redraws the
 // arrow. A maneuver whose arrow or street went back and forth (an update of it without its type, rghook.c, read as straight on;
 // a street with two spellings) was drawn again on each change, 4 s apart for a street. Now another arrow or street on the maneuver
 // already shown (the same index) is drawn once it has been the same on kManTicks ticks in a row (1 s); a new maneuver at once.
 const u32 kManTicks = 2;
+// G series: the worker ticks every 120 ms (rgkombi.cpp), so the same times in more ticks: 1.5 s -> 13 ticks, 1 s -> 9 (the author's
+// 7 and 4 made them 0.84 s and 0.48 s)
+inline u32 candTicksNeed() {
+  return gSeries() ? 13 : kCandTicks;
+}
+inline u32 manTicksNeed() {
+  return gSeries() ? 9 : kManTicks;
+}
+// G series: the lane row's position at most every 120 ms (the author's G30 choice, against the HUD's lane row moving up and
+// down); else once a second
+inline u32 feedEveryMs() {
+  return gSeries() ? 120 : 1000;
+}
 inline u32 &lanesWithin() {  // g_lanesWithin (rgkombi.cpp: kombi_lanes_within), header-only
   static u32 v = 800;
   return v;
@@ -1633,14 +1719,34 @@ struct Output {
   Lanes lastLanes;
   u32 tGraph, tPos, retryAt;
   Lanes candLanes;  // a new lane row seen once
-  bool candValid, lanesGone, lanesNear;
-  u32 tLanesGone, candTicks;
+  bool candValid, lanesGone, lanesNear, laneBlocked;
+  u32 tLanesGone, candTicks, laneLeast, lastEpoch;
   u32 lastIndex;  // the maneuver shown (1.6.3)
   bool candManValid;  // another arrow / street for it, seen candManTicks ticks in a row
   int candDir;
   char candRoad[96];
   u32 candManTicks;
 
+  // G series (the G30 owner's, from his captures): the batch's current position (Type 17, offset 22) and the guidance state's
+  // (Type 33, 59 bytes, state 2, offset 47) set to the position the feed sends, so the KOMBI gets one position, not two
+  void syncCurrent(Batch &x, bool newGraph, const Man &m) {
+    u32 pos;
+    if (!gSeries())
+      return;
+    if (!m.lanes.n || !g.feedPosition(m.hasStep, m.metres, pos) || !pos) return;
+    bool ready = !newGraph;
+    for (u32 i = 0; i < x.n; ++i) {
+      u8 *p = x.data + x.off[i];
+      u32 n = x.len[i];
+      if (x.method[i] != 9 || n < 30 || getU32(p) != g.handle) continue;
+      if (newGraph && modelType(p,n) == 17 && f64ToU(p+22)) {
+        uToF64(p+22,pos);
+        ready = true;
+      } else if (ready && modelType(p,n) == 33 && n == 59 && p[30] == 2) {
+        uToF64(p+47,pos);
+      }
+    }
+  }
   void init() {
     g.init();
     c.init();
@@ -1655,9 +1761,9 @@ struct Output {
     lastRoad[0] = lastDist[0] = 0;
     lastLanes.n = 0;
     tGraph = tPos = 0;
-    candValid = lanesGone = lanesNear = false;
+    candValid = lanesGone = lanesNear = laneBlocked = false;
     candLanes.n = 0;
-    tLanesGone = candTicks = 0;
+    tLanesGone = candTicks = laneLeast = lastEpoch = 0;
     lastIndex = 0;
     candManValid = false;
     candDir = -1;
@@ -1712,14 +1818,43 @@ struct Output {
     retryAt = now + 5000;
   }
 
+  // a row with a lane of more than one arrow as it would go out now (G series, before a refusal)
+  static bool composite(const Lanes *l) {
+    if (!l)
+      return false;
+    for (u32 i = 0; i < l->n; i++) {
+      u8 c[5];
+      if (laneCodes(*l, i, c) > 1)
+        return true;
+    }
+    return false;
+  }
   bool showManeuver(const Man &m, u32 now) {
+    if (g_d1_context) g_d1_context("MANEUVER", m.index, m.metres, m.lanes.n, 0, g.m0, g.span);
     const Lanes *lp = m.lanes.n ? &m.lanes : 0;
     bool done = false;
     if (shown && inplaceOk && g.maneuver(m.dir, m.road, m.dist, m.unit, lp, all, b)) {
+      syncCurrent(b, false, m);
       int r = send("in-place maneuver", b);
       if (r == Client::kOk)
         done = true;
-      else if (r == Client::kRejected) {
+      else if (r == Client::kRejected && composite(lp)) {  // G series: perhaps the lanes with more than one arrow (fallback below)
+        compositeOff() = true;
+        log("CarPlayMenu: KOMBI: in-place update with composite lanes rejected: one arrow a lane from now on (G series)");
+        if (g.maneuver(m.dir, m.road, m.dist, m.unit, lp, all, b)) {
+          syncCurrent(b, false, m);
+          r = send("in-place maneuver", b);
+          if (r == Client::kOk)
+            done = true;
+        }
+        if (!done && r == Client::kRejected) {
+          log("CarPlayMenu: KOMBI: in-place update rejected: whole graphs from now on");
+          inplaceOk = false;
+        } else if (!done) {
+          linkLost(now);
+          return false;
+        }
+      } else if (r == Client::kRejected) {
         log("CarPlayMenu: KOMBI: in-place update rejected: whole graphs from now on");
         inplaceOk = false;
       } else {
@@ -1733,7 +1868,18 @@ struct Output {
         failed = true;
         return false;
       }
+      syncCurrent(b, true, m);
       int r = send("route graph", b);
+      if (r == Client::kRejected && composite(lp)) {  // G series: once, the same graph with one arrow a lane
+        compositeOff() = true;
+        log("CarPlayMenu: KOMBI: route graph with composite lanes rejected: one arrow a lane from now on (G series)");
+        if (!g.start(m.dir, m.road, m.dist, m.unit, lp, b)) {
+          failed = true;
+          return false;
+        }
+        syncCurrent(b, true, m);
+        r = send("route graph", b);
+      }
       if (r == Client::kRejected) {
         log("CarPlayMenu: KOMBI rejected the route graph: CarPlay arrows off until the HMI restarts");
         failed = true;
@@ -1756,11 +1902,15 @@ struct Output {
     tGraph = now;
     lastDir = m.dir;
     lastIndex = m.index;
+    lastEpoch = m.laneEpoch;
     candManValid = false;
     lastUnit = m.unit;
     cpy(lastRoad, m.road, sizeof lastRoad);
     cpy(lastDist, m.dist, sizeof lastDist);
+    if (gSeries() && g_debug && g_debug() && !sameLanes(m.lanes, lastLanes))
+      log(m.lanes.n ? "LaneFix: lane row installed/replaced" : "LaneFix: lane row cleared");
     lastLanes = m.lanes;
+    if (m.lanes.n && (!laneLeast || (m.metres && m.metres < laneLeast))) laneLeast = m.metres;
     if (m.lanes.n)
       feed(m, now, true);
     return true;
@@ -1771,13 +1921,14 @@ struct Output {
   // while the car stands, so there nothing followed the update that drew the row. If the G30's KOMBI drops a row whose position
   // has gone stale (not proven: no log of it yet), this keeps it; a KOMBI that does not gets the same position again.
   void feed(const Man &m, u32 now, bool force) {
-    if (!force && now - tPos < 1000)
+    if (!force && now - tPos < feedEveryMs())
       return;
     u32 pos;
     if (!g.feedPosition(m.hasStep, m.metres, pos))
       return;
     if (!g.position(pos, b))
       return;
+    if (g_d1_context) g_d1_context("POSITION", m.index, m.metres, lastLanes.n, pos, g.m0, g.span);
     if (send("position", b) != Client::kOk) {
       linkLost(now);
       return;
@@ -1795,6 +1946,10 @@ struct Output {
 
   // one tick of the worker: have = the iPhone guides (m filled), else whatever is shown is cleared
   void tick(bool have, const Man &m, u32 now) {
+    if (gSeries()) {
+      tickG(have, m, now);
+      return;
+    }
     if (failed)
       return;
     if (!have) {
@@ -1874,15 +2029,107 @@ struct Output {
     if (lastLanes.n)
       feed(m, now, false);
   }
+  // G series (the G30 owner's LaneFix): a maneuver is the same only with its index and the route's (lane epoch); its lane row is
+  // held until another maneuver, a new route or kLaneAwayM further away (steadyLanesG)
+  void tickG(bool have, const Man &m, u32 now) {
+    if (failed)
+      return;
+    if (!have) {
+      if (shown)
+        clear();
+      return;
+    }
+    if (retryAt && (int)(now - retryAt) < 0)
+      return;
+    retryAt = 0;
+    // A new street alone redraws the whole graph (the cluster blinks): only the maneuver's own street does, and not within 4 s of
+    // the last graph; the car's current road (the maneuver names none) changes as it drives and redraws nothing. 1.6.3: on the
+    // maneuver already shown, another arrow or street only once it has stayed kManTicks ticks (steadyMan); a new maneuver at once.
+    bool roadSame = eq(m.road, lastRoad) || m.roadFb;
+    bool sameIdx = shown && m.index == lastIndex && m.laneEpoch == lastEpoch;
+    bool same = sameIdx && m.dir == lastDir && (roadSame || now - tGraph < 4000);
+    if (!same && sameIdx && !steadyMan(m))
+      same = true;
+    else if (same || !sameIdx)
+      candManValid = false;
+    static Man mm;
+    mm = m;
+    if (same && shown) {
+      mm.dir = lastDir;
+      if (!roadSame) cpy(mm.road, lastRoad, sizeof mm.road);
+    }
+    bool invalidate = false;
+    if (!sameIdx) {
+      if (shown && lastLanes.n && g_debug && g_debug()) log("LaneFix: maneuver or route changed");
+      lanesNear = candValid = lanesGone = laneBlocked = false;
+      laneLeast = 0;
+    } else if (lastLanes.n && !laneBlocked && m.metres) {
+      if (laneLeast && m.metres > laneLeast && m.metres - laneLeast > kLaneAwayM) {
+        laneBlocked = invalidate = true;
+        candValid = false;
+        if (g_debug && g_debug()) log("LaneFix: moving away; old lanes invalidated");
+      } else if (!laneLeast || m.metres < laneLeast) laneLeast = m.metres;
+    }
+    // Existing distance limit gates initial display and new lane candidates, not the held row.
+    if (lanesWithin() && m.metres) {
+      lanesNear = m.metres <= lanesWithin() + (lanesNear ? kLanesSlackM : 0);
+      if (!lanesNear) mm.lanes.n = 0;
+    }
+    if (laneBlocked) mm.lanes.n = 0;
+    else if (sameIdx)
+      steadyLanesG(mm, now);
+    if (!same || invalidate || (!sameLanes(mm.lanes, lastLanes) && now - tGraph >= kLaneChangeMs)) {
+      if (showManeuver(mm, now) && g_debug && g_debug()) {
+        char d[48];  // "02, 190 (2 lanes)": the lane row as sent (1.5.7)
+        u32 k = 0;
+        d[k++] = '0' + (char)(m.dir / 10 % 10);
+        d[k++] = '0' + (char)(m.dir % 10);
+        d[k++] = ',';
+        d[k++] = ' ';
+        for (const char *q = m.dist; *q && k < 30; q++)
+          d[k++] = *q;
+        for (const char *q = " ("; *q; q++)
+          d[k++] = *q;
+        d[k++] = (char)('0' + mm.lanes.n % 10);
+        for (const char *q = " lanes)"; *q; q++)
+          d[k++] = *q;
+        d[k] = 0;
+        log("CarPlayMenu: KOMBI: maneuver direction %s", d);
+      }
+      return;
+    }
+    if (!eq(m.dist, lastDist) || m.unit != lastUnit) {
+      if (!g.distance(m.dist, m.unit, b)) {
+        log("CarPlayMenu: KOMBI: internal error: distance template");
+        failed = true;
+        return;
+      }
+      if (g_d1_context) g_d1_context("DISTANCE", m.index, m.metres, lastLanes.n, 0, g.m0, g.span);
+      int r = send("distance", b);
+      if (r == Client::kRejected) {
+        failed = true;
+        log("CarPlayMenu: KOMBI rejected a distance update: CarPlay arrows off until the HMI restarts");
+        return;
+      }
+      if (r != Client::kOk) {
+        linkLost(now);
+        return;
+      }
+      cpy(lastDist, m.dist, sizeof lastDist);
+      lastUnit = m.unit;
+    }
+    if (lastLanes.n)
+      feed(m, now, false);
+  }
   // another arrow or street for the maneuver shown: true once it has been the same kManTicks ticks in a row (1.6.3)
   bool steadyMan(const Man &m) {
     if (candManValid && candDir == m.dir && eq(candRoad, m.road))
-      return ++candManTicks >= kManTicks;
+      return ++candManTicks >= manTicksNeed();
     candManValid = true;
     candDir = m.dir;
     cpy(candRoad, m.road, sizeof candRoad);
     candManTicks = 1;
-    return kManTicks <= 1;
+    return manTicksNeed() <= 1;
   }
   // the lane row to show for the maneuver already shown: the last one through a gap shorter than kLaneGapMs, a new one only when
   // seen on kCandTicks ticks in a row (until then the last one)
@@ -1907,6 +2154,34 @@ struct Output {
     if (candValid && sameLanes(m.lanes, candLanes)) {
       if (++candTicks >= kCandTicks)
         return;  // seen kCandTicks times in a row: the new row goes out (at most every kLaneChangeMs, tick)
+      m.lanes = lastLanes;
+      return;
+    }
+    candLanes = m.lanes;
+    candValid = true;
+    candTicks = 1;
+    m.lanes = lastLanes;
+  }
+  // G series (LaneFix): a missing lane row is not a deletion. Keep the last displayed row for this
+  // maneuver until an actual boundary, route end or driving-away guard. Debounce valid replacements.
+  void steadyLanesG(Man &m, u32 now) {
+    (void)now;
+    if (!m.lanes.n) {
+      candValid = false;
+      if (!lastLanes.n) return;
+      if (!lanesGone && g_debug && g_debug()) log("LaneFix: missing lane data; keeping displayed row");
+      lanesGone = true;
+      m.lanes = lastLanes;
+      return;
+    }
+    lanesGone = false;
+    if (sameLanes(m.lanes, lastLanes)) {
+      candValid = false;
+      return;
+    }
+    if (candValid && sameLanes(m.lanes, candLanes)) {
+      if (++candTicks >= candTicksNeed())
+        return;  // seen candTicksNeed() times in a row: the new row goes out (at most every kLaneChangeMs, tick)
       m.lanes = lastLanes;
       return;
     }

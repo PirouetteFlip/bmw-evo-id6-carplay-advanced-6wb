@@ -21,8 +21,8 @@ class MenuCarType(unittest.TestCase):
         return [(int(a), int(m), w, l) for a, m, w, l in re.findall(r'\{ (\d+), (\d+), "([^"]+)", "([^"]+)" \}', block)]
 
     def test_table(self):
-        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'mini', 'mini_hud'])
-        self.assertIn('const int kNCars = 6;', (ROOT / 'src' / 'cpm.cpp').read_text())
+        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'mini', 'mini_hud', 'g_series'])  # v1.9.01: G series
+        self.assertIn('const int kNCars = 7;', (ROOT / 'src' / 'cpm.cpp').read_text())
 
     def test_both_menus_have_the_submenu(self):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
@@ -54,7 +54,7 @@ class MenuCarType(unittest.TestCase):
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
         radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
-        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31, 37])
+        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31, 37, 63])  # v1.9.01: G series
 
     def test_main_page_rows(self):
         # one Media/Radio entry only; v1.5.03: "Restart CarPlay" (144) taken out (car: it ended CarPlay, no new session came)

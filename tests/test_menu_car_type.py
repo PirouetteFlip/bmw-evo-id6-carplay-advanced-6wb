@@ -77,7 +77,7 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
                          ['8', '161', '151', '155', '196', '207'])  # v1.5: Restart head unit in both menus, no Tests
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
-                         ['120', '80', '230', '234', '238', '242'])  # v1.5: Setup (no lane row); v1.8.03: the four options
+                         ['120', '80', '230', '234', '238', '242', '250', '254'])  # v1.5: Setup (no lane row); v1.8.03: the four options; v1.9.05: two more
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('onRestartCarPlay', cpm)
         self.assertNotIn('kModelRestartCarPlay', cpm)
@@ -105,7 +105,8 @@ class MenuCarType(unittest.TestCase):
             app = app_of(ROOT / 'plugin' / f)
             rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
             self.assertEqual(rows, [('button', '120', '205'), ('button', '80', '206'), ('checkbox', '230', '231'),
-                                    ('checkbox', '234', '235'), ('checkbox', '238', '239'), ('checkbox', '242', '243')],
+                                    ('checkbox', '234', '235'), ('checkbox', '238', '239'), ('checkbox', '242', '243'),
+                                ('checkbox', '250', '251'), ('checkbox', '254', '255')],  # v1.9.05
                              f)  # v1.5.02: "> " button texts; v1.5: no lane row; v1.8.03: the four options
 
     def test_folder_buttons_have_arrows(self):  # v1.5.02: "> Name" on the button, the page's title without it

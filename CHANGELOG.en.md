@@ -22,6 +22,22 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.05 (2026-12-11, test build)
+
+**In one line: a new turn, distance or street is drawn at once; a street name or song title too long for the cluster's street cell scrolls; the ticks of Install update from USB and Copy logs to USB stay.**
+
+- **Drawn at once**: while our guidance shows, the guidance file is looked at every 0.1 s and anything new (maneuver, lanes, distance, unit, street) is drawn at once (it waited for a look every 0.5 s: 0.25 s late on average). Nothing more is sent, only sooner. As in the MINI build (v1.6.47) of 서울II뮈헴. Setup > Quick redraw on a new turn turns it off. Not for the G series (Ethernet cluster).
+- **Long texts scroll (6WB)**: a line wider than the street cell (the cluster's about 10 Hangul characters, measured 2026-12-09) stays 2 s, moves one character every 0.5 s, stays 1.5 s at its end, then starts again. A short head such as "0:14 · " or "탄방동 · " stays where it is. The HUD gets the same line. A long song title stays until it has scrolled through once (20 s at most). Setup > Scroll long street names turns it off. Not on a 6WA (its cell not measured).
+- **Ticks**: Install update from USB and Copy logs to USB keep their tick on success (off at the next press, on again when it succeeds; gone with a restart). The copy ticks 1 s after the copy. Restart head unit: 5 s as before.
+- Setup has two more rows (on by default): Quick redraw on a new turn, Scroll long street names.
+
+**To check**
+1. Arrow and distance follow a new turn at once; no flicker or blank on the cluster or the HUD
+2. A scrolling street name is never cut (no half character at the cell's end); the time left stays in front
+3. A long song title goes once it has scrolled through
+4. The tick stays after a copy or an install, goes off at the next press
+5. Nothing odd during or after a speed camera warning
+
 ## v1.9.04 (2026-12-11, test build)
 
 **In short: with the menu's car type BMW 6WA, the time left, the departure line, and without a route the dong and road, the driving time and the compass show too (for 6WA owners to try). Automatic and the other car types do not change.**

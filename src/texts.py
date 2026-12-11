@@ -43,6 +43,8 @@ TEXTS = {
     60: 'Street name and drive time (off navi)',
     61: 'Compass (off navi)',
     62: 'Song title on change',
+    64: 'Quick redraw on a new turn',  # v1.9.05, Setup
+    65: 'Scroll long street names',  # v1.9.05, Setup
     # 40: 'Lanes in cluster lane row': v1.5 test builds only (the lane row taken out; id kept unused)
     48: '> iDrive control',
     9: 'iDrive control',

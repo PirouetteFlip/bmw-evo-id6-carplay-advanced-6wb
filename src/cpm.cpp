@@ -30,6 +30,9 @@
 //       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
 //       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
 //       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
+//       v1.9.05 (the owner, 2026-12-11), the same way:
+//       250 / 251 Quick redraw on a new turn             hud_fast_off: a new turn drawn within 0.1 s (hud.h napFor)
+//       254 / 255 Scroll long street names               hud_scroll_off: a street line wider than the 6WB cell scrolls
 //       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
 //                                           (ghackt 1.5.4's "Large lane arrows" is left out: our own lanes on a 6WB)
 //     iDrive control
@@ -266,6 +269,8 @@ enum {
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
   OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
   OPT_SONG,     // v1.8.03: Setup > Song title on change
+  OPT_FAST,     // v1.9.05: Setup > Quick redraw on a new turn
+  OPT_SCROLL,   // v1.9.05: Setup > Scroll long street names
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -285,6 +290,8 @@ Option g_options[OPT_N] = {
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
+  { "hud_fast_off", 250, 251, "Quick redraw on a new turn", true, true },  // v1.9.05
+  { "hud_scroll_off", 254, 255, "Scroll long street names", true, true },  // v1.9.05
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -2168,7 +2175,17 @@ again:
     goto again;
   }
   if (st == 2 && g_app) {
+    // v1.9.05 (the owner, 2026-12-11): "Install update from USB" and "Copy logs to USB" keep their tick (it goes with the row's
+    // next press, which takes it off at once, or the restart); the copy's 1 s after usb.sh's "ok" (hu-omap has no sync: the owner
+    // never had a copy cut short with no wait at all, the stick takes a moment to pull). The restart's for 5 s as before (the 5 s
+    // had no other reason).
+    if (kind == 0)
+      usleep(1000000);
+    if (g_runs != run)  // pressed again meanwhile: that run ticks
+      return 0;
     g_app->updateModel(model, true);
+    if (kind != 2)
+      return 0;
     usleep(5000000);
     if (g_runs == run)
       g_app->updateModel(model, false);

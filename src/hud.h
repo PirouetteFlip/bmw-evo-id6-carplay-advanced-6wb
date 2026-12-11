@@ -1681,7 +1681,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.04 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.05 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2605,7 +2605,8 @@ void tSend(u8 inst, u16 fkt, const u8 *d, u32 k);
 // first picture and the position's first showing still do their own c07 and texts again (v1.7.14, v1.8.01), as before.
 bool g_shiftFixed;
 u32 g_textAstral;  // v1.8.02 Test only: a code point beyond U+FFFF goes as a UTF-16 pair (otherwise a space, as always)
-bool setText(u16 h, const char *s) {
+bool setText(u16 h, const char *s);  // v1.9.05: the street line's scroll, after optRead
+bool setText0(u16 h, const char *s) {  // v1.9.05: setText below first (a street line too wide scrolls)
   if (!h)
     return true;
   if (!g_shiftFixed && (h == hDist || h == hUnit || h == hStreet) && fixedHandles() && g_mirror && g_hostOf[1] && !held()) {
@@ -3313,6 +3314,7 @@ void catS(char *d, u32 cap, const char *a) {
     d[k] = 0;
 }
 bool g_optTime = true, g_optAddr = true, g_optCompass = true, g_optSong = true;  // v1.8.03: Setup's four options (optRead)
+bool g_optFast = true, g_optScroll = true;  // v1.9.05: Setup's quick redraw on a new turn and long street names scrolling (optRead)
 void timeFront(Guide &g) {  // while guiding: "0:14 · street"
   u32 m = minutesLeft(g.eta);
   if (m == ~0u)
@@ -3379,6 +3381,19 @@ bool g_shown, g_fresh = true;
 bool g_onScreen;
 u16 g_visible = 6;  // hBufB (a constant: no static initialiser in the plugin)
 u32 g_lastType = ~0u, g_lastIndex = ~0u;
+// the junction's and the lanes' sum (v1.9.05: out of the worker, for the quick look below too): a change redraws the picture
+int guideJ(const Guide &g) {
+  int jsum = (int)g.jtype * 7919 + (int)g.nang;
+  for (u32 i = 0; i < g.nang; i++)
+    jsum = jsum * 31 + g.ang[i];
+  jsum = jsum * 131 + (int)g.nl;  // the lanes: a change redraws the picture
+  for (u32 i = 0; i < g.nl; i++) {
+    jsum = jsum * 31 + (int)g.lanes[i].status * 7 + g.lanes[i].hl;
+    for (u32 j = 0; j < g.lanes[i].na; j++)
+      jsum = jsum * 31 + g.lanes[i].ang[j];
+  }
+  return jsum;
+}
 int g_lastAngle, g_lastJ;
 char g_lastRoad[96], g_lastNum[9], g_lastUnit[8];
 
@@ -4580,17 +4595,171 @@ bool optOff(const char *name) {
 void optRead() {
   static bool said;
   bool t = !optOff("hud_time_off"), a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
-  if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong)
+  bool fa = !optOff("hud_fast_off"), sc = !optOff("hud_scroll_off");  // v1.9.05
+  if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast && sc == g_optScroll)
     return;
   said = true;
   g_optTime = t;
   g_optAddr = a;
   g_optCompass = c;
   g_optSong = so;
-  char m[200];
-  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 options: time left %s, position off navi %s, compass %s, song title %s",
-           t ? "on" : "off", a ? "on" : "off", c ? "on" : "off", so ? "on" : "off");
+  g_optFast = fa;
+  g_optScroll = sc;
+  char m[260];
+  snprintf(m, sizeof m,
+           "CarPlayMenu: HUD: v1.8.03 options: time left %s, position off navi %s, compass %s, song title %s; v1.9.05: quick redraw "
+           "on a new turn %s, long street names scroll %s",
+           t ? "on" : "off", a ? "on" : "off", c ? "on" : "off", so ? "on" : "off", fa ? "on" : "off", sc ? "on" : "off");
   logT(m);
+}
+// ---- v1.9.05 (the owner, 2026-12-11, after the MINI build's v1.6.47 of shinjy0720/MINI-Custom-App-Installer): a street line wider
+// than the 6WB cluster's street cell scrolls. The cell cuts at a width, not at a count (v1.8.01 Test: street texts, car 2026-12-09):
+// the cluster's cell 10.0-10.6 Hangul characters, the HUD's 12.0-13.0; a character that does not fit whole is not drawn. Widths in
+// hundredths of a Hangul character, the larger side of what the car showed: Hangul and other wide characters 100, a digit 60, a space
+// and a middle dot 40, a capital 65, a small letter 55, anything else 100. A line wider than the cluster's 1000 goes in a window that
+// fits it: 2 s still at its start, then one character on every 0.5 s, 1.5 s still once its end shows, then from its start again (only
+// the street cell's text is sent each step: no picture call). A head up to and with the first " · " no wider than 500 ("0:14 · ",
+// "탄방동 · ") stays and the rest moves under it. The HUD's copy gets the same window (its cell is wider). Only on a 6WB (the cell
+// measured there), not with hud_roman (Latin letters for Hangul: other widths), and not with Setup > Scroll long street names off
+// (hud_scroll_off: the line as before, the cell cutting it). A new line starts over; the same line again (a redraw) keeps its place.
+extern bool g_songPanel;  // songPanelStep
+const u32 kScrCell = 1000, kScrHead = 500, kScrStill = 2000, kScrStep = 500, kScrEnd = 1500;
+u32 scrW(u32 c) {
+  if (cpWidth(c) == 2)
+    return 100;
+  if (c >= '0' && c <= '9')
+    return 60;
+  if (c == ' ' || c == 0xB7 || c == 0x2022 || c == 0x2219 || c == 0x318D || c == 0x30FB)
+    return 40;
+  if (c >= 'A' && c <= 'Z')
+    return 65;
+  if (c >= 'a' && c <= 'z')
+    return 55;
+  return 100;
+}
+struct Scroll {
+  bool on;
+  char full[192];
+  u32 cp[96], n, head, start, last, phaseAt;
+  u8 phase;  // 0 still at the start, 1 moving, 2 still at the end
+};
+Scroll g_scr;
+u32 g_scrSteps;  // windows sent (the tests)
+// the end of the window from start: as many characters as fit beside the head
+u32 scrEnd(const Scroll &q, u32 start) {
+  u32 w = 0;
+  for (u32 i = 0; i < q.head; i++)
+    w += scrW(q.cp[i]);
+  u32 e = start;
+  while (e < q.n && w + scrW(q.cp[e]) <= kScrCell)
+    w += scrW(q.cp[e++]);
+  return e;
+}
+// the windows a line takes after its first (0: it fits); the start skips a space (no space first under the head)
+u32 scrNext(const Scroll &q, u32 start) {
+  start++;
+  while (start < q.n && q.cp[start] == ' ')
+    start++;
+  return start;
+}
+bool scrSetUp(Scroll &q, const char *s) {  // false: the line fits, nothing to scroll
+  copyS(q.full, sizeof q.full, s);
+  q.n = utf8Dec(s, q.cp, sizeof q.cp / sizeof q.cp[0]);
+  u32 w = 0;
+  for (u32 i = 0; i < q.n; i++)
+    w += scrW(q.cp[i]);
+  if (w <= kScrCell)
+    return false;
+  q.head = 0;
+  u32 hw = 0;
+  for (u32 i = 0; i + 2 < q.n; i++) {
+    hw += scrW(q.cp[i]);
+    if (q.cp[i] == ' ' && q.cp[i + 1] == 0xB7 && q.cp[i + 2] == ' ') {
+      hw += scrW(0xB7) + scrW(' ');
+      if (hw <= kScrHead && i + 3 < q.n)
+        q.head = i + 3;
+      break;
+    }
+  }
+  q.start = q.head;
+  return true;
+}
+u32 scrShowMs(const char *s) {  // how long a line takes to show whole once (2 s still, the steps, 1.5 s at the end); 0: it fits
+  if (!g_optScroll || !g_6wb || g_roman)
+    return 0;
+  static Scroll q;
+  if (!scrSetUp(q, s))
+    return 0;
+  u32 steps = 0;
+  for (u32 st = q.start; scrEnd(q, st) < q.n && steps < 96; st = scrNext(q, st))
+    steps++;
+  return kScrStill + steps * kScrStep + kScrEnd;
+}
+void scrSend() {
+  u32 e = scrEnd(g_scr, g_scr.start), w[96], k = 0;
+  for (u32 i = 0; i < g_scr.head; i++)
+    w[k++] = g_scr.cp[i];
+  for (u32 i = g_scr.start; i < e; i++)
+    w[k++] = g_scr.cp[i];
+  char o[192];
+  utf8Enc(w, k, o, sizeof o);
+  g_scrSteps++;
+  setText0(hStreet, o);
+}
+bool setText(u16 h, const char *s) {
+  if (!h || h != hStreet)
+    return setText0(h, s);
+  if (!g_optScroll || !g_6wb || g_roman) {
+    g_scr.on = false;
+    return setText0(h, s);
+  }
+  if (g_scr.on && sameS(g_scr.full, s)) {  // a redraw: the window where it was
+    scrSend();
+    return true;
+  }
+  if (!scrSetUp(g_scr, s)) {
+    g_scr.on = false;
+    return setText0(h, s);
+  }
+  g_scr.on = true;
+  g_scr.phase = 0;
+  g_scr.phaseAt = nowMs();
+  if (g_log && verbose()) {
+    char m[260];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.05 street line wider than the cell: it scrolls (%s)", s);
+    logT(m);
+  }
+  scrSend();
+  return true;
+}
+// a step when its time has come (the worker, where it may write); off once nothing of ours shows that line
+void scrollStep() {
+  if (!g_scr.on)
+    return;
+  if (!g_optScroll || (!g_onScreen && !g_addrShown && !g_songPanel)) {
+    g_scr.on = false;
+    return;
+  }
+  u32 now = nowMs(), in = now - g_scr.phaseAt;
+  if (g_scr.phase == 0 ? in < kScrStill : g_scr.phase == 1 ? in < kScrStep : in < kScrEnd)
+    return;
+  g_scr.phaseAt = now;
+  if (g_scr.phase == 2) {  // from the start again
+    g_scr.phase = 0;
+    g_scr.start = g_scr.head;
+  } else {
+    g_scr.phase = 1;
+    g_scr.start = scrNext(g_scr, g_scr.start);
+    if (scrEnd(g_scr, g_scr.start) >= g_scr.n)
+      g_scr.phase = 2;
+  }
+  scrSend();
+}
+u32 scrDueMs() {  // ms to the next step (~0u: none)
+  if (!g_scr.on)
+    return ~0u;
+  u32 wait = g_scr.phase == 0 ? kScrStill : g_scr.phase == 1 ? kScrStep : kScrEnd, in = nowMs() - g_scr.phaseAt;
+  return in >= wait ? 0 : wait - in;
 }
 // The song: when rghook counts a new one (rg_song: not the session's first song, not the same song again), its line goes in place
 // of the street line for kSongMs, whatever is on show (the route's, the departure's, the position's; the pictures, lanes and compass
@@ -4598,7 +4767,7 @@ void optRead() {
 // any text then) and is dropped when the warning ends (never late on the HUD; the warning's redraw has the street line). Without the
 // position screen (hud_offnavi_off) the panel shows with the song's line alone for kSongMs. In the HMI there is no song (g_song 0).
 extern u32 g_departAt;  // routeScreen
-const u32 kSongMs = 5000, kSongWaitMs = 15000;
+const u32 kSongMs = 5000, kSongWaitMs = 15000, kSongMaxMs = 20000;  // v1.9.05: kSongMaxMs, a scrolling line
 u32 g_songUntil;
 bool g_songPanel;
 void songTidy(const char *in, char *o, u32 cap) {  // the parts in round brackets out, spaces tidied; all out: as it was
@@ -4668,12 +4837,14 @@ const char *songStep() {
       pendAt = 0;  // waited too long (the BMW navigation or a test had the terminal): dropped
     else if (!departing) {
       pendAt = 0;
-      g_songUntil = now + kSongMs;
+      u32 show = scrShowMs(line);  // v1.9.05: a line that scrolls stays until it has shown whole once, 20 s at most
+      show = show < kSongMs ? kSongMs : show > kSongMaxMs ? kSongMaxMs : show;
+      g_songUntil = now + show;
       if (!g_songUntil)
         g_songUntil = 1;
       heldSeen = held();
       char m[160];
-      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 song title for %u s%s: %s", kSongMs / 1000,
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 song title for %u s%s: %s", (u32)udiv((int)(show + 999), 1000),
                heldSeen ? " (camera warning: the cluster only)" : "", line);
       logT(m);
     }
@@ -7821,6 +7992,62 @@ int barGps(bool newBar) {
   }
   return gone < kBarGoneCm ? 5 : 4;
 }
+// v1.9.05 (the owner, 2026-12-11, after the MINI build's v1.6.47 hud_fast: in town, with many turns close together, a new turn
+// came a little late): the worker slept 0.5 s between its looks at the guidance file, so what the iPhone sent (0x5201 about once a
+// second) waited 0.25 s on average and 0.5 s at most. While our picture is on show it now looks every 0.1 s and wakes at once when
+// the file says something else than at its last look: the maneuver (number, type, angle, junction, lanes), the distance, its unit
+// or the street (the owner 13:16: the distance and the street too). Nothing more is sent than before (a text only when it changed,
+// the picture only for a new maneuver, the calls paced as before): only sooner. One wake a change (a picture held back, as during a
+// camera warning, does not wake it again and again). A street line that scrolls wakes it for its next step. Not for an Ethernet
+// KOMBI (librghook-kombi.so sends those), not with Setup > Quick redraw on a new turn off (hud_fast_off: 0.5 s as before).
+u32 g_fastWakes;  // early wakes for something new (the tests, the log)
+u32 guideSig(const Guide &g) {  // what the worker shows from the file
+  u32 h = ((g.type * 131 + g.index) * 131 + (u32)g.angle) * 31 + (u32)guideJ(g);
+  h = (h * 31 + g.units) * 31 + (g.active ? 1 : 0) + (g.routeOn ? 2 : 0) + g.rs * 4;
+  for (const char *q = g.distS; *q; q++)
+    h = h * 31 + (u8)*q;
+  for (const char *q = g.road; *q; q++)
+    h = h * 31 + (u8)*q;
+  return h;
+}
+void napFor(u32 us, bool kombi) {
+  bool fast = !kombi && g_optFast && g_shown && g_enabled;
+  if ((!fast && !g_scr.on) || us < 200000) {
+    usleep(us);
+    return;
+  }
+  static u32 scrWoke;  // the scroll's step woken for (once: a loop that does not get to scrollStep must not spin)
+  Guide q;
+  bool have = fast && readGuide(q);
+  u32 seen = have ? guideSig(q) : 0;  // what the worker has just read
+  for (u32 left = us; left;) {
+    u32 step = left < 100000 ? left : 100000, due = g_scr.phaseAt != scrWoke ? scrDueMs() : ~0u;
+    if (due != ~0u && due * 1000 < step)
+      step = due ? due * 1000 : 1000;
+    usleep(step);
+    left -= step;
+    if (g_scr.on && g_scr.phaseAt != scrWoke && scrDueMs() == 0) {
+      scrWoke = g_scr.phaseAt;
+      return;
+    }
+    if (!fast || !left)
+      continue;
+    if (!readGuide(q))
+      continue;
+    u32 sig = guideSig(q);
+    if (have && sig == seen)
+      continue;
+    if (!have) {  // the file came only now: taken as the base
+      have = true;
+      seen = sig;
+      continue;
+    }
+    g_fastWakes++;
+    if (verbose() && (q.type != g_lastType || q.index != g_lastIndex))
+      logf1("CarPlayMenu: HUD: v1.9.05 maneuver %u type %u: drawn without waiting for the next 0.5 s look", q.index, q.type);
+    return;
+  }
+}
 void *worker(void *) {
   u32 lastLog = 0;
   bool probed = false;
@@ -7838,7 +8065,7 @@ void *worker(void *) {
   optRead();  // v1.8.03
   for (;;) {
     // without a route every 1 s (the file only exists in a session with guidance); 300 ms while an effect runs (the blink's 600 ms phase)
-    usleep(g_noFile && !g_shown ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000);
+    napFor(g_noFile && !g_shown && !g_scr.on ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000, kombi);  // v1.9.05
     if (!g_registered || !g_host) {  // said once (1.3.2): nothing can be drawn before both
       if (!waitLogged && nowMs() - since > 20000 && g_log) {
         waitLogged = true;
@@ -7968,7 +8195,8 @@ void *worker(void *) {
     if (rebuildStep(nowMs()))  // v1.6: the BMW navigation builds its HUD layout again: ours waits, then draws everything
       continue;
     if (!held() && coverStep(nowMs()))  // another client's drawing over our picture (a speed camera warning): ours waits (1.4.5)
-      continue;                         // v1.1: not during the camera warning: the cluster goes on, the HUD yields (mirrorHost)
+      continue;
+    scrollStep();  // v1.9.05: a long street line's next window                         // v1.1: not during the camera warning: the cluster goes on, the HUD yields (mirrorHost)
     // v0.3: during the camera warning (distance bar answers) nothing of ours is drawn, the picture included (the navigation's
     // camera picture stays); when it is over the whole CarPlay picture is drawn again
     // v0.4: a new CarPlay maneuver (another index or type than the one on show) ends the hold at once: leaving the road with the
@@ -8260,15 +8488,7 @@ void *worker(void *) {
       memset(g_lastUnit, 0xff, sizeof g_lastUnit);
       memset(g_lastRoad, 0xff, sizeof g_lastRoad);  // v1.6: a street written to the cluster only meanwhile goes to both again
     }
-    int jsum = (int)g.jtype * 7919 + (int)g.nang;
-    for (u32 i = 0; i < g.nang; i++)
-      jsum = jsum * 31 + g.ang[i];
-    jsum = jsum * 131 + (int)g.nl;  // the lanes: a change redraws the picture
-    for (u32 i = 0; i < g.nl; i++) {
-      jsum = jsum * 31 + (int)g.lanes[i].status * 7 + g.lanes[i].hl;
-      for (u32 j = 0; j < g.lanes[i].na; j++)
-        jsum = jsum * 31 + g.lanes[i].ang[j];
-    }
+    int jsum = guideJ(g);
     bool same = g.type == g_lastType && g.index == g_lastIndex && g.angle == g_lastAngle && jsum == g_lastJ;
     bool roadSame = true;
     for (u32 i = 0; i < sizeof g_lastRoad; i++) {

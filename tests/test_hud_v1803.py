@@ -29,6 +29,7 @@ p6, c17, polys, fills, pos_bytes, text_of = v1802.p6, v1802.c17, v1802.polys, v1
 lanes = _load('rglanes', 'test_rghook_lanes.py')
 
 EXTRA = r"""
+    else if (!strcmp(cmd, "noscroll")) g_optScroll = false;  // v1.9.05: the whole street line, not scrolled
     else if (!strcmp(cmd, "car6wa")) g_car = kCar6wa;  // v1.9.04: the menu's 6WA (the 6WA layout, no use6wb)
     else if (!strcmp(cmd, "carauto")) g_car = kCarAuto;
     else if (!strcmp(cmd, "addron")) printf("ADDRON %d\n", addrOn());
@@ -214,7 +215,8 @@ class HudV1803(unittest.TestCase):
         """no turn yet (no GPS): the start marker's picture, the same street line, the distance and unit cells empty, as long as
         no turn comes (past 10 s too)"""
         self.route(eta=NOW + 75 * 60, load=777)
-        sc, out = self.scenes('utc %d' % NOW, 'rs', 'clock 60000', 'rs')
+        # the whole line as composed (v1.9.05: wider than the cluster's cell it scrolls: tests/test_hud_v1905.py)
+        sc, out = self.scenes('noscroll', 'utc %d' % NOW, 'rs', 'clock 60000', 'rs')
         rs = self.rs(out)
         for r in rs:
             self.assertIn('have 1 type 11 index 65533 road [1:15 · 3.2km 남음%s가나다수영장]' % DOT, r)
@@ -416,7 +418,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', '80', '230', '234', '238', '242'], x)
+            self.assertEqual(rows, ['120', '80', '230', '234', '238', '242', '250', '254'], x)  # v1.9.05: 250, 254
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

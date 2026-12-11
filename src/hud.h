@@ -4211,6 +4211,11 @@ void drawClear() {  // the state the BMW navigation leaves the terminal in at th
 bool addrOn() {
   return fixedHandles() && g_6wb;
 }
+// v1.9.04 (the owner, 2026-12-11, v2.0's other cars): the route's texts only (the time left, the departure line and its start
+// marker), street cell 2 of the 6WA layout, with the menu's "BMW 6WA" (not Automatic). The screen without a route (addrOn) stays 6WB's.
+bool routeTextOn() {
+  return addrOn() || (g_car == kCar6wa && !g_6wb);
+}
 void addrText(const PosTexts &t, char *o, u32 cap) {  // field 2 the dong, field 3 the road
   u32 k = 0;
   const char *dong = t.n >= 3 ? t.f[2] : "", *road = t.n >= 4 ? t.f[3] : "";
@@ -7707,7 +7712,7 @@ bool routeScreen(Guide &g, bool got, bool have) {
     g_departAt = t0 ? t0 : 1;
     firstSaid = false;
   }
-  if (!rOn || !addrOn())
+  if (!rOn || !routeTextOn())  // v1.9.04: the menu's 6WA too
     return have;
   bool dep = g_departAt != 0, depText = dep && nowMs() - g_departAt < kDepartMs;
   if (!g.active) {  // no turn yet: the start marker for a route loaded here; else nothing of the route yet

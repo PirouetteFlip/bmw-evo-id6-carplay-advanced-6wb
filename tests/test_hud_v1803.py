@@ -29,6 +29,8 @@ p6, c17, polys, fills, pos_bytes, text_of = v1802.p6, v1802.c17, v1802.polys, v1
 lanes = _load('rglanes', 'test_rghook_lanes.py')
 
 EXTRA = r"""
+    else if (!strcmp(cmd, "car6wa")) g_car = kCar6wa;  // v1.9.04: the menu's 6WA (the 6WA layout, no use6wb)
+    else if (!strcmp(cmd, "carauto")) g_car = kCarAuto;
     else if (!strcmp(cmd, "song")) {  // song <title>|<artist>: what rghook would hand over (the first is the session's)
       const char *t = line + 5, *bar = strchr(t, '|');
       size_t n = bar ? (size_t)(bar - t) : strlen(t);
@@ -124,6 +126,26 @@ class HudV1803(unittest.TestCase):
     @staticmethod
     def rs(out):
         return [l for l in out if l.startswith('RS')]
+
+    # ---- v1.9.04: the route's texts with the menu's 6WA ----
+    def test_departure_and_time_on_the_menu_6wa(self):
+        """the menu's 6WA (6WA layout): the departure line, then the time left in front of the road; Automatic: neither"""
+        self.route(man=3, eta=NOW + 13 * 60 + 59, load=777)
+        out = self.run_h('clock 20000', 'car6wa', 'utc %d' % NOW, 'rs', 'clock 30100', 'rs')
+        rs = self.rs(out)
+        self.assertIn('road [0:13 · 3.2km 남음%s가나다수영장]' % DOT, rs[0])
+        self.assertIn('road [0:13%s가나로]' % DOT, rs[1])
+        self.route(eta=NOW + 75 * 60, load=778)
+        rs = self.rs(self.run_h('clock 20000', 'car6wa', 'utc %d' % NOW, 'rs'))
+        self.assertIn('have 1 type 11', rs[0])
+        self.route(man=3, eta=NOW + 13 * 60 + 59, load=779)
+        rs = self.rs(self.run_h('clock 20000', 'carauto', 'utc %d' % NOW, 'rs'))
+        self.assertIn('road [가나로]', rs[0])
+
+    def test_source_6wa(self):
+        s = (ROOT / 'src' / 'hud.h').read_text(encoding='utf-8')
+        self.assertIn('return addrOn() || (g_car == kCar6wa && !g_6wb);', s)
+        self.assertIn('if (!rOn || !routeTextOn())', s)
 
     # ---- the departure screen ----
     def test_departure_with_a_turn(self):

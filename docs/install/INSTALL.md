@@ -40,12 +40,13 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
 1. 푼 `CPA_own_v1.8` 폴더를 USB 메모리 맨 위에 복사하고, USB를 차에 꽂습니다.
 2. 휴대폰 또는 Windows PC를 ENET 케이블(이더넷 어댑터)로 차에 연결하고 `root@169.254.199.99`에 SSH로 접속합니다.
    - 휴대폰: SSH 앱으로 접속합니다.
-   - Windows 10·11: PowerShell에서 아래처럼 접속합니다. 헤드유닛 SSH가 오래된 방식(ssh-rsa)만 써서 옵션이 필요합니다.
+   - Windows 10·11: PowerShell에서 아래처럼 접속합니다. 헤드유닛 SSH가 오래된 방식(ssh-rsa, hmac-sha1)만 써서 옵션이 필요합니다.
 
      ```
-     ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@169.254.199.99
+     ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o MACs=+hmac-sha1 root@169.254.199.99
      ```
 
+   - "no matching MAC found"가 나오면 위 명령의 `-o MACs=+hmac-sha1`이 빠지지 않았는지 확인하십시오.
    - 접속이 안 되면 SSH 앱이나 PC가 `ssh-rsa`를 허용하는지, 헤드유닛 SSH가 열려 있는지 확인하십시오.
 3. 지금 SSH가 헤드유닛의 어느 쪽(노드)에 들어와 있는지 확인합니다. 설치는 **hu-omap**에서 해야 합니다.
 
@@ -144,12 +145,13 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
 1. Copy the unzipped `CPA_own_v1.8` folder to the top of a USB stick and plug it into the car.
 2. Connect the phone or a Windows PC to the car with the ENET cable (through an Ethernet adapter) and open an SSH session to `root@169.254.199.99`.
    - Phone: an SSH app.
-   - Windows 10 / 11: PowerShell's built-in SSH. The head unit offers only the old `ssh-rsa` host key, so allow it:
+   - Windows 10 / 11: PowerShell's built-in SSH. The head unit offers only the old `ssh-rsa` host key and old MACs (`hmac-sha1`), so allow them:
 
      ```
-     ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@169.254.199.99
+     ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o MACs=+hmac-sha1 root@169.254.199.99
      ```
 
+   - "no matching MAC found": check that `-o MACs=+hmac-sha1` is in the command.
    - No connection: check that the app or PC allows `ssh-rsa` and that the head unit's SSH is open.
 3. Check which side (node) of the head unit the SSH session is on. The install must run on **hu-omap**:
 

@@ -29,7 +29,7 @@ p6, c17, polys, fills, pos_bytes, text_of = v1802.p6, v1802.c17, v1802.polys, v1
 lanes = _load('rglanes', 'test_rghook_lanes.py')
 
 EXTRA = r"""
-    else if (!strcmp(cmd, "noscroll")) g_optScroll = false;  // v1.9.05: the whole street line, not scrolled
+    else if (!strcmp(cmd, "noscroll")) {}  // v1.9.05 (no scroll since v1.9.06: nothing to do)
     else if (!strcmp(cmd, "car6wa")) g_car = kCar6wa;  // v1.9.04: the menu's 6WA (the 6WA layout, no use6wb)
     else if (!strcmp(cmd, "carauto")) g_car = kCarAuto;
     else if (!strcmp(cmd, "addron")) printf("ADDRON %d\n", addrOn());
@@ -135,7 +135,7 @@ class HudV1803(unittest.TestCase):
         self.route(man=3, eta=NOW + 13 * 60 + 59, load=777)
         out = self.run_h('clock 20000', 'car6wa', 'utc %d' % NOW, 'rs', 'clock 30100', 'rs')
         rs = self.rs(out)
-        self.assertIn('road [0:13 · 3.2km 남음%s가나다수영장]' % DOT, rs[0])
+        self.assertIn('road [0:13 · 3.2km 남음]', rs[0])  # v1.9.06: the departure's first screen
         self.assertIn('road [0:13%s가나로]' % DOT, rs[1])
         self.route(eta=NOW + 75 * 60, load=778)
         rs = self.rs(self.run_h('clock 20000', 'car6wa', 'utc %d' % NOW, 'rs'))
@@ -201,28 +201,27 @@ class HudV1803(unittest.TestCase):
     # ---- the departure screen ----
     def test_departure_with_a_turn(self):
         """a route loaded here with a turn already there (GPS fix): the turn's picture and distance at once, the street line
-        "0:13 · 3.2km 남음 · destination" (13 min 59 s rounded down) for 10 s, then "0:13 · road" """
+        "0:13 · 3.2km 남음" (13 min 59 s rounded down) and the destination 2.5 s each for 10 s (v1.9.06), then "0:13 · road" """
         self.route(man=3, eta=NOW + 13 * 60 + 59, load=777)
         sc, out = self.scenes('utc %d' % NOW, 'rs', 'clock 29900', 'rs', 'clock 30100', 'rs')
         rs = self.rs(out)
-        self.assertIn('have 1 type 2 index 3 road [0:13 · 3.2km %s%s가나다수영장] dist [450] unit [m]' % ('남음', DOT), rs[0])
-        self.assertIn('road [0:13 · 3.2km 남음%s가나다수영장]' % DOT, rs[1])
+        self.assertIn('have 1 type 2 index 3 road [0:13 · 3.2km 남음] dist [450] unit [m]', rs[0])
+        self.assertIn('road [가나다수영장]', rs[1])  # 9.9 s: the destination's screen
         self.assertIn('type 2 index 3 road [0:13%s가나로]' % DOT, rs[2])
         self.assertIn('v1.8.03 departure screen (a turn already there', '\n'.join(out))
         self.assertIn('450', self.texts(sc[0], 2, DIST))
 
     def test_departure_before_a_turn(self):
-        """no turn yet (no GPS): the start marker's picture, the same street line, the distance and unit cells empty, as long as
-        no turn comes (past 10 s too)"""
+        """no turn yet (no GPS): the start marker's picture, the distance and unit cells empty, as long as no turn comes; past
+        10 s (v1.9.06) "1:15 · 3.2km 남음" stays"""
         self.route(eta=NOW + 75 * 60, load=777)
-        # the whole line as composed (v1.9.05: wider than the cluster's cell it scrolls: tests/test_hud_v1905.py)
-        sc, out = self.scenes('noscroll', 'utc %d' % NOW, 'rs', 'clock 60000', 'rs')
+        sc, out = self.scenes('utc %d' % NOW, 'rs', 'clock 60000', 'rs')
         rs = self.rs(out)
         for r in rs:
-            self.assertIn('have 1 type 11 index 65533 road [1:15 · 3.2km 남음%s가나다수영장]' % DOT, r)
+            self.assertIn('have 1 type 11 index 65533 road [1:15 · 3.2km 남음]', r)
             self.assertRegex(r, r'dist \[ ?\] unit \[ ?\]')
         for inst in (0, 2):
-            self.assertIn('1:15 · 3.2km 남음%s가나다수영장' % DOT, self.texts(sc[0], inst, STREET))
+            self.assertIn('1:15 · 3.2km 남음', self.texts(sc[0], inst, STREET))
             self.assertFalse([t for t in self.texts(sc[0], inst, DIST) if '3.2' in t])
 
     def test_destination_alone(self):
@@ -233,7 +232,7 @@ class HudV1803(unittest.TestCase):
             self.assertIn('road [가나다수영장]', self.rs(out)[0], (eta, rem))
         self.route(eta=NOW + 600, rem='800 m', units=2, load=5)  # a text with its unit: as it is, no space
         out = self.run_h('clock 20000', 'car6', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [0:10 · 800m 남음%s가나다수영장]' % DOT, self.rs(out)[0])
+        self.assertIn('road [0:10 · 800m 남음]', self.rs(out)[0])
 
     def test_no_departure_without_a_load(self):
         """a route running when CarPlay connects again (no state 3 seen this session): no departure screen; the same load again
@@ -269,7 +268,7 @@ class HudV1803(unittest.TestCase):
         self.assertIn('road [가나로]', self.rs(out)[0])
         self.route(man=3, eta=NOW + 20 * 60, load=3)
         out = self.run_h('clock 20000', 'car6', 'optread', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [0:20 · 3.2km 남음%s가나다수영장]' % DOT, self.rs(out)[0])
+        self.assertIn('road [0:20 · 3.2km 남음]', self.rs(out)[0])
 
     # ---- the options ----
     def test_options_off_files(self):
@@ -418,7 +417,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', '80', '230', '234', '238', '242', '250', '254'], x)  # v1.9.05: 250, 254
+            self.assertEqual(rows, ['120', '80', '230', '234', '238', '242'], x)  # v1.9.05's 250, 254 out in v1.9.06
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

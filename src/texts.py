@@ -31,7 +31,7 @@ TEXTS = {
     33: 'CarPlay debug log',
     51: '> Car and HUD type',
     26: 'Car and HUD type',
-    27: 'Automatic',
+    27: 'Other (automatic)',  # v1.9.06 (Automatic up to v1.9.05; last in the list)
     28: 'BMW 6WA cluster',
     29: 'BMW 6WB cluster',
     30: 'BMW 6WB cluster + HUD',
@@ -43,8 +43,6 @@ TEXTS = {
     60: 'Street name and drive time (off navi)',
     61: 'Compass (off navi)',
     62: 'Song title on change',
-    64: 'Quick redraw on a new turn',  # v1.9.05, Setup
-    65: 'Scroll long street names',  # v1.9.05, Setup
     # 40: 'Lanes in cluster lane row': v1.5 test builds only (the lane row taken out; id kept unused)
     48: '> iDrive control',
     9: 'iDrive control',
@@ -67,7 +65,7 @@ TEXTS = {
     # 56 (Test: lane cell, v1.7.01-v1.7.08) and 58 (Test: picture mask, v1.7.03-v1.7.08): out in v1.7.09, their tests done; back in
     # v1.7.10 for the new tests
     # 56 (Test: quick) and 58 (Test: cluster lanes): v1.7.10-v1.7.11, out in v1.7.12, their tests done
-    57: 'Test: v1.8.02 (3 min)',  # v1.8.02 (v1.8.01: Test: street texts) (v1.7.13: Test: camera warning; v1.7.12: Test: HUD text shift; v1.7.10-11: Test: HUD texts; v1.7.09: Test: lane probe)
+    57: 'Test: separators (30 s)',  # v1.9.06 (v1.8.02: Test: v1.8.02) (v1.8.01: Test: street texts) (v1.7.13: Test: camera warning; v1.7.12: Test: HUD text shift; v1.7.10-11: Test: HUD texts; v1.7.09: Test: lane probe)
     53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
 TEXTS[53] += ' v' + _VER

@@ -22,6 +22,29 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.06 (2026-12-11, test build)
+
+**In short: v1.9.05's scrolling is out again. The departure line shows "time and distance left" and the destination in turn, and the minutes left no longer go 0:00, 0:01, 0:00 before the arrival. The car type menu's Automatic is now "Other (automatic)", last in the list, and on a 6WB cluster it works exactly as the BMW 6WB row.**
+
+- **No scrolling**: the cell's width can only be guessed, so lines that would have fitted scrolled (commas and colons counted wide), and the HUD, which copies the cluster's text, got only the cluster's part of a line its wider cell would have shown whole. The cells cut a long line again, as up to v1.9.04. A song's title shows 5 s again.
+- **Departure line**: "0:12 · 3.1km 남음" and the destination, 2.5 s each for 10 s (they used to be one line the cell cut, the destination mostly lost). Then the route's line when a turn is there; with no turn yet (an underground start) "0:12 · 3.1km 남음" stays, its numbers kept up to date.
+- **Minutes left near the arrival**: once down, they do not go up by one; they go up only by more than one minute (a new route).
+- **Car type menu**: "Automatic" is now "Other (automatic)", last in the list. A new install still has this row ticked, and an existing setting stays. With it, a cluster found to be a 6WB works exactly as with "BMW 6WB cluster" (lane cells, distance bar, time left, departure line, the screen without a route, the compass). 6WA, MINI and other cars as before.
+- **Setup**: v1.9.05's two rows (Quick redraw on a new turn, Scroll long street names) are out. They did nothing when pressed (their handlers were missing). The quick redraw stays on; the switch file `hud_fast_off` still stops it.
+- **Tests (the owner's car only)**: Test: separators (30 s): five separators after the time left, 3 s each, twice.
+
+<details><summary>Details</summary>
+
+- `hud.h`: the `setText` wrapper, `scrollStep`, `Scroll`, `scrW`, the `hud_scroll_off` read and `kSongMaxMs` removed. `napFor` only looks every 0.1 s.
+- `minutesShown(g)`: per route (`loadMs`) the last minute shown; `m > last && m <= last + 1` gives the last one. Used by `timeFront` and `departTime`.
+- `departText`: `departTime` and the destination in turn every `kDepartSwapMs` (2500) within `kDepartMs`, screen 1 after it; the destination alone at 0:00 or without a remaining distance, screen 1 alone without a destination.
+- `g_auto6wb`: set when `use6wb` runs with the menu's Automatic (`auto`), cleared by `use6wa`; part of `fixedHandles()`. The switch file `hud_auto_learn` (any content) keeps Other learning as before (a 6WB whose cells differ).
+- Menu: text 27 "Other (automatic)", radio 124 last (both menus). `OPT_FAST`, `OPT_SCROLL`, ids 250-257 and texts 64 / 65 removed (not used again). A `static_assert` in `appOnInit`: one handler for every option row.
+- Tests 221 "Test: separators (30 s)" (text 57, word `septest`): the street cell "0:10" + " · " / "·" / " " / " | " / "|" + a made-up 8-character street, the number 1-5 in the distance cell. v1.8.02's `v1802test` is out.
+- Tests: `tests/test_hud_v1906.py` (instead of v1905); the older harnesses run with `g_autoLearn` on.
+
+</details>
+
 ## v1.9.05 (2026-12-11, test build)
 
 **In one line: a new turn, distance or street is drawn at once; a street name or song title too long for the cluster's street cell scrolls; the ticks of Install update from USB and Copy logs to USB stay.**

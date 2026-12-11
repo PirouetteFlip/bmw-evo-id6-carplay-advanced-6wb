@@ -9,9 +9,9 @@
           (v1.5: the folder buttons have texts of their own with a leading "> ", models 200-206; the pages' titles keep theirs.
           Unused since v1.5, never to be reused: 144/145/146/179 Restart CarPlay, 175-178 lane row, 180-195/201 the test builds' Tests)
       159   Setup (v1.5): Car and HUD type >, Debug logs >, Time left before street name, Street name and drive time (off navi),
-            Compass (off navi), Song title on change (v1.8.03), Quick redraw on a new turn, Scroll long street names (v1.9.05; Show the next turn 167-170 and Shorten long street names 171-174,
+            Compass (off navi), Song title on change (v1.8.03; v1.9.05's two rows 250-257 out again in v1.9.06; Show the next turn 167-170 and Shorten long street names 171-174,
             v1.5 .. v1.8.02, taken out: never to be reused)
-      121     Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster)
+      121     Car and HUD type: BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic) (v1.9.06: "Automatic" renamed and last)
        81     Debug logs (v1.3; "HUD effects" until v1.2): CarPlay debug log, HUD debug log (v1.1; the Effect colour page is gone, its actions and models stay defined, unused)
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
@@ -63,8 +63,6 @@
       <raAction id="234"/>
       <raAction id="238"/>
       <raAction id="242"/>
-      <raAction id="250"/>
-      <raAction id="254"/>
       <raAction id="196"/>
       <raAction id="207"/>
     </actions>
@@ -137,10 +135,6 @@
       <textIdModel id="240" textId="61"><synonyms/></textIdModel>
       <raBoolModel id="243"/>
       <textIdModel id="244" textId="62"><synonyms/></textIdModel>
-      <raBoolModel id="251"/>
-      <textIdModel id="252" textId="64"><synonyms/></textIdModel>
-      <raBoolModel id="255"/>
-      <textIdModel id="256" textId="65"><synonyms/></textIdModel>
       <raBoolModel id="197"/>
       <textIdModel id="198" textId="45"><synonyms/></textIdModel>
       <raBoolModel id="209"/>
@@ -189,8 +183,6 @@
           <checkbox action="234" id="237" model="235" text="" textModel="236"/>
           <checkbox action="238" id="241" model="239" text="" textModel="240"/>
           <checkbox action="242" id="245" model="243" text="" textModel="244"/>
-          <checkbox action="250" id="253" model="251" text="" textModel="252"/>
-          <checkbox action="254" id="257" model="255" text="" textModel="256"/>
         </components>
       </hmiState>
       <hmiState id="81" text="Debug logs" textModel="82">
@@ -201,13 +193,13 @@
       </hmiState>
       <hmiState id="121" text="Car and HUD type" textModel="122">
         <components>
-          <radiobutton action="124" id="139" model="129" text="" textModel="134"/>
           <radiobutton action="125" id="140" model="130" text="" textModel="135"/>
           <radiobutton action="126" id="141" model="131" text="" textModel="136"/>
           <radiobutton action="127" id="142" model="132" text="" textModel="137"/>
           <radiobutton action="128" id="143" model="133" text="" textModel="138"/>
           <radiobutton action="163" id="166" model="164" text="" textModel="165"/>
           <radiobutton action="246" id="249" model="247" text="" textModel="248"/>
+          <radiobutton action="124" id="139" model="129" text="" textModel="134"/>
         </components>
       </hmiState>
       <hmiState id="50" text="Touchpad sensitivity" textModel="51">

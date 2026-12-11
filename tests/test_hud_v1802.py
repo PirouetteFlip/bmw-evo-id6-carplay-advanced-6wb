@@ -297,38 +297,7 @@ class HudV1802(unittest.TestCase):
                         self.assertTrue(0 <= x < size[c][0] and 0 <= y < size[c][1], (c, k, x, y))
             self.assertTrue(any(f == 1 for col, f, cn, cat in pcs[int(dirs[c * 16][0]):int(dirs[c * 16][0]) + int(dirs[c * 16][1])]) or c in (1, 3))  # v1.8.03: no pointer on the tapes
 
-    # ---- Test: v1.8.02 ----
-    def test_v1802_test(self):
-        """26 numbered steps: the colon and its fall-backs, the notes (🎵 as a UTF-16 pair), the compass alone and joined (every
-        joined polygon 96 corners or fewer, fewer polygons than alone), all 16 headings twice; then cleared"""
-        src = (ROOT / 'src' / 'hud.h').read_text()
-        body = re.search(r'const StScene kSt\[\] = \{(.*?)\n\};', src, re.S).group(1)
-        labels = [int(x) for x in re.findall(r'^\s*\{(\d+), \d', body, re.M)]
-        self.assertEqual(labels, list(range(1, 27)))
-        cmds, t = [c17(450, 30), 'sttask'], 20000
-        for k in range(len(labels)):
-            t += 7000
-            cmds += ['clock %d' % t, 'scstep']
-        sc, out = self.scenes(*cmds)
-        text = '\n'.join(out)
-        self.assertIn('v1.8.02 test: over', text)
-        self.assertIn('0:14', self.texts(sc[0], 2, DIST))
-        self.assertIn('0h12', self.texts(sc[8], 0, DIST))
-        self.assertIn('m', self.texts(sc[8], 0, UNIT))
-        self.assertIn('♪♫♬♩▶►▷•', self.texts(sc[9], 2, STREET))
-        self.assertIn('🎵 가나다라 · 마바사', self.texts(sc[14], 0, STREET))
-        self.assertIn('가나다라 · 마바사', self.texts(sc[19], 0, STREET))
-        alone = polys(sc[20], 0, BUFA) + polys(sc[20], 0, BUFB)
-        joined = polys(sc[21], 0, BUFA) + polys(sc[21], 0, BUFB)
-        self.assertLess(len(joined), len(alone))
-        self.assertTrue(all(len(p) <= 96 for k in (21, 22, 23, 25) for p in polys(sc[k], 0, BUFA) + polys(sc[k], 0, BUFB) +
-                            polys(sc[k], 2, BUFA) + polys(sc[k], 2, BUFB) + polys(sc[k], 0, LA) + polys(sc[k], 0, LB)))
-        self.assertEqual(set(fills(sc[23], 0, BUFA) + fills(sc[23], 0, BUFB)), {3})  # GPS lost
-        self.assertEqual(len([l for l in out if re.search(r'step 25: heading \d+, alone', l)]), 16)
-        self.assertEqual(len([l for l in out if re.search(r'step 26: heading \d+, joined', l)]), 16)
-        self.assertIn('16 headings joined', text)
-        # a joined polygon draws its pieces: corners of the joined ones are those of the pieces alone
-        self.assertEqual({c for p in joined for c in p}, {c for p in alone for c in p})
+    # ---- Test: v1.8.02 (v1802test) was replaced in v1.9.06 by Test: separators (tests/test_hud_v1906.py) ----
 
 
 class RghookV1802(unittest.TestCase):

@@ -37,7 +37,8 @@ class MenuCarType(unittest.TestCase):
             self.assertEqual(app.find("actions/hmiAction[@id='120']").get('target'), '121', f)
             radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
             got = [(int(r.get('action')), int(r.get('model'))) for r in radios]
-            self.assertEqual(got, [(a, m) for a, m, _, _ in self.cars()], f)
+            cars = [(a, m) for a, m, _, _ in self.cars()]
+            self.assertEqual(got, cars[1:] + cars[:1], f)  # v1.9.06: Other (automatic), kCars' first, last in the list
             for a, m, _, _ in self.cars():
                 self.assertIsNotNone(app.find("actions/raAction[@id='%d']" % a), f)
                 self.assertIsNotNone(app.find("models/raBoolModel[@id='%d']" % m), f)
@@ -54,7 +55,7 @@ class MenuCarType(unittest.TestCase):
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
         radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
-        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31, 37, 63])  # v1.9.01: G series
+        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [28, 29, 30, 31, 37, 63, 27])  # v1.9.01: G series; v1.9.06: 27 last
 
     def test_main_page_rows(self):
         # one Media/Radio entry only; v1.5.03: "Restart CarPlay" (144) taken out (car: it ended CarPlay, no new session came)
@@ -77,7 +78,7 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
                          ['8', '161', '151', '155', '196', '207'])  # v1.5: Restart head unit in both menus, no Tests
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
-                         ['120', '80', '230', '234', '238', '242', '250', '254'])  # v1.5: Setup (no lane row); v1.8.03: the four options; v1.9.05: two more
+                         ['120', '80', '230', '234', '238', '242'])  # v1.5: Setup (no lane row); v1.8.03: the four options (v1.9.05's two out)
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('onRestartCarPlay', cpm)
         self.assertNotIn('kModelRestartCarPlay', cpm)
@@ -105,8 +106,7 @@ class MenuCarType(unittest.TestCase):
             app = app_of(ROOT / 'plugin' / f)
             rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
             self.assertEqual(rows, [('button', '120', '205'), ('button', '80', '206'), ('checkbox', '230', '231'),
-                                    ('checkbox', '234', '235'), ('checkbox', '238', '239'), ('checkbox', '242', '243'),
-                                ('checkbox', '250', '251'), ('checkbox', '254', '255')],  # v1.9.05
+                                    ('checkbox', '234', '235'), ('checkbox', '238', '239'), ('checkbox', '242', '243')],
                              f)  # v1.5.02: "> " button texts; v1.5: no lane row; v1.8.03: the four options
 
     def test_folder_buttons_have_arrows(self):  # v1.5.02: "> Name" on the button, the page's title without it

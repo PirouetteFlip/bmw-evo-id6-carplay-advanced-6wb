@@ -88,7 +88,9 @@ HUDXML
 # v1.6: the owner's menus: the same two with the Tests folder; the installer uses one only where the owner's key matched
 # the owner's Tests folder: no test to run since v1.6.09 (v1.6.06-v1.6.08: Test: bar scale / bar range), so no folder; a new test
 # brings back: python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml (and -hud)
-rm -f $OUT/CarPlayMenu-tests.xml $OUT/CarPlayMenu-hud-tests.xml
+# v1.9.06: the Tests folder again (Test: separators)
+python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml
+python3 tools/tests_menu.py $OUT/CarPlayMenu-hud.xml $OUT/CarPlayMenu-hud-tests.xml
 # v1.7.01-v1.7.13: the Tests folder (v1.7.13: Test: camera warning, its test done in v1.7.14: no folder again)
 # v1.8.01-v1.8.04: the Tests folder again (Test: street texts, Test: v1.8.02); v1.9: no folder again (the owner, 2026-12-10)
 # touchpad / knob / pinch hook preloaded into Connectivity

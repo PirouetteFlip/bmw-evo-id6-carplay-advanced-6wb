@@ -30,9 +30,8 @@
 //       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
 //       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
 //       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
-//       v1.9.05 (the owner, 2026-12-11), the same way:
-//       250 / 251 Quick redraw on a new turn             hud_fast_off: a new turn drawn within 0.1 s (hud.h napFor)
-//       254 / 255 Scroll long street names               hud_scroll_off: a street line wider than the 6WB cell scrolls
+//       v1.9.05 had two more rows (250-257, texts 64 / 65: Quick redraw on a new turn, Scroll long street names); v1.9.06 takes
+//       both out (the quick redraw is always on, the switch file hud_fast_off still stops it; the scroll is gone). Not used again.
 //       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
 //                                           (ghackt 1.5.4's "Large lane arrows" is left out: our own lanes on a 6WB)
 //     iDrive control
@@ -269,8 +268,6 @@ enum {
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
   OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
   OPT_SONG,     // v1.8.03: Setup > Song title on change
-  OPT_FAST,     // v1.9.05: Setup > Quick redraw on a new turn
-  OPT_SCROLL,   // v1.9.05: Setup > Scroll long street names
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -290,8 +287,6 @@ Option g_options[OPT_N] = {
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
-  { "hud_fast_off", 250, 251, "Quick redraw on a new turn", true, true },  // v1.9.05
-  { "hud_scroll_off", 254, 255, "Scroll long street names", true, true },  // v1.9.05
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -341,7 +336,7 @@ struct CarType {
 // the word as Automatic
 const int kNCars = 7;
 // clang-format off
-const CarType kCars[kNCars] = { { 124, 129, "auto", "Automatic" },
+const CarType kCars[kNCars] = { { 124, 129, "auto", "Other (automatic)" },
                                 { 125, 130, "6wa", "BMW 6WA cluster" },
                                 { 126, 131, "6wb", "BMW 6WB cluster" },
                                 { 127, 132, "6wb_hud", "BMW 6WB cluster + HUD" },
@@ -2238,6 +2233,7 @@ bool onReboot(void *, const bmw::Parcel &) {
 // Test: HUD text shift (216 and 226 out, their tests done; staletest / abtest / lanegallery still run from the test channel).
 // v1.7.13: the row is Test: camera warning (camtest; shifttest still on the test channel). v1.8.01: Test: street texts (streettest).
 // v1.8.02: Test: v1.8.02 (v1802test: the colon's fall-backs, a note in front of a song, the compass's bridges; streettest out)
+// v1.9.06: Test: separators (septest: five separators after the time left; v1802test out)
 const unsigned kActTest2 = 221, kModelTest2 = 222;
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
 bool askTest(unsigned model, const char *word, const char *name) {
@@ -2262,8 +2258,8 @@ bool askTest(unsigned model, const char *word, const char *name) {
   logLine(m);
   return true;
 }
-bool onTest2(void *, const bmw::Parcel &) {  // v1.8.02 (v1.8.01: streettest; v1.7.13: camtest; v1.7.12: shifttest; v1.7.10, v1.7.11: abtest)
-  return askTest(kModelTest2, "v1802test\n", "v1.8.02 (about 3 min, parked, no route, film the cluster and the HUD)");
+bool onTest2(void *, const bmw::Parcel &) {  // v1.9.06 separators (v1.8.02: v1802test; v1.8.01: streettest; v1.7.13: camtest; ...)
+  return askTest(kModelTest2, "septest\n", "separators (about 30 s, parked, no route, film the cluster and the HUD)");
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
@@ -2285,9 +2281,11 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
-                                     onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
-                                     onCompass,    onSong };
+  static const Stub stubs[] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
+                                onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
+                                onCompass,    onSong };
+  // v1.9.06: one handler for every row of g_options (v1.9.05 added two rows and no handlers: they did nothing in the car)
+  static_assert(sizeof stubs / sizeof stubs[0] == OPT_N, "a handler for every option row");
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     if (kHudOnly && !inHudMenu(i))

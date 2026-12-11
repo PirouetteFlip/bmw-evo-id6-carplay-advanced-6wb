@@ -1462,6 +1462,7 @@ const char *carName() {
   return g_car == kCar6wa ? "BMW 6WA cluster" : g_car == kCar6wb ? "BMW 6WB cluster" : g_car == kCar6wbHud ? "BMW 6WB cluster + HUD"
        : g_car == kCarMini ? "MINI" : g_car == kCarMiniHud ? "MINI + HUD" : "automatic";
 }
+bool g_auto6wb, g_autoLearn;  // v1.9.06: Other (automatic) found a 6WB; the switch hud_auto_learn (fixedHandles)
 void readCar() {
   char w[12];
   readWord("hud_car", w, sizeof w);
@@ -1476,6 +1477,10 @@ void readCar() {
     g_car = kCarMiniHud;
   else if (wordIs(w, "mini"))
     g_car = kCarMini;
+  char al[4];
+  readWord("hud_auto_learn", al, sizeof al);  // v1.9.06 (see fixedHandles): only ever turns it on (the tests set it themselves)
+  if (al[0])
+    g_autoLearn = true;
   if (g_car != kCarAuto && g_log) {
     char m[120];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: car type %s (menu: Car and HUD type, switch hud_car)", carName());
@@ -1487,8 +1492,13 @@ void readCar() {
 // set to a 6WB in the menu the handles are the 6WB profile's, measured cell by cell in this car: panel 0x17, texts 0x1a-0x1c,
 // pictures 0x1f/0x20, bar 0x35, the same on both terminals. Nothing is learnt from the navigation's set-up, nothing kept, and a kept
 // map is not read (the installer removes it). "Automatic" and the other car types learn as before.
+// v1.9.06 (the owner, 2026-12-11: "I took it for granted that Automatic and 6WB do the same"): the menu's "Other (automatic)" (the
+// word auto, as before) once the cluster is found to be a 6WB (use6wb) is the menu's 6WB: the fixed handles, the lane cells, the
+// route's distance bar, the time left, the departure line and the position screen. A cluster found to be a 6WA after all (use6wa)
+// goes back to learning. The other car types as before. The switch file hud_auto_learn (any content) keeps "Other (automatic)"
+// learning on a 6WB as up to v1.9.05 (a 6WB whose cells are not this car's; and the older tests' fake clusters).
 bool fixedHandles() {
-  return g_car == kCar6wb || g_car == kCar6wbHud;
+  return g_car == kCar6wb || g_car == kCar6wbHud || g_auto6wb;
 }
 void readInst() {
   u32 in[2];
@@ -1681,7 +1691,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.05 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.06 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2605,8 +2615,7 @@ void tSend(u8 inst, u16 fkt, const u8 *d, u32 k);
 // first picture and the position's first showing still do their own c07 and texts again (v1.7.14, v1.8.01), as before.
 bool g_shiftFixed;
 u32 g_textAstral;  // v1.8.02 Test only: a code point beyond U+FFFF goes as a UTF-16 pair (otherwise a space, as always)
-bool setText(u16 h, const char *s);  // v1.9.05: the street line's scroll, after optRead
-bool setText0(u16 h, const char *s) {  // v1.9.05: setText below first (a street line too wide scrolls)
+bool setText(u16 h, const char *s) {
   if (!h)
     return true;
   if (!g_shiftFixed && (h == hDist || h == hUnit || h == hStreet) && fixedHandles() && g_mirror && g_hostOf[1] && !held()) {
@@ -3314,9 +3323,26 @@ void catS(char *d, u32 cap, const char *a) {
     d[k] = 0;
 }
 bool g_optTime = true, g_optAddr = true, g_optCompass = true, g_optSong = true;  // v1.8.03: Setup's four options (optRead)
-bool g_optFast = true, g_optScroll = true;  // v1.9.05: Setup's quick redraw on a new turn and long street names scrolling (optRead)
-void timeFront(Guide &g) {  // while guiding: "0:14 · street"
+bool g_optFast = true;  // v1.9.05: quick redraw on a new turn (v1.9.06: no Setup row, only the switch file hud_fast_off; optRead)
+// v1.9.06 (the owner, 2026-12-11; the drive log: "0:00" and "0:01" in turn nine times before the arrival, the iPhone's arrival time
+// moving a few seconds either way): the minutes shown go down and stay; one minute more is not shown, only more than one (the route
+// changed). Per route (loadMs).
+u32 minutesShown(const Guide &g) {
+  static u32 last = ~0u, route;
   u32 m = minutesLeft(g.eta);
+  if (route != g.loadMs) {
+    route = g.loadMs;
+    last = ~0u;
+  }
+  if (m == ~0u)
+    return m;
+  if (last != ~0u && m > last && m <= last + 1)
+    return last;
+  last = m;
+  return m;
+}
+void timeFront(Guide &g) {  // while guiding: "0:14 · street"
+  u32 m = minutesShown(g);
   if (m == ~0u)
     return;
   char t[16], o[96];
@@ -3328,33 +3354,42 @@ void timeFront(Guide &g) {  // while guiding: "0:14 · street"
   }
   copyS(g.road, sizeof g.road, o);
 }
-// "0:12 · 3.2km 남음 · destination" (the destination alone: see above; the owner: middle dots, no comma, which the street line
-// would send as a space)
-void departText(const Guide &g, char *o, u32 cap) {
+// v1.9.06 (the owner, 2026-12-11): the departure line in two screens in turn instead of one line the cell cut: "0:12 · 3.2km 남음"
+// and the destination, 2.5 s each for kDepartMs; after that, with no turn yet (an underground start), "0:12 · 3.2km 남음" stays
+// (its numbers kept up to date) until the first turn. Only the destination while the time is 0:00 or there is no remaining
+// distance, only the time and distance without a destination. The owner: middle dots, no comma (the street line sends it as a space).
+void departTime(const Guide &g, char *o, u32 cap) {  // "0:12 · 3.2km 남음" ("" at 0:00 or without a remaining distance)
   o[0] = 0;
-  u32 m = minutesLeft(g.eta);
-  if (m != ~0u && m > 0 && g.remS[0]) {
-    hmText(m, o, cap);
-    catS(o, cap, " \xc2\xb7 ");
-    for (const char *q = g.remS; *q; q++) {  // "3.2" (or "3.2 km"): no space
-      char c[2] = {*q, 0};
-      if (*q != ' ')
-        catS(o, cap, c);
-    }
-    static const char *const kU[5] = {"km", "mi", "m", "yd", "ft"};
-    bool unit = false;
-    for (const char *q = g.remS; *q; q++)
-      if ((*q >= 'a' && *q <= 'z') || (u8)*q >= 0x80)
-        unit = true;
-    if (!unit && g.remUnits < 5)
-      catS(o, cap, kU[g.remUnits]);
-    catS(o, cap, " \xeb\x82\xa8\xec\x9d\x8c");  // " 남음"
+  u32 m = minutesShown(g);
+  if (m == ~0u || m == 0 || !g.remS[0])
+    return;
+  hmText(m, o, cap);
+  catS(o, cap, " \xc2\xb7 ");
+  for (const char *q = g.remS; *q; q++) {  // "3.2" (or "3.2 km"): no space
+    char c[2] = {*q, 0};
+    if (*q != ' ')
+      catS(o, cap, c);
   }
-  if (g.dest[0]) {
-    if (o[0])
-      catS(o, cap, " \xc2\xb7 ");
-    catS(o, cap, g.dest);
-  }
+  static const char *const kU[5] = {"km", "mi", "m", "yd", "ft"};
+  bool unit = false;
+  for (const char *q = g.remS; *q; q++)
+    if ((*q >= 'a' && *q <= 'z') || (u8)*q >= 0x80)
+      unit = true;
+  if (!unit && g.remUnits < 5)
+    catS(o, cap, kU[g.remUnits]);
+  catS(o, cap, " \xeb\x82\xa8\xec\x9d\x8c");  // " 남음"
+}
+extern u32 g_departAt;  // routeScreen: the departure's start (0: none)
+const u32 kDepartSwapMs = 2500;
+void departText(const Guide &g, char *o, u32 cap) {
+  char t[96];
+  departTime(g, t, sizeof t);
+  u32 in = g_departAt ? nowMs() - g_departAt : kDepartMs;
+  bool screen2 = in < kDepartMs && ((in >= kDepartSwapMs && in < 2 * kDepartSwapMs) || in >= 3 * kDepartSwapMs);
+  if (!t[0] || (screen2 && g.dest[0]))
+    copyS(o, cap, g.dest);
+  else
+    copyS(o, cap, t);
 }
 void routeFirst(Guide &g) {  // before the first turn: the start marker, the departure text, the distance and unit cells empty
   char o[96];
@@ -4595,8 +4630,8 @@ bool optOff(const char *name) {
 void optRead() {
   static bool said;
   bool t = !optOff("hud_time_off"), a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
-  bool fa = !optOff("hud_fast_off"), sc = !optOff("hud_scroll_off");  // v1.9.05
-  if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast && sc == g_optScroll)
+  bool fa = !optOff("hud_fast_off");  // v1.9.05; v1.9.06: the switch file only (no Setup row)
+  if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast)
     return;
   said = true;
   g_optTime = t;
@@ -4604,170 +4639,23 @@ void optRead() {
   g_optCompass = c;
   g_optSong = so;
   g_optFast = fa;
-  g_optScroll = sc;
   char m[260];
   snprintf(m, sizeof m,
            "CarPlayMenu: HUD: v1.8.03 options: time left %s, position off navi %s, compass %s, song title %s; v1.9.05: quick redraw "
-           "on a new turn %s, long street names scroll %s",
-           t ? "on" : "off", a ? "on" : "off", c ? "on" : "off", so ? "on" : "off", fa ? "on" : "off", sc ? "on" : "off");
+           "on a new turn %s%s",
+           t ? "on" : "off", a ? "on" : "off", c ? "on" : "off", so ? "on" : "off", fa ? "on" : "off", fa ? "" : " (hud_fast_off)");
   logT(m);
 }
-// ---- v1.9.05 (the owner, 2026-12-11, after the MINI build's v1.6.47 of shinjy0720/MINI-Custom-App-Installer): a street line wider
-// than the 6WB cluster's street cell scrolls. The cell cuts at a width, not at a count (v1.8.01 Test: street texts, car 2026-12-09):
-// the cluster's cell 10.0-10.6 Hangul characters, the HUD's 12.0-13.0; a character that does not fit whole is not drawn. Widths in
-// hundredths of a Hangul character, the larger side of what the car showed: Hangul and other wide characters 100, a digit 60, a space
-// and a middle dot 40, a capital 65, a small letter 55, anything else 100. A line wider than the cluster's 1000 goes in a window that
-// fits it: 2 s still at its start, then one character on every 0.5 s, 1.5 s still once its end shows, then from its start again (only
-// the street cell's text is sent each step: no picture call). A head up to and with the first " · " no wider than 500 ("0:14 · ",
-// "탄방동 · ") stays and the rest moves under it. The HUD's copy gets the same window (its cell is wider). Only on a 6WB (the cell
-// measured there), not with hud_roman (Latin letters for Hangul: other widths), and not with Setup > Scroll long street names off
-// (hud_scroll_off: the line as before, the cell cutting it). A new line starts over; the same line again (a redraw) keeps its place.
-extern bool g_songPanel;  // songPanelStep
-const u32 kScrCell = 1000, kScrHead = 500, kScrStill = 2000, kScrStep = 500, kScrEnd = 1500;
-u32 scrW(u32 c) {
-  if (cpWidth(c) == 2)
-    return 100;
-  if (c >= '0' && c <= '9')
-    return 60;
-  if (c == ' ' || c == 0xB7 || c == 0x2022 || c == 0x2219 || c == 0x318D || c == 0x30FB)
-    return 40;
-  if (c >= 'A' && c <= 'Z')
-    return 65;
-  if (c >= 'a' && c <= 'z')
-    return 55;
-  return 100;
-}
-struct Scroll {
-  bool on;
-  char full[192];
-  u32 cp[96], n, head, start, last, phaseAt;
-  u8 phase;  // 0 still at the start, 1 moving, 2 still at the end
-};
-Scroll g_scr;
-u32 g_scrSteps;  // windows sent (the tests)
-// the end of the window from start: as many characters as fit beside the head
-u32 scrEnd(const Scroll &q, u32 start) {
-  u32 w = 0;
-  for (u32 i = 0; i < q.head; i++)
-    w += scrW(q.cp[i]);
-  u32 e = start;
-  while (e < q.n && w + scrW(q.cp[e]) <= kScrCell)
-    w += scrW(q.cp[e++]);
-  return e;
-}
-// the windows a line takes after its first (0: it fits); the start skips a space (no space first under the head)
-u32 scrNext(const Scroll &q, u32 start) {
-  start++;
-  while (start < q.n && q.cp[start] == ' ')
-    start++;
-  return start;
-}
-bool scrSetUp(Scroll &q, const char *s) {  // false: the line fits, nothing to scroll
-  copyS(q.full, sizeof q.full, s);
-  q.n = utf8Dec(s, q.cp, sizeof q.cp / sizeof q.cp[0]);
-  u32 w = 0;
-  for (u32 i = 0; i < q.n; i++)
-    w += scrW(q.cp[i]);
-  if (w <= kScrCell)
-    return false;
-  q.head = 0;
-  u32 hw = 0;
-  for (u32 i = 0; i + 2 < q.n; i++) {
-    hw += scrW(q.cp[i]);
-    if (q.cp[i] == ' ' && q.cp[i + 1] == 0xB7 && q.cp[i + 2] == ' ') {
-      hw += scrW(0xB7) + scrW(' ');
-      if (hw <= kScrHead && i + 3 < q.n)
-        q.head = i + 3;
-      break;
-    }
-  }
-  q.start = q.head;
-  return true;
-}
-u32 scrShowMs(const char *s) {  // how long a line takes to show whole once (2 s still, the steps, 1.5 s at the end); 0: it fits
-  if (!g_optScroll || !g_6wb || g_roman)
-    return 0;
-  static Scroll q;
-  if (!scrSetUp(q, s))
-    return 0;
-  u32 steps = 0;
-  for (u32 st = q.start; scrEnd(q, st) < q.n && steps < 96; st = scrNext(q, st))
-    steps++;
-  return kScrStill + steps * kScrStep + kScrEnd;
-}
-void scrSend() {
-  u32 e = scrEnd(g_scr, g_scr.start), w[96], k = 0;
-  for (u32 i = 0; i < g_scr.head; i++)
-    w[k++] = g_scr.cp[i];
-  for (u32 i = g_scr.start; i < e; i++)
-    w[k++] = g_scr.cp[i];
-  char o[192];
-  utf8Enc(w, k, o, sizeof o);
-  g_scrSteps++;
-  setText0(hStreet, o);
-}
-bool setText(u16 h, const char *s) {
-  if (!h || h != hStreet)
-    return setText0(h, s);
-  if (!g_optScroll || !g_6wb || g_roman) {
-    g_scr.on = false;
-    return setText0(h, s);
-  }
-  if (g_scr.on && sameS(g_scr.full, s)) {  // a redraw: the window where it was
-    scrSend();
-    return true;
-  }
-  if (!scrSetUp(g_scr, s)) {
-    g_scr.on = false;
-    return setText0(h, s);
-  }
-  g_scr.on = true;
-  g_scr.phase = 0;
-  g_scr.phaseAt = nowMs();
-  if (g_log && verbose()) {
-    char m[260];
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.05 street line wider than the cell: it scrolls (%s)", s);
-    logT(m);
-  }
-  scrSend();
-  return true;
-}
-// a step when its time has come (the worker, where it may write); off once nothing of ours shows that line
-void scrollStep() {
-  if (!g_scr.on)
-    return;
-  if (!g_optScroll || (!g_onScreen && !g_addrShown && !g_songPanel)) {
-    g_scr.on = false;
-    return;
-  }
-  u32 now = nowMs(), in = now - g_scr.phaseAt;
-  if (g_scr.phase == 0 ? in < kScrStill : g_scr.phase == 1 ? in < kScrStep : in < kScrEnd)
-    return;
-  g_scr.phaseAt = now;
-  if (g_scr.phase == 2) {  // from the start again
-    g_scr.phase = 0;
-    g_scr.start = g_scr.head;
-  } else {
-    g_scr.phase = 1;
-    g_scr.start = scrNext(g_scr, g_scr.start);
-    if (scrEnd(g_scr, g_scr.start) >= g_scr.n)
-      g_scr.phase = 2;
-  }
-  scrSend();
-}
-u32 scrDueMs() {  // ms to the next step (~0u: none)
-  if (!g_scr.on)
-    return ~0u;
-  u32 wait = g_scr.phase == 0 ? kScrStill : g_scr.phase == 1 ? kScrStep : kScrEnd, in = nowMs() - g_scr.phaseAt;
-  return in >= wait ? 0 : wait - in;
-}
+// v1.9.05 let a street line wider than the 6WB cluster's street cell scroll; v1.9.06 takes it out again (the owner, 2026-12-11, after
+// a drive: lines that would have fitted scrolled, as the width can only be guessed, and the HUD, which copies the cluster's text, got
+// only the cluster's part of a line its wider cell would have shown whole). The cells cut a long line, as up to v1.9.04.
 // The song: when rghook counts a new one (rg_song: not the session's first song, not the same song again), its line goes in place
 // of the street line for kSongMs, whatever is on show (the route's, the departure's, the position's; the pictures, lanes and compass
 // stay); during the departure screen's kDepartMs it waits for its end. During a speed camera warning it goes to the cluster only (as
 // any text then) and is dropped when the warning ends (never late on the HUD; the warning's redraw has the street line). Without the
 // position screen (hud_offnavi_off) the panel shows with the song's line alone for kSongMs. In the HMI there is no song (g_song 0).
 extern u32 g_departAt;  // routeScreen
-const u32 kSongMs = 5000, kSongWaitMs = 15000, kSongMaxMs = 20000;  // v1.9.05: kSongMaxMs, a scrolling line
+const u32 kSongMs = 5000, kSongWaitMs = 15000;
 u32 g_songUntil;
 bool g_songPanel;
 void songTidy(const char *in, char *o, u32 cap) {  // the parts in round brackets out, spaces tidied; all out: as it was
@@ -4837,14 +4725,12 @@ const char *songStep() {
       pendAt = 0;  // waited too long (the BMW navigation or a test had the terminal): dropped
     else if (!departing) {
       pendAt = 0;
-      u32 show = scrShowMs(line);  // v1.9.05: a line that scrolls stays until it has shown whole once, 20 s at most
-      show = show < kSongMs ? kSongMs : show > kSongMaxMs ? kSongMaxMs : show;
-      g_songUntil = now + show;
+      g_songUntil = now + kSongMs;
       if (!g_songUntil)
         g_songUntil = 1;
       heldSeen = held();
       char m[160];
-      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 song title for %u s%s: %s", (u32)udiv((int)(show + 999), 1000),
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 song title for %u s%s: %s", kSongMs / 1000,
                heldSeen ? " (camera warning: the cluster only)" : "", line);
       logT(m);
     }
@@ -6916,53 +6802,29 @@ void camDo(const ScStep &st) {
       break;
   }
 }
-// v1.8.02 Test: v1.8.02 ("v1802test", about 3 min, parked, no route, both terminals filmed): only the choices and fall-backs of
-// v1.8.02 (the owner, 2026-12-09: everything decided goes into the driving code). The step's number in the picture's top left
-// (scMark2) for the text steps, at the street line's start for the compass steps. Made-up names only (the repository is public).
-//   1-8   ":" in the street and the distance cell (the driving code writes "0:14"), and the fall-backs "0'14", "0h14", "0.14",
-//         "0-14", "14분" (the street line only: the HUD's distance cell has no Hangul)
-//   9     the driving time's fall-back: "0h12" in the distance cell, "m" in the unit cell
-//   10-20 a note in front of a song's title and artist: all on one line, then each in front of "가나다라 · 마바사" (♪ ♫ ♬ ♩, 🎵 as a
-//         UTF-16 pair, ▶ ► ▷, •), then none
-//   21-24 the compass with a colour's pieces joined by zero-width bridges (the driving code sends each piece alone): 21 alone, NE;
-//         22 joined, NE; 23 joined, SE; 24 joined, GPS lost (one colour: the longest bridges)
-//   25-26 all 16 headings one after another, pieces alone, then joined: the time each takes in the log
+// v1.9.06 Test: separators ("septest", about 30 s, parked, no route, both terminals filmed; the owner, 2026-12-11: the middle dot
+// after the time left looked wide): "0:10" and a made-up 8-character street (the length of the street in the owner's photo, whose
+// last character the cell cut; no real names in the public repository) with five separators, 3 s each, twice: 1 " · " (as now), 2 "·", 3 one space, 4 " | ", 5 "|". The number in the distance cell
+// (digits show on both terminals) and in the picture's top left. Replaces v1.8.02's Test: v1.8.02 (its steps decided).
 struct StScene {
   unsigned char label, act;  // act: 0 the three texts, 3 the same with a code point beyond U+FFFF, 4 the compass (arg: heading | 16
                              // joined | 32 GPS lost), 5 all 16 headings (arg: 16 joined)
   const char *street, *dist, *unit;
   unsigned char arg;
 };
-#define SONG " \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc \xc2\xb7 \xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac"  // " 가나다라 · 마바사"
+// "0:10" + separator + "가나다라마바사아"
 const StScene kSt[] = {
-    {1, 0, "0:14", "0:14", "", 0},
-    {2, 0, "13:05", "13:05", "", 0},
-    {3, 0, "1:05", "1:05", "", 0},
-    {4, 0, "0'14", "0'14", "", 0},
-    {5, 0, "0h14", "0h14", "", 0},
-    {6, 0, "0.14", "0.14", "", 0},
-    {7, 0, "0-14", "0-14", "", 0},
-    {8, 0, "14\xeb\xb6\x84", "", "", 0},                                       // "14분"
-    {9, 0, "\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x8f\x99 \xc2\xb7 \xea\xb0\x80\xeb\x82\x98\xeb\xa1\x9c", "0h12", "m", 0},  // "가나다동 · 가나로"
-    {10, 0, "\xe2\x99\xaa\xe2\x99\xab\xe2\x99\xac\xe2\x99\xa9\xe2\x96\xb6\xe2\x96\xba\xe2\x96\xb7\xe2\x80\xa2", "", "", 0},  // ♪♫♬♩▶►▷•
-    {11, 0, "\xe2\x99\xaa" SONG, "", "", 0},      // ♪ U+266A
-    {12, 0, "\xe2\x99\xab" SONG, "", "", 0},      // ♫ U+266B
-    {13, 0, "\xe2\x99\xac" SONG, "", "", 0},      // ♬ U+266C
-    {14, 0, "\xe2\x99\xa9" SONG, "", "", 0},      // ♩ U+2669
-    {15, 3, "\xf0\x9f\x8e\xb5" SONG, "", "", 0},  // 🎵 U+1F3B5
-    {16, 0, "\xe2\x96\xb6" SONG, "", "", 0},      // ▶ U+25B6
-    {17, 0, "\xe2\x96\xba" SONG, "", "", 0},      // ► U+25BA
-    {18, 0, "\xe2\x96\xb7" SONG, "", "", 0},      // ▷ U+25B7
-    {19, 0, "\xe2\x80\xa2" SONG, "", "", 0},      // • U+2022
-    {20, 0, SONG + 1, "", "", 0},                    // none
-    {21, 4, "21 \xeb\x94\xb0\xeb\xa1\x9c", "", "", 2},                          // "21 따로": alone, NE
-    {22, 4, "22 \xed\x95\xa9\xec\xb9\xa8", "", "", 2 | 16},                     // "22 합침": joined, NE
-    {23, 4, "23 \xed\x95\xa9\xec\xb9\xa8", "", "", 6 | 16},                     // joined, SE
-    {24, 4, "24 \xed\x95\xa9\xec\xb9\xa8 GPS", "", "", 6 | 16 | 32},            // joined, GPS lost
-    {25, 5, "25 \xeb\x94\xb0\xeb\xa1\x9c 16", "", "", 0},                       // all 16, alone
-    {26, 5, "26 \xed\x95\xa9\xec\xb9\xa8 16", "", "", 16},                      // all 16, joined
+    {1, 0, "0:10 \xc2\xb7 \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "1", "", 0},
+    {2, 0, "0:10\xc2\xb7\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "2", "", 0},
+    {3, 0, "0:10 \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "3", "", 0},
+    {4, 0, "0:10 | \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "4", "", 0},
+    {5, 0, "0:10|\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "5", "", 0},
+    {1, 0, "0:10 \xc2\xb7 \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "1", "", 0},
+    {2, 0, "0:10\xc2\xb7\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "2", "", 0},
+    {3, 0, "0:10 \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "3", "", 0},
+    {4, 0, "0:10 | \xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "4", "", 0},
+    {5, 0, "0:10|\xea\xb0\x80\xeb\x82\x98\xeb\x8b\xa4\xeb\x9d\xbc\xeb\xa7\x88\xeb\xb0\x94\xec\x82\xac\xec\x95\x84", "5", "", 0},
 };
-#undef SONG
 const u32 kStN = sizeof kSt / sizeof kSt[0], kStMs = 3000;
 volatile u32 g_stStep, g_stAt, g_stPhase;
 void stTexts(const char *street, const char *dist, const char *unit) {
@@ -6984,7 +6846,7 @@ bool streetStep() {
   g_dbg = 0;
   g_probeMs = now;
   if (!g_hostOf[0] && !g_hostOf[1]) {
-    logT("CarPlayMenu: HUD: v1.8.02 test: no HUDTerminal in the registry, nothing drawn");
+    logT("CarPlayMenu: HUD: v1.9.06 test (separators): no HUDTerminal in the registry, nothing drawn");
     g_scAt = 0;
     return false;
   }
@@ -7007,7 +6869,7 @@ bool streetStep() {
     memset(g_lastNum, 0xff, sizeof g_lastNum);
     memset(g_lastUnit, 0xff, sizeof g_lastUnit);
     memset(g_lastRoad, 0xff, sizeof g_lastRoad);
-    logT("CarPlayMenu: HUD: v1.8.02 test: over, the terminals cleared; the position or the route's guidance drawn again");
+    logT("CarPlayMenu: HUD: v1.9.06 test (separators): over, the terminals cleared; the position or the route's guidance drawn again");
     g_scAt = 0;
     redrawSoon();
     return false;
@@ -7019,7 +6881,7 @@ bool streetStep() {
     g_textAstral = sc.act == 3;
     stTexts(sc.street, sc.dist, sc.unit);
     g_textAstral = 0;
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 test: step %u: street \"%s\", distance \"%s\", unit \"%s\"%s", sc.label, sc.street, sc.dist,
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.06 test (separators): step %u: street \"%s\", distance \"%s\", unit \"%s\"%s", sc.label, sc.street, sc.dist,
              sc.unit, sc.act == 3 ? " (U+1F3B5 as a UTF-16 pair)" : "");
     logT(m);
   } else {
@@ -7142,8 +7004,8 @@ void runCmds() {
       g_ctAt = 1;
       ran++;
     } else if (lineIs(l, "staletest") || lineIs(l, "abtest") || lineIs(l, "lanegallery") || lineIs(l, "shifttest") ||
-               lineIs(l, "camtest") || lineIs(l, "v1802test")) {  // v1.7.10 (scriptStep), v1.8.02 v1802test (v1.8.01: streettest)
-      g_scKind = l[0] == 'c' ? 5 : l[0] == 'v' ? 6 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
+               lineIs(l, "camtest") || lineIs(l, "septest")) {  // v1.7.10 (scriptStep), v1.9.06 septest (v1.8.02: v1802test)
+      g_scKind = lineIs(l, "septest") ? 6 : l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
       g_scAt = 1;
       ran++;
@@ -7379,6 +7241,11 @@ void use6wb(const char *why) {
     g_boxMode6wa = g_boxMode;
   g_6wb = true;
   g_boxMode = kBox6wa;  // the plane has its own mapping (polygon)
+  if (g_car == kCarAuto && !g_auto6wb && !g_autoLearn) {  // v1.9.06
+    g_auto6wb = true;
+    if (g_log)
+      logT("CarPlayMenu: HUD: v1.9.06 car type Other (automatic) on a 6WB: as the menu's BMW 6WB cluster");
+  }
   if (fixedHandles()) {  // v1.6.03: the 6WB handles whatever was kept or learnt
     if (g_shown)
       drawClear();
@@ -7577,6 +7444,7 @@ void use6wa(const char *why, u32 w, u32 h) {
   if (g_shown)
     drawClear();
   g_6wb = false;
+  g_auto6wb = false;  // v1.9.06: learning again
   g_fell6wa = true;
   g_planeChecked = true;
   g_boxMode = g_boxMode6wa >= 0 ? g_boxMode6wa : kBox6wa;
@@ -7998,8 +7866,8 @@ int barGps(bool newBar) {
 // the file says something else than at its last look: the maneuver (number, type, angle, junction, lanes), the distance, its unit
 // or the street (the owner 13:16: the distance and the street too). Nothing more is sent than before (a text only when it changed,
 // the picture only for a new maneuver, the calls paced as before): only sooner. One wake a change (a picture held back, as during a
-// camera warning, does not wake it again and again). A street line that scrolls wakes it for its next step. Not for an Ethernet
-// KOMBI (librghook-kombi.so sends those), not with Setup > Quick redraw on a new turn off (hud_fast_off: 0.5 s as before).
+// camera warning, does not wake it again and again). Not for an Ethernet KOMBI (librghook-kombi.so sends those), not with the
+// switch file hud_fast_off (0.5 s as before; v1.9.06: always on otherwise, Setup's row taken out).
 u32 g_fastWakes;  // early wakes for something new (the tests, the log)
 u32 guideSig(const Guide &g) {  // what the worker shows from the file
   u32 h = ((g.type * 131 + g.index) * 131 + (u32)g.angle) * 31 + (u32)guideJ(g);
@@ -8012,25 +7880,18 @@ u32 guideSig(const Guide &g) {  // what the worker shows from the file
 }
 void napFor(u32 us, bool kombi) {
   bool fast = !kombi && g_optFast && g_shown && g_enabled;
-  if ((!fast && !g_scr.on) || us < 200000) {
+  if (!fast || us < 200000) {
     usleep(us);
     return;
   }
-  static u32 scrWoke;  // the scroll's step woken for (once: a loop that does not get to scrollStep must not spin)
   Guide q;
   bool have = fast && readGuide(q);
   u32 seen = have ? guideSig(q) : 0;  // what the worker has just read
   for (u32 left = us; left;) {
-    u32 step = left < 100000 ? left : 100000, due = g_scr.phaseAt != scrWoke ? scrDueMs() : ~0u;
-    if (due != ~0u && due * 1000 < step)
-      step = due ? due * 1000 : 1000;
+    u32 step = left < 100000 ? left : 100000;
     usleep(step);
     left -= step;
-    if (g_scr.on && g_scr.phaseAt != scrWoke && scrDueMs() == 0) {
-      scrWoke = g_scr.phaseAt;
-      return;
-    }
-    if (!fast || !left)
+    if (!left)
       continue;
     if (!readGuide(q))
       continue;
@@ -8065,7 +7926,7 @@ void *worker(void *) {
   optRead();  // v1.8.03
   for (;;) {
     // without a route every 1 s (the file only exists in a session with guidance); 300 ms while an effect runs (the blink's 600 ms phase)
-    napFor(g_noFile && !g_shown && !g_scr.on ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000, kombi);  // v1.9.05
+    napFor(g_noFile && !g_shown ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000, kombi);  // v1.9.05
     if (!g_registered || !g_host) {  // said once (1.3.2): nothing can be drawn before both
       if (!waitLogged && nowMs() - since > 20000 && g_log) {
         waitLogged = true;
@@ -8195,8 +8056,7 @@ void *worker(void *) {
     if (rebuildStep(nowMs()))  // v1.6: the BMW navigation builds its HUD layout again: ours waits, then draws everything
       continue;
     if (!held() && coverStep(nowMs()))  // another client's drawing over our picture (a speed camera warning): ours waits (1.4.5)
-      continue;
-    scrollStep();  // v1.9.05: a long street line's next window                         // v1.1: not during the camera warning: the cluster goes on, the HUD yields (mirrorHost)
+      continue;                         // v1.1: not during the camera warning: the cluster goes on, the HUD yields (mirrorHost)
     // v0.3: during the camera warning (distance bar answers) nothing of ours is drawn, the picture included (the navigation's
     // camera picture stays); when it is over the whole CarPlay picture is drawn again
     // v0.4: a new CarPlay maneuver (another index or type than the one on show) ends the hold at once: leaving the road with the

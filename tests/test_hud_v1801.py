@@ -13,7 +13,7 @@ spec = importlib.util.spec_from_file_location('p6', ROOT / 'tests' / 'test_hud_6
 p6 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p6)
 EXTRA = r"""
-    else if (!strcmp(cmd, "noscroll")) g_optScroll = false;  // v1.9.05: the whole street line, not scrolled
+    else if (!strcmp(cmd, "noscroll")) {}  // v1.9.05 (no scroll since v1.9.06: nothing to do)
     else if (!strcmp(cmd, "car6")) { g_car = kCar6wbHud; g_hostOf[1] = 0x0102; g_mirror = 1; use6wb("test"); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
     else if (!strcmp(cmd, "pos")) {  // pos <hex bytes>: a 27b status from 52/00 (200d) to the HMI (2022)

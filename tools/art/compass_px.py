@@ -12,6 +12,8 @@ Four cells, drawn for each of the 16 headings (0, 22.5, .. 337.5 degrees; the ow
   2 the HUD's picture cell, the 72 x 72 box (x 24..95 of its 120): the card without the 22.5 degree ticks
   3 the HUD's lane cell 184 x 17 (its own rows 0..16; drawn at 73..89): N E S W only, 45 degrees a long bar (2), 22.5 degrees a
     short one (3), no pointer and no mark in the middle (the card's pointer above it is the reference)
+  4 v1.9.04: the 6WA layout's picture, its box (70,20)-(170,120): cell 0's card at 100 x 100 px, letters 13 px (20 * 100 / 158).
+    hud.h draws it through polygon(), so a MINI's or a fitted box gets it scaled as the old arrows are (the owner, 2026-12-11)
 Each cell is drawn as a bitmap first (letters: Inter Display Bold, SIL OFL 1.1, 8x supersampled, half coverage), then every
 4-connected part of a colour becomes polygons with corners on whole pixels that draw exactly it, the outline's pixels included
 (tools/hud_art_px.py's comp_polys, checked by drawing them back). The pieces of one colour are listed in chain order with their
@@ -91,7 +93,7 @@ class Cell:
                 (cx + dx * r1 - nx, cy + dy * r1 - ny), (cx + dx * r0 - nx, cy + dy * r0 - ny)], col)
 
 
-def rose(S, h, hud):
+def rose(S, h, hud, cap=None):
     hw, ph = round(S * 0.06), S * 0.10
     if hud:
         c, cy, r = S // 2, round(S * 0.53), S * 0.41
@@ -100,7 +102,7 @@ def rose(S, h, hud):
         c = S // 2
         r = (S - 1 - ph - 2) / 2
         cy = S - 1 - r
-        cap = round(19 * r / (S * 0.41))
+        cap = cap or round(19 * r / (S * 0.41))
     C = Cell(S, S)
     for i in range(16):
         a = i * 22.5 - h
@@ -147,6 +149,7 @@ CELLS = [  # (name, W, H, drawing)
     ('cluster tape', 283, 40, lambda h: tape(283, 40, h, False)),
     ('HUD card', 72, 72, lambda h: rose(72, h, True)),
     ('HUD tape', 184, 17, lambda h: tape(184, 17, h, True)),
+    ('6WA card', 100, 100, lambda h: rose(100, h, False, 13)),  # v1.9.04
 ]
 ORDER = (3, 2, PTR, 4, 8)   # dark first
 
@@ -203,7 +206,7 @@ def header(sets):
          '#pragma once', 'namespace compass {', 'struct Piece {', '  unsigned char col, flag, n;  // flag 1 the pointer, 2 the letter N',
          '  unsigned short at;           // its first corner in kPts (corner = 2 shorts)', '};',
          'struct Dir {', '  unsigned short at;  // its first piece in kPiece', '  unsigned char n;', '};',
-         'const int kCells = 4, kDirs = 16;',
+         'const int kCells = %d, kDirs = 16;' % len(sets),
          '// clang-format off',
          'const short kPts[] = {']
     flat = [v for p in pts for v in p]

@@ -1681,7 +1681,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.03 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.04 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -4208,13 +4208,17 @@ void drawClear() {  // the state the BMW navigation leaves the terminal in at th
 // text shift (c07, then the texts again; v1.7.14). A CarPlay route takes over (drawManeuver), its end comes back here (drawClear).
 // During a speed camera warning the texts go to the cluster only (setText, mirrorHost), and when it is over all is written again
 // (redrawSoon / g_barWas). Only with the menu's 6WB types (fixedHandles: the cells measured in this car).
+// v1.9.04 (the owner, 2026-12-11, v2.0's other cars, for the cafe's 6WA owners to try): with the menu's "BMW 6WA" (not Automatic,
+// so no other 6WA changes) the same in the 6WA layout: its panel 1, street 2, distance 3, unit 4, the compass in its picture box
+// (compass cell 4, cmp6wa). Untried on a 6WA: whether its cluster shows our panel without the BMW navigation's guidance, takes ":"
+// in the distance cell, and gets the BMW navigation's position (27b) and GPS (c17) as the 6WB car does.
 bool addrOn() {
-  return fixedHandles() && g_6wb;
+  return (fixedHandles() && g_6wb) || (g_car == kCar6wa && !g_6wb);
 }
-// v1.9.04 (the owner, 2026-12-11, v2.0's other cars): the route's texts only (the time left, the departure line and its start
-// marker), street cell 2 of the 6WA layout, with the menu's "BMW 6WA" (not Automatic). The screen without a route (addrOn) stays 6WB's.
+// v1.9.04: the route's texts (the time left, the departure line and its start marker) where the position screen is (both 6WB and the
+// menu's 6WA)
 bool routeTextOn() {
-  return addrOn() || (g_car == kCar6wa && !g_6wb);
+  return addrOn();
 }
 void addrText(const PosTexts &t, char *o, u32 cap) {  // field 2 the dong, field 3 the road
   u32 k = 0;
@@ -4303,8 +4307,43 @@ u32 cmpCell(u8 inst, u16 h, int cell, int dir, bool lost, bool night6, int ox, i
     flush();
   return sent;
 }
+// v1.9.04: the 6WA layout's compass: cell 4 (100 x 100 px) into the 6WA box (70,20)-(170,120) through polygon(), which fits it to
+// a MINI's or a fitted box as it does the old arrows; no tape (no lane cell). In the hidden buffer, then shown (as drawManeuver).
+// The copies (a HUD) get it as the old pictures. A speed camera warning holds the whole drawing there (waitAll), so none meanwhile.
+u32 cmp6wa(int dir, bool lost) {
+  const compass::Dir &D = compass::kDir[4][dir & 15];
+  u16 hidden = otherBuf(g_visible);
+  callH(kRemoveAll, hidden);
+  callHB(kSetLineWidth, hidden, 0);
+  g_extraItem = kExtraItem0;  // sendSplit's parts (a fitted box)
+  int cur = -1;
+  u32 sent = 0;
+  static Pt q[kPolyPts];
+  for (u32 i = 0; i < D.n; i++) {
+    const compass::Piece &P = compass::kPiece[D.at + i];
+    if (lost && P.flag == 1)
+      continue;
+    int col = lost ? 3 : P.col;
+    if (col != cur)
+      callHB(kSetFillColor, hidden, (u8)(cur = col));
+    const short *pp = compass::kPts + 2 * P.at;
+    u32 k = P.n > kPolyPts ? kPolyPts : P.n;
+    for (u32 j = 0; j < k; j++) {
+      q[j].x = 70 + pp[2 * j];
+      q[j].y = 20 + pp[2 * j + 1];
+    }
+    polygon(hidden, (u16)(i & 0xff), q, k, true);
+    sent++;
+  }
+  showBuf(g_visible, hidden);
+  callH(kRemoveAll, g_visible);
+  g_visible = hidden;
+  return sent;
+}
 // the whole compass for a heading: the picture (card) and the lane cells (tape); returns the polygons sent
 u32 cmpDraw(int dir, bool lost, bool merge) {
+  if (!g_6wb)
+    return cmp6wa(dir, lost);  // v1.9.04
   u32 sent = 0;
   bool night6 = g_night == 1;
   u16 hidden = otherBuf(g_visible);

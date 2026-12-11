@@ -31,6 +31,7 @@ lanes = _load('rglanes', 'test_rghook_lanes.py')
 EXTRA = r"""
     else if (!strcmp(cmd, "car6wa")) g_car = kCar6wa;  // v1.9.04: the menu's 6WA (the 6WA layout, no use6wb)
     else if (!strcmp(cmd, "carauto")) g_car = kCarAuto;
+    else if (!strcmp(cmd, "addron")) printf("ADDRON %d\n", addrOn());
     else if (!strcmp(cmd, "song")) {  // song <title>|<artist>: what rghook would hand over (the first is the session's)
       const char *t = line + 5, *bar = strchr(t, '|');
       size_t n = bar ? (size_t)(bar - t) : strlen(t);
@@ -142,10 +143,59 @@ class HudV1803(unittest.TestCase):
         rs = self.rs(self.run_h('clock 20000', 'carauto', 'utc %d' % NOW, 'rs'))
         self.assertIn('road [가나로]', rs[0])
 
+    def run6wa(self, *cmds):
+        out = self.run_h('clock 20000', 'car6wa', 'mark', *cmds)
+        out = out[out.index('MARK') + 1:]
+        return [(i, f, d) for _, i, f, d in p6.Hud6wbPath.calls(out)], out
+
+    @staticmethod
+    def corners(calls):
+        pts = []
+        for i, f, d in calls:
+            if f == 0x21D:
+                pts += [(int.from_bytes(d[6 + 4 * j:8 + 4 * j], 'big'), int.from_bytes(d[8 + 4 * j:10 + 4 * j], 'big')) for j in range(d[5])]
+        return pts
+
+    def test_position_and_compass_on_the_menu_6wa(self):
+        """the menu's 6WA without a route: "dong · road" in street cell 2, the driving time in 3, the unit 4 empty, the panel 1
+        shown, the compass (cell 4) in the 6WA box (70,20)-(170,120) of picture 5/6, no c07 (the 6WB HUD's fix); lost: grey, no pointer"""
+        pos = 'pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로')
+        calls, out = self.run6wa(pos, c17(900, 30), 'addr')
+        texts = {d[1]: text_of(d) for i, f, d in calls if f == 0x210}
+        self.assertEqual(texts.get(2), '가나다동%s가나로' % DOT)
+        self.assertEqual(texts.get(3), '0:00')
+        self.assertEqual(texts.get(4), '')
+        self.assertIn((0x204, 1), [(f, d[1]) for i, f, d in calls if f == 0x204 and d[2] == 1])
+        self.assertFalse([1 for i, f, d in calls if f == 0xC07])
+        pts = self.corners(calls)
+        self.assertGreater(len(pts), 50)
+        self.assertTrue(all(70 <= x <= 170 and 20 <= y <= 120 for x, y in pts), (min(pts), max(pts)))
+        self.assertTrue({d[1] for i, f, d in calls if f == 0x21D} <= {5, 6})
+        self.assertEqual({d[2] for i, f, d in calls if f == 0x21B}, {2, 3, 4, 8})
+        self.assertIn('v1.8.02 compass: heading 90.0', '\n'.join(out))
+        lost, _ = self.run6wa(pos, c17(900, 30, fix=2), 'addr')
+        self.assertEqual({d[2] for i, f, d in lost if f == 0x21B}, {3})
+        self.assertLess(len(self.corners(lost)), len(pts))  # the pointer left out
+
+    def test_position_screen_gate(self):
+        """the worker's gate (addrOn): the menu's 6WB and 6WA; Automatic (even if it turns out a 6WA): no, as before"""
+        self.assertIn('ADDRON 1', self.run_h('clock 20000', 'car6wa', 'addron'))
+        self.assertIn('ADDRON 1', self.run_h('clock 20000', 'car6', 'addron'))
+        self.assertIn('ADDRON 0', self.run_h('clock 20000', 'carauto', 'addron'))
+
+    def test_compass_cell_6wa(self):
+        """hudcompass.h's cell 4: 100 x 100, every heading, the first four cells as before (v1.8.03's 782 pieces)"""
+        h = (ROOT / 'src' / 'hudcompass.h').read_text()
+        self.assertIn('const int kCells = 5, kDirs = 16;', h)
+        rows = re.findall(r'^  \{(\{.*)\},$', h.split('kDir[kCells][kDirs]')[1], re.M)
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(rows[4].startswith('{782, '))
+
     def test_source_6wa(self):
         s = (ROOT / 'src' / 'hud.h').read_text(encoding='utf-8')
-        self.assertIn('return addrOn() || (g_car == kCar6wa && !g_6wb);', s)
+        self.assertIn('return (fixedHandles() && g_6wb) || (g_car == kCar6wa && !g_6wb);', s)
         self.assertIn('if (!rOn || !routeTextOn())', s)
+        self.assertIn('return cmp6wa(dir, lost);  // v1.9.04', s)
 
     # ---- the departure screen ----
     def test_departure_with_a_turn(self):

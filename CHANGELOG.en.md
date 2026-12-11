@@ -22,6 +22,24 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.04 (2026-12-11, test build)
+
+**In short: with the menu's car type BMW 6WA, the time left, the departure line, and without a route the dong and road, the driving time and the compass show too (for 6WA owners to try). Automatic and the other car types do not change.**
+
+- **The time left while guiding**: "0:14 · street" in the street line.
+- **The departure line**: "0:12 · 3.2km 남음 · destination" and the start marker when a route starts.
+- **Without a route**: "dong · road" in the street line, the driving time since the ignition in the distance cell, a turning compass card in the picture. Drawn anew for the 6WA's 100 x 100 picture box; a car with another box gets it fitted, as the old arrows. GPS lost: grey, no pointer. No tape (a 6WA has no lane cell).
+- **The song's title without a route**: with that screen off, a new song's title for 5 s.
+- Setup's four options (time left, street name and drive time, compass, song title) apply on a 6WA too.
+- Corrected: the song's title while guiding and the destination flag always showed on every car type (the earlier notes said 6WB only).
+
+**To check on a 6WA (not seen on one yet)**
+1. "0:14 · street" in the street line, and how much is cut
+2. Without a route at the ignition: the dong and road and the driving time on the cluster (does it take our panel without the BMW navigation's guidance), ":" in the distance cell
+3. The compass card in the picture at its size and place, its colours (N red, letters white, ticks grey), turning with the car
+4. A speed camera warning not covered
+5. The log (Copy logs to USB): "BMW position (52/00 27b" and "compass: heading" lines - the BMW navigation's position and GPS on a 6WA
+
 ## v1.9.03 (2026-12-11, test build)
 
 **In short: with the G series row chosen, the values 대구ll오사방 tested on a G30 and his transition check are the defaults, and a case that left the cluster empty for a long time is fixed. Cars without the G series row (MOST cars included) do not change.**

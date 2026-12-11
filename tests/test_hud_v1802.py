@@ -278,14 +278,14 @@ class HudV1802(unittest.TestCase):
         self.assertTrue(polys(sc[2], 2, LA) + polys(sc[2], 2, LB))
 
     def test_compass_header(self):
-        """hudcompass.h: 4 cells x 16 headings, every piece 3..96 corners within its cell"""
+        """hudcompass.h: 5 cells (v1.9.04: the 6WA card) x 16 headings, every piece 3..96 corners within its cell"""
         src = (ROOT / 'src' / 'hudcompass.h').read_text()
         pts = [int(x) for x in re.search(r'const short kPts\[\] = \{(.*?)\};', src, re.S).group(1).replace(',', ' ').split()]
         pcs = [tuple(int(v) for v in m) for m in re.findall(r'\{(\d+), (\d+), (\d+), (\d+)\}', re.search(r'const Piece kPiece\[\] = \{(.*?)\n\};', src, re.S).group(1))]
         dirs = re.findall(r'\{(\d+), (\d+)\}', re.search(r'const Dir kDir\[kCells\]\[kDirs\] = \{(.*?)\n\};', src, re.S).group(1))
-        self.assertEqual(len(dirs), 64)
-        size = [(158, 158), (283, 40), (72, 72), (184, 17)]
-        for c in range(4):
+        self.assertEqual(len(dirs), 80)
+        size = [(158, 158), (283, 40), (72, 72), (184, 17), (100, 100)]
+        for c in range(5):
             for k in range(16):
                 at, n = (int(v) for v in dirs[c * 16 + k])
                 self.assertGreater(n, 0)

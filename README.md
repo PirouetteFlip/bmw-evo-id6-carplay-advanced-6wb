@@ -228,6 +228,20 @@ grep -e "personal build" -e "v1.3:" -e "v1.5:" -e "cluster layout" /var/iap/rgho
 
 설치 앱(ghackt의 CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 되돌리려면 원본이나 이전 버전을 같은 방법으로 다시 설치하면 됩니다. 설치 중에 실패하면 설치 프로그램이 이전 파일을 자동으로 되돌려 놓습니다.
 
+### 차종 고르기
+
+설치한 뒤 메뉴의 **Setup > Car and HUD type**에서 내 차에 맞는 줄을 골라 주세요. 다음 CarPlay 연결부터 적용됩니다.
+
+| 내 차 계기판 | 고를 줄 |
+| --- | --- |
+| 6WB 디지털 계기판 + HUD | **BMW 6WB cluster + HUD** |
+| 6WB 디지털 계기판, HUD 없음 | **BMW 6WB cluster** |
+| 6WA 아날로그 계기판 (HUD 있어도) | **BMW 6WA cluster** |
+| MINI | **MINI**, HUD가 있으면 **MINI + HUD** |
+| 그 밖의 차, 잘 모를 때 | **Automatic** |
+
+**6WB 차는 꼭 6WB 줄을 직접 고르세요.** Automatic으로 두면 계기판이 6WB인 것은 알아내지만 원본과 같은 방식으로 그려서, 이 수정판의 차선 칸, 거리 막대, 남은 시간·출발 안내, 경로 없을 때 동·도로·나침반이 나오지 않습니다.
+
 ## 메뉴
 
 Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4A)이 코딩되어 있어야 메뉴가 보입니다.)
@@ -236,7 +250,7 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 | --- | --- |
 | CarPlay directions in HUD | CarPlay 길 안내를 계기판과 HUD에 띄우기 (켜고 끄기) |
 | > Setup | 아래 설정 모음 |
-| &nbsp;&nbsp;> Car and HUD type | 계기판·HUD 종류. 보통 Automatic 그대로 둡니다 |
+| &nbsp;&nbsp;> Car and HUD type | 계기판·HUD 종류. 내 차에 맞는 줄을 직접 고릅니다 ([차종 고르기](#차종-고르기)) |
 | &nbsp;&nbsp;> Debug logs | 문제를 찾을 때 켜는 자세한 로그 두 가지 |
 | &nbsp;&nbsp;Time left before street name | 길 안내 중 도로 이름 앞에 남은 시간 "0:14 · 도로" (기본 켜짐) |
 | &nbsp;&nbsp;Street name and drive time (off navi) | 경로가 없을 때 "동 · 도로"와 주행 시간 (기본 켜짐) |
@@ -524,6 +538,8 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 | Distance to the next turn | The number | The number + the distance bar from 500 m (v1.7) |
 
 **Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA and MINI clusters: the camera-warning part and the USB rows only, upstream's arrows and lanes (untried). Ethernet KOMBI (G series): the directions as upstream. Tested on one car only: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map, wireless CarPlay. Use it on your own car, at your own risk, with no warranty.
+
+**Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster with a HUD **BMW 6WB cluster + HUD**, without a HUD **BMW 6WB cluster**; a 6WA (analogue) cluster **BMW 6WA cluster**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; any other car, or when unsure, **Automatic**. **On a 6WB pick the 6WB row yourself:** with Automatic the plugin finds the 6WB but draws the way upstream does, without this build's lane cells, distance bar, time left and departure line, and the district, road and compass without a route.
 
 **Install.** With v1.5 or later on the car: the unzipped `CPA_own_v…` folder at the top of a USB stick, menu row *Install update from USB*, then *Restart head unit*. The first time (or from v1.4 and older) once over SSH: an ENET cable, the ignition on and the head unit's SSH open ([Bavarian SSH client](https://ssh.bavarian-aa.uk/), free; SSH closes again when the head unit restarts); then from a computer (Mac, Linux) with the installer script, or from a USB stick over SSH (an SSH app on a phone, or Windows' built-in SSH in PowerShell): [docs/install/INSTALL.md](docs/install/INSTALL.md#english). A failed install puts the previous files back by itself. ghackt's installer app installs ghackt's build, not this one.
 

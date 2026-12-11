@@ -62,6 +62,8 @@ sh carplay-advanced.sh restart      # 헤드유닛 재시작
      uname -n
      ```
 
+     `on -f` 뒤에 `No controlling tty`, `won't have full job control` 두 줄이 나오고 프롬프트가 `#`로 바뀌면 정상입니다(hu-omap에 들어간 것). 설치가 끝날 때까지 이 창에서 계속하십시오. 창을 닫거나 `exit`하면 hu-jacinto로 돌아갑니다.
+
    아래의 모든 경로(`/mnt/...`, `/fs/sda1/...`, `--payload`)는 hu-omap 기준입니다.
 4. USB가 잡힌 경로를 확인합니다. 차마다 이름이 다를 수 있습니다.
 
@@ -166,6 +168,8 @@ The installer logs in over SSH, checks the head unit, shows what it will do and 
      on -f /net/hu-omap /bin/sh
      uname -n
      ```
+
+     After `on -f`, the two lines `No controlling tty` and `won't have full job control` and a `#` prompt are normal (you are on hu-omap). Stay in this shell until the install is done: closing it or `exit` goes back to hu-jacinto.
 
    Every path below (`/mnt/...`, `/fs/sda1/...`, `--payload`) is as hu-omap sees it.
 4. Find where the stick is mounted (`ls /mnt`, a folder starting with `umass`) and use that name instead of `/mnt/umass01200t12` below.

@@ -106,9 +106,9 @@ grep -e "personal build" /var/iap/rghook.log
 
 `personal build v1.0`처럼 받은 버전이 찍힌 줄이 나오면 됩니다.
 
-## 되돌리기
+## 삭제 (순정 상태로)
 
-설치를 지우는 명령은 `sh carplay-advanced.sh uninstall` 하나입니다. 설치할 때 바꾼 파일은 백업해 둔 원래 파일로 되돌아갑니다.
+삭제 명령은 `sh carplay-advanced.sh uninstall` 하나입니다. 이전 버전으로 돌리는 것이 아니라 **완전히 지웁니다**. 메뉴 플러그인과 설정 폴더를 치우고, 부팅 스크립트에 넣은 한 줄을 지우고, mm-ipod·Connectivity·carplay.ini 등에 걸어 둔 링크를 풉니다. 순정 시스템 파일은 덮어쓰지 않았으므로, 재시작하면 설치 전 순정 상태로 돌아갑니다.
 
 - **방법 1로 설치했으면**: 컴퓨터에서 설치했던 폴더로 가서 실행합니다. 할 일을 보여 주고 **Proceed?** 하고 물으면 `y`를 누릅니다.
 
@@ -127,7 +127,20 @@ grep -e "personal build" /var/iap/rghook.log
 - 끝에 `Done: CarPlay Advanced Settings is uninstalled`가 나오면 성공입니다. 이미 지워진 상태면 `Already uninstalled. No changes.`가 나옵니다.
 - 그다음 **헤드유닛을 다시 시작**해야 메뉴와 길 안내가 완전히 빠집니다. 시동을 껐다 켜거나, 명령 끝에 `--restart-hmi`를 붙입니다(`sh carplay-advanced.sh uninstall --restart-hmi`).
 - 메뉴 설정(`/var/opt/hmi/data/rw/carplaymenu`)을 지우지 않고 남겨 두려면 `--keep-config`를 붙입니다.
-- 또는 원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치합니다. 설치하는 동안 이전 파일은 헤드유닛의 `/var/opt/carplay-advanced-backups`에 백업되고, 설치가 실패하면 자동으로 되돌려집니다. v1.5부터는 마지막 설치의 백업 하나만 남깁니다.
+- 삭제한 뒤에도 두 폴더가 남습니다. 아무것도 실행하지 않으니 그대로 두어도 됩니다.
+  - `/var/opt/carplay-advanced-backups`: 설치·삭제 때의 백업(치운 플러그인, 순정 원본 사본 `originals` 포함)
+  - `/fs/sda1/opt/cpa-own`: USB에서 복사해 둔 설치 폴더
+
+  깨끗이 지우려면 재시작 후 순정 상태로 잘 동작하는 것을 확인한 다음, hu-omap에서 실행합니다. 백업 폴더를 지우면 되돌릴 수 없습니다(다시 설치하는 데는 문제없습니다).
+
+  ```sh
+  rm -rf /fs/sda1/opt/cpa-own
+  rm -rf /var/opt/carplay-advanced-backups
+  ```
+
+## 이전 버전으로 돌리기
+
+원본 1.5.0이나 이전 버전을 같은 방법으로 다시 설치합니다. 설치하는 동안 이전 파일은 헤드유닛의 `/var/opt/carplay-advanced-backups`에 백업되고, 설치가 실패하면 자동으로 되돌려집니다. v1.5부터는 마지막 설치의 백업 하나만 남깁니다.
 
 설치 스크립트의 자세한 설명은 [원본 README](../upstream/README-1.5.0.md)의 Prerequisites와 Install 절에 있습니다.
 
@@ -218,9 +231,9 @@ grep -e "personal build" /var/iap/rghook.log
 
 A line with `personal build` and your version means it is running.
 
-### Going back
+### Uninstall (back to stock)
 
-One command removes the install: `sh carplay-advanced.sh uninstall`. The files the install replaced come back from its backup.
+One command removes it all: `sh carplay-advanced.sh uninstall`. It does not go back to an earlier version: it takes the menu plugin and its settings folder away, removes the boot script's one line and undoes the links over mm-ipod, Connectivity, carplay.ini and the rest. The system's own files were never overwritten, so after a restart the head unit is as it was before the first install.
 
 - **Installed with way 1**: run it on the computer in the folder you installed from, and answer `y` to **Proceed?**.
 - **Installed with way 2 or 3**: log in over SSH as for the install, go to hu-omap (a `#` prompt) and run it in the folder on the head unit; no `--payload`, `--kind` or `--mode`. Use your version's folder name (`CPA_own_v1.9`, ...):
@@ -234,7 +247,15 @@ One command removes the install: `sh carplay-advanced.sh uninstall`. The files t
 - `Done: CarPlay Advanced Settings is uninstalled` means it worked; `Already uninstalled. No changes.` that there was nothing to remove.
 - **Restart the head unit** afterwards for the menu and the directions to be gone: switch the car off and on, or add `--restart-hmi` (`sh carplay-advanced.sh uninstall --restart-hmi`).
 - `--keep-config` leaves the menu's settings folder (`/var/opt/hmi/data/rw/carplaymenu`) in place.
+- Two folders stay, inactive: `/var/opt/carplay-advanced-backups` (the backups, with the removed plugin and the stock originals in `originals`) and `/fs/sda1/opt/cpa-own` (the folder copied from USB). To clear them too, once the car works as stock after the restart, run on hu-omap (the backups cannot be had back; installing again still works):
 
-Or install upstream 1.5.0 or an earlier release the same way. Each install backs up the previous files in `/var/opt/carplay-advanced-backups` on the head unit and puts them back if it fails; from v1.5 only the last install's backup is kept.
+  ```sh
+  rm -rf /fs/sda1/opt/cpa-own
+  rm -rf /var/opt/carplay-advanced-backups
+  ```
+
+### Going back to an earlier version
+
+Install upstream 1.5.0 or an earlier release the same way. Each install backs up the previous files in `/var/opt/carplay-advanced-backups` on the head unit and puts them back if it fails; from v1.5 only the last install's backup is kept.
 
 The installer itself is described in the [upstream README](../upstream/README-1.5.0.md), sections Prerequisites and Install.

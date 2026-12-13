@@ -240,7 +240,7 @@ class HudV1910Mini(unittest.TestCase):
     def test_mini_hud_pictures_lanes_bar(self):
         self.car('mini')
         out = self.run_h('switches', 'registry 0101 0', 'fit 50 30', 'fit 78 48', 'lanes')  # (hex) 80 x 48, then 120 x 72
-        self.assertIn('MINI 1', out)
+        self.assertEqual([l for l in out if l.startswith('MINI ')], ['MINI 0', 'MINI 1'])
         c = self.calls(out, out.index('MINI 1'))
         pic = self.polys(c, 5) + self.polys(c, 6)
         self.assertTrue(pic)
@@ -260,6 +260,14 @@ class HudV1910Mini(unittest.TestCase):
         st = [n for n, l in enumerate(out) if l.startswith('STATE ')]
         c = self.calls(out[:st[-1]], st[-2] + 1)               # the calls of "nolanes"
         self.assertTrue([f for f, d in c if f == 0x204 and d[:2] == b'\x00\x16' and d[2] == 0])  # 900 m: the bar hidden
+
+    def test_v1911_no_size_answer_is_enough(self):
+        # v1.9.11 (the owner, as shinjy0720's build): the car type MINI alone, without a size answer; 0 x 0 (no instance) too
+        self.car('mini')
+        out = self.run_h('switches', 'registry 0101 0', 'lanes', 'fit 0 0', 'addr')
+        c = self.calls(out)
+        self.assertTrue(self.polys(c, 9) + self.polys(c, 10))
+        self.assertIn('ADDR 1 ROUTETEXT 0', out)
 
     def test_compass_and_position_screen(self):
         self.car('mini')

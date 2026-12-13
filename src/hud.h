@@ -1490,17 +1490,19 @@ bool carMini() {  // a MINI, with or without a HUD
   return g_car == kCarMini || g_car == kCarMiniHud;
 }
 // v1.9.10 MINI port (shinjy0720/MINI-Custom-App-Installer, by permission; the owner, 2026-12-13): a MINI with one display for the
-// arrows (the menu's "MINI": an analogue cluster with a HUD, or no HUD) whose picture buffer answered 120 x 72 (the MINI HUD's, the
-// size of the 6WB HUD's picture cell 31/32) gets what that build draws there in a car with this build's pictures: the turn pictures
+// arrows (the menu's "MINI": an analogue cluster with a HUD, or no HUD) gets what that build draws there in a car with this build's
+// pictures (its picture buffer 120 x 72, the size of the 6WB HUD's picture cell 31/32): the turn pictures
 // at the HUD's own pixels (miniPicture), the lanes in the lane cells 9 / 10 under it (184 x 17, drawn at y 73..89 as the 6WB HUD's
 // 35 / 36; miniLaneDraw), the distance bar (miniBar), the BMW navigation's texts over ours drawn again (onData), and the position
 // screen without a route (addrOn: the compass in the picture cell, its tape in the lane cells). "MINI + HUD" (a digital cluster and
-// a HUD) and a MINI whose picture buffer has another size or no answer: as before. Not tried on a MINI.
+// a HUD): as before. v1.9.11 (the owner, 2026-12-13, as that build): the car type alone, also when the picture buffer gives no size
+// (that build's notes: an analogue MINI with a HUD may not answer); only a size answered and not 120 x 72 keeps the old drawing.
+// Not tried on a MINI.
 u32 g_fitW, g_fitH;  // the picture buffer's size as fitBox saw it (0: no answer)
 bool g_mbShown;  // miniBar: the bar shown (its range set)
 int g_mbVal;
 bool miniHud() {
-  return g_car == kCarMini && g_fitW == 120 && g_fitH == 72;
+  return g_car == kCarMini && (!g_fitW || (g_fitW == 120 && g_fitH == 72));
 }
 const char *carName() {
   return g_car == kCar6wa ? "BMW 6WA cluster" : g_car == kCar6wb ? "BMW 6WB cluster" : g_car == kCar6wbHud ? "BMW 6WB cluster + HUD"
@@ -1736,7 +1738,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.10 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.11 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }

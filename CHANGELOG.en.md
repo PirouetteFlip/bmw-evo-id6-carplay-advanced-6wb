@@ -22,6 +22,11 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.11 (2026-12-13, test build)
+
+- **MINI**: v1.9.10's drawing on a MINI's HUD goes by the car type "MINI" alone (as shinjy0720's MINI build): also when the picture buffer gives no size; only one that answers a size other than 120 x 72 keeps the old drawing. "MINI + HUD" as before.
+- The rest as v1.9.10.
+
 ## v1.9.10 (2026-12-13, test build)
 
 **In short: v1.9.09 with a MINI's HUD (a MINI with one display for the arrows) drawn as shinjy0720's MINI build draws it.**

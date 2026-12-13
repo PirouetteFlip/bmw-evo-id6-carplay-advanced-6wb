@@ -28,21 +28,38 @@ def main(src, dst):
         assert not ind.strip(), before
         s = s[:ls] + ''.join(ind + l + '\n' for l in new) + s[ls:]
 
-    assert not re.search(r'id="21[1-9]"|id="22[1-9]"', s)
-    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="221"/>'])
+    assert not re.search(r'id="21[1-9]"|id="22[1-9]"|id="4[2-3]\d"', s)
+    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="221"/>', '<raAction id="226"/>',
+                                    '<raAction id="216"/>'])
+    # v1.9.09: each row's description (raPreviewModel -> a page with one label, as the main menu's rows), ids 420-431
+    desc = [(224, 420, 98), (229, 424, 99), (219, 428, 100), (214, 432, 101)]  # component, first id, text id
+    pv = []
+    for comp, i, tid in desc:
+        pv += ['<textIdModel id="%d" textId="%d"><synonyms/></textIdModel>' % (i + 2, tid),
+               '<raPreviewModel id="%d" modelType="StatePreview" previewState="%d"/>' % (i + 3, i)]
     put(r'<raBoolModel id="209" ?/>', ['<textIdModel id="213" textId="55"><synonyms/></textIdModel>',
                                        '<textIdModel id="215" textId="54"><synonyms/></textIdModel>',
-                                       '<raBoolModel id="222"/>', '<textIdModel id="223" textId="57"><synonyms/></textIdModel>'])
-    put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" text=""/>'])
+                                       '<raBoolModel id="222"/>', '<textIdModel id="223" textId="57"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="227"/>', '<textIdModel id="228" textId="67"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="217"/>', '<textIdModel id="218" textId="68"><synonyms/></textIdModel>'] + pv)
+    put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" previewModel="435" text=""/>'])
     i = s.index('<hmiState id="20"')
     e = s.index('</hmiState>', i) + len('</hmiState>')
     ls = s.rfind('\n', 0, i) + 1
     ind = s[ls:i]
     step = '  '
     st = ['<hmiState id="212" text="Tests" textModel="213">', step + '<components>',
-          step * 2 + '<checkbox action="221" id="224" model="222" text="" textModel="223"/>', step + '</components>', '</hmiState>']
+          step * 2 + '<checkbox action="221" id="224" model="222" previewModel="423" text="" textModel="223"/>',
+          step * 2 + '<checkbox action="226" id="229" model="227" previewModel="427" text="" textModel="228"/>',
+          step * 2 + '<checkbox action="216" id="219" model="217" previewModel="431" text="" textModel="218"/>',
+          step + '</components>', '</hmiState>']
+    for comp, i, tid in desc:
+        st += ['<hmiState id="%d" text="" textModel="%d">' % (i, i + 2), step + '<components>',
+               step * 2 + '<label id="%d" model="%d" text=""><properties><property id="2" value="false"/><property id="9" value="560"/>'
+               '<property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>'
+               % (i + 1, i + 2), step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: separators (v1.9.06) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09) -->', 1)
     open(dst, 'w').write(s)
 
 

@@ -1477,6 +1477,7 @@ void readCar() {
     g_car = kCarMiniHud;
   else if (wordIs(w, "mini"))
     g_car = kCarMini;
+  hudh::pairCheck() = carMini();  // v1.9.09 MINI port: picture pairs checked (hudhandles.h)
   char al[4];
   readWord("hud_auto_learn", al, sizeof al);  // v1.9.06 (see fixedHandles): only ever turns it on (the tests set it themselves)
   if (al[0])
@@ -1691,7 +1692,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.06 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.09 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2742,9 +2743,110 @@ bool setText(u16 h, const char *s) {
     g_wideMs = nowMs() ? nowMs() : 1;
   return call(kSetText, d, n);
 }
+// v1.9.09 MINI port (shinjy0720/MINI-Custom-App-Installer, patch hud_poly_clean, by permission; MINI car types only): the MINI's
+// cluster takes an AddPolygon whose points overlap (refused 0) and draws nothing: the same point twice in a row (a large drawing made
+// small), a spike there and back (A-B-A), and a keyhole (a hole joined by a bridge of width 0). The first two are dropped; a keyhole's
+// bridge loses two points and becomes a very narrow slit (still one polygon); if that tangles the outline, the other two points are
+// tried, else it goes as it was. Returns the new point count. No division (no __aeabi).
+bool pcSame(const Pt &a, const Pt &b) { return a.x == b.x && a.y == b.y; }
+int pcSide(const Pt &a, const Pt &b, const Pt &c) {
+  long v = (long)(b.x - a.x) * (c.y - a.y) - (long)(b.y - a.y) * (c.x - a.x);
+  return (v > 0) - (v < 0);
+}
+bool pcTangled(const Pt *q, u32 k) {  // two edges that are not neighbours cross
+  for (u32 i = 0; i < k; i++)
+    for (u32 j = i + 2; j < k; j++) {
+      if (i == 0 && j == k - 1)
+        continue;
+      const Pt &a = q[i], &b = q[i + 1], &c = q[j], &d = q[j + 1 == k ? 0 : j + 1];
+      if (pcSame(a, c) || pcSame(a, d) || pcSame(b, c) || pcSame(b, d))
+        continue;
+      if (pcSide(a, b, c) * pcSide(a, b, d) < 0 && pcSide(c, d, a) * pcSide(c, d, b) < 0)
+        return true;
+    }
+  return false;
+}
+u32 pcDrop(Pt *q, u32 k, u32 a, u32 b) {  // points a and b taken out
+  u32 m = 0;
+  for (u32 i = 0; i < k; i++)
+    if (i != a && i != b)
+      q[m++] = q[i];
+  return m;
+}
+u32 g_pcFixed;  // polygons changed (log, tests)
+u32 polyClean(Pt *q, u32 k) {
+  u32 k0 = k;
+  for (bool ch = true; ch && k >= 3;) {  // the same point twice, a spike
+    ch = false;
+    for (u32 i = 0; i < k && k >= 3; i++) {
+      u32 n1 = i + 1 >= k ? i + 1 - k : i + 1, n2 = i + 2 >= k ? i + 2 - k : i + 2;
+      if (pcSame(q[i], q[n1])) {
+        k = pcDrop(q, k, n1, n1);
+        ch = true;
+        break;
+      }
+      if (k >= 4 && pcSame(q[i], q[n2])) {
+        k = pcDrop(q, k, n1, n2);
+        ch = true;
+        break;
+      }
+    }
+  }
+  static Pt t[kPolyPts];
+  for (int pass = 0; pass < 6 && k >= 5; pass++) {  // keyhole -> slit
+    u32 fi = k, fj = k;
+    for (u32 i = 0; i < k && fi == k; i++)
+      for (u32 j = i + 2; j < k; j++)
+        if (!(i == 0 && j == k - 1) && pcSame(q[i], q[j])) {
+          fi = i;
+          fj = j;
+          break;
+        }
+    if (fi == k)
+      break;
+    u32 i = fi, j = fj;
+    u32 i1 = i + 1 >= k ? 0 : i + 1, j1 = j == 0 ? k - 1 : j - 1;
+    bool key = pcSame(q[i1], q[j1]);
+    u32 tries[2][2] = {{j1, j}, {i, i1}};  // the bridge's two points back, else the two there
+    if (!key) {  // touching at one point only (two loops): one point out
+      tries[0][0] = tries[0][1] = j;
+      tries[1][0] = tries[1][1] = i;
+    }
+    bool done = false;
+    for (int w = 0; w < 2 && !done; w++) {
+      for (u32 m = 0; m < k; m++)
+        t[m] = q[m];
+      u32 n = pcDrop(t, k, tries[w][0], tries[w][1]);
+      if (n >= 3 && !pcTangled(t, n)) {
+        for (u32 m = 0; m < n; m++)
+          q[m] = t[m];
+        k = n;
+        done = true;
+      }
+    }
+    if (!done)
+      break;
+  }
+  if (k != k0)
+    g_pcFixed++;
+  return k;
+}
+bool carMini();
 // One polygon as it goes to the cluster: filled (type 3)
-bool sendPoly(u16 h, u16 idx, const Pt *q, u32 k) {
+bool sendPoly(u16 h, u16 idx, const Pt *qIn, u32 k) {
   static u8 d[kPolyMsg];  // 1.5.0: room for the outline of a whole polygon of kPolyPts points
+  static Pt qc[kPolyPts];
+  const Pt *q = qIn;
+  if (carMini()) {  // v1.9.09 MINI port: polyClean (above)
+    if (k > kPolyPts)
+      k = kPolyPts;
+    for (u32 i = 0; i < k; i++)
+      qc[i] = qIn[i];
+    k = polyClean(qc, k);
+    if (k < 3)
+      return true;
+    q = qc;
+  }
   be16(d, h);
   be16(d + 2, idx);
   d[4] = 3;
@@ -6913,11 +7015,122 @@ bool streetStep() {
   return true;
 }
 // true while a test runs (the worker sends nothing else meanwhile)
+// v1.9.09 Test: type 0 vs 4 ("txtest", the owner, 2026-12-13): does transmission type 4 draw faster than 0 on this car? One scene
+// (a right turn, the five-lane set with a recommended lane, three texts) drawn 20 times, type 0 and 4 in turn, 2.5 s apart. Each
+// round: the time the drawing calls took to go out, and the time until the cluster had answered every one of them (at most 3 s), the
+// calls, and the pictures refused. A summary line per type at the end (median and worst). g_tx is the round's type (no automatic
+// switch meanwhile: g_txFixed) and goes back to what it was. Its number (1-20) in the picture's top left, as the other tests.
+const u32 kTxRounds = 20, kTxGapMs = 2500;
+volatile u32 g_txtStep;
+u32 g_txtDraw[kTxRounds], g_txtDone[kTxRounds], g_txtCalls[kTxRounds], g_txtRef[kTxRounds], g_txtMiss[kTxRounds];
+u32 g_txtSaveTx;
+int g_txtSaveFixed;
+void txSort(u32 *v, u32 n) {
+  for (u32 i = 1; i < n; i++)
+    for (u32 j = i; j && v[j - 1] > v[j]; j--) {
+      u32 t = v[j];
+      v[j] = v[j - 1];
+      v[j - 1] = t;
+    }
+}
+void txSummary(u32 type) {
+  u32 d[kTxRounds], e[kTxRounds], n = 0, calls = 0, ref = 0, miss = 0;
+  for (u32 r = type ? 1 : 0; r < kTxRounds; r += 2) {
+    d[n] = g_txtDraw[r];
+    e[n] = g_txtDone[r];
+    calls += g_txtCalls[r];
+    ref += g_txtRef[r];
+    miss += g_txtMiss[r];
+    n++;
+  }
+  txSort(d, n);
+  txSort(e, n);
+  char m[300];
+  snprintf(m, sizeof m,
+           "CarPlayMenu: HUD: v1.9.09 test (type 0 vs 4): type %u, %u rounds: calls out median %u ms (worst %u), all answered median %u ms "
+           "(worst %u), %u calls, %u pictures refused, %u rounds not all answered in 3 s",
+           type, n, d[n >> 1], d[n - 1], e[n >> 1], e[n - 1], calls, ref, miss);
+  logT(m);
+}
+bool txTestStep() {
+  u32 i = g_txtStep, now = nowMs();
+  if (i && now - g_scAt < kTxGapMs)
+    return true;
+  g_dbg = 0;
+  g_probeMs = now;
+  if (!g_hostOf[0] && !g_hostOf[1]) {
+    logT("CarPlayMenu: HUD: v1.9.09 test (type 0 vs 4): no HUDTerminal in the registry, nothing drawn");
+    g_scAt = 0;
+    return false;
+  }
+  if (!i) {
+    g_txtSaveTx = g_tx;
+    g_txtSaveFixed = g_txFixed;
+    g_txFixed = 1;
+    drawClear();
+    scEmpty();
+    for (int z = 0; z < 2; z++)
+      if (g_hostOf[z] && (!z || g_mirror))
+        tHB(instOf(z), kSetVisibility, 0x17, 1);
+    callHB(kSetVisibility, hFrame, 1);
+    logf1("CarPlayMenu: HUD: v1.9.09 test (type 0 vs 4): start, the type in use %u", g_txtSaveTx);
+  }
+  if (i >= kTxRounds) {
+    g_tx = g_txtSaveTx;
+    g_txFixed = g_txtSaveFixed;
+    txSummary(0);
+    txSummary(4);
+    drawClear();
+    scEmpty();
+    g_lastType = g_lastIndex = ~0u;
+    memset(g_lastNum, 0xff, sizeof g_lastNum);
+    memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+    memset(g_lastRoad, 0xff, sizeof g_lastRoad);
+    logf1("CarPlayMenu: HUD: v1.9.09 test (type 0 vs 4): over, type %u again; the position or the route's guidance drawn again", g_tx);
+    g_scAt = 0;
+    redrawSoon();
+    return false;
+  }
+  u32 type = (i & 1) ? 4 : 0;
+  g_tx = type;
+  Guide g;
+  pbLaneSet(g, 1);
+  g.active = true;
+  g.type = (i & 2) ? 1 : 2;  // left / right in turn: every round a new picture
+  g.index = i;
+  char dn[8];
+  snprintf(dn, sizeof dn, "%u", 100 + i * 10);
+  snprintf(g.road, sizeof g.road, "Test %u type %u", i + 1, type);
+  u32 s0 = g_sent, a0 = g_answers, r0 = g_picRefused, t0 = nowMs();
+  drawManeuver(g, dn, "m");
+  scMark2(i + 1);
+  u32 t1 = nowMs(), sent = g_sent - s0, t2 = t1;
+  while (g_answers - a0 < sent && nowMs() - t0 < 3000) {
+    usleep(2000);
+    t2 = nowMs();
+  }
+  if (g_answers - a0 >= sent)
+    t2 = nowMs();
+  g_txtDraw[i] = t1 - t0;
+  g_txtDone[i] = t2 - t0;
+  g_txtCalls[i] = sent;
+  g_txtRef[i] = g_picRefused - r0;
+  g_txtMiss[i] = g_answers - a0 < sent ? 1 : 0;
+  char m[240];
+  snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.09 test (type 0 vs 4): round %u, type %u: %u calls out in %u ms, %u of them answered in %u ms, %u refused",
+           i + 1, type, sent, g_txtDraw[i], g_answers - a0, g_txtDone[i], g_txtRef[i]);
+  logT(m);
+  g_txtStep = i + 1;
+  g_scAt = nowMs();
+  return true;
+}
 bool scriptStep() {
   if (!g_scAt)
     return false;
   if (g_scKind == 6)  // v1.8.02 (v1.8.01: Test: street texts)
     return streetStep();
+  if (g_scKind == 7)  // v1.9.09
+    return txTestStep();
   u32 n;
   const ScStep *tb = scTable(g_scKind, n);
   u32 i = g_scStep;
@@ -7007,6 +7220,11 @@ void runCmds() {
                lineIs(l, "camtest") || lineIs(l, "septest")) {  // v1.7.10 (scriptStep), v1.9.06 septest (v1.8.02: v1802test)
       g_scKind = lineIs(l, "septest") ? 6 : l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
+      g_scAt = 1;
+      ran++;
+    } else if (lineIs(l, "txtest")) {  // v1.9.09 (txTestStep)
+      g_scKind = 7;
+      g_txtStep = 0;
       g_scAt = 1;
       ran++;
     } else if (lineIs(l, "probetest")) {  // v1.7.09 (probeTestStep)

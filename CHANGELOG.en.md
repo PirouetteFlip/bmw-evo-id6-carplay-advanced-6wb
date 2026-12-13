@@ -22,6 +22,21 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.09 (2026-12-13, test build)
+
+**In short: every menu row has a description, the menu is in Korean on a head unit set to Korean, and an install from USB restarts the head unit when it is done.**
+
+- **Descriptions**: the focused row's description shows on the right (as in st1ng's 2.0 menu); separators and a header ("Display").
+- **Korean menu**: a head unit set to Korean shows the menu and its descriptions in Korean only (ko-KR.txt, ko.txt); every other language keeps the English. The Korean text files work as in shinjy0720's MINI build, used in a car.
+- **One debug log row**: "Debug log" in Setup turns both earlier rows (CarPlay debug log, HUD debug log) on and off; a car with only one of them on gets both. **On from the first install**; turned off in the menu, it stays off over later updates.
+- **Restart after an install from USB**: a good "Install update from USB" restarts the head unit at once; a failed one does not (the log on the stick can be read and the car keeps its version).
+- **Another plugin's leftovers (once)**: a car that had st1ng's 2.0 beta and came back no longer carries its switches (hud_video, hud_map_mode, ...), and its clusterhud folder goes. This goes out again in a later version.
+- **G series (Ethernet cluster)**:
+  - A route graph or distance update the KOMBI rejects clears it at once and goes again 10 s later; after 3 rejections in a row it stays cleared and off (it used to stop without a clear, the arrow staying until a reboot: a cafe G32, cause unknown). Not tried in a car.
+  - The logs copied to USB are named in Korean time (cars without the MOST cluster's clock; UTC before).
+- **MINI**: overlapping points of a polygon are cleaned before it goes (the MINI's cluster draws no such polygon), and a wrongly learnt picture pair is kept out. MINI car types only; shinjy0720's car-tested MINI changes, with permission. Not tried on a MINI.
+- **Tests (owner's car only)**: "Test: type 0 vs 4" (one scene drawn 10 times with transmission type 0 and 10 times with 4, the times in the log), "Force transmission type 4" (type 4 until switched off, after Restart head unit).
+
 ## v1.9.06 (2026-12-11, test build)
 
 **In short: v1.9.05's scrolling is out again. The departure line shows "time and distance left" and the destination in turn, and the minutes left no longer go 0:00, 0:01, 0:00 before the arrival. The car type menu's Automatic is now "Other (automatic)", last in the list, and on a 6WB cluster it works exactly as the BMW 6WB row.**

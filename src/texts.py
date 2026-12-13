@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes CarPlayMenu_ALL_Texts.zip (the plugin's text database, TextDBFile in CarPlayMenu.manifest): one <language>.txt per HMI
 language, lines "id=text"; 100000 is the language name. The ids are the textId of the textIdModels in CarPlayMenu.xml. English in
-every language. Run by build.sh."""
+every language but Korean (v1.9.09: ko-KR.txt and ko.txt from KO). Run by build.sh."""
 import sys, zipfile
 
 from pathlib import Path as _P
@@ -28,7 +28,7 @@ TEXTS = {
     23: 'Grey',
     24: 'White',
     25: 'HUD debug log',
-    33: 'CarPlay debug log',
+    33: 'Debug log',  # v1.9.09: one row in Setup for both logs (debug_log and hud_debug); 'CarPlay debug log' up to v1.9.08
     51: '> Car and HUD type',
     26: 'Car and HUD type',
     27: 'Other (automatic)',  # v1.9.06 (Automatic up to v1.9.05; last in the list)
@@ -66,17 +66,150 @@ TEXTS = {
     # v1.7.10 for the new tests
     # 56 (Test: quick) and 58 (Test: cluster lanes): v1.7.10-v1.7.11, out in v1.7.12, their tests done
     57: 'Test: separators (30 s)',  # v1.9.06 (v1.8.02: Test: v1.8.02) (v1.8.01: Test: street texts) (v1.7.13: Test: camera warning; v1.7.12: Test: HUD text shift; v1.7.10-11: Test: HUD texts; v1.7.09: Test: lane probe)
+    # v1.9.09: the Tests folder's two new rows (tools/tests_menu.py)
+    67: 'Test: type 0 vs 4 (1 min)',
+    68: 'Force transmission type 4',
+    66: 'Display',  # v1.9.09: Setup's header over the four display rows
+    # v1.9.09: the descriptions on the right of each row (raPreviewModel states in CarPlayMenu.xml)
+    70: 'CarPlay fills the whole screen instead of a window. Applies after a restart.',
+    71: "Shows the iPhone's next turn as an arrow in the cluster and HUD.",
+    72: 'Car type, what the cluster and HUD show, and the debug log.',
+    73: 'Copies the logs to the USB stick. Wait a few seconds after the tick before you take it out.',
+    74: 'Installs the newest CPA_own folder on the USB stick. The head unit restarts by itself when it is done.',
+    75: 'Restarts the head unit. Takes about a minute: do it while parked.',
+    76: 'Knob tilts, touchpad and knob zoom in CarPlay.',
+    77: 'The version installed.',
+    78: 'Pick your car. Use Other only if yours is not in the list.',
+    79: 'Puts the time left to the destination before the street name.',
+    80: 'Without a route: the area, the road and the drive time.',
+    81: 'Without a route: a compass in the picture box.',
+    82: "Shows a new song's title for 5 seconds.",
+    83: 'Logs every CarPlay message and every cluster and HUD call, for bug reports. Fully on from the next CarPlay connection.',
+    84: 'Fully digital cluster, no HUD.',
+    85: 'Fully digital cluster with a windscreen HUD.',
+    86: 'MINI with one display for the arrows: no HUD, or an analogue cluster with a HUD.',
+    87: 'Analogue dials with a colour screen between them.',
+    88: 'MINI digital cluster with a HUD: the arrows in both.',
+    89: 'BMW G series with the Ethernet cluster.',
+    90: 'Finds the car by itself and can guess wrong: pick yours above if it is listed.',
+    91: 'Tilt the knob to move around in CarPlay.',
+    92: "Use the controller's touchpad in CarPlay.",
+    93: 'Turn the knob to zoom the CarPlay map.',
+    94: 'Swipe on the touchpad to move around in CarPlay.',
+    95: 'Tap the touchpad to select, like pressing the knob.',
+    96: 'How far one swipe moves.',
+    97: 'Tap with two fingers to go back.',
+    # the Tests folder (owner's menu only)
+    98: 'Separator samples in the street line, 30 s. Parked, no route.',
+    99: 'One scene drawn 10 times with type 0 and 10 times with type 4; the times go to the log. Parked, Debug log on.',
+    100: 'Sends every cluster and HUD call as type 4 until you switch it off. Applies after Restart head unit.',
+    101: "Tests for the owner's car.",
     53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
 TEXTS[53] += ' v' + _VER
+
+# v1.9.09 (the owner, 2026-12-13): a head unit set to Korean reads ko-KR.txt / ko.txt (as shinjy0720's MINI build does, seen in a
+# car): the menu and its descriptions in Korean only. Every other language keeps the English. A key missing here is English there.
+KO = {
+    100000: '한국어',
+    1: 'CarPlay 고급 설정',
+    2: '전체 화면 CarPlay',
+    5: 'HUD에 CarPlay 길 안내',
+    46: '> 설정',
+    36: '설정',
+    34: '로그를 USB로 복사',
+    35: 'USB로 업데이트 설치',
+    45: '헤드유닛 다시 시작',
+    33: '디버그 로그',
+    51: '> 차종과 HUD',
+    26: '차종과 HUD',
+    27: '기타 (자동)',
+    28: 'BMW 6WA 계기판',
+    29: 'BMW 6WB 계기판',
+    30: 'BMW 6WB 계기판 + HUD',
+    31: 'MINI',
+    37: 'MINI + HUD',
+    63: 'BMW G 시리즈 (이더넷 계기판)',
+    66: '표시',
+    18: '디버그 로그',
+    52: '> 디버그 로그',
+    19: '회전이 가까우면 채우기',
+    20: '회전 근처에서 깜빡이기',
+    21: '효과 색',
+    22: '주황',
+    23: '회색',
+    24: '흰색',
+    25: 'HUD 디버그 로그',
+    59: '길 이름 앞에 남은 시간',
+    60: '경로 없을 때 도로와 주행 시간',
+    61: '경로 없을 때 나침반',
+    62: '노래가 바뀌면 제목',
+    48: '> iDrive 조작',
+    9: 'iDrive 조작',
+    3: '노브 기울이기',
+    49: '> 터치패드',
+    10: '터치패드',
+    4: '터치패드 쓰기',
+    11: '터치패드 탭으로 선택',
+    50: '> 터치패드 감도',
+    12: '터치패드 감도',
+    13: '낮음',
+    14: '보통',
+    15: '높음',
+    7: '두 손가락 탭으로 뒤로',
+    16: '노브 돌려 지도 확대',
+    54: '> 시험',
+    55: '시험',
+    57: '시험: 구분 기호 (30초)',
+    67: '시험: type 0 대 4 (1분)',
+    68: '전송 type 4 고정',
+    53: '버전: CPA_own',
+    70: 'CarPlay를 창 대신 화면 전체로 보여 줍니다. 재시작 뒤 적용됩니다.',
+    71: '아이폰의 다음 회전을 계기판과 HUD에 화살표로 보여 줍니다.',
+    72: '차종, 계기판과 HUD에 보여 줄 것, 디버그 로그를 정합니다.',
+    73: '로그를 USB에 복사합니다. 체크가 뜬 뒤 몇 초 기다렸다가 빼세요.',
+    74: 'USB에서 가장 새 CPA_own 폴더를 설치합니다. 끝나면 헤드유닛이 저절로 다시 시작합니다.',
+    75: '헤드유닛을 다시 시작합니다. 약 1분 걸리니 주차 중에 하세요.',
+    76: 'CarPlay에서 노브 기울이기, 터치패드, 노브 확대를 정합니다.',
+    77: '설치된 버전입니다.',
+    78: '내 차종을 고르세요. 목록에 없을 때만 기타를 고릅니다.',
+    79: '길 이름 앞에 목적지까지 남은 시간을 붙입니다.',
+    80: '경로가 없을 때 동네, 도로, 주행 시간을 보여 줍니다.',
+    81: '경로가 없을 때 그림 칸에 나침반을 보여 줍니다.',
+    82: '노래가 바뀌면 제목을 5초 동안 보여 줍니다.',
+    83: '문제 보고용으로 CarPlay 메시지와 계기판·HUD 호출을 모두 기록합니다. 다음 CarPlay 연결부터 전부 적용됩니다.',
+    84: '디지털 계기판, HUD 없음.',
+    85: '디지털 계기판과 앞유리 HUD.',
+    86: '화살표 화면이 하나인 MINI: HUD 없음, 또는 아날로그 계기판 + HUD.',
+    87: '바늘 계기판 가운데에 컬러 화면이 있는 차.',
+    88: 'HUD가 있는 MINI 디지털 계기판: 두 곳 모두에 화살표.',
+    89: '이더넷 계기판을 쓰는 BMW G 시리즈.',
+    90: '차를 스스로 알아내지만 틀릴 수 있습니다. 목록에 있으면 위에서 고르세요.',
+    91: '노브를 기울여 CarPlay 안에서 움직입니다.',
+    92: '컨트롤러 터치패드를 CarPlay에서 씁니다.',
+    93: '노브를 돌려 CarPlay 지도를 확대·축소합니다.',
+    94: '터치패드를 밀어 CarPlay 안에서 움직입니다.',
+    95: '터치패드를 톡 치면 노브를 누른 것처럼 선택합니다.',
+    96: '한 번 밀 때 얼마나 움직일지 정합니다.',
+    97: '두 손가락으로 톡 치면 뒤로 갑니다.',
+    98: '길 이름 줄에 구분 기호 견본을 30초 보여 줍니다. 주차 중, 경로 없이.',
+    99: '같은 장면을 type 0과 type 4로 10번씩 그리고 걸린 시간을 로그에 남깁니다. 주차 중, 디버그 로그 켜고.',
+    100: '끌 때까지 계기판·HUD 호출을 모두 type 4로 보냅니다. 헤드유닛 다시 시작 뒤 적용됩니다.',
+    101: '주인 차에서만 쓰는 시험입니다.',
+}
+KO[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']
+KO_LANGS = ['ko-KR', 'ko']  # v1.9.09
 
 
 def main(out):
     body = '100000=English\n' + ''.join('%d=%s\n' % (k, TEXTS[k]) for k in sorted(TEXTS))
+    ko = ''.join('%d=%s\n' % (k, KO.get(k, TEXTS.get(k))) for k in sorted(set(TEXTS) | {100000}))
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for lang in LANGS:
             z.writestr(zipfile.ZipInfo('%s.txt' % lang, (2026, 11, 11, 0, 0, 0)), body.encode('utf-8'), zipfile.ZIP_DEFLATED)
+        for lang in KO_LANGS:
+            z.writestr(zipfile.ZipInfo('%s.txt' % lang, (2026, 11, 11, 0, 0, 0)), ko.encode('utf-8'), zipfile.ZIP_DEFLATED)
 
 
 if __name__ == '__main__':

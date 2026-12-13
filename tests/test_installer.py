@@ -294,6 +294,32 @@ class InstallTest(Base):
         self.assertFalse((s / 'fullscreen').exists())
         self.assertEqual((new[0] / 'settings' / 'fullscreen').read_text(), '1')
 
+    def test_v1909_debug_on_at_first_install_and_sting_leftovers(self):
+        # v1.9.09: the first install turns the debug log on (debug_log + hud_debug, once: hud_dbg_default), an owner's "off" stays
+        # off over later updates; st1ng's switches are not carried on and its clusterhud folder goes
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertIn('SUCCESS: install completed', out)
+        s = self.p['SETTINGS']
+        for n in ('debug_log', 'hud_debug', 'hud_dbg_default'):
+            self.assertEqual((s / n).read_text(), '1\n', n)
+        (s / 'debug_log').unlink()  # the owner turned it off in the menu
+        (s / 'hud_debug').unlink()
+        for n in ('hud_video', 'hud_video.ours', 'hud_map_mode', 'hud_guidance_mode'):
+            (s / n).write_text('1')
+        ch = s.parent / 'clusterhud' / 'users'
+        ch.mkdir(parents=True)
+        (ch / 'carplay').write_text('x')
+        out = self.run_script('install', '--kind', 'id6', '--mode', 'hud')
+        self.assertIn('SUCCESS: install completed', out)
+        self.assertFalse((s / 'debug_log').exists())
+        self.assertFalse((s / 'hud_debug').exists())
+        self.assertTrue((s / 'hud_dbg_default').exists())
+        for n in ('hud_video', 'hud_video.ours', 'hud_map_mode', 'hud_guidance_mode'):
+            self.assertFalse((s / n).exists(), n)
+        self.assertIn('Left behind', out)
+        self.assertFalse((s.parent / 'clusterhud').exists())
+        self.assertIn('Removed leftovers of another plugin', out)
+
     def test_v1503_kept_logs_go_on_not_into_the_backup(self):
         # v1.5.02 carried the kept logs (settings/logs) into the new folder; v1.5.03 keeps no second copy in the backup (up to 40 MB a
         # set since the logs grew, and backups are never removed); boot.sh drops the oldest

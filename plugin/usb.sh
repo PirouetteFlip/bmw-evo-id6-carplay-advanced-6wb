@@ -14,7 +14,7 @@
 # v1.5 (found in the car, 2026-11-30): QNX's /dev/shmem takes no folders (mkdir: "Function not implemented"), so the lock is a file;
 # hu-omap has no touch; started by mm-ipod the script inherited its LD_PRELOAD (librghook), and once the update moved that library
 # away every command failed ("Could not preload library") and the installer's rollback with them: LD_PRELOAD is dropped first.
-# File names and the update log's time are the car's clock (TZ from /dev/shmem/carplaymenu-tz, written by hud.h; else UTC).
+# File names and the update log's time are the car's clock (TZ from /dev/shmem/carplaymenu-tz, written by hud.h; else Korean time).
 unset LD_PRELOAD
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/proc/boot:$PATH
 export PATH
@@ -23,6 +23,10 @@ if [ -f $TZF ]; then
   read -r TZ < $TZF   # a file without a final newline makes read return 1 though TZ is set
   [ -n "$TZ" ] && export TZ
 fi
+# v1.9.09 (the owner, 2026-12-12: "Korean time, fixed, with a comment"): without carplaymenu-tz (hud.h writes it from the MOST
+# cluster's clock, which a G series with the Ethernet KOMBI never sends) the names were UTC: a G32's log of 09:29 was cpa_1212_0029.
+# Now Korean time then. An F series keeps its car's clock; a G series abroad gets Korean time in its file names (accepted).
+[ -n "$TZ" ] || { TZ=KST-9; export TZ; }
 SELF=/dev/shmem/carplaymenu-usb.sh
 case "$0" in
   "$SELF") ;;
@@ -321,7 +325,14 @@ update() {
       fi
     done
     log "update: $gone earlier copies removed from $DEST"
-    result "ok $name installed: restart the head unit"
+    # v1.9.09 (the owner, 2026-12-13): the head unit restarts by itself, at once, after a good install: the installer has ended and
+    # the logs are copied (reboot_unit syncs first). After a failed one it does not, so the log on the stick can be read and the
+    # unit keeps the version it had. USB_NO_REBOOT: tests only.
+    result "ok $name installed: restarting the head unit"
+    if [ -z "$USB_NO_REBOOT" ]; then
+      log "update: restarting the head unit now"
+      reboot_unit
+    fi
     return 0
   fi
   result "fail $name not installed (exit $rc): see cpa_${ts}_update.log on the stick"

@@ -109,6 +109,7 @@ def main():
         todo += [int(x.get('target')) for x in ea.iter() if x.tag == 'hmiAction']
 
     tree = []
+    previews = set()
 
     def walk(sid, depth):
         if sid in reach:
@@ -120,6 +121,27 @@ def main():
             return
         tree.append('%s[%d] %s' % ('  ' * depth, sid, text_of(int(st.get('textModel', -1))) or st.get('text')))
         for c in st.find('components'):
+            # v1.9.09: separators, header labels (a textIdModel, no action) and each row's description (previewModel: an
+            # raPreviewModel whose previewState is a page that only the HMI shows, on the right of the focused row)
+            if c.tag == 'separator':
+                tree.append('%s----' % ('  ' * (depth + 1)))
+                continue
+            if c.tag == 'label':
+                if text_of(int(c.get('model', -1))) is None:
+                    problems.append('state %d: label %s: model %s is not a textIdModel with a text' % (sid, c.get('id'), c.get('model')))
+                tree.append('%s# %s' % ('  ' * (depth + 1), text_of(int(c.get('model', -1)))))
+                continue
+            pv = c.get('previewModel')
+            if pv is not None:
+                pm = models.get(int(pv))
+                if pm is None or pm.tag != 'raPreviewModel' or int(pm.get('previewState', -1)) not in states:
+                    problems.append('state %d: %s %s: previewModel %s is not an raPreviewModel of a page' % (sid, c.tag, c.get('id'), pv))
+                else:
+                    previews.add(int(pm.get('previewState')))
+                    pst = states[int(pm.get('previewState'))]
+                    for pc in pst.find('components'):
+                        if pc.tag != 'label' or text_of(int(pc.get('model', -1))) is None:
+                            problems.append('preview page %s: %s %s needs a label with a text' % (pst.get('id'), pc.tag, pc.get('id')))
             a, m, tm = actions.get(int(c.get('action', -1))), int(c.get('model', -1)), c.get('textModel')
             if a is None:
                 problems.append('state %d: %s %s: action %s missing' % (sid, c.tag, c.get('id'), c.get('action')))
@@ -147,7 +169,7 @@ def main():
     for t in todo:
         walk(t, 0)
     for sid in states:
-        if sid not in reach:
+        if sid not in reach and sid not in previews:
             problems.append('hmiState %d is not reachable from the entry button' % sid)
 
     print('\n'.join(tree))

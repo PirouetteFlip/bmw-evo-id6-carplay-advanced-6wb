@@ -1712,6 +1712,7 @@ struct Output {
   Client c;
   Batch b, all;
   bool shown, inplaceOk, failed, clearFailed;
+  u32 rejects;  // v1.9.09: rejections in a row (route graph or distance), see rejected()
   int lastDir, lastUnit;
   char lastRoad[96], lastDist[16];
   Lanes lastLanes;
@@ -1751,6 +1752,7 @@ struct Output {
     reset();
     failed = clearFailed = false;
     retryAt = 0;
+    rejects = 0;
   }
   void reset() {
     shown = false;
@@ -1808,6 +1810,28 @@ struct Output {
     if (r != Client::kOk)
       log("CarPlayMenu: KOMBI: %s FAILED: %s", what, c.detail);
     return r;
+  }
+  // v1.9.09 (cafe report, G32 2019, HMI 2403, Kakao Map, 2026-12-12 20:10 KST: "the arrow froze until a reboot"): the KOMBI took the
+  // first parts of a route graph and then rejected it ("route graph FAILED: reply is not a matching E_OK"); up to v1.9.08 the
+  // output then stopped for the session without a clear, so the arrow it had already drawn stayed. Why the KOMBI rejected it is not
+  // known (the same car took the drive before it). Now a rejected route graph or distance update clears the KOMBI at once (also when
+  // nothing is taken as shown), and the whole graph goes again 10 s later; after 3 rejections in a row it stays cleared and off
+  // for the session (a graph taken in between starts the count again). Not tried in a car.
+  void rejected(const char *what, u32 now) {
+    bool ok = c.cancel(g);
+    clearFailed = !ok;
+    reset();
+    rejects++;
+    if (rejects >= 3) {
+      log(ok ? "CarPlayMenu: KOMBI rejected the %s (3 of 3): cleared; CarPlay arrows off until the HMI restarts"
+             : "CarPlayMenu: KOMBI rejected the %s (3 of 3): the clear FAILED too; CarPlay arrows off until the HMI restarts", what);
+      failed = true;
+      return;
+    }
+    const char n[2] = { (char)('0' + rejects), 0 };  // log() takes strings only
+    log(ok ? "CarPlayMenu: KOMBI rejected the %s (%s of 3): cleared; the whole graph again in 10 s"
+           : "CarPlayMenu: KOMBI rejected the %s (%s of 3): the clear FAILED; the whole graph again in 10 s", what, n);
+    retryAt = now + 10000;
   }
   // a link problem: the next tick tries again after 5 s, with the whole graph
   void linkLost(u32 now) {
@@ -1879,8 +1903,7 @@ struct Output {
         r = send("route graph", b);
       }
       if (r == Client::kRejected) {
-        log("CarPlayMenu: KOMBI rejected the route graph: CarPlay arrows off until the HMI restarts");
-        failed = true;
+        rejected("route graph", now);
         return false;
       }
       if (r != Client::kOk) {
@@ -1895,6 +1918,7 @@ struct Output {
       // in guidance state 2 as well: since 1.6.3 there are fewer (no redraw for a maneuver without its data, or for an arrow or
       // street going back and forth).
       log("CarPlayMenu: KOMBI: route start (the whole graph)");
+      rejects = 0;
     }
     shown = true;
     tGraph = now;
@@ -2013,8 +2037,7 @@ struct Output {
       }
       int r = send("distance", b);
       if (r == Client::kRejected) {
-        failed = true;
-        log("CarPlayMenu: KOMBI rejected a distance update: CarPlay arrows off until the HMI restarts");
+        rejected("distance update", now);
         return;
       }
       if (r != Client::kOk) {
@@ -2105,8 +2128,7 @@ struct Output {
       if (g_d1_context) g_d1_context("DISTANCE", m.index, m.metres, lastLanes.n, 0, g.m0, g.span);
       int r = send("distance", b);
       if (r == Client::kRejected) {
-        failed = true;
-        log("CarPlayMenu: KOMBI rejected a distance update: CarPlay arrows off until the HMI restarts");
+        rejected("distance update", now);
         return;
       }
       if (r != Client::kOk) {

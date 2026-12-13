@@ -383,6 +383,16 @@ void loadOptions() {
     optPath(i, p, sizeof p);
     g_options[i].on = g_options[i].inv ? !flagGet(p) : flagGet(p);
   }
+  // v1.9.09: one "Debug log" row (Setup) for debug_log and hud_debug; a car with only one of them on gets both
+  if (g_options[OPT_DBG].on != g_options[OPT_HUDDBG].on) {
+    bool on = g_options[OPT_DBG].on || g_options[OPT_HUDDBG].on;
+    mkdir(kCfgDir, 0777);
+    for (int i = OPT_HUDDBG; i <= OPT_DBG; i++) {
+      g_options[i].on = on;
+      optPath(i, p, sizeof p);
+      flagSet(p, on);
+    }
+  }
   snprintf(p, sizeof p, "%s/hud_lane_row", kCfgDir);  // v1.5: the cluster's lane row is gone (hud.h no longer reads it)
   unlink(p);
   snprintf(p, sizeof p, "%s/media_gestures", kCfgDir);
@@ -1739,7 +1749,7 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS ||
+  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS ||
          i == OPT_SONG;  // v1.1: fill, blink
                                                                                                                  // and colour left
 }
@@ -1834,6 +1844,13 @@ bool toggle(int i) {
     return true;
   }
   if (i == OPT_DBG) {  // v1.1: mm-ipod reads debug_log when a CarPlay session starts; this menu's own lines after a restart
+    // v1.9.09 (the owner, 2026-12-13): one "Debug log" row for both logs: hud_debug (the HUD's calls, seen within 5 s) follows it
+    {  // the file only: its model has no row (the HUD-only menu does not even define it)
+      char q[128];
+      g_options[OPT_HUDDBG].on = on;
+      optPath(OPT_HUDDBG, q, sizeof q);
+      flagSet(q, on);
+    }
     char b[200];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies at the next CarPlay connection; the per-event lines go to /var/iap/rghook.log)",
              g_options[i].label, on ? "ON" : "OFF");
@@ -2258,6 +2275,40 @@ bool askTest(unsigned model, const char *word, const char *name) {
   logLine(m);
   return true;
 }
+// v1.9.09 (the owner, 2026-12-13): Test: type 0 vs 4 ("txtest", hud.h txTestStep) and "Force transmission type 4": the switch hud_tx
+// (hud.h readTx, read when the HUD starts: after Restart head unit) holds "4" while it is ticked; unticked, no file (automatic)
+const unsigned kActTest3 = 226, kModelTest3 = 227, kActTest4 = 216, kModelTest4 = 217;
+const char *const kHudTx = "/var/opt/hmi/data/rw/carplaymenu/hud_tx";
+bool tx4On() {
+  char w[4] = {0};
+  int fd = open(kHudTx, 0);
+  if (fd < 0)
+    return false;
+  long n = read(fd, w, 3);
+  close(fd);
+  return n > 0 && w[0] == '4';
+}
+bool onTest3(void *, const bmw::Parcel &) {
+  return askTest(kModelTest3, "txtest\n", "type 0 vs 4 (about a minute, parked, Debug log on, film the cluster and the HUD)");
+}
+bool onTest4(void *, const bmw::Parcel &) {
+  bool on = !tx4On();
+  mkdir(kCfgDir, 0777);
+  if (on) {
+    int fd = open(kHudTx, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0) {
+      write(fd, "4\n", 2);
+      close(fd);
+    }
+  } else
+    unlink(kHudTx);
+  on = tx4On();
+  if (g_app)
+    g_app->updateModel(kModelTest4, on);
+  logLine(on ? "CarPlayMenu: Force transmission type 4 -> ON (hud_tx 4; applies after Restart head unit)"
+             : "CarPlayMenu: Force transmission type 4 -> OFF (hud_tx removed: automatic; applies after Restart head unit)");
+  return true;
+}
 bool onTest2(void *, const bmw::Parcel &) {  // v1.9.06 separators (v1.8.02: v1802test; v1.8.01: streettest; v1.7.13: camtest; ...)
   return askTest(kModelTest2, "septest\n", "separators (about 30 s, parked, no route, film the cluster and the HUD)");
 }
@@ -2328,6 +2379,10 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActVersion, d);  // v1.6
     d.stub = usb::onTest2;
     self->addHandler(usb::kActTest2, d);  // v1.7.02, the owner's Tests folder (no row in the other menu: never pressed there)
+    d.stub = usb::onTest3;
+    self->addHandler(usb::kActTest3, d);  // v1.9.09
+    d.stub = usb::onTest4;
+    self->addHandler(usb::kActTest4, d);  // v1.9.09
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2347,6 +2402,8 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelUpdate, false);
   self->updateModel(usb::kModelVersion, false);
   self->updateModel(usb::kModelTest2, false);
+  self->updateModel(usb::kModelTest3, false);
+  self->updateModel(usb::kModelTest4, usb::tx4On());
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

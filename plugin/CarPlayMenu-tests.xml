@@ -16,7 +16,7 @@
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
        50       Touchpad sensitivity: Low, Medium, High
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: separators (v1.9.06) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
     <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>
@@ -40,7 +40,6 @@
       <raAction id="52"/>
       <raAction id="53"/>
       <raAction id="54"/>
-      <hmiAction id="80" target="81"/>
       <raAction id="84"/>
       <raAction id="88"/>
       <hmiAction id="92" target="93"/>
@@ -67,6 +66,8 @@
       <raAction id="196"/>
       <hmiAction id="211" target="212"/>
       <raAction id="221"/>
+      <raAction id="226"/>
+      <raAction id="216"/>
       <raAction id="207"/>
     </actions>
     <models>
@@ -144,6 +145,18 @@
       <textIdModel id="215" textId="54"><synonyms/></textIdModel>
       <raBoolModel id="222"/>
       <textIdModel id="223" textId="57"><synonyms/></textIdModel>
+      <raBoolModel id="227"/>
+      <textIdModel id="228" textId="67"><synonyms/></textIdModel>
+      <raBoolModel id="217"/>
+      <textIdModel id="218" textId="68"><synonyms/></textIdModel>
+      <textIdModel id="422" textId="98"><synonyms/></textIdModel>
+      <raPreviewModel id="423" modelType="StatePreview" previewState="420"/>
+      <textIdModel id="426" textId="99"><synonyms/></textIdModel>
+      <raPreviewModel id="427" modelType="StatePreview" previewState="424"/>
+      <textIdModel id="430" textId="100"><synonyms/></textIdModel>
+      <raPreviewModel id="431" modelType="StatePreview" previewState="428"/>
+      <textIdModel id="434" textId="101"><synonyms/></textIdModel>
+      <raPreviewModel id="435" modelType="StatePreview" previewState="432"/>
       <raBoolModel id="209"/>
       <textIdModel id="210" textId="53"><synonyms/></textIdModel>
       <textIdModel id="200" textId="46"><synonyms/></textIdModel>
@@ -152,67 +165,144 @@
       <textIdModel id="204" textId="50"><synonyms/></textIdModel>
       <textIdModel id="205" textId="51"><synonyms/></textIdModel>
       <textIdModel id="206" textId="52"><synonyms/></textIdModel>
+      <textIdModel id="307" textId="70"><synonyms/></textIdModel>
+      <raPreviewModel id="308" modelType="StatePreview" previewState="305"/>
+      <textIdModel id="311" textId="71"><synonyms/></textIdModel>
+      <raPreviewModel id="312" modelType="StatePreview" previewState="309"/>
+      <textIdModel id="315" textId="72"><synonyms/></textIdModel>
+      <raPreviewModel id="316" modelType="StatePreview" previewState="313"/>
+      <textIdModel id="319" textId="73"><synonyms/></textIdModel>
+      <raPreviewModel id="320" modelType="StatePreview" previewState="317"/>
+      <textIdModel id="323" textId="74"><synonyms/></textIdModel>
+      <raPreviewModel id="324" modelType="StatePreview" previewState="321"/>
+      <textIdModel id="327" textId="75"><synonyms/></textIdModel>
+      <raPreviewModel id="328" modelType="StatePreview" previewState="325"/>
+      <textIdModel id="331" textId="76"><synonyms/></textIdModel>
+      <raPreviewModel id="332" modelType="StatePreview" previewState="329"/>
+      <textIdModel id="335" textId="77"><synonyms/></textIdModel>
+      <raPreviewModel id="336" modelType="StatePreview" previewState="333"/>
+      <textIdModel id="339" textId="78"><synonyms/></textIdModel>
+      <raPreviewModel id="340" modelType="StatePreview" previewState="337"/>
+      <textIdModel id="343" textId="79"><synonyms/></textIdModel>
+      <raPreviewModel id="344" modelType="StatePreview" previewState="341"/>
+      <textIdModel id="347" textId="80"><synonyms/></textIdModel>
+      <raPreviewModel id="348" modelType="StatePreview" previewState="345"/>
+      <textIdModel id="351" textId="81"><synonyms/></textIdModel>
+      <raPreviewModel id="352" modelType="StatePreview" previewState="349"/>
+      <textIdModel id="355" textId="82"><synonyms/></textIdModel>
+      <raPreviewModel id="356" modelType="StatePreview" previewState="353"/>
+      <textIdModel id="359" textId="83"><synonyms/></textIdModel>
+      <raPreviewModel id="360" modelType="StatePreview" previewState="357"/>
+      <textIdModel id="363" textId="84"><synonyms/></textIdModel>
+      <raPreviewModel id="364" modelType="StatePreview" previewState="361"/>
+      <textIdModel id="367" textId="85"><synonyms/></textIdModel>
+      <raPreviewModel id="368" modelType="StatePreview" previewState="365"/>
+      <textIdModel id="371" textId="86"><synonyms/></textIdModel>
+      <raPreviewModel id="372" modelType="StatePreview" previewState="369"/>
+      <textIdModel id="375" textId="87"><synonyms/></textIdModel>
+      <raPreviewModel id="376" modelType="StatePreview" previewState="373"/>
+      <textIdModel id="379" textId="88"><synonyms/></textIdModel>
+      <raPreviewModel id="380" modelType="StatePreview" previewState="377"/>
+      <textIdModel id="383" textId="89"><synonyms/></textIdModel>
+      <raPreviewModel id="384" modelType="StatePreview" previewState="381"/>
+      <textIdModel id="387" textId="90"><synonyms/></textIdModel>
+      <raPreviewModel id="388" modelType="StatePreview" previewState="385"/>
+      <textIdModel id="391" textId="91"><synonyms/></textIdModel>
+      <raPreviewModel id="392" modelType="StatePreview" previewState="389"/>
+      <textIdModel id="395" textId="92"><synonyms/></textIdModel>
+      <raPreviewModel id="396" modelType="StatePreview" previewState="393"/>
+      <textIdModel id="399" textId="93"><synonyms/></textIdModel>
+      <raPreviewModel id="400" modelType="StatePreview" previewState="397"/>
+      <textIdModel id="403" textId="94"><synonyms/></textIdModel>
+      <raPreviewModel id="404" modelType="StatePreview" previewState="401"/>
+      <textIdModel id="407" textId="95"><synonyms/></textIdModel>
+      <raPreviewModel id="408" modelType="StatePreview" previewState="405"/>
+      <textIdModel id="411" textId="96"><synonyms/></textIdModel>
+      <raPreviewModel id="412" modelType="StatePreview" previewState="409"/>
+      <textIdModel id="415" textId="97"><synonyms/></textIdModel>
+      <raPreviewModel id="416" modelType="StatePreview" previewState="413"/>
+      <textIdModel id="304" textId="66"><synonyms/></textIdModel>
     </models>
     <events/>
     <hmiStates>
       <hmiState id="20" text="CarPlay Advanced Settings" textModel="10">
         <components>
-          <checkbox action="5" id="21" model="12" text="" textModel="11"/>
-          <checkbox action="8" id="24" model="19" text="" textModel="15"/>
-          <button action="161" id="162" model="200" text=""/>
-          <checkbox action="151" id="154" model="152" text="" textModel="153"/>
-          <checkbox action="155" id="158" model="156" text="" textModel="157"/>
-          <checkbox action="196" id="199" model="197" text="" textModel="198"/>
-          <button action="40" id="70" model="202" text=""/>
-          <button action="211" id="214" model="215" text=""/>
-          <checkbox action="207" id="208" model="209" text="" textModel="210"/>
+          <checkbox action="5" id="21" model="12" text="" textModel="11" previewModel="308"/>
+          <checkbox action="8" id="24" model="19" text="" textModel="15" previewModel="312"/>
+          <button action="161" id="162" model="200" text="" previewModel="316"/>
+          <separator id="300"/>
+          <checkbox action="151" id="154" model="152" text="" textModel="153" previewModel="320"/>
+          <checkbox action="155" id="158" model="156" text="" textModel="157" previewModel="324"/>
+          <separator id="301"/>
+          <checkbox action="196" id="199" model="197" text="" textModel="198" previewModel="328"/>
+          <button action="40" id="70" model="202" text="" previewModel="332"/>
+          <button action="211" id="214" model="215" previewModel="435" text=""/>
+          <checkbox action="207" id="208" model="209" text="" textModel="210" previewModel="336"/>
         </components>
       </hmiState>
       <hmiState id="212" text="Tests" textModel="213">
         <components>
-          <checkbox action="221" id="224" model="222" text="" textModel="223"/>
+          <checkbox action="221" id="224" model="222" previewModel="423" text="" textModel="223"/>
+          <checkbox action="226" id="229" model="227" previewModel="427" text="" textModel="228"/>
+          <checkbox action="216" id="219" model="217" previewModel="431" text="" textModel="218"/>
+        </components>
+      </hmiState>
+      <hmiState id="420" text="" textModel="422">
+        <components>
+          <label id="421" model="422" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="424" text="" textModel="426">
+        <components>
+          <label id="425" model="426" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="428" text="" textModel="430">
+        <components>
+          <label id="429" model="430" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="432" text="" textModel="434">
+        <components>
+          <label id="433" model="434" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
       <hmiState id="41" text="iDrive control" textModel="42">
         <components>
-          <checkbox action="6" id="22" model="17" text="" textModel="13"/>
-          <button action="43" id="71" model="203" text=""/>
-          <checkbox action="61" id="72" model="62" text="" textModel="63"/>
+          <checkbox action="6" id="22" model="17" text="" textModel="13" previewModel="392"/>
+          <button action="43" id="71" model="203" text="" previewModel="396"/>
+          <checkbox action="61" id="72" model="62" text="" textModel="63" previewModel="400"/>
         </components>
       </hmiState>
       <hmiState id="44" text="Touchpad" textModel="45">
         <components>
-          <checkbox action="7" id="23" model="18" text="" textModel="14"/>
-          <checkbox action="46" id="73" model="47" text="" textModel="48"/>
-          <button action="49" id="74" model="204" text=""/>
-          <checkbox action="30" id="26" model="32" text="" textModel="34"/>
+          <checkbox action="7" id="23" model="18" text="" textModel="14" previewModel="404"/>
+          <checkbox action="46" id="73" model="47" text="" textModel="48" previewModel="408"/>
+          <button action="49" id="74" model="204" text="" previewModel="412"/>
+          <checkbox action="30" id="26" model="32" text="" textModel="34" previewModel="416"/>
         </components>
       </hmiState>
       <hmiState id="159" text="Setup" textModel="160">
         <components>
-          <button action="120" id="123" model="205" text=""/>
-          <button action="80" id="83" model="206" text=""/>
-          <checkbox action="230" id="233" model="231" text="" textModel="232"/>
-          <checkbox action="234" id="237" model="235" text="" textModel="236"/>
-          <checkbox action="238" id="241" model="239" text="" textModel="240"/>
-          <checkbox action="242" id="245" model="243" text="" textModel="244"/>
-        </components>
-      </hmiState>
-      <hmiState id="81" text="Debug logs" textModel="82">
-        <components>
-          <checkbox action="147" id="150" model="148" text="" textModel="149"/>
-          <checkbox action="108" id="111" model="109" text="" textModel="110"/>
+          <button action="120" id="123" model="205" text="" previewModel="340"/>
+          <label id="303" model="304" text=""><properties><property id="2" value="false"/></properties></label>
+          <checkbox action="230" id="233" model="231" text="" textModel="232" previewModel="344"/>
+          <checkbox action="234" id="237" model="235" text="" textModel="236" previewModel="348"/>
+          <checkbox action="238" id="241" model="239" text="" textModel="240" previewModel="352"/>
+          <checkbox action="242" id="245" model="243" text="" textModel="244" previewModel="356"/>
+          <separator id="302"/>
+          <checkbox action="147" id="150" model="148" text="" textModel="149" previewModel="360"/>
         </components>
       </hmiState>
       <hmiState id="121" text="Car and HUD type" textModel="122">
         <components>
-          <radiobutton action="125" id="140" model="130" text="" textModel="135"/>
-          <radiobutton action="126" id="141" model="131" text="" textModel="136"/>
-          <radiobutton action="127" id="142" model="132" text="" textModel="137"/>
-          <radiobutton action="128" id="143" model="133" text="" textModel="138"/>
-          <radiobutton action="163" id="166" model="164" text="" textModel="165"/>
-          <radiobutton action="246" id="249" model="247" text="" textModel="248"/>
-          <radiobutton action="124" id="139" model="129" text="" textModel="134"/>
+          <radiobutton action="125" id="140" model="130" text="" textModel="135" previewModel="376"/>
+          <radiobutton action="126" id="141" model="131" text="" textModel="136" previewModel="364"/>
+          <radiobutton action="127" id="142" model="132" text="" textModel="137" previewModel="368"/>
+          <radiobutton action="128" id="143" model="133" text="" textModel="138" previewModel="372"/>
+          <radiobutton action="163" id="166" model="164" text="" textModel="165" previewModel="380"/>
+          <radiobutton action="246" id="249" model="247" text="" textModel="248" previewModel="384"/>
+          <radiobutton action="124" id="139" model="129" text="" textModel="134" previewModel="388"/>
         </components>
       </hmiState>
       <hmiState id="50" text="Touchpad sensitivity" textModel="51">
@@ -220,6 +310,146 @@
           <radiobutton action="52" id="75" model="55" text="" textModel="58"/>
           <radiobutton action="53" id="76" model="56" text="" textModel="59"/>
           <radiobutton action="54" id="77" model="57" text="" textModel="60"/>
+        </components>
+      </hmiState>
+      <hmiState id="305" text="" textModel="307">
+        <components>
+          <label id="306" model="307" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="309" text="" textModel="311">
+        <components>
+          <label id="310" model="311" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="313" text="" textModel="315">
+        <components>
+          <label id="314" model="315" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="317" text="" textModel="319">
+        <components>
+          <label id="318" model="319" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="321" text="" textModel="323">
+        <components>
+          <label id="322" model="323" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="325" text="" textModel="327">
+        <components>
+          <label id="326" model="327" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="329" text="" textModel="331">
+        <components>
+          <label id="330" model="331" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="333" text="" textModel="335">
+        <components>
+          <label id="334" model="335" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="337" text="" textModel="339">
+        <components>
+          <label id="338" model="339" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="341" text="" textModel="343">
+        <components>
+          <label id="342" model="343" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="345" text="" textModel="347">
+        <components>
+          <label id="346" model="347" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="349" text="" textModel="351">
+        <components>
+          <label id="350" model="351" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="353" text="" textModel="355">
+        <components>
+          <label id="354" model="355" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="357" text="" textModel="359">
+        <components>
+          <label id="358" model="359" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="361" text="" textModel="363">
+        <components>
+          <label id="362" model="363" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="365" text="" textModel="367">
+        <components>
+          <label id="366" model="367" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="369" text="" textModel="371">
+        <components>
+          <label id="370" model="371" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="373" text="" textModel="375">
+        <components>
+          <label id="374" model="375" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="377" text="" textModel="379">
+        <components>
+          <label id="378" model="379" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="381" text="" textModel="383">
+        <components>
+          <label id="382" model="383" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="385" text="" textModel="387">
+        <components>
+          <label id="386" model="387" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="389" text="" textModel="391">
+        <components>
+          <label id="390" model="391" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="393" text="" textModel="395">
+        <components>
+          <label id="394" model="395" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="397" text="" textModel="399">
+        <components>
+          <label id="398" model="399" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="401" text="" textModel="403">
+        <components>
+          <label id="402" model="403" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="405" text="" textModel="407">
+        <components>
+          <label id="406" model="407" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="409" text="" textModel="411">
+        <components>
+          <label id="410" model="411" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="413" text="" textModel="415">
+        <components>
+          <label id="414" model="415" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
     </hmiStates>

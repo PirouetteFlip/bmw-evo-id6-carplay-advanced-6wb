@@ -33,18 +33,32 @@ inline unsigned short be16(const unsigned char *p) {
   return (unsigned short)(p[0] << 8 | p[1]);
 }
 
+// v1.9.09 MINI port (shinjy0720/MINI-Custom-App-Installer, patch hud_handles_pair, by permission): a MINI's BMW navigation once
+// added only its pictures again during a start (5, 6, 9, 10, 7, 8; no texts) and the count went on from the earlier ones: the
+// picture pair was learnt as "10/7", the arrow went into the MINI's lane cell 10 and both broke. With pairCheck() on (hud.h sets it
+// for the MINI car types only) a picture pair is two numbers in a row (B = A + 1), never 9/10 (the MINI's lane cells, 184 x 17); a
+// picture added again restarts the picture count; a pair kept wrongly ("10 7", one off) is read as B/B+1, any other wrong one not.
+inline bool &pairCheck() {
+  static bool on = false;
+  return on;
+}
+inline bool picPairOk(unsigned a, unsigned b) {
+  return !pairCheck() || (a && b == a + 1 && a != 9);
+}
 struct Learner {
   Map m;
   unsigned char pics;
   bool have, done, textFirst;  // textFirst: a text came before any picture = frames 11-13
+  unsigned long long seen4;    // v1.9.09 (MINI): the pictures counted in this set-up (numbers < 64)
 
   void reset() {
     m.frame = m.street = m.dist = m.unit = m.bufA = m.bufB = m.bar = 0;
     pics = 0;
     have = done = textFirst = false;
+    seen4 = 0;
   }
   bool complete() const {
-    return m.frame && m.street && m.dist && m.unit && m.bufA && m.bufB;
+    return m.frame && m.street && m.dist && m.unit && m.bufA && m.bufB && picPairOk(m.bufA, m.bufB);
   }
   unsigned family() const {
     return textFirst ? 11 : 1;
@@ -71,6 +85,15 @@ struct Learner {
       return false;
     switch (kind) {
       case 4: {
+        if (pairCheck() && item < 64) {  // v1.9.09 (MINI): a picture counted already: the pictures set up again, counted afresh
+          if (seen4 >> item & 1) {
+            pics = 0;
+            seen4 = 0;
+            m.bufA = m.bufB = 0;
+            done = false;
+          }
+          seen4 |= 1ull << item;
+        }
         unsigned char a = textFirst ? 4 : 0;  // which pictures are the guiding icon's two buffers
         if (pics == a)
           m.bufA = item;
@@ -170,6 +193,16 @@ inline bool parse(const char *s, Map &m) {
     for (unsigned j = i + 1; j < 6; j++)
       if (v[i] == v[j])
         return false;
+  if (!picPairOk(v[4], v[5])) {  // v1.9.09 (MINI): a pair learnt one off (B < A, e.g. "10 7") read as B/B+1, any other not at all
+    unsigned short b = v[5], b1 = (unsigned short)(v[5] + 1);
+    if (v[5] > v[4] || !picPairOk(b, b1))
+      return false;
+    for (unsigned i = 0; i < 4; i++)
+      if (v[i] == b1)
+        return false;
+    v[4] = b;
+    v[5] = b1;
+  }
   m.frame = v[0];
   m.street = v[1];
   m.dist = v[2];

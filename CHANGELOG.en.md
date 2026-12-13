@@ -22,6 +22,20 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.10 (2026-12-13, test build)
+
+**In short: v1.9.09 with a MINI's HUD (a MINI with one display for the arrows) drawn as shinjy0720's MINI build draws it.**
+
+- **MINI**: only with the menu's car type "MINI" and a picture buffer that answers 120 x 72 (the MINI HUD):
+  - The turn pictures are this build's HUD pictures at its own pixels, in the middle of the picture cell.
+  - The lanes go into the lane cells under it (9 / 10, 184 x 17), so the arrow keeps its size; the cell's top row stays empty (all 17 rows showed the tips faint in his car).
+  - The distance bar (0x16) from 500 m.
+  - Another client's text over our street or distance: the whole picture again once it has been quiet 4 s. The cluster's late copy of the answer to one of our texts is not taken for another client's.
+  - Without a route: the compass (picture cell) and its tape (lane cells), the area, road and drive time (Setup > Display's two rows). The time left and the departure line stay 6WB / 6WA only.
+  - "MINI + HUD" (a digital cluster and a HUD) and a MINI with another picture size: as before. Not tried on a MINI (his car-tested changes, with permission, written for this build's code).
+  - No rounding of the distance numbers (the head unit's own navigation screen does not round; the HUD alone would look odd).
+- The rest as v1.9.09 (the st1ng leftovers' clean-up included).
+
 ## v1.9.09 (2026-12-13, test build)
 
 **In short: every menu row has a description, the menu is in Korean on a head unit set to Korean, and an install from USB restarts the head unit when it is done.**

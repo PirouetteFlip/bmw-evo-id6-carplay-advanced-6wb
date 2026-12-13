@@ -22,6 +22,20 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.13 (2026-12-14, test build)
+
+- **Test: bitmap** split into two buttons, so one terminal is filmed at a time:
+  - **Test: bitmap HUD (4 min)**: the HUD alone (cells, types, colours, arrows, swaps, together, sizes).
+  - **Test: bitmap cluster (1 min)**: the cluster's cells alone.
+- The rest as v1.9.12.
+
+<details><summary>Details</summary>
+
+- Words `bmtest` (HUD) and `bmtestk` (cluster, g_bmMode 1). The end clears and sums up the terminal tested only; the cluster's test sends no c07.
+- Menu row 450 (model 451, text 103, description 104); row 440 the HUD alone (texts 69 and 102 changed).
+
+</details>
+
 ## v1.9.12 (2026-12-14, test build)
 
 - **Test: bitmap (5 min)** (the owner's Tests folder): pictures (C05, the 6WB's format 0x81) on the HUD's and the cluster's cells: which cells take them (31/32, 24/25, 44/45, 39/40, 19/20), how much has to be switched on for frame 38's cells to show, the time with types 0, 1 and 4, how many colours show, flashes when two cells swap, the size limit. The cluster: the cells only. The step's name in the street line, the results in the log. Parked, no route; film the HUD and the cluster.

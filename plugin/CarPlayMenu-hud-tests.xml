@@ -6,7 +6,7 @@
             Compass (off navi), Song title on change, (separator), Debug log (v1.9.09: one row, debug_log and hud_debug)
       121     Car and HUD type: BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic)
        every row: a description on the right (previewModel -> raPreviewModel -> a page with one label; v1.9.09)
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09), Test: bitmap (v1.9.12) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09), Test: bitmap HUD (v1.9.12), Test: bitmap cluster (v1.9.13) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
   <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings" />
@@ -40,6 +40,7 @@
     <raAction id="226"/>
     <raAction id="216"/>
     <raAction id="440"/>
+    <raAction id="450"/>
     <raAction id="207" />
   </actions>
   <models>
@@ -126,6 +127,8 @@
     <textIdModel id="218" textId="68"><synonyms/></textIdModel>
     <raBoolModel id="441"/>
     <textIdModel id="442" textId="69"><synonyms/></textIdModel>
+    <raBoolModel id="451"/>
+    <textIdModel id="452" textId="103"><synonyms/></textIdModel>
     <textIdModel id="422" textId="98"><synonyms/></textIdModel>
     <raPreviewModel id="423" modelType="StatePreview" previewState="420"/>
     <textIdModel id="426" textId="99"><synonyms/></textIdModel>
@@ -136,6 +139,8 @@
     <raPreviewModel id="435" modelType="StatePreview" previewState="432"/>
     <textIdModel id="446" textId="102"><synonyms/></textIdModel>
     <raPreviewModel id="447" modelType="StatePreview" previewState="444"/>
+    <textIdModel id="456" textId="104"><synonyms/></textIdModel>
+    <raPreviewModel id="457" modelType="StatePreview" previewState="454"/>
     <raBoolModel id="209" />
     <textIdModel id="210" textId="53">
       <synonyms />
@@ -247,6 +252,7 @@
         <checkbox action="226" id="229" model="227" previewModel="427" text="" textModel="228"/>
         <checkbox action="216" id="219" model="217" previewModel="431" text="" textModel="218"/>
         <checkbox action="440" id="443" model="441" previewModel="447" text="" textModel="442"/>
+        <checkbox action="450" id="453" model="451" previewModel="457" text="" textModel="452"/>
       </components>
     </hmiState>
     <hmiState id="420" text="" textModel="422">
@@ -272,6 +278,11 @@
     <hmiState id="444" text="" textModel="446">
       <components>
         <label id="445" model="446" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+      </components>
+    </hmiState>
+    <hmiState id="454" text="" textModel="456">
+      <components>
+        <label id="455" model="456" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
       </components>
     </hmiState>
     <hmiState id="159" text="Setup" textModel="160">

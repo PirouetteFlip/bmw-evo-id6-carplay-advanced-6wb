@@ -1,7 +1,8 @@
 """v1.9.12 Test: bitmap (hud.h bmThread, the owner 2026-12-14): C05 pictures (format 0x81) on a fake 6WB HUD and cluster: the cells
 asked and tried in order, frame 38's levels (c07 to the HUD only), B-G on the first cell taken in frame 23 and in frame 38, type 4
-refused and logged with its code, a 19 that does not answer skipped after its wait, the cluster's cells (A'), every cell cleared,
-frame 38 off and c07 back at the end, nothing longer than one MOST High block; an active route: nothing done. The harness of
+refused and logged with its code, a 19 that does not answer skipped after its wait, every cell cleared, frame 38 off and c07 back at
+the end, nothing longer than one MOST High block; an active route: nothing done. v1.9.13: the cluster's cells (A') a test of its
+own ("bmtestk"): the cluster alone, no c07, nothing sent to the HUD. The harness of
 test_hud_v1910_mini (the clock moves with usleep)."""
 import shutil
 import subprocess
@@ -172,7 +173,8 @@ int main() {
       copyS(g.road, sizeof g.road, "Main St");
       drawManeuver(g, "170", "m");
       state();
-    } else if (!strcmp(cmd, "bm")) {
+    } else if (!strcmp(cmd, "bm") || !strcmp(cmd, "bmk")) {
+      g_bmMode = cmd[2] == 'k';
       bmThread(0);
       printf("BM run %d scAt %u c05 %u max %u\n", g_bmRun, g_scAt, g_c05, g_c05Max);
     } else if (!strcmp(cmd, "fit")) {
@@ -230,7 +232,7 @@ class HudV1912Bitmap(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_h(self, route=False):
+    def run_h(self, route=False, cmd='bm'):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
@@ -240,7 +242,7 @@ class HudV1912Bitmap(unittest.TestCase):
                           'maneuver_type:n:2\n')
         elif rg.exists():
             rg.unlink()
-        out = subprocess.run([str(self.exe)], input='model 9\nswitches\nregistry 101 101\nbm\n', capture_output=True, text=True,
+        out = subprocess.run([str(self.exe)], input='model 9\nswitches\nregistry 101 101\n%s\n' % cmd, capture_output=True, text=True,
                              timeout=120).stdout
         return out
 
@@ -264,11 +266,9 @@ class HudV1912Bitmap(unittest.TestCase):
         self.assertRegex(text, r'E cell 24: 10 swaps at every 250 ms')
         self.assertRegex(text, r'G cell 25: 120 x 72, 4 rows drawn, \d+ bytes in one call: taken')
         self.assertRegex(text, r'G cell 4[45]: 184 x 89, 7[0-9] rows drawn, 5[0-9]{4} bytes in one call: taken')
-        self.assertIn("A' the cluster (82/00)", text)
-        self.assertRegex(text, r'82/00 cell 24 .*small picture: taken')
-        self.assertRegex(text, r'82/00 cell 44 .*small picture: refused')
+        self.assertNotIn("82/00 cell", text)
         self.assertIn('summary 82/02: cells 31 refused', text)
-        self.assertIn('summary 82/00: cells 31 refused', text)
+        self.assertNotIn('summary 82/00', text)
         self.assertIn('over:', text)
         sent = [l for l in out.splitlines() if l[:1].isdigit()]
         # c07 to the HUD only: the level 4 and back; never to the cluster
@@ -276,8 +276,8 @@ class HudV1912Bitmap(unittest.TestCase):
         self.assertTrue(c07 and all(l.split()[2] == '02' for l in c07), c07)
         self.assertEqual(c07[-1].split()[4:], ['00', '26', '00', '17', '02'])
         # at the end: every cell cleared and hidden on both terminals, frame 38 off, frame 23 on
-        tail = sent[-90:]
-        for inst in ('00', '02'):
+        tail = sent[-60:]
+        for inst in ('02',):
             for c in ('1f', '20', '18', '19', '2c', '2d', '27', '28', '13', '14'):
                 self.assertIn('0 82 %s 204 00 %s 00' % (inst, c), tail)
             self.assertIn('0 82 %s 204 00 26 00' % inst, tail)
@@ -285,6 +285,26 @@ class HudV1912Bitmap(unittest.TestCase):
         self.assertEqual(m[2], '0')  # not running
         self.assertLessEqual(int(m[8]), 57344 + 10)
         self.assertGreater(int(m[6]), 50)
+
+    def test_cluster_cells_alone(self):
+        out = self.run_h(cmd='bmk')
+        text = '\n'.join(l for l in out.splitlines() if 'bitmap test' in l)
+        self.assertIn('start: the cluster (82/00), cells only', text)
+        self.assertRegex(text, r'82/00 cell 31 .*size answered 221 x 158.*small picture: refused')
+        self.assertRegex(text, r'82/00 cell 24 .*small picture: taken')
+        self.assertIn('summary 82/00: cells 31 refused', text)
+        self.assertNotIn('82/02 cell', text)
+        self.assertNotIn('B cell', text)
+        self.assertIn('over:', text)
+        sent = [l for l in out.splitlines() if l[:1].isdigit()]
+        bm = [l for l in sent if l.split()[3] in ('c05', 'c07', 'c04')]
+        self.assertTrue(bm and all(l.split()[2] == '00' for l in bm if l.split()[3] != 'c07'), bm[:5])
+        # no c07 of the test (the HUD's own c07 before a connection's first texts may come from the drawing code)
+        self.assertFalse([l for l in sent if l.split()[3] == 'c07' and (l.split()[2] == '00' or l.split()[4:] == ['00', '17', '00', '26', '02'])])
+        tail = sent[-60:]
+        for c in ('1f', '20', '18', '19', '2c', '2d', '27', '28', '13', '14'):
+            self.assertIn('0 82 00 204 00 %s 00' % c, tail)
+        self.assertIn('0 82 00 204 00 26 00', tail)
 
     def test_route_active_nothing_done(self):
         out = self.run_h(route=True)

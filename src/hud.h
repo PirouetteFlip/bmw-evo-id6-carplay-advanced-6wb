@@ -1754,7 +1754,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.12 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.13 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -7446,9 +7446,11 @@ bool txTestStep() {
 //   G  pictures of about 2, 8, 30 and 56 KB in one call (30 KB also in 2002-byte calls), as large as the cell's answered size
 //      allows (120 x 72 without an answer: 34 KB at most)
 //   A' the cluster (82/00): A again, the cells only (the owner, 2026-12-14: both terminals; clusterhud has no bitmap figures for
-//      the 6WB cluster)
+//      the 6WB cluster). v1.9.13 (the owner: "one button each, else I film 4 minutes twice"): a test of its own, word "bmtestk"
+//      (g_bmMode 1); "bmtest" is the HUD's A-G alone
 //   H  everything cleared, frame 38 off, c07 back, frame 23 on, a summary; the guidance or the position drawn again
 volatile int g_bmRun;
+u32 g_bmMode;  // v1.9.13: 0 the HUD (A-G), 1 the cluster's cells (A')
 u32 g_bmChk;
 const u32 kBmSegMax = 57344 - 10;
 u8 g_bmMsg[57344 + 16];  // one C05 call: the 10-byte head and its share of the picture
@@ -7473,9 +7475,9 @@ bool bmGoOn() {
     return true;
   g_bmChk = now;
   Guide g;
-  if (!g_hostOf[1] || (readGuide(g) && g.active)) {
+  if (!g_hostOf[g_bmZ] || (readGuide(g) && g.active)) {
     g_bmStop = 1;
-    bmLog(g_hostOf[1] ? "a route started: stopped" : "the HUD left the registry: stopped");
+    bmLog(g_hostOf[g_bmZ] ? "a route started: stopped" : "the terminal left the registry: stopped");
     return false;
   }
   return true;
@@ -8003,7 +8005,7 @@ bool bmG(int k) {
 }
 void bmEnd() {
   for (u32 z = 0; z < 2; z++) {
-    if (!g_hostOf[z])
+    if (!g_hostOf[z] || z != (g_bmMode ? 0u : 1u))  // v1.9.13: the terminal tested
       continue;
     g_bmZ = z;
     for (int k = 0; k < 5; k++) {
@@ -8027,12 +8029,12 @@ void bmEnd() {
                     g_bmLevel[z][k], k < 4 ? "," : "");
     bmLog(m);
   }
-  g_bmZ = 1;
+  g_bmZ = g_bmMode ? 0 : 1;
 }
 void *bmThread(void *) {
   g_bmStop = 0;
   g_bmChk = 0;
-  g_bmZ = 1;
+  g_bmZ = g_bmMode ? 0 : 1;
   memset(g_bmTaken, 0, sizeof g_bmTaken);
   memset(g_bmLevel, 0, sizeof g_bmLevel);
   memset(g_bmW, 0, sizeof g_bmW);
@@ -8040,12 +8042,22 @@ void *bmThread(void *) {
   g_bmOn = 1;
   g_probeMs = nowMs();
   Guide g;
-  if (!g_hostOf[1]) {
-    bmLog("no HUD (82/02) in the registry: nothing done");
+  if (!g_hostOf[g_bmZ]) {
+    bmLog(g_bmMode ? "no cluster (82/00) in the registry: nothing done" : "no HUD (82/02) in the registry: nothing done");
   } else if (readGuide(g) && g.active) {
     bmLog("a route is active: the test needs none (parked, no route)");
+  } else if (g_bmMode) {  // v1.9.13: the cluster's cells alone (A')
+    bmLog("start: the cluster (82/00), cells only (A'); format 0x81; the step's name in the cluster's street line");
+    drawClear();
+    scEmpty();
+    bmHB(kSetVisibility, 0x17, 1);
+    bool ok = bmA();
+    bmEnd();
+    drawClear();
+    scEmpty();
+    bmLog(ok ? "over: the position or the route's guidance drawn again" : "stopped early: cleared, the position or the guidance drawn again");
   } else {
-    bmLog("start (HUD 82/02, then the cluster's cells; format 0x81; the step's name in the street line)");
+    bmLog("start: the HUD (82/02), A-G; format 0x81; the step's name in the HUD's street line");
     drawClear();
     scEmpty();
     bmHB(kSetVisibility, 0x17, 1);
@@ -8063,14 +8075,6 @@ void *bmThread(void *) {
     int d = a >= 0 ? a : b;
     if (ok && d >= 0)
       ok = bmD(d) && bmF(d);
-    if (ok && g_hostOf[0]) {  // A': the cluster's cells
-      g_bmStop = 0;
-      bmLog("A' the cluster (82/00)");
-      g_bmZ = 0;
-      bmHB(kSetVisibility, 0x17, 1);
-      ok = bmA();
-      g_bmZ = 1;
-    }
     bmEnd();
     drawClear();
     scEmpty();
@@ -8188,8 +8192,9 @@ void runCmds() {
       g_scStep = 0;
       g_scAt = 1;
       ran++;
-    } else if (lineIs(l, "bmtest")) {  // v1.9.12 (bmThread)
+    } else if (lineIs(l, "bmtest") || lineIs(l, "bmtestk")) {  // v1.9.12 (bmThread); v1.9.13: k = the cluster's cells
       if (!g_bmRun) {
+        g_bmMode = lineIs(l, "bmtestk") ? 1 : 0;
         g_bmRun = 1;
         g_scKind = 8;
         g_scAt = 1;

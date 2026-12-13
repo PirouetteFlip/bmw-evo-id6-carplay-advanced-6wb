@@ -11,7 +11,8 @@ component 229; v1.6.06-v1.6.08: the bar tests), v1.7.04 "Test: lane alignment" (
 component 219; v1.7.01-v1.7.03: "Test: HUD lane cell", the first row; 216 and 226 out in v1.7.09, their tests done). v1.7.10: three
 rows again: 216 "Test: quick" (text 56), 221 "Test: HUD texts" (57, in place of Test: lane probe), 226 "Test: cluster lanes" (58).
 v1.7.12: the one row 221 "Test: HUD text shift" (57); 216 and 226 out again. v1.7.13: 221 "Test: camera warning". v1.8.01: 221 "Test: street texts". v1.8.02: 221 "Test: v1.8.02". v1.9.06: 221 "Test: separators". v1.9.12: 440 "Test: bitmap" (model 441, text model 442 / text 69, component 443,
-description 444-447 / text 102). Texts 54, 55, 57
+description 444-447 / text 102). v1.9.13: that row the HUD alone, 450 "Test: bitmap cluster" (451, 452 / 103, 453,
+454-457 / 104). Texts 54, 55, 57
 (src/texts.py). (The ids
 180-195 / 201 of v1.5's test builds are not used again.)"""
 import re
@@ -29,11 +30,11 @@ def main(src, dst):
         assert not ind.strip(), before
         s = s[:ls] + ''.join(ind + l + '\n' for l in new) + s[ls:]
 
-    assert not re.search(r'id="21[1-9]"|id="22[1-9]"|id="4[2-4]\d"', s)
+    assert not re.search(r'id="21[1-9]"|id="22[1-9]"|id="4[2-5]\d"', s)
     put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="221"/>', '<raAction id="226"/>',
-                                    '<raAction id="216"/>', '<raAction id="440"/>'])
+                                    '<raAction id="216"/>', '<raAction id="440"/>', '<raAction id="450"/>'])
     # v1.9.09: each row's description (raPreviewModel -> a page with one label, as the main menu's rows), ids 420-431
-    desc = [(224, 420, 98), (229, 424, 99), (219, 428, 100), (214, 432, 101), (443, 444, 102)]  # component, first id, text id
+    desc = [(224, 420, 98), (229, 424, 99), (219, 428, 100), (214, 432, 101), (443, 444, 102), (453, 454, 104)]  # component, first id, text id
     pv = []
     for comp, i, tid in desc:
         pv += ['<textIdModel id="%d" textId="%d"><synonyms/></textIdModel>' % (i + 2, tid),
@@ -43,7 +44,8 @@ def main(src, dst):
                                        '<raBoolModel id="222"/>', '<textIdModel id="223" textId="57"><synonyms/></textIdModel>',
                                        '<raBoolModel id="227"/>', '<textIdModel id="228" textId="67"><synonyms/></textIdModel>',
                                        '<raBoolModel id="217"/>', '<textIdModel id="218" textId="68"><synonyms/></textIdModel>',
-                                       '<raBoolModel id="441"/>', '<textIdModel id="442" textId="69"><synonyms/></textIdModel>'] + pv)
+                                       '<raBoolModel id="441"/>', '<textIdModel id="442" textId="69"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="451"/>', '<textIdModel id="452" textId="103"><synonyms/></textIdModel>'] + pv)
     put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" previewModel="435" text=""/>'])
     i = s.index('<hmiState id="20"')
     e = s.index('</hmiState>', i) + len('</hmiState>')
@@ -55,6 +57,7 @@ def main(src, dst):
           step * 2 + '<checkbox action="226" id="229" model="227" previewModel="427" text="" textModel="228"/>',
           step * 2 + '<checkbox action="216" id="219" model="217" previewModel="431" text="" textModel="218"/>',
           step * 2 + '<checkbox action="440" id="443" model="441" previewModel="447" text="" textModel="442"/>',
+          step * 2 + '<checkbox action="450" id="453" model="451" previewModel="457" text="" textModel="452"/>',
           step + '</components>', '</hmiState>']
     for comp, i, tid in desc:
         st += ['<hmiState id="%d" text="" textModel="%d">' % (i, i + 2), step + '<components>',
@@ -62,7 +65,7 @@ def main(src, dst):
                '<property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>'
                % (i + 1, i + 2), step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09), Test: bitmap (v1.9.12) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09), Test: bitmap HUD (v1.9.12), Test: bitmap cluster (v1.9.13) -->', 1)
     open(dst, 'w').write(s)
 
 

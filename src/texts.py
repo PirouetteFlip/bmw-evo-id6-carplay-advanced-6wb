@@ -69,6 +69,7 @@ TEXTS = {
     # v1.9.09: the Tests folder's two new rows (tools/tests_menu.py)
     67: 'Test: type 0 vs 4 (1 min)',
     68: 'Force transmission type 4',
+    69: 'Test: bitmap (5 min)',  # v1.9.12
     66: 'Display',  # v1.9.09: Setup's header over the four display rows
     # v1.9.09: the descriptions on the right of each row (raPreviewModel states in CarPlayMenu.xml)
     70: 'CarPlay fills the whole screen instead of a window. Applies after a restart.',
@@ -104,6 +105,7 @@ TEXTS = {
     99: 'One scene drawn 10 times with type 0 and 10 times with type 4; the times go to the log. Parked, Debug log on.',
     100: 'Sends every cluster and HUD call as type 4 until you switch it off. Applies after Restart head unit.',
     101: "Tests for the owner's car.",
+    102: 'Pictures (C05) on the HUD and cluster cells: which take them, types, colours, speed. Parked, no route; film both.',
     53: 'Version: CPA_own',  # v1.6: the main page's last row (action 207, model 209 / 210); the version is added from VERSION below
 }
 TEXTS[53] += ' v' + _VER
@@ -163,6 +165,7 @@ KO = {
     57: '시험: 구분 기호 (30초)',
     67: '시험: type 0 대 4 (1분)',
     68: '전송 type 4 고정',
+    69: '시험: 비트맵 (5분)',
     53: '버전: CPA_own',
     70: 'CarPlay를 창 대신 화면 전체로 보여 줍니다. 재시작 뒤 적용됩니다.',
     71: '아이폰의 다음 회전을 계기판과 HUD에 화살표로 보여 줍니다.',
@@ -196,6 +199,7 @@ KO = {
     99: '같은 장면을 type 0과 type 4로 10번씩 그리고 걸린 시간을 로그에 남깁니다. 주차 중, 디버그 로그 켜고.',
     100: '끌 때까지 계기판·HUD 호출을 모두 type 4로 보냅니다. 헤드유닛 다시 시작 뒤 적용됩니다.',
     101: '주인 차에서만 쓰는 시험입니다.',
+    102: 'HUD와 계기판 칸에 그림(C05)을 보내 어느 칸이 받는지, type, 색, 속도를 봅니다. 주차 중, 경로 없이, 둘 다 촬영.',
 }
 KO[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']

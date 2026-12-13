@@ -154,6 +154,7 @@ volatile u16 g_w1f, g_h1f;
 // picture calls (AddPolygon, RemoveAll, SwitchVisibility: only ever on the picture buffers) on the terminal drawn on (refusedSwitch)
 volatile int g_layoutGuess;
 volatile u32 g_picTaken, g_picRefused;
+volatile u32 g_bmZ, g_bmOn, g_bmAck, g_bmErr, g_bmErrCode, g_bmErrFkt, g_bmStop;  // v1.9.12 Test: bitmap (bmThread)
 // the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
 // refusals with code 41 (1.5.2); g_askTx the transmission type field of the answer (the DSI message's first word)
 volatile u16 g_askH, g_askW, g_askHt;
@@ -371,17 +372,21 @@ struct Buf {
   }
 };
 
-bool request(u32 id, const Buf &p) {  // only with the client connected; serialised by g_lock
+// only with the client connected; serialised by g_lock. v1.9.12: the bytes as they are (request: a Buf; sendHuge: its own)
+bool requestRaw(u32 id, const u8 *b, u32 n) {
   if (!g_cli || !g_attached)
     return false;
   unsigned long long st[(0x400) / 8];
   memset(st, 0, sizeof st);
   S.streamCtor(st, g_cli + 0x130, g_cli + 0x138, *(int *)(g_cli + 0x140), 0x100, 7, id, g_cli + 0x110, g_cli + 0x118, 0);
-  if (p.n)
-    S.streamWrite(st, p.b, p.n);
+  if (n)
+    S.streamWrite(st, b, n);
   int rc = S.streamSend(st, -1);
   S.streamDtor(st);
   return rc >= 0;
+}
+bool request(u32 id, const Buf &p) {
+  return requestRaw(id, p.b, p.n);
 }
 
 volatile bool g_listenOnly;  // learnSetup (1.4.9): the HUD-only menu's client only listens, it sends nothing
@@ -1044,6 +1049,16 @@ void onData(void *, void *is) {
     if (dst == g_self && src != g_self && (op == kOpResultAck || op == 9 || op == 0xF) && slotOf(inst) >= 0)
       g_pAns[slotOf(inst)]++;  // v1.6: for the picture line
     u32 varTag = rd32(p + 4), varVal = rd32(p + 8);
+    // v1.9.12 Test: bitmap: the answers to its calls on the terminal it tests (bmCall waits for them one by one)
+    if (g_bmOn && dst == g_self && src != g_self && inst == (g_bmZ ? 2 : 0) && varTag == 2 && !(varVal >= 4 && varVal <= 9)) {
+      if (op == kOpResultAck) {
+        g_bmAck++;
+      } else if (op == 0xF || op == 9) {
+        g_bmErrCode = errCode(op, p + 32, an);
+        g_bmErrFkt = fkt;
+        g_bmErr++;
+      }
+    }
     // ImageGetSize answers: [handle][w][h] (F54, 6 bytes) or [handle][01][w][h] (6WB, 7 bytes), sizes u16 big-endian. The F54 also
     // answers for handles it does not have, with 0 x 0: only a real size counts. Only the terminal drawn on.
     if (fkt == 0xC04 && dst == g_self && src != g_self && inst == g_inst) {
@@ -1309,6 +1324,7 @@ bool dsiOpen() {
 #include "hudartpx.h"  // v1.6: the same pictures drawn at a terminal's own pixels
 #include "probeart.h"  // v1.7.09: the tips as runs, for Test: lane probe
 #include "hudcompass.h"  // v1.8.02: the compass without a route (tools/art/compass_px.py)
+#include "hudbmtest.h"  // v1.9.12: Test: bitmap's pictures (tools/art/bm_test.py)
 namespace hud {
 
 // ---- HUDTerminal: calls -------------------------------------------------------------------------------------------------------------
@@ -1738,7 +1754,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.11 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.12 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -1864,9 +1880,42 @@ int arrowSide(int bw, int bh) {
 // a MOST message through DSYSMOSTServer: destination, FBlock, instance, function, OpType, data; tx: the transmission type (0; the
 // BMW navigation's HUDTerminal calls use 4, as nbt-android-auto saw on a 6WB, where 0 works too; the HUDTerminal calls pass g_tx,
 // 1.5.2). The TXControl variant (1) and its value (0) stay as they are.
+// v1.9.12: a call longer than Buf holds (Test: bitmap's C05 calls, up to one MOST High block of 56 KB) in one static byte buffer
+// with send's layout, filled under the lock (only that test's thread sends such calls)
+const u32 kHugeData = 57344;
+u8 g_huge[kHugeData + 64];
+void putLe(u8 *o, u32 v, u32 k) {
+  for (u32 i = 0; i < k; i++)
+    o[i] = (u8)(v >> (8 * i));
+}
+bool sendHuge(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx) {
+  if (n > kHugeData)
+    return false;
+  lock();
+  u8 *o = g_huge;
+  putLe(o, g_client, 4);
+  putLe(o + 4, tx, 4);
+  putLe(o + 8, 1, 4);
+  putLe(o + 12, 0, 4);  // transmission, TXControl variant, value
+  putLe(o + 16, dst, 2);
+  putLe(o + 18, g_self, 2);
+  o[20] = fb;
+  o[21] = inst;
+  putLe(o + 22, fkt, 2);
+  o[24] = op;
+  o[25] = o[26] = o[27] = 0;
+  putLe(o + 28, ++g_sent, 4);
+  putLe(o + 32, n, 4);
+  memcpy(o + 36, d, n);
+  bool ok = requestRaw(kReqProcessMessage, o, 36 + n);
+  unlock();
+  return ok;
+}
 bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx = 0) {
   if (!g_registered || !dst || g_listenOnly)  // the HUD-only menu's set-up listener never sends a MOST message (1.4.9)
     return false;
+  if (n + 64 > sizeof(Buf().b))
+    return sendHuge(dst, fb, inst, fkt, op, d, n, tx);
   Buf p;
   p.u32_(g_client);
   p.u32_(tx);
@@ -7379,6 +7428,666 @@ bool txTestStep() {
   g_scAt = nowMs();
   return true;
 }
+// v1.9.12 Test: bitmap ("bmtest", the owner, 2026-12-14; plan: the project's bitmap-test-plan): does the 6WB HUD (82/02) take
+// pictures as C05 (ImageAddBitmap, format 0x81: 32-bit RLE, ABGR with alpha; clusterhud's 6WB profile, seen in emulation only), on
+// which cells, with which transmission type, how fast, in how many colours, and does it swap two cells without a flash? sting's map
+// showed on this HUD on cell 44 (12-13). Runs on a thread of its own (a few minutes; the worker draws nothing meanwhile: scriptStep),
+// on the HUD only, parked, no route (a route stops it). Steps (the step's name in the HUD's street text, and in the log):
+//   A  each candidate cell (31/32 ours, 24/25 in our frame 23, 44/45 and 39/40 in frame 38, 19/20 frame unknown): its size asked,
+//      a small picture (type 1), shown (204 on, 20E, the pair's 204 off); frame 38's cells then in levels: 2 frame 38 on, 3 our frame
+//      23 off, 4 c07 "00 17 00 26 02" (the reverse of the c07 this build sends before a connection's first text), each held 3 s
+//   B  on the first cell taken in frame 23 and the first in frame 38 (B, C, E and G on each; D and F on the first of them): the
+//      colour arrow, types 0 (200-byte calls), 1 (2002), 1 in one call, 4 (390), three rounds, into the hidden cell of the pair and
+//      swapped in
+//   C  colour bands (photo), a smooth picture, half transparent over a polygon block
+//   D  the right turn as our polygons, then as a bitmap in the polygons' colours, then in colour, three rounds
+//   E  swaps of two arrows 10 times at 1, 2 and 4 a second; then sting's way (220 and C05 on one cell) 5 times
+//   F  the bitmap arrow with our texts, lane cells and bar
+//   G  pictures of about 2, 8, 30 and 56 KB in one call (30 KB also in 2002-byte calls), as large as the cell's answered size
+//      allows (120 x 72 without an answer: 34 KB at most)
+//   A' the cluster (82/00): A again, the cells only (the owner, 2026-12-14: both terminals; clusterhud has no bitmap figures for
+//      the 6WB cluster)
+//   H  everything cleared, frame 38 off, c07 back, frame 23 on, a summary; the guidance or the position drawn again
+volatile int g_bmRun;
+u32 g_bmChk;
+const u32 kBmSegMax = 57344 - 10;
+u8 g_bmMsg[57344 + 16];  // one C05 call: the 10-byte head and its share of the picture
+u8 g_bmPic[57344 + 64];  // G's pictures, coded here
+const u16 kBmCell[5] = {0x1f, 0x18, 0x2c, 0x27, 0x13};
+const u16 kBmFrame[5] = {0x17, 0x17, 0x26, 0x26, 0};
+const u8 kBmInst = 2;  // B-G: the HUD
+int g_bmTaken[2][5];   // [terminal][cell]: 1 taken, -1 refused, 0 no answer
+u16 g_bmW[2][5], g_bmH[2][5];
+u32 g_bmLevel[2][5];  // the levels tried (A)
+void bmLog(const char *m) {
+  char b[300];
+  snprintf(b, sizeof b, "CarPlayMenu: HUD: v1.9.12 bitmap test: %s", m);
+  logT(b);
+}
+// a route, or the HUD gone: stop (checked at most every 500 ms)
+bool bmGoOn() {
+  if (g_bmStop)
+    return false;
+  u32 now = nowMs();
+  if (now - g_bmChk < 500)
+    return true;
+  g_bmChk = now;
+  Guide g;
+  if (!g_hostOf[1] || (readGuide(g) && g.active)) {
+    g_bmStop = 1;
+    bmLog(g_hostOf[1] ? "a route started: stopped" : "the HUD left the registry: stopped");
+    return false;
+  }
+  return true;
+}
+bool bmSleep(u32 ms) {
+  u32 t0 = nowMs();
+  while (nowMs() - t0 < ms) {
+    if (!bmGoOn())
+      return false;
+    usleep(20000);
+  }
+  return true;
+}
+// one call to the HUD, waited for: 1 taken, -1 refused (g_bmErrCode), 0 no answer in waitMs; *ms the time to the answer
+int bmCall(u16 fkt, const u8 *d, u32 n, u32 tx, u32 waitMs = 1500, u32 *ms = 0) {
+  u16 host = g_hostOf[g_bmZ];
+  if (!host || g_bmStop)
+    return 0;
+  u32 a0 = g_bmAck, e0 = g_bmErr, t0 = nowMs();
+  noteSent(fkt, d, n);
+  g_dbg = 0;
+  dbgLine(g_bmZ ? "out 82/02" : "out 82/00", fkt, kOpStartResultAck, d, n < 24 ? n : 24);
+  if (!send(host, kFBlock, (u8)(g_bmZ ? 2 : 0), fkt, kOpStartResultAck, d, n, tx))
+    return 0;
+  int r = 0;
+  while (nowMs() - t0 < waitMs) {
+    if (g_bmAck != a0) {
+      r = 1;
+      break;
+    }
+    if (g_bmErr != e0) {
+      r = -1;
+      break;
+    }
+    usleep(1000);
+  }
+  if (ms)
+    *ms = nowMs() - t0;
+  return r;
+}
+int bmHB(u16 fkt, u16 h, u8 b) {
+  u8 d[3] = {(u8)(h >> 8), (u8)h, b};
+  return bmCall(fkt, d, 3, g_tx);
+}
+int bmH(u16 fkt, u16 h) {
+  u8 d[2] = {(u8)(h >> 8), (u8)h};
+  return bmCall(fkt, d, 2, g_tx);
+}
+int bmSwitch(u16 hide, u16 show) {
+  u8 d[4] = {(u8)(hide >> 8), (u8)hide, (u8)(show >> 8), (u8)show};
+  return bmCall(kSwitchVisibility, d, 4, g_tx);
+}
+int bmC07(u8 a, u8 b) {  // c07 [00 a 00 b 02]
+  u8 d[5] = {0, a, 0, b, 2};
+  return bmCall(0xC07, d, 5, g_tx);
+}
+// a text in ISO-8859-15 (01), shown
+void bmText(u16 h, const char *s) {
+  u8 d[48];
+  u32 n = 0;
+  d[n++] = (u8)(h >> 8);
+  d[n++] = (u8)h;
+  d[n++] = 1;
+  for (const char *q = s; *q && n < 44; q++)
+    d[n++] = (u8)*q;
+  d[n++] = 0;
+  bmCall(kSetText, d, n, g_tx);
+  bmHB(kSetVisibility, h, 1);
+}
+void bmLabel(const char *s, bool frame38 = false) {
+  bmText(0x1a, s);
+  if (frame38)
+    bmText(0x2a, s);
+}
+// a picture's C05 calls: seg data bytes a call, type tx. 1 all taken, -1 refused (at the first), 0 an unanswered call
+struct BmRes {
+  int r;
+  u32 calls, ms, worst;
+};
+BmRes bmPic(u16 h, const u8 *data, u32 len, u32 tx, u32 seg, int x = 0, int y = 0) {
+  BmRes res = {1, 0, 0, 0};
+  if (seg > kBmSegMax)
+    seg = kBmSegMax;
+  u32 segs = 0;
+  for (u32 o = 0; o < len; o += seg)
+    segs++;
+  if (!segs || segs > 255) {
+    res.r = 0;
+    return res;
+  }
+  u32 t0 = nowMs();
+  for (u32 k = 0, o = 0; k < segs; k++, o += seg) {
+    u32 part = len - o < seg ? len - o : seg;
+    u8 *m = g_bmMsg;
+    m[0] = (u8)(h >> 8);
+    m[1] = (u8)h;
+    m[2] = (u8)((u32)x >> 8);
+    m[3] = (u8)x;
+    m[4] = (u8)((u32)y >> 8);
+    m[5] = (u8)y;
+    m[6] = 0x81;
+    m[7] = (u8)(k + 1);
+    m[8] = (u8)segs;
+    m[9] = 0;
+    memcpy(m + 10, data + o, part);
+    u32 ms = 0;
+    int r = bmCall(0xC05, m, 10 + part, tx, 3000, &ms);
+    res.calls++;
+    if (ms > res.worst)
+      res.worst = ms;
+    if (r <= 0) {
+      res.r = r;
+      break;
+    }
+  }
+  res.ms = nowMs() - t0;
+  return res;
+}
+// show h (its pair p hidden): 204 h on, 20E p -> h, 204 p off (the 6WB needs SetVisibility as well as the swap)
+void bmShow(u16 h, u16 p) {
+  bmHB(kSetVisibility, h, 1);
+  bmSwitch(p, h);
+  bmHB(kSetVisibility, p, 0);
+}
+void bmHide(u16 h) {
+  bmH(kRemoveAll, h);
+  bmHB(kSetVisibility, h, 0);
+}
+void bmLogRes(const char *what, const BmRes &r) {
+  char m[200];
+  snprintf(m, sizeof m, "%s: %s, %u calls in %u ms (slowest call %u ms)", what,
+           r.r > 0 ? "taken" : r.r < 0 ? "refused" : "not answered", r.calls, r.ms, r.worst);
+  if (r.r < 0) {
+    char e[260];
+    snprintf(e, sizeof e, "%s, code %02x to fkt %03x", m, g_bmErrCode, g_bmErrFkt);
+    bmLog(e);
+    return;
+  }
+  bmLog(m);
+}
+// format 0x81 at run time (as tools/art/bm_test.py rle32, clusterhud's chs_c05_rle32, MIT): G's pictures. Rows below k: pixels
+// that differ from their neighbours (literal runs), the rest nothing drawn. Returns the length, 0 when it does not fit.
+u32 bmNoise(u32 w, u32 h, u32 k, u8 *out, u32 cap) {
+  static const u8 kCol[7][3] = {{255, 0, 0}, {255, 160, 0}, {255, 255, 0}, {0, 255, 0}, {0, 200, 255}, {0, 0, 255}, {255, 0, 255}};
+  u32 n = 0;
+  if (cap < 16)
+    return 0;
+  out[n++] = (u8)(w >> 8), out[n++] = (u8)w, out[n++] = (u8)(h >> 8), out[n++] = (u8)h;
+  for (u32 j = 0; j < h; j++) {
+    if (j >= k) {  // nothing drawn: runs of 127
+      for (u32 i = 0; i < w;) {
+        u32 r = w - i < 127 ? w - i : 127;
+        if (n + 5 > cap)
+          return 0;
+        if (r >= 2) {
+          out[n++] = (u8)(0x80 | r);
+          out[n++] = 0, out[n++] = 0, out[n++] = 0, out[n++] = 0;
+        } else {
+          out[n++] = 1;
+          out[n++] = 0, out[n++] = 0, out[n++] = 0, out[n++] = 0;
+        }
+        i += r;
+      }
+      continue;
+    }
+    u32 c = j;
+    while (c >= 7)
+      c -= 7;
+    for (u32 i = 0; i < w;) {
+      u32 r = w - i < 127 ? w - i : 127;
+      if (n + 1 + 4 * r > cap)
+        return 0;
+      out[n++] = (u8)r;
+      for (u32 q = 0; q < r; q++) {
+        out[n++] = 0xff, out[n++] = kCol[c][2], out[n++] = kCol[c][1], out[n++] = kCol[c][0];
+        if (++c == 7)
+          c = 0;
+      }
+      i += r;
+    }
+  }
+  while (n & 7) {
+    if (n >= cap)
+      return 0;
+    out[n++] = 0;
+  }
+  return n;
+}
+u32 bmMedian(u32 *v, u32 n) {
+  txSort(v, n);
+  return n ? v[n >> 1] : 0;
+}
+// the cells a step uses: the first taken in frame 23 and the first in frame 38 (-1: none)
+int bmPick(u16 frame) {
+  for (int k = 0; k < 5; k++)
+    if (kBmFrame[k] == frame && g_bmTaken[1][k] > 0)
+      return k;
+  return -1;
+}
+void bmShowFrame(int k) {  // the cell's frame on (frame 38 for its cells, as A's level 2)
+  if (kBmFrame[k] == 0x26)
+    bmHB(kSetVisibility, 0x26, 1);
+}
+bool bmA() {
+  char m[200];
+  u32 z = g_bmZ;
+  for (int k = 0; k < 5 && bmGoOn(); k++) {
+    u16 c = kBmCell[k], p = (u16)(c + 1);
+    bool f38 = kBmFrame[k] == 0x26;
+    snprintf(m, sizeof m, "A%s%d c%u", z ? "" : "k", k + 1, c);
+    bmLabel(m);
+    u8 q[3] = {(u8)(c >> 8), (u8)c, 1};
+    g_cellW[z][c] = g_cellH[z][c] = 0;
+    int rs = bmCall(0xC04, q, 3, g_tx);
+    bmSleep(300);
+    g_bmW[z][k] = g_cellW[z][c];
+    g_bmH[z][k] = g_cellH[z][c];
+    q[1] = (u8)p;
+    bmCall(0xC04, q, 3, g_tx);
+    bmSleep(300);
+    bmH(kRemoveAll, c);
+    BmRes r = bmPic(c, kBmSmall, kBmSmallLen, 1, 2002);
+    g_bmTaken[z][k] = r.r;
+    snprintf(m, sizeof m, "A 82/0%u cell %u (pair %u, frame %u): size %s %u x %u, pair %u x %u; small picture", z ? 2 : 0, c, p,
+             kBmFrame[k], rs > 0 ? "answered" : rs < 0 ? "refused" : "not answered", g_bmW[z][k], g_bmH[z][k], g_cellW[z][p],
+             g_cellH[z][p]);
+    bmLogRes(m, r);
+    if (r.r <= 0) {
+      bmHide(c);
+      continue;
+    }
+    bmShow(c, p);
+    g_bmLevel[z][k] = 1;
+    snprintf(m, sizeof m, "A%s%d c%u L1", z ? "" : "k", k + 1, c);
+    bmLabel(m);
+    bmLog(m);
+    if (!bmSleep(3000))
+      return false;
+    if (f38) {
+      bmHB(kSetVisibility, 0x26, 1);
+      g_bmLevel[z][k] = 2;
+      snprintf(m, sizeof m, "A%s%d c%u L2", z ? "" : "k", k + 1, c);
+      bmLabel(m, true);
+      bmLog(m);
+      if (!bmSleep(3000))
+        return false;
+      bmHB(kSetVisibility, 0x17, 0);
+      g_bmLevel[z][k] = 3;
+      snprintf(m, sizeof m, "A%s%d c%u L3", z ? "" : "k", k + 1, c);
+      bmLabel(m, true);
+      bmLog(m);
+      if (!bmSleep(3000))
+        return false;
+      bmHB(kSetVisibility, 0x17, 1);
+      if (!z) {  // the cluster: no c07 (this build sends it to the HUD only)
+        bmHB(kSetVisibility, 0x26, 0);
+        bmHide(c);
+        bmHide(p);
+        continue;
+      }
+      bmC07(0x17, 0x26);
+      g_bmLevel[z][k] = 4;
+      snprintf(m, sizeof m, "A%s%d c%u L4", z ? "" : "k", k + 1, c);
+      bmLabel(m, true);
+      bmLog(m);
+      if (!bmSleep(3000))
+        return false;
+      bmC07(0x26, 0x17);
+      bmHB(kSetVisibility, 0x26, 0);
+    }
+    bmHide(c);
+    bmHide(p);
+  }
+  return !g_bmStop;
+}
+// B: the colour arrow into the hidden cell of the pair, swapped in; types 0 / 1 / 1 in one call / 4, three rounds
+bool bmB(int k) {
+  u16 c = kBmCell[k], cell[2] = {c, (u16)(c + 1)};
+  static const u32 kTx[4] = {0, 1, 1, 4}, kSeg[4] = {200, 2002, kBmSegMax, 390};
+  static const char *const kName[4] = {"type 0 (200 B calls)", "type 1 (2002 B calls)", "type 1 (one call)", "type 4 (390 B calls)"};
+  u32 t[4][3], calls[4] = {0}, bad[4] = {0};
+  char m[200];
+  bmShowFrame(k);
+  for (int round = 0, z = 0; round < 3; round++)
+    for (int mode = 0; mode < 4; mode++, z ^= 1) {
+      if (!bmGoOn())
+        return false;
+      snprintf(m, sizeof m, "B c%u %u %d", c, kTx[mode], round + 1);
+      bmLabel(m, kBmFrame[k] == 0x26);
+      u16 h = cell[z ^ 1], other = cell[z];
+      const u8 *pic = z ? kBmColourR : kBmColourL;
+      BmRes r = bmPic(h, pic, z ? kBmColourRLen : kBmColourLLen, kTx[mode], kSeg[mode]);
+      t[mode][round] = r.ms;
+      calls[mode] += r.calls;
+      if (r.r <= 0)
+        bad[mode]++;
+      snprintf(m, sizeof m, "B cell %u round %d %s", h, round + 1, kName[mode]);
+      bmLogRes(m, r);
+      bmShow(h, other);
+      if (!bmSleep(1200))
+        return false;
+    }
+  for (int mode = 0; mode < 4; mode++) {
+    snprintf(m, sizeof m, "B cell %u summary %s: median %u ms, %u calls, %u of 3 not taken", c, kName[mode], bmMedian(t[mode], 3),
+             calls[mode], bad[mode]);
+    bmLog(m);
+  }
+  return true;
+}
+// C: colour bands, smooth, half transparent over a block
+bool bmC(int k) {
+  u16 c = kBmCell[k], p = (u16)(c + 1);
+  bool f38 = kBmFrame[k] == 0x26;
+  char m[160];
+  bmShowFrame(k);
+  struct {
+    const char *name;
+    const u8 *d;
+    u32 n, ms;
+  } const kStep[2] = {{"bands", kBmBands, kBmBandsLen, 8000}, {"smooth", kBmSmooth, kBmSmoothLen, 5000}};
+  for (int s = 0; s < 2; s++) {
+    snprintf(m, sizeof m, "C c%u %s", c, kStep[s].name);
+    bmLabel(m, f38);
+    bmH(kRemoveAll, p);
+    BmRes r = bmPic(p, kStep[s].d, kStep[s].n, 1, 2002);
+    snprintf(m, sizeof m, "C cell %u %s", p, kStep[s].name);
+    bmLogRes(m, r);
+    bmShow(p, c);
+    if (!bmSleep(kStep[s].ms))
+      return false;
+    bmShow(c, p);
+  }
+  // a polygon block (fill colour 4) on the hidden cell, then the half-transparent picture on the same cell: does the block stay
+  // under the transparent half, and does the C05 take the polygon away?
+  snprintf(m, sizeof m, "C c%u half", c);
+  bmLabel(m, f38);
+  bmH(kRemoveAll, p);
+  tFill(kBmInst, p, 4);
+  tRect(kBmInst, p, 1, 5, 5, 55, 67);
+  BmRes r = bmPic(p, kBmHalf, kBmHalfLen, 1, 2002);
+  snprintf(m, sizeof m, "C cell %u half over a block", p);
+  bmLogRes(m, r);
+  bmShow(p, c);
+  if (!bmSleep(5000))
+    return false;
+  bmHide(p);
+  bmHide(c);
+  return true;
+}
+Guide bmTurn() {
+  Guide g;
+  pbLaneSet(g, 1);
+  g.active = true;
+  g.type = 2;  // right
+  g.index = 1;
+  snprintf(g.road, sizeof g.road, "Bitmap test");
+  return g;
+}
+// D: our polygons, then the bitmap in their colours, then in colour; three rounds. The polygons on 31/32 (both terminals, as
+// drawn), the bitmaps on cell k: 31/32 hidden on the HUD for them when k is not ours.
+bool bmD(int k) {
+  u16 c = kBmCell[k], p = (u16)(c + 1);
+  bool ours = c == 0x1f;
+  char m[200];
+  for (int round = 0; round < 3; round++) {
+    if (!bmGoOn())
+      return false;
+    snprintf(m, sizeof m, "D%d poly", round + 1);
+    bmLabel(m, kBmFrame[k] == 0x26);
+    if (!ours)
+      bmHide(c), bmHide(p);
+    Guide g = bmTurn();
+    g.index = 10 + round;
+    u32 s0 = g_sent, a0 = g_answers, t0 = nowMs();
+    drawManeuver(g, "300", "m");
+    u32 t1 = nowMs(), sent = g_sent - s0;
+    while (g_answers - a0 < sent && nowMs() - t0 < 3000)
+      usleep(2000);
+    snprintf(m, sizeof m, "D round %d polygons (both terminals): %u calls out in %u ms, %u answered in %u ms", round + 1, sent, t1 - t0,
+             g_answers - a0, nowMs() - t0);
+    bmLog(m);
+    if (!bmSleep(3000))
+      return false;
+    for (int col = 0; col < 2; col++) {
+      snprintf(m, sizeof m, "D%d %s", round + 1, col ? "colour" : "mono");
+      bmLabel(m, kBmFrame[k] == 0x26);
+      u16 hid = ours ? (g_visible == 0x1f ? 0x20 : 0x1f) : p, shown = ours ? (u16)(hid == 0x1f ? 0x20 : 0x1f) : c;
+      if (!ours) {  // our polygons off the HUD's picture cells, the bitmap cell's frame on
+        bmHB(kSetVisibility, 0x1f, 0);
+        bmHB(kSetVisibility, 0x20, 0);
+        bmShowFrame(k);
+      }
+      bmH(kRemoveAll, hid);
+      BmRes r = bmPic(hid, col ? kBmColourR : kBmMono, col ? kBmColourRLen : kBmMonoLen, 1, 2002);
+      snprintf(m, sizeof m, "D round %d bitmap %s on cell %u", round + 1, col ? "colour" : "mono", hid);
+      bmLogRes(m, r);
+      bmShow(hid, shown);
+      if (ours)
+        g_visible = hid;
+      if (!bmSleep(3000))
+        return false;
+    }
+  }
+  drawClear();
+  scEmpty();
+  bmHB(kSetVisibility, 0x17, 1);
+  return true;
+}
+// E: two arrows swapped 10 times at 1, 2 and 4 a second; then sting's way (220 then C05 on one cell, shown) 5 times
+bool bmE(int k) {
+  u16 c = kBmCell[k], cell[2] = {c, (u16)(c + 1)};
+  static const u32 kEvery[3] = {1000, 500, 250}, kRate[3] = {1, 2, 4};  // no division (the car's libc lacks __aeabi_uidiv)
+  char m[200];
+  bmShowFrame(k);
+  for (int s = 0; s < 3; s++) {
+    snprintf(m, sizeof m, "E c%u %u/s", c, kRate[s]);
+    bmLabel(m, kBmFrame[k] == 0x26);
+    u32 t0 = nowMs(), worst = 0, late = 0;
+    for (int i = 0; i < 10; i++) {
+      if (!bmGoOn())
+        return false;
+      u32 due = t0 + kEvery[s] * (u32)i;
+      while ((int)(nowMs() - due) < 0)
+        usleep(2000);
+      u16 h = cell[(i & 1) ^ 1], o = cell[i & 1];
+      u32 a = nowMs();
+      BmRes r = bmPic(h, (i & 1) ? kBmColourL : kBmColourR, kBmColourRLen, 1, 2002);
+      bmShow(h, o);
+      u32 took = nowMs() - a;
+      if (took > worst)
+        worst = took;
+      if (took > kEvery[s])
+        late++;
+      if (r.r <= 0)
+        bmLogRes("E swap", r);
+    }
+    snprintf(m, sizeof m, "E cell %u: 10 swaps at every %u ms: %u ms in all, the slowest picture + swap %u ms, %u slower than the pace",
+             c, kEvery[s], nowMs() - t0, worst, late);
+    bmLog(m);
+    if (!bmSleep(1500))
+      return false;
+  }
+  snprintf(m, sizeof m, "E c%u clear+draw", c);
+  bmLabel(m, kBmFrame[k] == 0x26);
+  bmHB(kSetVisibility, cell[1], 0);
+  for (int i = 0; i < 5; i++) {
+    if (!bmGoOn())
+      return false;
+    u32 a = nowMs();
+    bmH(kRemoveAll, c);
+    BmRes r = bmPic(c, (i & 1) ? kBmColourL : kBmColourR, kBmColourRLen, 1, 2002);
+    bmHB(kSetVisibility, c, 1);
+    snprintf(m, sizeof m, "E cell %u clear then draw %d (sting's way): %u ms", c, i + 1, nowMs() - a);
+    bmLogRes(m, r);
+    if (!bmSleep(500))
+      return false;
+  }
+  bmHide(cell[0]);
+  bmHide(cell[1]);
+  return true;
+}
+// F: the bitmap arrow with our texts, lane cells and bar (the polygon picture taken off the HUD when the cell is not ours)
+bool bmF(int k) {
+  u16 c = kBmCell[k], p = (u16)(c + 1);
+  bool ours = c == 0x1f;
+  char m[160];
+  Guide g = bmTurn();
+  g.index = 20;
+  drawManeuver(g, "250", "m");
+  if (!ours) {
+    bmHB(kSetVisibility, 0x1f, 0);
+    bmHB(kSetVisibility, 0x20, 0);
+    bmShowFrame(k);
+  }
+  u16 hid = ours ? (g_visible == 0x1f ? 0x20 : 0x1f) : p, shown = ours ? (u16)(hid == 0x1f ? 0x20 : 0x1f) : c;
+  bmH(kRemoveAll, hid);
+  BmRes r = bmPic(hid, kBmColourR, kBmColourRLen, 1, 2002);
+  bmShow(hid, shown);
+  if (ours)
+    g_visible = hid;
+  snprintf(m, sizeof m, "F cell %u: the bitmap arrow with our texts, lanes and bar", hid);
+  bmLogRes(m, r);
+  bool ok = bmSleep(6000);
+  drawClear();
+  scEmpty();
+  bmHB(kSetVisibility, 0x17, 1);
+  bmHide(c);
+  bmHide(p);
+  return ok;
+}
+// G: one picture of about 2, 8, 30 and 56 KB (rows of differing pixels), in one call; 30 KB also in 2002-byte calls
+bool bmG(int k) {
+  u16 c = kBmCell[k], p = (u16)(c + 1);
+  u32 w = g_bmW[1][k] ? g_bmW[1][k] : 120, h = g_bmH[1][k] ? g_bmH[1][k] : 72;
+  if (w > 482)
+    w = 482;
+  if (h > 211)
+    h = 211;
+  static const u32 kKb[5] = {2, 8, 30, 56, 30};
+  char m[200];
+  bmShowFrame(k);
+  for (int s = 0; s < 5; s++) {
+    if (!bmGoOn())
+      return false;
+    u32 want = kKb[s] * 1024, rowB = 4 * w + 1 + (w >> 7), rows = 0, sum = 0;
+    while (rows < h && sum + rowB <= want)
+      sum += rowB, rows++;
+    u32 len = 0;
+    while (rows && !(len = bmNoise(w, h, rows, g_bmPic, sizeof g_bmPic)))
+      rows--;
+    snprintf(m, sizeof m, "G c%u %uKB%s", c, len >> 10, s == 4 ? " 2002" : "");
+    bmLabel(m, kBmFrame[k] == 0x26);
+    u16 hid = (s & 1) ? c : p, shown = (s & 1) ? p : c;
+    bmH(kRemoveAll, hid);
+    BmRes r = bmPic(hid, g_bmPic, len, 1, s == 4 ? 2002 : kBmSegMax);
+    snprintf(m, sizeof m, "G cell %u: %u x %u, %u rows drawn, %u bytes in %s", hid, w, h, rows, len, s == 4 ? "2002-byte calls" : "one call");
+    bmLogRes(m, r);
+    bmShow(hid, shown);
+    if (!bmSleep(2500))
+      return false;
+  }
+  bmHide(c);
+  bmHide(p);
+  return true;
+}
+void bmEnd() {
+  for (u32 z = 0; z < 2; z++) {
+    if (!g_hostOf[z])
+      continue;
+    g_bmZ = z;
+    for (int k = 0; k < 5; k++) {
+      bmH(kRemoveAll, kBmCell[k]);
+      bmHB(kSetVisibility, kBmCell[k], 0);
+      bmH(kRemoveAll, (u16)(kBmCell[k] + 1));
+      bmHB(kSetVisibility, (u16)(kBmCell[k] + 1), 0);
+    }
+    bmHB(kSetVisibility, 0x26, 0);
+    bmText(0x2a, "");
+    bmHB(kSetVisibility, 0x2a, 0);
+    if (z)
+      bmC07(0x26, 0x17);
+    bmHB(kSetVisibility, 0x17, 1);
+    bmText(0x1a, "");
+    char m[300];
+    int n = snprintf(m, sizeof m, "summary 82/0%u: cells", z ? 2 : 0);
+    for (int k = 0; k < 5; k++)
+      n += snprintf(m + n, sizeof m - n, " %u %s (%u x %u, level %u)%s", kBmCell[k],
+                    g_bmTaken[z][k] > 0 ? "taken" : g_bmTaken[z][k] < 0 ? "refused" : "no answer", g_bmW[z][k], g_bmH[z][k],
+                    g_bmLevel[z][k], k < 4 ? "," : "");
+    bmLog(m);
+  }
+  g_bmZ = 1;
+}
+void *bmThread(void *) {
+  g_bmStop = 0;
+  g_bmChk = 0;
+  g_bmZ = 1;
+  memset(g_bmTaken, 0, sizeof g_bmTaken);
+  memset(g_bmLevel, 0, sizeof g_bmLevel);
+  memset(g_bmW, 0, sizeof g_bmW);
+  memset(g_bmH, 0, sizeof g_bmH);
+  g_bmOn = 1;
+  g_probeMs = nowMs();
+  Guide g;
+  if (!g_hostOf[1]) {
+    bmLog("no HUD (82/02) in the registry: nothing done");
+  } else if (readGuide(g) && g.active) {
+    bmLog("a route is active: the test needs none (parked, no route)");
+  } else {
+    bmLog("start (HUD 82/02, then the cluster's cells; format 0x81; the step's name in the street line)");
+    drawClear();
+    scEmpty();
+    bmHB(kSetVisibility, 0x17, 1);
+    bool ok = bmA();
+    int a = bmPick(0x17), b = bmPick(0x26);
+    char m[120];
+    snprintf(m, sizeof m, "cells for B-G: frame 23 %d, frame 38 %d (index into 31 24 44 39 19, -1 none)", a, b);
+    bmLog(m);
+    for (int pass = 0; pass < 2 && ok; pass++) {
+      int k = pass ? b : a;
+      if (k < 0)
+        continue;
+      ok = bmB(k) && bmC(k) && bmE(k) && bmG(k);
+    }
+    int d = a >= 0 ? a : b;
+    if (ok && d >= 0)
+      ok = bmD(d) && bmF(d);
+    if (ok && g_hostOf[0]) {  // A': the cluster's cells
+      g_bmStop = 0;
+      bmLog("A' the cluster (82/00)");
+      g_bmZ = 0;
+      bmHB(kSetVisibility, 0x17, 1);
+      ok = bmA();
+      g_bmZ = 1;
+    }
+    bmEnd();
+    drawClear();
+    scEmpty();
+    bmLog(ok ? "over: the position or the route's guidance drawn again" : "stopped early: cleared, the position or the guidance drawn again");
+  }
+  g_bmOn = 0;
+  g_navMs = 0;  // our own calls are not the BMW navigation's
+  g_burstN = 0;
+  g_lastType = g_lastIndex = ~0u;
+  memset(g_lastNum, 0xff, sizeof g_lastNum);
+  memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+  memset(g_lastRoad, 0xff, sizeof g_lastRoad);
+  g_bmRun = 0;
+  g_scAt = 0;
+  redrawSoon();
+  return 0;
+}
 bool scriptStep() {
   if (!g_scAt)
     return false;
@@ -7386,6 +8095,8 @@ bool scriptStep() {
     return streetStep();
   if (g_scKind == 7)  // v1.9.09
     return txTestStep();
+  if (g_scKind == 8)  // v1.9.12: bmThread runs
+    return g_bmRun != 0;
   u32 n;
   const ScStep *tb = scTable(g_scKind, n);
   u32 i = g_scStep;
@@ -7476,6 +8187,19 @@ void runCmds() {
       g_scKind = lineIs(l, "septest") ? 6 : l[0] == 'c' ? 5 : l[1] == 'h' ? 4 : l[0] == 's' ? 1 : l[0] == 'a' ? 2 : 3;
       g_scStep = 0;
       g_scAt = 1;
+      ran++;
+    } else if (lineIs(l, "bmtest")) {  // v1.9.12 (bmThread)
+      if (!g_bmRun) {
+        g_bmRun = 1;
+        g_scKind = 8;
+        g_scAt = 1;
+        int t;
+        if (pthread_create(&t, 0, bmThread, 0) != 0) {
+          g_bmRun = 0;
+          g_scAt = 0;
+          logT("CarPlayMenu: HUD: v1.9.12 bitmap test: no thread");
+        }
+      }
       ran++;
     } else if (lineIs(l, "txtest")) {  // v1.9.09 (txTestStep)
       g_scKind = 7;

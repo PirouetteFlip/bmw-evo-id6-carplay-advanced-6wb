@@ -13,6 +13,32 @@ Separately licensed parts
   interpreter (tools/) are ours and contain no Mapbox code; Mapbox's files are downloaded at their tag when generating, not included here. Rendered previews of the pictures
   are derived from the same drawings and fall under the same notice.
 
+* The C05 picture coding of Test: bitmap (format 0x81: tools/art/bm_test.py, which writes src/hudbmtest.h, and hud.h bmNoise)
+  follows clusterhud's src/render/c05.c and its 6WB figures (docs/FAMILIES.md, src/profile/bmw_6wb.c)
+  (https://github.com/st1ng/clusterhud-service), under this licence:
+
+    MIT License
+
+    Copyright (c) 2026 st1ng
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
 * src/kombitemplate.h is NBT-AAD's milestone-7/src/cluster/j29_graph_template.hpp, unchanged, and src/kombi.h is a port of NBT-AAD's
   KOMBI route-guidance stack (j29_graph.hpp, j29_client.cpp, j29_display.cpp), both PolyForm Noncommercial 1.0.0; src/rgkombi.cpp and
   src/probe.cpp use it.

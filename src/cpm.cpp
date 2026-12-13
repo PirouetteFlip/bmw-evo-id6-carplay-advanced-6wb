@@ -2288,6 +2288,11 @@ bool tx4On() {
   close(fd);
   return n > 0 && w[0] == '4';
 }
+// v1.9.12 (the owner, 2026-12-14): Test: bitmap ("bmtest", hud.h bmThread): which HUD and cluster cells take a C05 picture
+const unsigned kActTest5 = 440, kModelTest5 = 441;
+bool onTest5(void *, const bmw::Parcel &) {
+  return askTest(kModelTest5, "bmtest\n", "bitmap (about 5 minutes, parked, no route, film the HUD and the cluster)");
+}
 bool onTest3(void *, const bmw::Parcel &) {
   return askTest(kModelTest3, "txtest\n", "type 0 vs 4 (about a minute, parked, Debug log on, film the cluster and the HUD)");
 }
@@ -2383,6 +2388,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActTest3, d);  // v1.9.09
     d.stub = usb::onTest4;
     self->addHandler(usb::kActTest4, d);  // v1.9.09
+    d.stub = usb::onTest5;
+    self->addHandler(usb::kActTest5, d);  // v1.9.12
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)

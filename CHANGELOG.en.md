@@ -22,6 +22,20 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.12 (2026-12-14, test build)
+
+- **Test: bitmap (5 min)** (the owner's Tests folder): pictures (C05, the 6WB's format 0x81) on the HUD's and the cluster's cells: which cells take them (31/32, 24/25, 44/45, 39/40, 19/20), how much has to be switched on for frame 38's cells to show, the time with types 0, 1 and 4, how many colours show, flashes when two cells swap, the size limit. The cluster: the cells only. The step's name in the street line, the results in the log. Parked, no route; film the HUD and the cluster.
+- Driving as v1.9.11.
+
+<details><summary>Details</summary>
+
+- hud.h `bmThread` (word `bmtest`): a thread of its own, each call waited for. A route stops it and clears. At the end every cell cleared and hidden, frame 38 off, c07 "00 26 00 17 02" to the HUD, frame 23 on.
+- Pictures: `tools/art/bm_test.py` -> `src/hudbmtest.h` (small, colour bands, arrow in the polygons' colours, in colour, left, smooth, half transparent). The coding follows clusterhud (st1ng, MIT; NOTICE).
+- Long calls (up to one 56 KB block) go through `sendHuge`; every other call as before.
+- Tests: tests/test_hud_v1912_bitmap.py.
+
+</details>
+
 ## v1.9.11 (2026-12-13, test build)
 
 - **MINI**: v1.9.10's drawing on a MINI's HUD goes by the car type "MINI" alone (as shinjy0720's MINI build): also when the picture buffer gives no size; only one that answers a size other than 120 x 72 keeps the old drawing. "MINI + HUD" as before.

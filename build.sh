@@ -52,7 +52,7 @@ import xml.etree.ElementTree as ET
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
 app = ET.fromstring(text[text.index('<pluginApps'):]).find('pluginApp')
-keep_states, keep_rows = {20, 121, 159}, {8, 151, 155, 161, 196, 207}  # state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
+keep_states, keep_rows = {20, 121, 159, 481}, {8, 151, 155, 161, 196, 207}  # v1.9.16: 481 HUD night colours; state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
                                                           # "Restart CarPlay", 144), v1.4: "Copy logs to USB" (151), "Install update from USB" (155),
                                                           # v1.5: "Setup >" (161; Car and HUD type, the HUD options and, v1.9.09, Debug log)
                                                           # v1.5: "Restart head unit" (196), v1.6: the version row (207, last)
@@ -96,7 +96,8 @@ head = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- CarPlay Advanced Settings,
         'from CarPlayMenu.xml.\n       20 CarPlay Advanced Settings: CarPlay directions in HUD, > Setup, (separator), Copy logs to USB,'
         '\n          Install update from USB, (separator), Restart head unit, Version'
         '\n      159   Setup: Car and HUD type >, # Display, Time left before street name, Street name and drive time (off navi),'
-        '\n            Compass (off navi), Song title on change, (separator), Debug log (v1.9.09: one row, debug_log and hud_debug)\n'
+        '\n            Compass (off navi), Song title on change, HUD bitmap guidance, HUD night colours >, (separator), Debug log\n'
+        '      481     HUD night colours (v1.9.16): Day colours dimmed, Stock look, Orange and sky blue\n'
         '      121     Car and HUD type: BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic)\n'
         '       every row: a description on the right (previewModel -> raPreviewModel -> a page with one label; v1.9.09) -->\n')
 open(dst, 'w').write(head + '<pluginApps>\n  ' + ET.tostring(app, encoding='unicode').rstrip() + '\n</pluginApps>\n')

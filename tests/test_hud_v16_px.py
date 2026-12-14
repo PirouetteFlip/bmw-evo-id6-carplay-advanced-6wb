@@ -147,12 +147,13 @@ class HudV16Px(unittest.TestCase):
         self.assertTrue(24 <= x0 and x1 <= 96, (x0, x1))
 
     def lane_row(self, size, pitch, rec=False, cells=CELLS3):
-        # v1.7.07: with a recommended lane its way alone bright (4), every other way dark (3); without one the ways to take bright
+        # v1.7.07: with a recommended lane its way alone bright (4), every other way dark (3); without one the ways to take bright.
+        # v1.9.16 (the owner, 2026-12-14 17:08): the ways to take of the lanes that can be taken bright too, recommended or not
         P = lanes_px.SIZES[size]
         im = Image.new('L', (300, 170), 0)
         for i, (k, g, st) in enumerate(cells):
             c = lanes_px.cell(size, k, g)
-            col = 4 if st and (st == 2 or not rec) else 3
+            col = 4 if st else 3
             c = c.point(lambda v: 0 if not v else GREY if not st or (g and v == 120) else col)
             im.paste(c, (i * pitch + (pitch - P['W']) // 2, 0))
         return im
@@ -191,8 +192,8 @@ class HudV16Px(unittest.TestCase):
         self.assertEqual((bb[1] >= 0, bb[3]), (True, 40))                       # rows 0..39 of the row
         self.assertLessEqual(abs((bb[0] + bb[2]) / 2 - 141.5), 4, bb)           # v1.7.08: centred in the lane cell (the slots exactly; a turn's
         # drawing is not symmetric in its slot)
-        # HUD: left (does not go: its turn, dark), straight (recommended: bright), straight (goes, but a lane is recommended: dark)
-        self.assertTrue(same(self.rast(lc, 2), self.simple_row([('l', 3), ('s', 4), ('s', 3)])))
+        # HUD: left (does not go: its turn, dark), straight (recommended: bright), straight (goes: v1.9.16 bright too)
+        self.assertTrue(same(self.rast(lc, 2), self.simple_row([('l', 3), ('s', 4), ('s', 4)])))
         bb = self.rast(lc, 2).getbbox()
         self.assertEqual((bb[1], bb[3]), (73, 90))
         self.assertLessEqual(abs((bb[0] + bb[2]) / 2 - 92), 2, bb)              # v1.7.08: centred in the HUD's lane cell

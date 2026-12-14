@@ -253,7 +253,7 @@ class HudV1906(unittest.TestCase):
         app = ET.fromstring(x[x.index('<pluginApps'):]).find('pluginApp')
         setup = app.find("hmiStates/hmiState[@id='159']/components")
         rows = [int(c.get('action')) for c in setup if c.tag == 'checkbox']
-        self.assertEqual(rows, [230, 234, 238, 242, 147])  # v1.9.09: the one Debug log row last
+        self.assertEqual(rows, [230, 234, 238, 242, 470, 147])  # v1.9.09: the one Debug log row last; v1.9.16: HUD bitmap guidance
         self.assertFalse(re.search(r'id="25[0-7]"', x))
         texts = (ROOT / 'src' / 'texts.py').read_text()
         self.assertNotIn("64: '", texts)

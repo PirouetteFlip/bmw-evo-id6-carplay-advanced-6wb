@@ -22,6 +22,34 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.16 (2026-12-14, test build)
+
+- **HUD bitmap guidance (new, switched on in the menu).** With Setup > **HUD bitmap guidance** the HUD shows the guidance as one full-colour picture (184 x 89). The cluster stays as it is.
+  - Left (main screen): the turn's arrow, **sky blue just before the turn** (about 90 m).
+  - Right (side screen): far from the turn the **arrival time (ARRIVAL) and the distance to go (DISTANCE)**; near it (about 600 m) **the turn after it (THEN)**; at a roundabout **the exit number (EXIT)**.
+  - Bottom: the lanes as the app sends them: **recommended sky blue, can be taken white, not grey**, with a lane's other ways (straight + right ...). 7 and 8 lanes are drawn smaller so all fit.
+  - Without a route: **DRIVE TIME and DISTANCE** of the drive and a **compass tape**. The HUD's distance text is empty then (the cluster keeps the driving time).
+  - Night colours in Setup > **HUD night colours**: day colours dimmed / the stock look (orange and white) / **orange and sky blue (default)**; a change shows within 5 s.
+  - During a speed camera warning or the BMW navigation's guidance the picture is hidden and drawn again after it.
+- **Cluster lanes: a lane that can be taken is bright too.** With a recommended lane, the lanes that can be taken were dark; they are now as bright as the recommended one. Naver Map sends no "can be taken", so it looks the same there; it shows with apps that send three states (such as TMAP).
+- Test button (the owner's Tests): only **Test: bitmap HUD (1 min)** is left: four ways to swap pictures (B1..B4, two different pictures in turn) and how far the distance's unit (m, km) comes into the picture cell (U). The cluster bitmap and headlights tests are done and gone.
+
+<details><summary>Details</summary>
+
+- On with the switch file `hud_bitmap` (present = on, off by default) and the car type 6WB + HUD (copies to the HUD). Then our picture cells (31/32) and lane cells (35/36) on the HUD are hidden, and `call()`'s copies and the lane-cell and compass loops send nothing of them to the HUD. Off: 44/45 and frame 38 hidden, polygons again.
+- The picture: C05 (0x81) on cell 44/45 (frame 38, 0x26), put together on the head unit (`src/hudbg.h`) from the pieces of `tools/art/bm16.py` -> `src/hudbm16.h`: the turn pictures (the cluster's 158 px drawings made smaller to 60 and 30 px, smooth edges), 22 roundabouts, the 35 lane cells at 26 / 25 / 22 rows, Inter Display (OFL) digits, words, units and compass letters, the tape's pointer. Colours are put on at run time (day and three at night).
+- Places: main screen x 31..90, rows 0..59 (x 0..30, rows 0..29 left empty for the distance's unit, v1.9.15 R1), a line at x 95, the side screen centred on x 141, the lanes in rows 63..88 (25 x 26 up to 6 lanes, 24 x 25 for 7, 21 x 22 for 8).
+- Stages from `maneuver_state` (0x5201 field 2, which rghook already wrote): 0 / 1 far, 2 near, 3 now. Naver's logs: 2 from about 600 m (601..613), 3 from about 80..90 m. An app that never sent 2 or 3: 600 m / 90 m.
+- Sending: only when what it shows changed (far: the arrival minute or the distance alone at most every 5 s), at most one a second without a route. RemoveAll on the hidden cell, its C05 (answered), frame 38 shown, the old cell hidden, 20E, the new one shown (no waiting: the B3 way).
+- Frame 38 is shown again (its texts 41..43 emptied) with the next picture after a c07 to the HUD and after the HUD came back (guess: they may hide it).
+- The drive's distance: the GPS speed summed (`g_odoCm`) from the ignition, kept over a CarPlay reconnection in `/dev/shmem/carplaymenu-odo`.
+- The arrival time: the iPhone's eta (UTC) plus the car's time zone from its clock (`g_carTzMin`; none yet: Korean time).
+- Menu: Setup rows "HUD bitmap guidance" (action 470, model 471, texts 107 / 108) and "> HUD night colours" (480 -> state 481, radio buttons 490..492 / models 493..495, texts 109..117), file `hud_night_col` 1..3 (none: 3); both menus (build.sh keep_states 481).
+- Cluster lanes (`lcCluster`): the way to take of a lane with status 1 or 2 in colour 4. The HUD's polygon lanes (bitmap off): with a recommended lane, the lanes that can be taken bright too.
+- Tests: `tests/test_hud_v1916_bitmap.py` (renamed from v1915): B1..B4 and U, the switch, each stage's picture (colours checked by pixel), the three night colours, no copies to the HUD, the screen without a route and the empty distance text, hidden during a warning, the cluster's lane brightness.
+
+</details>
+
 ## v1.9.15 (2026-12-14, test build)
 
 - **The directions come back when the HUD is switched off and on by its button.** Until now the arrow, lanes and distance stayed empty after the HUD came back until the next direction (found in v1.9.14's headlights test). Now everything is drawn again about 1.5 s after the HUD comes back. The signal was found from one off/on, so the headlights test (N6) checks it again.

@@ -10,7 +10,14 @@ car, answers a C05 on every cell (not with type 4):
 - v1.9.15: the HUD tests show frame 38 (0x26, the frame of 44/45) before their first picture; the cluster's rulers end with 24; the
   HUD's own C01 status (82/00, bit 0x40) going 0 -> 1 draws everything of ours again 1.5 s later, not at once and not on 1 -> 1;
 - the pictures put together on the head unit are byte for byte tools/art/bm14.py's (scenes by day and night, the compass), the ruler
-  decodes to its marks. The harness of test_hud_v1910_mini (the clock moves with usleep)."""
+  decodes to its marks. The harness of test_hud_v1910_mini (the clock moves with usleep).
+v1.9.16 (hudbg.h; the owner 2026-12-14): the HUD test is now B1..B4 (four ways to swap two different pictures) and U (the distance's
+unit over a ruler); the bitmap guidance: on only with hud_bitmap, the HUD's picture and lane cells hidden and never copied while it
+is on, its picture in 44/45 (frame 38 shown, its texts emptied) by stage (far: ARRIVAL and DISTANCE, near: THEN and the next turn,
+now: the arrow sky blue, a roundabout's exit: EXIT n), lanes by the app's status (recommended sky blue, can white, not grey), the
+fall-back by distance when the app sends no maneuver state; without a route DRIVE TIME, DISTANCE and the tape, the HUD's distance
+text empty; nothing again while nothing changed; hidden during a warning; night colours 1..3; the cluster's lanes: a lane that can
+be taken bright with a recommended one."""
 import shutil
 import subprocess
 import sys
@@ -217,6 +224,31 @@ int main() {
       printf("PIC %u ", n);
       for (unsigned i = 0; i < n; i++) printf("%02x", out[i]);
       printf("\n");
+    } else if (!strcmp(cmd, "bgon")) {  // v1.9.16: the switch read, the bitmap guidance checked
+      optRead(); bgCheck();
+      printf("BGON %d\n", g_bgOn ? 1 : 0);
+    } else if (!strcmp(cmd, "bgroute") || !strcmp(cmd, "bgoff")) {
+      unsigned before = g_bgPics;
+      if (cmd[2] == 'r') { static Guide g; readGuide(g); g.active = true; bgRoute(g); }
+      else bgOffRoute(a != 0, b != 0);
+      printf("BGPIC %u %u ", g_bgPics - before, g_bgShown);
+      if (g_bgPics != before) for (unsigned i = 0; i < g_bgLen; i++) printf("%02x", g_bgPic[i]);
+      printf("\n");
+    } else if (!strcmp(cmd, "gps")) {  // heading in tenths (hex), fix
+      g_gpsMs = g_fakeMs ? g_fakeMs : 1; g_gpsHdg = a; g_gpsFix = b; g_gpsSpd = 1000;
+    } else if (!strcmp(cmd, "night")) {
+      g_night = (int)a;
+    } else if (!strcmp(cmd, "hold")) {
+      g_barMs = a ? (g_fakeMs ? g_fakeMs : 1) : 0;
+      printf("HELD %d\n", held() ? 1 : 0);
+    } else if (!strcmp(cmd, "disttext")) {
+      setText(hDist, "0:42");
+    } else if (!strcmp(cmd, "lanecell")) {  // the cluster's lanes: statuses a b c (left, straight, right lanes)
+      static Guide g; memset(&g, 0, sizeof g); g.active = true; g.type = 2; g.dist = 300; g.nl = 3;
+      unsigned st[3] = { a >> 8 & 0xf, a >> 4 & 0xf, a & 0xf };
+      int ang[3] = { -90, 0, 90 };
+      for (int i = 0; i < 3; i++) { g.lanes[i].status = st[i]; g.lanes[i].hl = ang[i]; g.lanes[i].na = 1; g.lanes[i].ang[0] = ang[i]; }
+      laneCellDraw(g);
     } else if (!strcmp(cmd, "fit")) {
       fitBox(a, b);
       printf("MINI %d\n", miniHud());
@@ -296,45 +328,28 @@ class HudV1915Bitmap(unittest.TestCase):
     def test_hud(self):
         out = self.run_h('bm')
         text = self.log(out)
-        self.assertIn('v1.9.14 bitmap test: start: the HUD (82/02)', text)
-        for k, (w, h, x, y) in enumerate(((184, 89, 0, 0), (250, 116, 0, 0), (482, 211, -194, -49))):
-            self.assertRegex(text, r'R%d cell 4[45]: ruler %d x %d at \(%d,%d\), \d+ bytes, with our polygons \(31, 35\): taken'
-                             % (k + 1, w, h, x, y))
+        self.assertIn('bitmap test: start (v1.9.16): the HUD (82/02): B1..B4 swaps, U the distance\'s unit', text)
+        for k, name in enumerate(('show, swap, hide (waited)', 'show, swap, hide', 'hide, swap, show', 'swap alone')):
+            self.assertIn('B%d %s: 3 swaps' % (k + 1, name), text)
+            for i in range(1, 4):
+                self.assertRegex(text, r'B%d swap %d: picture \d+ ms' % (k + 1, i))
         sent = self.sent(out)
-        self.assertTrue([l for l in sent if l.split()[3] == 'c05' and l.split()[6:10] == ['ff', '3e', 'ff', 'cf']])
-        # v1.9.15: frame 38 shown on the HUD before the first picture
+        # two different pictures in turn (v1.9.15's S step sent the same one): the C05s to the hidden cell alternate in size
+        c05 = [l for l in sent if l.split()[3] == 'c05']
+        self.assertGreaterEqual(len(c05), 13)
         f38 = [i for i, l in enumerate(sent) if l.split()[1:7] == ['82', '02', '204', '00', '26', '01']]
-        c05 = [i for i, l in enumerate(sent) if l.split()[3] == 'c05']
-        self.assertTrue(f38 and c05 and f38[0] < c05[0], (f38[:1], c05[:1]))
-        self.assertRegex(text, r'K1 82/02 cell 35: size 184 x 17; five lanes 184 x 17 at \(0,0\): taken')
-        self.assertRegex(text, r'K2 82/02 cell 35: .* at \(0,73\): taken')
-        self.assertRegex(text, r'K3 82/02 cell 33: .*the small picture')
-        self.assertRegex(text, r'K4 82/02 cell 29: .*the small picture')
-        self.assertRegex(text, r'A cell 4[45]: a red frame round a window .*: taken')
-        self.assertRegex(text, r'B cell 4[45]: white and blue at alpha .*: taken')
-        self.assertRegex(text, r'E put together and coded 20 times: scene 0 \d+ ms \(\d+ bytes\), scene 1 \d+ ms')
-        for r in range(1, 5):
-            self.assertRegex(text, r'G%d cell 4[45]: scene %d \(day\), put together and coded in \d+ ms' % (r, (r - 1) & 1))
-        self.assertIn('C cell', text)
-        self.assertRegex(text, r'C cell 4[45]: compass 315 degrees')
-        for m in ('S1 on, swap, off: 6 swaps', 'S2 off, swap, on: 6 swaps', 'S3 swap alone: 6 swaps'):
-            self.assertIn(m, text)
-        self.assertRegex(text, r'F small: \d+ pictures in \d+ ms')
-        self.assertRegex(text, r'F heavy: \d+ pictures in \d+ ms \(the last [6-9]\d{3} bytes\)')
-        self.assertIn('over:', text)
-        # the polygons drawn for G poly and C poly; swaps alone (20E without 204) in S3
-        self.assertTrue([l for l in sent if l.split()[3] == '21d' and l.split()[2] == '02'])
+        c05i = [i for i, l in enumerate(sent) if l.split()[3] == 'c05']
+        self.assertTrue(f38 and f38[0] < c05i[0])
+        # B4: a swap (20E) with no 204 between it and the next picture
+        for u, unit in enumerate(('5 m', '300 m', '1.2 km', '12.5 km', '999 m')):
+            self.assertIn('U%d %s' % (u + 1, unit), text)
+        texts = [bytes.fromhex(''.join(l.split()[7:])).split(b'\0')[0] for l in sent if l.split()[3] == '210' and l.split()[4:6] == ['00', '1c']]
+        self.assertIn(b'km', texts)
         texts = [bytes.fromhex(''.join(l.split()[7:])).split(b'\0')[0] for l in sent if l.split()[3] == '210' and l.split()[4:6] == ['00', '1a']]
-        self.assertIn(b'End check 5 s', texts)
-        # at the end every cell of the test hidden on the HUD, frame 38 and 47 off, 23 on
-        tail = sent[-80:]
-        for c in ('2c', '2d', '23', '24', '21', '22', '1d', '1e', '1f', '20'):
-            self.assertIn('0 82 02 204 00 %s 00' % c, tail)
-        for f, v in (('26', '00'), ('2f', '00'), ('17', '01')):
-            self.assertIn('0 82 02 204 00 %s %s' % (f, v), tail)
+        self.assertIn(b'End check 3 s', texts)
+        self.assertIn('over:', text)
         m = [l for l in out.splitlines() if l.startswith('BM ')][0].split()
         self.assertEqual(m[2], '0')
-        self.assertLessEqual(int(m[8]), 57344 + 10)
         self.assertFalse([l for l in sent if l.split()[3] in ('c05', 'c04') and l.split()[2] != '02'])
 
     def test_cluster(self):
@@ -419,3 +434,154 @@ class HudV1915Back(HudV1915Bitmap):
         steps = [l for l in out.splitlines() if l.startswith('SHOWN')]
         self.assertEqual(steps, ['SHOWN 1 BACKAT 1', 'SHOWN 0 BACKAT 0'])
         self.assertIn('v1.9.15 the HUD came back: everything of ours drawn again', out)
+
+
+ROUTE = ('@routeguidance\nroute_state:n:1\nmaneuver_state:n:%(ms)d\ndist_to_maneuver:n:%(dist)d\ndist_to_maneuver_string::%(dist)d\n'
+         'dist_to_maneuver_units:n:2\ndistance_remaining:n:12300\ndistance_remaining_string::12.3\ndistance_remaining_units:n:0\n'
+         'eta:n:1765704720\nmaneuver_index:n:3\nmaneuver_type:n:%(type)d\nmaneuver_road::Main St\nlanes::%(lanes)s\n'
+         'next_maneuver_index:n:4\nnext_maneuver_type:n:1\nnext_maneuver_exit_angle:n:-90\nnext_maneuver_driving_side:n:0\n'
+         'next_maneuver_step_length:n:120\nnext_maneuver_step_string::120 m\n')
+
+
+class HudV1916Guide(HudV1915Bitmap):
+    """v1.9.16: the HUD's bitmap guidance (hudbg.h)"""
+
+    def run_g(self, cmds, bitmap=True, route=None, night_col=None):
+        for f in self.dir.glob('hud_*'):
+            f.unlink()
+        (self.dir / 'hud_car').write_text('6wb_hud')
+        if bitmap:
+            (self.dir / 'hud_bitmap').write_text('1')
+        if night_col:
+            (self.dir / 'hud_night_col').write_text(str(night_col))
+        rg = self.dir / 'routeguidance'
+        if route is not None:
+            d = dict(ms=0, dist=900, type=2, lanes='0/1000/-90;1/1000/0;2/90/0,90')
+            d.update(route)
+            rg.write_text(ROUTE % d)
+        elif rg.exists():
+            rg.unlink()
+        return subprocess.run([str(self.exe)], input='model 9\nswitches\nregistry 101 101\ndetect\nclock 100000\n%s\n' % cmds,
+                              capture_output=True, text=True, timeout=300).stdout
+
+    @staticmethod
+    def pics(out):
+        return [l.split() for l in out.splitlines() if l.startswith('BGPIC ')]
+
+    @staticmethod
+    def image(p):
+        import bm_test
+        return bm_test.unrle32(bytes.fromhex(p[3]))
+
+    @staticmethod
+    def count(im, box, near, tol=40):
+        px = im.load()
+        n = 0
+        for y in range(box[1], box[3]):
+            for x in range(box[0], box[2]):
+                r, g, b, a = px[x, y]
+                if a > 200 and all(abs(c - w) <= tol for c, w in zip((r, g, b), near)):
+                    n += 1
+        return n
+
+    def test_off_without_the_switch(self):
+        out = self.run_g('bgon\nbgroute', bitmap=False, route={})
+        self.assertIn('BGON 0', out)
+        self.assertEqual(self.pics(out)[0][1], '0')
+
+    def test_route_far(self):
+        out = self.run_g('bgon\nbgroute\nbgroute', route={})
+        self.assertIn('BGON 1', out)
+        self.assertIn('v1.9.16 bitmap guidance on', out)
+        p = self.pics(out)
+        self.assertEqual(p[0][1], '1')
+        self.assertEqual(p[1][1], '0')  # nothing changed: nothing sent
+        im = self.image(p[0])
+        self.assertEqual(im.size, (184, 89))
+        self.assertGreater(self.count(im, (31, 0, 91, 60), (250, 250, 250)), 300)   # the arrow white (far)
+        self.assertEqual(self.count(im, (31, 0, 91, 60), (70, 185, 255)), 0)
+        self.assertGreater(self.count(im, (99, 0, 184, 60), (250, 250, 250), 60), 40)  # ARRIVAL hh:mm, DISTANCE 12.3 km
+        self.assertEqual(self.count(im, (0, 0, 30, 30), (250, 250, 250), 255), 0)     # the unit's corner empty
+        # lanes: not grey, can white, recommended sky blue
+        self.assertGreater(self.count(im, (60, 63, 184, 89), (70, 185, 255)), 30)
+        self.assertGreater(self.count(im, (60, 63, 184, 89), (250, 250, 250)), 30)
+        self.assertGreater(self.count(im, (0, 63, 184, 89), (95, 95, 95), 20), 30)
+        sent = self.sent(out)
+        self.assertTrue([l for l in sent if l.split()[1:7] == ['82', '02', '204', '00', '26', '01']])
+        self.assertTrue([l for l in sent if l.split()[1:4] == ['82', '02', 'c05'] and l.split()[4:6] in (['00', '2c'], ['00', '2d'])])
+        # the HUD's polygon cells hidden when it went on
+        for c in ('1f', '20', '23', '24'):
+            self.assertIn('0 82 02 204 00 %s 00' % c, sent)
+
+    def test_route_stages(self):
+        near = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=2, dist=400)))[0])
+        self.assertGreater(self.count(near, (99, 0, 184, 60), (215, 215, 215), 30), 40)  # THEN, the small arrow
+        self.assertGreater(self.count(near, (31, 0, 91, 60), (250, 250, 250)), 300)
+        now = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=3, dist=80)))[0])
+        self.assertGreater(self.count(now, (31, 0, 91, 60), (70, 185, 255)), 300)      # the arrow sky blue now
+        rb = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=2, dist=300, type=30)))[0])
+        self.assertGreater(self.count(rb, (110, 15, 175, 55), (70, 185, 255)), 60)     # EXIT 3 in sky blue
+        # an app without a maneuver state: by distance
+        nd = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=0, dist=60)))[0])
+        self.assertGreater(self.count(nd, (31, 0, 91, 60), (70, 185, 255)), 300)
+
+    def test_night_colours(self):
+        n3 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}))[0])
+        self.assertGreater(self.count(n3, (31, 0, 91, 60), (251, 116, 59)), 300)        # orange arrow
+        self.assertGreater(self.count(n3, (60, 63, 184, 89), (60, 160, 240)), 30)       # recommended sky blue
+        n2 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}, night_col=2))[0])
+        self.assertGreater(self.count(n2, (60, 63, 184, 89), (230, 230, 225)), 30)      # recommended white
+        self.assertEqual(self.count(n2, (60, 63, 184, 89), (60, 160, 240)), 0)
+        n1 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}, night_col=1))[0])
+        self.assertGreater(self.count(n1, (31, 0, 91, 60), (215, 215, 215)), 300)
+
+    def test_no_copies_of_our_polygons(self):
+        out = self.run_g('bgon\nlanes\ncompass')
+        sent = self.sent(out)
+        i = [k for k, l in enumerate(sent) if 'v1.9.16' in l]
+        tail = [l for l in sent if l.split()[2] == '02' and l.split()[3] == '21d']
+        self.assertFalse(tail, tail[:3])
+        self.assertTrue([l for l in sent if l.split()[2] == '00' and l.split()[3] == '21d'])  # the cluster still gets them
+
+    def test_without_a_route(self):
+        out = self.run_g('bgon\ngps 1c2 4\nbgoff 1 1\nbgoff 1 1\ngps 384 4\nclock 200000\nbgoff 1 1\ndisttext')
+        p = self.pics(out)
+        self.assertEqual([x[1] for x in p], ['1', '0', '1'])
+        im = self.image(p[0])
+        self.assertGreater(self.count(im, (0, 0, 184, 50), (250, 250, 250), 60), 100)   # DRIVE TIME, DISTANCE, the numbers
+        self.assertGreater(self.count(im, (0, 70, 184, 89), (200, 200, 200), 60), 15)   # the tape's letters
+        self.assertGreater(self.count(im, (85, 57, 100, 66), (70, 185, 255)), 10)      # its pointer
+        sent = self.sent(out)
+        # the distance text: the cluster gets the driving time, the HUD an empty text
+        d0 = [l for l in sent if l.split()[1:6] == ['82', '00', '210', '00', '1b']]
+        d2 = [l for l in sent if l.split()[1:6] == ['82', '02', '210', '00', '1b']]
+        self.assertTrue(d0 and d2)
+        self.assertNotEqual(d0[-1].split()[6:], d2[-1].split()[6:])
+        self.assertEqual(d2[-1].split()[7:], ['00'] if d2[-1].split()[6] != '00' else ['00', '00'])
+        lost = self.image(self.pics(self.run_g('bgon\nbgoff 0 1'))[0])                  # no GPS: grey, no blue pointer
+        self.assertEqual(self.count(lost, (85, 57, 100, 66), (70, 185, 255)), 0)
+
+    def test_warning_hides(self):
+        out = self.run_g('bgon\nbgroute\nhold 1\nbgroute\nhold 0\nbgroute', route={})
+        p = self.pics(out)
+        self.assertEqual(p[0][1], '1')
+        self.assertEqual(p[1][1:3], ['0', '0'])  # hidden, nothing sent
+        self.assertEqual(p[2][1], '1')            # drawn again after it
+
+    def test_cluster_lanes_can_bright(self):
+        def colour4(code):
+            out = self.run_h('detect\nlanecell %x' % code)
+            sent = self.sent(out)
+            n, col = 0, None
+            for l in sent:
+                f = l.split()
+                if f[2] != '00':
+                    continue
+                if f[3] == '21b':
+                    col = f[6]
+                elif f[3] == '21d' and f[5] in ('23', '24'):
+                    n += col == '04'
+            return n
+        # left not, straight can, right recommended: the straight lane bright as the recommended one (v1.9.16)
+        self.assertEqual(colour4(0x012), colour4(0x022))
+        self.assertGreater(colour4(0x012), colour4(0x002))

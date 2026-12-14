@@ -155,6 +155,10 @@ volatile u16 g_w1f, g_h1f;
 volatile int g_layoutGuess;
 volatile u32 g_picTaken, g_picRefused;
 volatile u32 g_bmZ, g_bmOn, g_bmAck, g_bmErr, g_bmErrCode, g_bmErrFkt, g_bmStop;  // v1.9.12 Test: bitmap (bmThread)
+volatile bool g_bgOn, g_bgDirty, g_bgFrameOk;  // v1.9.16: the HUD bitmap guidance (hudbg.h)
+void bgHide(bool frame);
+bool bgNoDistText();
+void bgIgnitionOn();
 // the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
 // refusals with code 41 (1.5.2); g_askTx the transmission type field of the answer (the DSI message's first word)
 volatile u16 g_askH, g_askW, g_askHt;
@@ -930,6 +934,7 @@ void ignSeen(const u8 *d, u32 n) {
   u8 on = d[1];
   if (on == 1 && g_ignWas == 0) {
     g_driveBase = nowMs();
+    bgIgnitionOn();  // v1.9.16: the drive's distance too
     logT("CarPlayMenu: HUD: v1.8.03 ignition on again (e0/00 543): the driving time starts again");
   } else if (on == 0 && g_ignWas != 0) {
     logT("CarPlayMenu: HUD: v1.8.03 ignition off (e0/00 543)");
@@ -1059,7 +1064,9 @@ void onData(void *, void *is) {
       g_pAns[slotOf(inst)]++;  // v1.6: for the picture line
     u32 varTag = rd32(p + 4), varVal = rd32(p + 8);
     // v1.9.12 Test: bitmap: the answers to its calls on the terminal it tests (bmCall waits for them one by one)
-    if (g_bmOn && dst == g_self && src != g_self && inst == (g_bmZ ? 2 : 0) && varTag == 2 && !(varVal >= 4 && varVal <= 9)) {
+    // v1.9.16: and the bitmap guidance's (hudbg.h bgCall, the HUD) while no test runs
+    if ((g_bmOn || g_bgOn) && dst == g_self && src != g_self && inst == ((g_bmOn ? g_bmZ : 1) ? 2 : 0) && varTag == 2 &&
+        !(varVal >= 4 && varVal <= 9)) {
       if (op == kOpResultAck) {
         g_bmAck++;
       } else if (op == 0xF || op == 9) {
@@ -1335,6 +1342,7 @@ bool dsiOpen() {
 #include "hudcompass.h"  // v1.8.02: the compass without a route (tools/art/compass_px.py)
 #include "hudbmtest.h"  // v1.9.12: Test: bitmap's pictures (tools/art/bm_test.py)
 #include "hudbm14.h"  // v1.9.14: the bitmap tests' pieces (tools/art/bm14.py)
+#include "hudbm16.h"  // v1.9.16: the HUD bitmap guidance's pieces (tools/art/bm16.py)
 namespace hud {
 
 // ---- HUDTerminal: calls -------------------------------------------------------------------------------------------------------------
@@ -1764,7 +1772,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.15 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.16 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2522,6 +2530,17 @@ copies:
       m[3] = (u8)h;
     }
     u16 h0 = (u16)(d[0] << 8 | d[1]);
+    // v1.9.16: with the bitmap guidance the HUD gets none of our picture buffers' calls (its cell 44 shows the picture), and
+    // without a route an empty distance text (the bitmap has the driving time)
+    if (g_bgOn && (h0 == hBufA || h0 == hBufB)) {
+      usleep(20000);
+      return ok;
+    }
+    if (g_bgOn && fkt == kSetText && h0 == hDist && n >= 3 && bgNoDistText()) {
+      mn = m[2] == 0 ? 5 : 4;
+      m[3] = 0;
+      m[4] = 0;
+    }
     if (fkt == kAddPolygonFkt && g_6wb && n >= 6 && (h0 == hBufA || h0 == hBufB)) {
       u32 pxn = 0;  // v1.6
       if (fineMsg(m, n)) {  // v1.1
@@ -3052,6 +3071,7 @@ struct Guide {
   u32 nType, nSide, nStep;
   int nAngle;
   char nStr[16];
+  u32 ms;  // v1.9.16: the maneuver state (0x5201 field 2: 0 continue, 1 initial, 2 prepare, 3 execute; rghook writes it), +1 (0 none)
 };
 // 1.3.11 (st1ng issue #27, 1903 Build 41 in Korea, and the F10 of issue #25: no street on the HUD, "no street from the iPhone
 // (maneuver_road and current_road empty)"): the street line falls back to the iPhone's ManeuverDescription (0x5202 field 2, which
@@ -3173,6 +3193,8 @@ bool readGuide(Guide &g) {
     const char *v = valOf(l);
     if (keyIs(l, "route_state"))
       rs = num(v);
+    else if (keyIs(l, "maneuver_state"))  // v1.9.16
+      g.ms = num(v) + 1;
     else if (keyIs(l, "dist_to_maneuver"))
       g.dist = num(v);
     else if (keyIs(l, "distance_remaining"))
@@ -4104,9 +4126,8 @@ int lcLeft(int sl, u32 n, int pitch) {
 }
 void lcCluster(u8 inst, u16 h, const LaneBox *bx, u32 nb, bool lht) {
   int pitch = nb <= 7 ? 40 : 35, left = lcLeft(0, nb, pitch);
-  bool rec = false;  // v1.7.07: a recommended lane: its way alone bright, every other way dark (no colour 5)
-  for (u32 i = 0; i < nb; i++)
-    rec = rec || (bx[i].cell >= 0 && bx[i].st >= 2);
+  // v1.9.16 (the owner, 2026-12-14 17:08): a lane that can be taken bright as a recommended one, their ways to take; everything else
+  // dark (v1.7.07: with a recommended lane only its way bright; no colour 5)
   static const u8 order[2] = {3, 4};
   u16 idx = 1;
   u8 cur = 0;
@@ -4123,7 +4144,7 @@ void lcCluster(u8 inst, u16 h, const LaneBox *bx, u32 nb, bool lht) {
         if (j && art::px::kSlot[pc.at + j - 1].at[0] == sl.at[0] && art::px::kSlot[pc.at + j - 1].n[0] == sl.n[0])
           continue;  // a repeat (the other terminal's set had more polygons)
         u8 c = laneColourOf(b, art::kPolys[sl.base]);
-        c = c == 3 || (rec && b.st < 2) ? 3 : 4;
+        c = c == 3 ? 3 : 4;
         if (c != col)
           continue;
         if (cur != col)
@@ -4173,7 +4194,7 @@ void lcHud(u8 inst, u16 h, const Guide &g, u32 nl, bool lht) {
         w = mw;
       else
         w = has['s'] ? 's' : has['l'] && has['r'] ? side : has['l'] ? 'l' : has['r'] ? 'r' : 'u';
-      bright[i] = rec ? L.status >= 2 : nw == 1;
+      bright[i] = rec ? L.status >= 1 : nw == 1;  // v1.9.16: with a recommended lane, the lanes that can be taken too
     } else {
       w = has['u'] ? 'u' : has['l'] && has['r'] ? side : has['l'] ? 'l' : has['r'] ? 'r' : 's';
       bright[i] = false;
@@ -4216,7 +4237,7 @@ void miniLaneHide();  // v1.9.10 (below)
 void laneCellHide() {
   miniLaneHide();
   for (int sl = 0; sl < 2; sl++) {
-    if (!g_laneShown[sl] || !g_hostOf[sl])
+    if (!g_laneShown[sl] || !g_hostOf[sl] || (sl && g_bgOn))  // v1.9.16: the HUD's are the bitmap's
       continue;
     u8 inst = instOf(sl);
     if (hudLaneHeld(sl)) {  // v1.7.14: emptied, kept shown
@@ -4245,7 +4266,7 @@ void laneCellDraw(const Guide &g) {
   LaneBox bx[kMaxBoxes];
   u32 nb = laneBoxes(g, cells, nl, bx, kMaxBoxes);
   for (int sl = 0; sl < 2; sl++) {
-    if (!g_hostOf[sl] || (sl && !g_mirror))
+    if (!g_hostOf[sl] || (sl && (!g_mirror || g_bgOn)))  // v1.9.16: the HUD's lanes are in the bitmap
       continue;
     u8 inst = instOf(sl);
     u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
@@ -4640,6 +4661,8 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
   g_onScreen = true;
 }
 void drawClear() {  // the state the BMW navigation leaves the terminal in at the end of a route
+  if (g_bgOn)
+    bgHide(false);  // v1.9.16
   callHB(kSetVisibility, hFrame, 0);
   callH(kRemoveAll, hBufA);
   callH(kRemoveAll, hBufB);
@@ -4814,7 +4837,7 @@ u32 cmpDraw(int dir, bool lost, bool merge) {
   bool night6 = g_night == 1;
   u16 hidden = otherBuf(g_visible);
   for (int sl = 0; sl < 2; sl++) {
-    if (!g_hostOf[sl] || (sl != slotOf(g_inst) && (!g_mirror || held())))
+    if (!g_hostOf[sl] || (sl != slotOf(g_inst) && (!g_mirror || held() || g_bgOn)))  // v1.9.16: the HUD's compass is the bitmap's
       continue;
     u8 inst = instOf(sl);
     u16 hh = sl == slotOf(g_inst) ? hidden : mirrorHandle(hidden);
@@ -4827,7 +4850,7 @@ u32 cmpDraw(int dir, bool lost, bool merge) {
   if (!laneCellMode())
     return sent;
   for (int sl = 0; sl < 2; sl++) {
-    if (!g_hostOf[sl] || (sl && !g_mirror))
+    if (!g_hostOf[sl] || (sl && (!g_mirror || g_bgOn)))
       continue;
     u8 inst = instOf(sl);
     u16 shown = g_laneShown[sl], next = shown == kLaneA ? kLaneB : kLaneA;
@@ -5043,8 +5066,37 @@ bool optOff(const char *name) {
   close(f);
   return true;
 }
+bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (hud_bitmap, present = on)
+volatile int g_bgNightCol = 3;  // v1.9.16: Setup > HUD night colours (hud_night_col 1..3, none: 3)
+int optNum(const char *name, int def) {
+  char p[96];
+  copyS(p, sizeof p, kOptDir);
+  catS(p, sizeof p, name);
+  int f = open(p, 0);
+  if (f < 0)
+    return def;
+  char b[8];
+  long n = read(f, b, sizeof b - 1);
+  close(f);
+  return n > 0 && b[0] >= '0' && b[0] <= '9' ? b[0] - '0' : def;
+}
 void optRead() {
   static bool said;
+  bool bmp = optOff("hud_bitmap");  // v1.9.16 (present = on)
+  int nc = optNum("hud_night_col", 3);
+  if (nc < 1 || nc > 3)
+    nc = 3;
+  if (bmp != g_optBitmap || nc != g_bgNightCol || !said) {
+    if (said || bmp) {
+      char m[120];
+      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.16 options: bitmap guidance %s, night colours %d", bmp ? "on" : "off", nc);
+      logT(m);
+    }
+    if (nc != g_bgNightCol)
+      g_bgDirty = true;
+    g_optBitmap = bmp;
+    g_bgNightCol = nc;
+  }
   bool t = !optOff("hud_time_off"), a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
   bool fa = !optOff("hud_fast_off");  // v1.9.05; v1.9.06: the switch file only (no Setup row)
   if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast)
@@ -5215,6 +5267,7 @@ void hudBackStep() {
   if (!at || (int)(nowMs() - at) < 0)
     return;
   g_hudBackAt = 0;
+  g_bgFrameOk = false;  // v1.9.16: frame 38 comes back hidden (guess): shown again with the next picture
   if (held())
     return;
   redrawSoon();
@@ -5279,6 +5332,8 @@ void tSend(u8 inst, u16 fkt, const u8 *d, u32 k) {
   u16 host = g_hostOf[inst ? 1 : 0];
   if (!host)
     return;
+  if (inst && fkt == 0xC07)
+    g_bgFrameOk = false;  // v1.9.16: a c07 to the HUD may hide frame 38 (guess): shown again with the bitmap's next picture
   noteSent(fkt, d, k);
   dbgLine(inst ? "out 82/02" : "out ", fkt, kOpStartResultAck, d, k);
   send(host, kFBlock, inst, fkt, kOpStartResultAck, d, k);
@@ -8237,13 +8292,100 @@ void bmEnd(const u16 *cells, u32 n) {
   bmText(0x1a, "");
 }
 const u16 kBmHudCells[12] = {0x2c, 0x2d, 0x23, 0x24, 0x21, 0x22, 0x1d, 0x1e, 0x1f, 0x20, 0x27, 0x28};
+#include "hudbg.h"  // v1.9.16: the HUD's guidance as one bitmap
+// v1.9.16 (the owner, 2026-12-14 13:52-15:28; the project's v1.9.16-plan): only what is not known yet, short.
+//   B1..B4 four ways to swap two different pictures (the compass at 0 and 90 degrees in turn; v1.9.15's S step swapped the same
+//     picture: its alternation was always the same value), three swaps each, 1.5 s apart: B1 show, swap, hide, each answer waited
+//     for (v1.9.15: 0.3 s of both at once); B2 the same without waiting; B3 hide, swap, show without waiting (the bitmap guidance's
+//     way until this says otherwise); B4 the swap (20E) alone
+//   U the distance's unit over cell 44: a ruler on the cell's left (a tick every px, longer every 5 and 10 px, numbers at 10..40),
+//     the HUD's distance and unit texts "5 m", "300 m", "1.2 km", "12.5 km", "999 m", 3 s each: how far "km" and long numbers come in
+bool bmhSwap4() {
+  char m[200];
+  u32 la = bmCompass(0, g_bmPic, sizeof g_bmPic), lb = bmCompass(2, g_bmPicB, sizeof g_bmPicB);
+  BmRes r = bm44(g_bmPic, la);
+  bmLogRes("B first picture", r);
+  bool b = true;  // the next picture: lb, then la, ...
+  for (int meth = 0; meth < 4; meth++) {
+    static const char *const kName[4] = {"show, swap, hide (waited)", "show, swap, hide", "hide, swap, show", "swap alone"};
+    snprintf(m, sizeof m, "B%d %s", meth + 1, kName[meth]);
+    bmLabel(m);
+    u32 worst = 0;
+    for (int i = 0; i < 3; i++) {
+      if (!bmGoOn())
+        return false;
+      u16 h = bmHid(), o = g_bmShown;
+      bmH(kRemoveAll, h);
+      r = bmPic(h, b ? g_bmPicB : g_bmPic, b ? lb : la, 1, kBmSegMax);
+      b = !b;
+      if (r.ms > worst)
+        worst = r.ms;
+      u32 t0 = nowMs();
+      if (meth == 0)
+        bmHB(kSetVisibility, h, 1), bmSwitch(o, h), bmHB(kSetVisibility, o, 0);
+      else if (meth == 1)
+        bmNwHB(kSetVisibility, h, 1), bmNwSwitch(o, h), bmNwHB(kSetVisibility, o, 0);
+      else if (meth == 2)
+        bmNwHB(kSetVisibility, o, 0), bmNwSwitch(o, h), bmNwHB(kSetVisibility, h, 1);
+      else
+        bmNwSwitch(o, h);
+      snprintf(m, sizeof m, "B%d swap %d: picture %u ms, the swap's calls %u ms", meth + 1, i + 1, r.ms, nowMs() - t0);
+      bmLog(m);
+      g_bmShown = h;
+      if (!bmSleep(1500))
+        return false;
+    }
+    snprintf(m, sizeof m, "B%d %s: 3 swaps, the slowest picture %u ms", meth + 1, kName[meth], worst);
+    bmLog(m);
+  }
+  bmHide(0x2c);
+  bmHide(0x2d);
+  return true;
+}
+u32 bmUnitRuler(u8 *out, u32 cap) {
+  memset(g_cv, 0, sizeof g_cv);
+  const BgRgb w = {255, 255, 255}, sky = {70, 185, 255};
+  for (int x = 0; x <= 48; x++) {
+    int len = x % 10 == 0 ? 8 : x % 5 == 0 ? 5 : 2;
+    for (int y = 28; y < 28 + len; y++)
+      bgPix(x, y, x % 10 == 0 ? sky : w, 255);
+  }
+  for (int k = 1; k <= 4; k++) {
+    char nb[4];
+    snprintf(nb, sizeof nb, "%d", k * 10);
+    bgValue(k * 10, 48, nb, 3, -1, 0, sky, sky);
+  }
+  return cvCode(out, cap);
+}
+bool bmhUnits() {
+  u32 len = bmUnitRuler(g_bmPic, sizeof g_bmPic);
+  BmRes r = bm44(g_bmPic, len);
+  bmLogRes("U ruler", r);
+  static const char *const kD[5] = {"5", "300", "1.2", "12.5", "999"}, *const kU[5] = {"m", "m", "km", "km", "m"};
+  for (int i = 0; i < 5; i++) {
+    char m[80];
+    snprintf(m, sizeof m, "U%d %s %s", i + 1, kD[i], kU[i]);
+    bmLabel(m);
+    bmText(0x1b, kD[i]);
+    bmText(0x1c, kU[i]);
+    bmLog(m);
+    if (!bmSleep(3000))
+      return false;
+  }
+  bmText(0x1b, "");
+  bmText(0x1c, "");
+  bmHide(0x2c);
+  bmHide(0x2d);
+  return true;
+}
 bool bmHud() {
-  bmLog("start: the HUD (82/02): R rulers, K cells, A B layers and alpha, E, G guidance, C compass, S swaps, F frame rate");
+  bmLog("start (v1.9.16): the HUD (82/02): B1..B4 swaps, U the distance's unit");
   g_bmShown = 0x2d;
-  bool ok = bmhRulers() && bmhCells() && bmhLayers();
-  if (ok)
-    bmhCompose();
-  ok = ok && bmhGuide() && bmhCompass() && bmhSwap() && bmhFps();
+  bool ok = bmhSwap4() && bmhUnits();
+  if (ok) {
+    bmLabel("End check 3 s");
+    bmSleep(3000);
+  }
   drawClear();
   scEmpty();
   bmEnd(kBmHudCells, 12);
@@ -9243,6 +9385,7 @@ void panelFix() {
 }
 // a new picture at the next step (the layout changed under it)
 void redrawSoon() {
+  g_bgDirty = true;   // v1.9.16: the HUD's bitmap too
   g_addrRedo = true;  // v1.8.01: the position without a route too
   g_rbShown = false;  // v1.6.05: the distance bar shown and set again at the next step (both terminals)
   g_shown = false;
@@ -9593,6 +9736,7 @@ void *worker(void *) {
     posAskStep();  // v1.8.02
     bootFixStep();  // v1.8.04
     hudBackStep();  // v1.9.15
+    bgCheck();      // v1.9.16
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)
@@ -9601,6 +9745,10 @@ void *worker(void *) {
                       : "CarPlayMenu: HUD: BMW navigation is drawing: CarPlay guidance waits");
       }
       navLogged = true;
+      if (g_bgOn) {  // v1.9.16: our HUD bitmap out of its way, drawn again after it
+        bgHide(false);
+        g_bgDirty = true;
+      }
       g_onScreen = false;  // v1.7.10: the BMW navigation's picture now, not ours to clear
       if (g_addrShown) {  // v1.8.01: the position drawn again when the BMW navigation is done
         g_addrShown = false;
@@ -9862,7 +10010,9 @@ void *worker(void *) {
         if (g_enabled && !g_onScreen && addrOn() && (g_optAddr || g_optCompass)) {  // v1.8.01; v1.8.04: either option
           g_songPanel = false;
           addrStep(song);
+          bgOffRoute(g_optAddr, g_optCompass);  // v1.9.16
         } else {
+          bgOffRoute(false, false);
           if (g_addrShown)
             addrHide();
           if (g_enabled && !g_onScreen && addrOn())  // v1.8.03: the song alone
@@ -9907,6 +10057,7 @@ void *worker(void *) {
     }
     char dn[9], du[8];
     splitDist(g, dn, du);
+    bgRoute(g);  // v1.9.16: the HUD's bitmap (only when what it shows changed)
     if (g_barWas && !held()) {  // the camera warning is over: distance and unit are written again
       g_barWas = false;
       memset(g_lastNum, 0xff, sizeof g_lastNum);

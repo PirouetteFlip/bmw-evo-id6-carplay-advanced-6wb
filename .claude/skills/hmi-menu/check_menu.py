@@ -49,6 +49,7 @@ def main():
     opt = [(int(a), int(m), f) for f, a, m in re.findall(r'\{ "(\w+)", (\d+), (\d+), "[^"]*", (?:false|true)(?:, (?:false|true))? \}', cpp)]
     sens = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), \d+, "\w+"(?:, 0)? \}', cpp)]  # kSens, kColours
     cars = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), "\w+", "[^"]*" \}', cpp)]  # kCars (Car and HUD type)
+    cars += [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), "[^"]*" \}', cpp)]  # v1.9.16 kNightCols
     commands = {int(a) for a in re.findall(r'kActRestart(?:CarPlay)? = (\d+)', cpp)}  # v1.6: Restart to apply gone
     usb = re.search(r'kActCopy = (\d+), kModelCopy = (\d+), kActUpdate = (\d+), kModelUpdate = (\d+)', cpp)  # CPA_own v1.4
     if usb:

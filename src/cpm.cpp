@@ -268,6 +268,7 @@ enum {
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
   OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
   OPT_SONG,     // v1.8.03: Setup > Song title on change
+  OPT_BITMAP,   // v1.9.16: Setup > HUD bitmap guidance
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -287,6 +288,7 @@ Option g_options[OPT_N] = {
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
+  { "hud_bitmap", 470, 471, "HUD bitmap guidance", false },  // v1.9.16: off by default; hud.h reads it every 5 s
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -1749,8 +1751,8 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS ||
-         i == OPT_SONG;  // v1.1: fill, blink
+  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG ||
+         i == OPT_BITMAP;  // v1.1: fill, blink
                                                                                                                  // and colour left
 }
 
@@ -1830,7 +1832,7 @@ bool toggle(int i) {
     logLine(b);
     return true;
   }
-  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG) {  // v1.8.03: the HUD reads them every 5 s
+  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG || i == OPT_BITMAP) {  // v1.8.03: the HUD reads them every 5 s
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies within 5 s)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -1950,6 +1952,42 @@ bool setColour(int k) {
   logLine(b);
   return true;
 }
+// v1.9.16 "HUD night colours": radio buttons for hud_night_col 1..3 (no file: 3), read by hud.h every 5 s, both menus
+struct NightCol {
+  unsigned action, model;
+  const char *label;
+};
+const NightCol kNightCols[3] = { { 490, 493, "Day colours dimmed" }, { 491, 494, "Stock look" }, { 492, 495, "Orange and sky blue" } };
+const char *const kHudNightCol = "/var/opt/hmi/data/rw/carplaymenu/hud_night_col";
+int nightColLevel() {
+  return (int)flagNum(kHudNightCol, 3, 1, 3) - 1;
+}
+bool setNightCol(int k) {
+  char v[8];
+  int n = snprintf(v, sizeof v, "%d", k + 1);
+  mkdir(kCfgDir, 0777);
+  int fd = open(kHudNightCol, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd >= 0) {
+    long w = write(fd, v, (unsigned long)n);
+    (void)w;
+    close(fd);
+  }
+  for (int j = 0; j < 3; j++)
+    g_app->updateModel(kNightCols[j].model, j == k);
+  char b[120];
+  snprintf(b, sizeof b, "CarPlayMenu: HUD night colours -> %s (applies within 5 s)", kNightCols[k].label);
+  logLine(b);
+  return true;
+}
+bool onNight1(void *, const bmw::Parcel &) {
+  return setNightCol(0);
+}
+bool onNight2(void *, const bmw::Parcel &) {
+  return setNightCol(1);
+}
+bool onNight3(void *, const bmw::Parcel &) {
+  return setNightCol(2);
+}
 bool onColOrange(void *, const bmw::Parcel &) {
   return setColour(0);
 }
@@ -2056,6 +2094,9 @@ bool onCompass(void *, const bmw::Parcel &) {
 }
 bool onSong(void *, const bmw::Parcel &) {
   return toggle(OPT_SONG);
+}
+bool onBitmap(void *, const bmw::Parcel &) {  // v1.9.16
+  return toggle(OPT_BITMAP);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2314,7 +2355,7 @@ bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
   static const Stub stubs[] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
                                 onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
-                                onCompass,    onSong };
+                                onCompass,    onSong, onBitmap };
   // v1.9.06: one handler for every row of g_options (v1.9.05 added two rows and no handlers: they did nothing in the car)
   static_assert(sizeof stubs / sizeof stubs[0] == OPT_N, "a handler for every option row");
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
@@ -2331,6 +2372,13 @@ bool appOnInit(bmw::PluginApp *self) {
     d.object = self;
     d.stub = sens[k];
     self->addHandler(kSens[k].action, d);
+  }
+  static const Stub nights[3] = { onNight1, onNight2, onNight3 };
+  for (int k = 0; k < 3; k++) {  // v1.9.16: both menus
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = nights[k];
+    self->addHandler(kNightCols[k].action, d);
   }
   static const Stub cols[3] = { onColOrange, onColGrey, onColWhite };
   for (int k = 0; k < 3 && !kHudOnly; k++) {  // v1.1: the HUD-only menu has no Effect colour page
@@ -2371,6 +2419,9 @@ bool appOnInit(bmw::PluginApp *self) {
   int lv = sensLevel(padMm());
   for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kSens[k].model, k == lv);
+  int nl = nightColLevel();
+  for (int k = 0; k < 3; k++)
+    self->updateModel(kNightCols[k].model, k == nl);
   int cl = colourLevel();
   for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kColours[k].model, k == cl);

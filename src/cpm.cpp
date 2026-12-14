@@ -2251,7 +2251,7 @@ bool onReboot(void *, const bmw::Parcel &) {
 // v1.7.13: the row is Test: camera warning (camtest; shifttest still on the test channel). v1.8.01: Test: street texts (streettest).
 // v1.8.02: Test: v1.8.02 (v1802test: the colon's fall-backs, a note in front of a song, the compass's bridges; streettest out)
 // v1.9.06: Test: separators (septest: five separators after the time left; v1802test out)
-const unsigned kActTest2 = 221, kModelTest2 = 222;
+// (221, model 222: v1.9.06 Test: separators, out in v1.9.14: done, kept as it was; septest still on the test channel)
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
 bool askTest(unsigned model, const char *word, const char *name) {
   if (g_app)
@@ -2275,52 +2275,22 @@ bool askTest(unsigned model, const char *word, const char *name) {
   logLine(m);
   return true;
 }
-// v1.9.09 (the owner, 2026-12-13): Test: type 0 vs 4 ("txtest", hud.h txTestStep) and "Force transmission type 4": the switch hud_tx
-// (hud.h readTx, read when the HUD starts: after Restart head unit) holds "4" while it is ticked; unticked, no file (automatic)
-const unsigned kActTest3 = 226, kModelTest3 = 227, kActTest4 = 216, kModelTest4 = 217;
-const char *const kHudTx = "/var/opt/hmi/data/rw/carplaymenu/hud_tx";
-bool tx4On() {
-  char w[4] = {0};
-  int fd = open(kHudTx, 0);
-  if (fd < 0)
-    return false;
-  long n = read(fd, w, 3);
-  close(fd);
-  return n > 0 && w[0] == '4';
-}
+// v1.9.09's Test: type 0 vs 4 (txtest, still on the test channel) and "Force transmission type 4" (226 / 216): out in v1.9.14, done
+// (the owner, 2026-12-14: type 4 showed the same and gave nothing; the switch hud_tx stays the installer's --hud-tx)
 // v1.9.12 (the owner, 2026-12-14): Test: bitmap ("bmtest", hud.h bmThread): which HUD and cluster cells take a C05 picture
 const unsigned kActTest5 = 440, kModelTest5 = 441;
 bool onTest5(void *, const bmw::Parcel &) {
-  return askTest(kModelTest5, "bmtest\n", "bitmap on the HUD (about 4 minutes, parked, no route, film the HUD)");
+  return askTest(kModelTest5, "bmtest\n", "bitmap on the HUD (about 3 minutes, parked, no route, film the HUD)");
 }
 // v1.9.13 (the owner: one button each): Test: bitmap on the cluster ("bmtestk": the cluster's cells alone)
 const unsigned kActTest6 = 450, kModelTest6 = 451;
 bool onTest6(void *, const bmw::Parcel &) {
-  return askTest(kModelTest6, "bmtestk\n", "bitmap on the cluster (about 1 minute, parked, no route, film the cluster)");
+  return askTest(kModelTest6, "bmtestk\n", "bitmap on the cluster (about 2 minutes, parked, no route, film the cluster)");
 }
-bool onTest3(void *, const bmw::Parcel &) {
-  return askTest(kModelTest3, "txtest\n", "type 0 vs 4 (about a minute, parked, Debug log on, film the cluster and the HUD)");
-}
-bool onTest4(void *, const bmw::Parcel &) {
-  bool on = !tx4On();
-  mkdir(kCfgDir, 0777);
-  if (on) {
-    int fd = open(kHudTx, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd >= 0) {
-      write(fd, "4\n", 2);
-      close(fd);
-    }
-  } else
-    unlink(kHudTx);
-  on = tx4On();
-  if (g_app)
-    g_app->updateModel(kModelTest4, on);
-  logLine(on ? "CarPlayMenu: Force transmission type 4 -> ON (hud_tx 4; applies after Restart head unit)"
-             : "CarPlayMenu: Force transmission type 4 -> OFF (hud_tx removed: automatic; applies after Restart head unit)");
-  return true;
-}
-bool onTest2(void *, const bmw::Parcel &) {  // v1.9.06 separators (v1.8.02: v1802test; v1.8.01: streettest; v1.7.13: camtest; ...)
-  return askTest(kModelTest2, "septest\n", "separators (about 30 s, parked, no route, film the cluster and the HUD)");
+// v1.9.14 (the owner: a test a thing to film): Test: headlights ("bmtestn": polygon and bitmap lanes, the lights, the HUD off and on)
+const unsigned kActTest7 = 460, kModelTest7 = 461;
+bool onTest7(void *, const bmw::Parcel &) {
+  return askTest(kModelTest7, "bmtestn\n", "headlights (about 2 minutes, parked, no route, film the HUD, follow the street line)");
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
@@ -2387,16 +2357,12 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActReboot, d);  // v1.5.02
     d.stub = usb::onVersion;
     self->addHandler(usb::kActVersion, d);  // v1.6
-    d.stub = usb::onTest2;
-    self->addHandler(usb::kActTest2, d);  // v1.7.02, the owner's Tests folder (no row in the other menu: never pressed there)
-    d.stub = usb::onTest3;
-    self->addHandler(usb::kActTest3, d);  // v1.9.09
-    d.stub = usb::onTest4;
-    self->addHandler(usb::kActTest4, d);  // v1.9.09
     d.stub = usb::onTest5;
-    self->addHandler(usb::kActTest5, d);  // v1.9.12
+    self->addHandler(usb::kActTest5, d);  // v1.9.12, the owner's Tests folder (no row in the other menu: never pressed there)
     d.stub = usb::onTest6;
     self->addHandler(usb::kActTest6, d);  // v1.9.13
+    d.stub = usb::onTest7;
+    self->addHandler(usb::kActTest7, d);  // v1.9.14
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2415,9 +2381,6 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   self->updateModel(usb::kModelVersion, false);
-  self->updateModel(usb::kModelTest2, false);
-  self->updateModel(usb::kModelTest3, false);
-  self->updateModel(usb::kModelTest4, usb::tx4On());
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

@@ -22,6 +22,24 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.14 (2026-12-14, test build)
+
+- The Tests folder tidied: the three tests done (separators, type 0 vs 4, Force transmission type 4) out; one row a thing to film.
+  - **Test: bitmap HUD (3 min)**: rulers in the HUD's cell 44 (the cell's size, the HUD's frame, larger), other cells (lane cell 35, 33, 29), which layer is on top and alpha, the **improved guidance** (colour arrow, lanes in choice 3) and the **improved compass** against the polygons of now, three ways to swap, the frame rate, 5 s at the end to see that nothing stays.
+  - **Test: bitmap cluster (2 min)**: cells 33, 29, 35, 48, 50, and large rulers on seven cells (the size answered, 221 x 158, 412 x 329).
+  - **Test: headlights (2 min)**: polygon and bitmap lanes side by side; the lights on and off and the HUD off and on by its button, as the street line asks. The bitmap turns to night colours with the night signal.
+- Driving as v1.9.13.
+
+<details><summary>Details</summary>
+
+- Pieces: `tools/art/bm14.py` -> `src/hudbm14.h` (two arrows by day and night, four lane ways x three states by day and night, the compass card and tape for 8 headings, digits, the layer and alpha pictures, five lanes for cell 35). The head unit puts them together (`bmPut`) and codes them again (`cvCode`, `bmRuler`), byte for byte as the generator (tested).
+- The layout in 44 is a guess (arrow x 24..95, lanes rows 72..88) until the rulers show it.
+- Words `bmtest`, `bmtestk`, `bmtestn` (new row 460, model 461, text 105, description 106). Rows 221, 226, 216 out (the words txtest and septest stay on the test channel).
+- The ruler's modulo by constants only (`rulMod50` / `rulMod10`): the compiler had turned a subtraction loop into a division helper call.
+- Tests: tests/test_hud_v1914_bitmap.py (tests/test_hud_v1912_bitmap.py out).
+
+</details>
+
 ## v1.9.13 (2026-12-14, test build)
 
 - **Test: bitmap** split into two buttons, so one terminal is filmed at a time:

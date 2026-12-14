@@ -1325,6 +1325,7 @@ bool dsiOpen() {
 #include "probeart.h"  // v1.7.09: the tips as runs, for Test: lane probe
 #include "hudcompass.h"  // v1.8.02: the compass without a route (tools/art/compass_px.py)
 #include "hudbmtest.h"  // v1.9.12: Test: bitmap's pictures (tools/art/bm_test.py)
+#include "hudbm14.h"  // v1.9.14: the bitmap tests' pieces (tools/art/bm14.py)
 namespace hud {
 
 // ---- HUDTerminal: calls -------------------------------------------------------------------------------------------------------------
@@ -1754,7 +1755,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.13 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.14 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -7429,41 +7430,29 @@ bool txTestStep() {
   return true;
 }
 // v1.9.12 Test: bitmap ("bmtest", the owner, 2026-12-14; plan: the project's bitmap-test-plan): does the 6WB HUD (82/02) take
-// pictures as C05 (ImageAddBitmap, format 0x81: 32-bit RLE, ABGR with alpha; clusterhud's 6WB profile, seen in emulation only), on
-// which cells, with which transmission type, how fast, in how many colours, and does it swap two cells without a flash? sting's map
-// showed on this HUD on cell 44 (12-13). Runs on a thread of its own (a few minutes; the worker draws nothing meanwhile: scriptStep),
-// on the HUD only, parked, no route (a route stops it). Steps (the step's name in the HUD's street text, and in the log):
-//   A  each candidate cell (31/32 ours, 24/25 in our frame 23, 44/45 and 39/40 in frame 38, 19/20 frame unknown): its size asked,
-//      a small picture (type 1), shown (204 on, 20E, the pair's 204 off); frame 38's cells then in levels: 2 frame 38 on, 3 our frame
-//      23 off, 4 c07 "00 17 00 26 02" (the reverse of the c07 this build sends before a connection's first text), each held 3 s
-//   B  on the first cell taken in frame 23 and the first in frame 38 (B, C, E and G on each; D and F on the first of them): the
-//      colour arrow, types 0 (200-byte calls), 1 (2002), 1 in one call, 4 (390), three rounds, into the hidden cell of the pair and
-//      swapped in
-//   C  colour bands (photo), a smooth picture, half transparent over a polygon block
-//   D  the right turn as our polygons, then as a bitmap in the polygons' colours, then in colour, three rounds
-//   E  swaps of two arrows 10 times at 1, 2 and 4 a second; then sting's way (220 and C05 on one cell) 5 times
-//   F  the bitmap arrow with our texts, lane cells and bar
-//   G  pictures of about 2, 8, 30 and 56 KB in one call (30 KB also in 2002-byte calls), as large as the cell's answered size
-//      allows (120 x 72 without an answer: 34 KB at most)
-//   A' the cluster (82/00): A again, the cells only (the owner, 2026-12-14: both terminals; clusterhud has no bitmap figures for
-//      the 6WB cluster). v1.9.13 (the owner: "one button each, else I film 4 minutes twice"): a test of its own, word "bmtestk"
-//      (g_bmMode 1); "bmtest" is the HUD's A-G alone
-//   H  everything cleared, frame 38 off, c07 back, frame 23 on, a summary; the guidance or the position drawn again
+// pictures as C05 (ImageAddBitmap, format 0x81: 32-bit RLE, ABGR with alpha; clusterhud's 6WB profile, seen in emulation only)?
+// Car 2026-12-14 (v1.9.13): every cell answers a C05, the HUD shows it on 44/45 (184 x 89, where our arrow is, with our texts, no
+// flash on a swap), 39/40 with frame 38 on, 24/25 for a moment; 31/32 and 19/20 show nothing; the cluster shows a small picture on
+// 24, 44, 39. One call of type 1 is the fastest (a 2 KB arrow about 0.2 s, about 40 ms a KB); type 4 is not answered.
+// v1.9.14 (the owner, 2026-12-14 11:25-12:27; plan: the project's v1.9.14-plan), one test a thing to film, each on a thread of its
+// own (the worker draws nothing meanwhile: scriptStep), parked, no route (a route stops it); the step's name in the street line:
+//   bmtest  (Tests row 440, the HUD): R rulers in 44 (its size, the HUD's frame 250 x 116, clusterhud's box 482 x 211 at (-194,-49))
+//           over our polygons; K the lane cell 35 (lanes at (0,0) and (0,73)), 33, 29; A which is on top, 31's polygons or 44;
+//           B alpha; E the time to put a picture together and code it; G the guidance as now and as the improved bitmap; C the
+//           compass as now and as a bitmap; S three ways to swap; F the frame rate; then 5 s with nothing of the test
+//   bmtestk (row 450, the cluster): K the small picture on 33, 29, 35, 48, 50; R rulers on 24 44 39 33 29 35 48 (the size answered,
+//           221 x 158, 412 x 329)
+//   bmtestn (row 460, the headlights, the HUD): polygon lanes and bitmap lanes; lights on, off; the HUD off and on by its button
 volatile int g_bmRun;
-u32 g_bmMode;  // v1.9.13: 0 the HUD (A-G), 1 the cluster's cells (A')
+u32 g_bmMode;  // 0 the HUD, 1 the cluster, 2 the headlights
 u32 g_bmChk;
 const u32 kBmSegMax = 57344 - 10;
 u8 g_bmMsg[57344 + 16];  // one C05 call: the 10-byte head and its share of the picture
-u8 g_bmPic[57344 + 64];  // G's pictures, coded here
-const u16 kBmCell[5] = {0x1f, 0x18, 0x2c, 0x27, 0x13};
-const u16 kBmFrame[5] = {0x17, 0x17, 0x26, 0x26, 0};
-const u8 kBmInst = 2;  // B-G: the HUD
-int g_bmTaken[2][5];   // [terminal][cell]: 1 taken, -1 refused, 0 no answer
-u16 g_bmW[2][5], g_bmH[2][5];
-u32 g_bmLevel[2][5];  // the levels tried (A)
+u8 g_bmPic[150000];      // a picture coded here (a 412 x 329 ruler is the largest)
+const u8 kBmInst = 2;    // the HUD
 void bmLog(const char *m) {
   char b[300];
-  snprintf(b, sizeof b, "CarPlayMenu: HUD: v1.9.12 bitmap test: %s", m);
+  snprintf(b, sizeof b, "CarPlayMenu: HUD: v1.9.14 bitmap test: %s", m);
   logT(b);
 }
 // a route, or the HUD gone: stop (checked at most every 500 ms)
@@ -7618,464 +7607,768 @@ void bmLogRes(const char *what, const BmRes &r) {
   }
   bmLog(m);
 }
-// format 0x81 at run time (as tools/art/bm_test.py rle32, clusterhud's chs_c05_rle32, MIT): G's pictures. Rows below k: pixels
-// that differ from their neighbours (literal runs), the rest nothing drawn. Returns the length, 0 when it does not fit.
-u32 bmNoise(u32 w, u32 h, u32 k, u8 *out, u32 cap) {
-  static const u8 kCol[7][3] = {{255, 0, 0}, {255, 160, 0}, {255, 255, 0}, {0, 255, 0}, {0, 200, 255}, {0, 0, 255}, {255, 0, 255}};
-  u32 n = 0;
-  if (cap < 16)
-    return 0;
-  out[n++] = (u8)(w >> 8), out[n++] = (u8)w, out[n++] = (u8)(h >> 8), out[n++] = (u8)h;
-  for (u32 j = 0; j < h; j++) {
-    if (j >= k) {  // nothing drawn: runs of 127
-      for (u32 i = 0; i < w;) {
-        u32 r = w - i < 127 ? w - i : 127;
-        if (n + 5 > cap)
-          return 0;
-        if (r >= 2) {
-          out[n++] = (u8)(0x80 | r);
-          out[n++] = 0, out[n++] = 0, out[n++] = 0, out[n++] = 0;
-        } else {
-          out[n++] = 1;
-          out[n++] = 0, out[n++] = 0, out[n++] = 0, out[n++] = 0;
-        }
-        i += r;
-      }
+// ---- v1.9.14: pictures put together and coded on the head unit (tools/art/bm14.py's pieces, src/hudbm14.h) ----
+// The canvas is cell 44's 184 x 89, four bytes a pixel in the coded order A B G R (alpha 0: all zero). bmPut decodes a piece onto it
+// (bm14.py put's rule: alpha 0 nothing; onto an empty pixel or at alpha 255 copied; else each colour (old * (255 - a) + new * a) *
+// 257 + 32768 >> 16, the alpha the larger), bmEnc codes rows again with bm_test.py rle32's runs (the same bytes for the same picture).
+const u32 kCvW = 184, kCvH = 89;
+u8 g_cv[kCvW * kCvH * 4];
+u8 g_bmRow[512 * 4];
+u8 g_bmPicB[16384];  // the second picture of the swap step
+struct BmEnc {
+  u8 *o;
+  u32 n, cap;
+  bool bad;
+};
+void encByte(BmEnc &e, u8 b) {
+  if (e.n < e.cap)
+    e.o[e.n++] = b;
+  else
+    e.bad = true;
+}
+void encPix(BmEnc &e, const u8 *p) {
+  for (int k = 0; k < 4; k++)
+    encByte(e, p[k]);
+}
+bool pixEq(const u8 *a, const u8 *b) {
+  return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
+}
+void encBegin(BmEnc &e, u8 *o, u32 cap, u32 w, u32 h) {
+  e.o = o, e.n = 0, e.cap = cap, e.bad = false;
+  encByte(e, (u8)(w >> 8)), encByte(e, (u8)w), encByte(e, (u8)(h >> 8)), encByte(e, (u8)h);
+}
+void encRow(BmEnc &e, const u8 *row, u32 w) {
+  u32 i = 0;
+  while (i < w) {
+    u32 n = 1;
+    while (i + n < w && n < 127 && pixEq(row + 4 * (i + n), row + 4 * i))
+      n++;
+    if (n >= 2) {
+      encByte(e, (u8)(0x80 | n));
+      encPix(e, row + 4 * i);
+      i += n;
       continue;
     }
-    u32 c = j;
-    while (c >= 7)
-      c -= 7;
+    n = 1;
+    while (i + n < w && n < 127 && (i + n + 1 >= w || !pixEq(row + 4 * (i + n), row + 4 * (i + n + 1))))
+      n++;
+    encByte(e, (u8)n);
+    for (u32 q = 0; q < n; q++)
+      encPix(e, row + 4 * (i + q));
+    i += n;
+  }
+}
+u32 encEnd(BmEnc &e) {
+  while (e.n & 7)
+    encByte(e, 0);
+  return e.bad ? 0 : e.n;
+}
+u32 cvCode(u8 *out, u32 cap) {
+  BmEnc e;
+  encBegin(e, out, cap, kCvW, kCvH);
+  for (u32 j = 0; j < kCvH; j++)
+    encRow(e, g_cv + j * kCvW * 4, kCvW);
+  return encEnd(e);
+}
+void cvPix(int x, int y, const u8 *s) {
+  if (x < 0 || y < 0 || x >= (int)kCvW || y >= (int)kCvH || !s[0])
+    return;
+  u8 *t = g_cv + ((u32)y * kCvW + (u32)x) * 4;
+  u32 a = s[0];
+  if (a == 255 || !t[0]) {
+    t[0] = s[0], t[1] = s[1], t[2] = s[2], t[3] = s[3];
+    return;
+  }
+  for (int c = 1; c < 4; c++)
+    t[c] = (u8)((((u32)t[c] * (255 - a) + (u32)s[c] * a) * 257 + 32768) >> 16);
+  if (a > t[0])
+    t[0] = (u8)a;
+}
+void bmPut(const B14 &pc, int x0, int y0) {
+  const u8 *d = pc.d;
+  u32 n = pc.n;
+  if (n < 4)
+    return;
+  u32 w = (u32)d[0] << 8 | d[1], h = (u32)d[2] << 8 | d[3], p = 4;
+  for (u32 j = 0; j < h; j++)
     for (u32 i = 0; i < w;) {
-      u32 r = w - i < 127 ? w - i : 127;
-      if (n + 1 + 4 * r > cap)
-        return 0;
-      out[n++] = (u8)r;
-      for (u32 q = 0; q < r; q++) {
-        out[n++] = 0xff, out[n++] = kCol[c][2], out[n++] = kCol[c][1], out[n++] = kCol[c][0];
+      if (p >= n)
+        return;
+      u8 c = d[p++];
+      u32 k = c & 0x7f;
+      if (!k)
+        return;
+      if (c & 0x80) {
+        if (p + 4 > n)
+          return;
+        for (u32 q = 0; q < k; q++)
+          cvPix(x0 + (int)(i + q), y0 + (int)j, d + p);
+        p += 4;
+      } else {
+        if (p + 4 * k > n)
+          return;
+        for (u32 q = 0; q < k; q++)
+          cvPix(x0 + (int)(i + q), y0 + (int)j, d + p + 4 * q);
+        p += 4 * k;
+      }
+      i += k;
+    }
+}
+// the scenes (bm14.py SCENES): 0 an exit to the right, lanes straight not, straight not, straight can, right recommended;
+// 1 a right turn, lanes left not, straight can, right recommended. way: 0 s, 1 l, 2 r, 3 u; state 0 not, 1 can, 2 recommended
+struct BmLaneW {
+  u8 way, st;
+};
+const BmLaneW kBmSc0[4] = {{0, 0}, {0, 0}, {0, 1}, {2, 2}}, kBmSc1[3] = {{1, 0}, {0, 1}, {2, 2}};
+int bmLaneX(u32 i, u32 n) {  // bm14.py lane_x
+  return 60 - 11 - 3 + (int)i * 22 - ((int)n - 1) * 11;
+}
+u32 bmScene(int k, int t, u8 *out, u32 cap) {
+  memset(g_cv, 0, sizeof g_cv);
+  bmPut(kB14Arrow[k][t], 24, 0);
+  const BmLaneW *L = k ? kBmSc1 : kBmSc0;
+  u32 n = k ? 3 : 4;
+  for (u32 i = 0; i < n; i++)
+    bmPut(kB14Lane[t][L[i].way][L[i].st], bmLaneX(i, n), 72);
+  return cvCode(out, cap);
+}
+u32 bmCompass(u32 h8, u8 *out, u32 cap) {  // 0, 45 .. 315 degrees
+  memset(g_cv, 0, sizeof g_cv);
+  bmPut(kB14Card[h8 & 7], 24, 0);
+  bmPut(kB14Tape[h8 & 7], 0, 72);
+  return cvCode(out, cap);
+}
+// the headlights test's lanes: left of nothing, three lanes (not, can, recommended) right of the arrow's box, rows 28..44
+u32 bmHlLanes(int t, u8 *out, u32 cap) {
+  memset(g_cv, 0, sizeof g_cv);
+  for (u32 i = 0; i < 3; i++)
+    bmPut(kB14Lane[t][i == 2 ? 2 : 0][i], 116 - 3 + (int)i * 22, 28);
+  return cvCode(out, cap);
+}
+// the frame-rate counter: three digits; heavy: 8 rows of pixels that all differ (about 6 KB more), moved on with the counter
+u32 bmCounter(u32 v, bool heavy, u8 *out, u32 cap) {
+  memset(g_cv, 0, sizeof g_cv);
+  u32 dg[3] = {0, 0, 0};
+  while (v >= 1000)
+    v -= 1000;
+  while (v >= 100)
+    v -= 100, dg[0]++;
+  while (v >= 10)
+    v -= 10, dg[1]++;
+  dg[2] = v;
+  for (u32 i = 0; i < 3; i++)
+    bmPut(kB14Digit[dg[i]], 56 + (int)i * 24, 4);
+  if (heavy) {
+    static const u8 kCol[7][3] = {{255, 0, 0}, {255, 160, 0}, {255, 255, 0}, {0, 255, 0}, {0, 200, 255}, {0, 0, 255}, {255, 0, 255}};
+    u32 c0 = dg[2];
+    for (u32 j = 56; j < 64; j++) {
+      u32 c = c0;
+      for (u32 i = 0; i < kCvW; i++) {
+        u8 *t = g_cv + (j * kCvW + i) * 4;
+        t[0] = 255, t[1] = kCol[c][2], t[2] = kCol[c][1], t[3] = kCol[c][0];
         if (++c == 7)
           c = 0;
       }
-      i += r;
+      if (++c0 >= 7)
+        c0 -= 7;
     }
   }
-  while (n & 7) {
-    if (n >= cap)
-      return 0;
-    out[n++] = 0;
+  return cvCode(out, cap);
+}
+// ---- the ruler: lines every 50 (x cyan, y yellow, 2 px) with their values, ticks every 10 along the top and the left, a white
+// border, the cell's own (0,0) a red square and its far edges (cw - 2 .. cw - 1, ch - 2 .. ch - 1) magenta, the picture's corners
+// top right blue, bottom left green, bottom right orange. Values are the cell's coordinates: the picture's own plus (ox, oy).
+const u16 kRulDig[11] = {0x7b6f, 0x2c97, 0x73e7, 0x73cf, 0x5bc9, 0x79cf, 0x79ef, 0x7249, 0x7bef, 0x7bcf, 0x01c0};  // 3 x 5, '-' last
+void rulSet(u8 *row, u32 w, int x, u8 r, u8 g, u8 b) {
+  if (x < 0 || x >= (int)w)
+    return;
+  u8 *t = row + 4 * (u32)x;
+  t[0] = 255, t[1] = b, t[2] = g, t[3] = r;
+}
+// v mod 50 and mod 10 for the ruler's values (v >= -1000): by constants, so a multiplication (the car's libc has no __aeabi_uidiv;
+// a subtraction loop was turned into a division by the compiler)
+int rulMod50(int v) {
+  return (int)((u32)(v + 1000) % 50u);
+}
+int rulMod10(int v) {
+  return (int)((u32)(v + 1000) % 10u);
+}
+// row gy (0..9) of a number drawn twice the glyphs' size, its left edge at x0
+void rulNum(u8 *row, u32 w, int x0, int v, u32 gy) {
+  u32 ch[5], n = 0;
+  if (v < 0)
+    ch[n++] = 10, v = -v;
+  static const int kP[3] = {100, 10, 1};
+  bool any = false;
+  for (int k = 0; k < 3; k++) {
+    u32 d = 0;
+    while (v >= kP[k])
+      v -= kP[k], d++;
+    if (d || any || k == 2)
+      ch[n++] = d, any = true;
   }
-  return n;
-}
-u32 bmMedian(u32 *v, u32 n) {
-  txSort(v, n);
-  return n ? v[n >> 1] : 0;
-}
-// the cells a step uses: the first taken in frame 23 and the first in frame 38 (-1: none)
-int bmPick(u16 frame) {
-  for (int k = 0; k < 5; k++)
-    if (kBmFrame[k] == frame && g_bmTaken[1][k] > 0)
-      return k;
-  return -1;
-}
-void bmShowFrame(int k) {  // the cell's frame on (frame 38 for its cells, as A's level 2)
-  if (kBmFrame[k] == 0x26)
-    bmHB(kSetVisibility, 0x26, 1);
-}
-bool bmA() {
-  char m[200];
-  u32 z = g_bmZ;
-  for (int k = 0; k < 5 && bmGoOn(); k++) {
-    u16 c = kBmCell[k], p = (u16)(c + 1);
-    bool f38 = kBmFrame[k] == 0x26;
-    snprintf(m, sizeof m, "A%s%d c%u", z ? "" : "k", k + 1, c);
-    bmLabel(m);
-    u8 q[3] = {(u8)(c >> 8), (u8)c, 1};
-    g_cellW[z][c] = g_cellH[z][c] = 0;
-    int rs = bmCall(0xC04, q, 3, g_tx);
-    bmSleep(300);
-    g_bmW[z][k] = g_cellW[z][c];
-    g_bmH[z][k] = g_cellH[z][c];
-    q[1] = (u8)p;
-    bmCall(0xC04, q, 3, g_tx);
-    bmSleep(300);
-    bmH(kRemoveAll, c);
-    BmRes r = bmPic(c, kBmSmall, kBmSmallLen, 1, 2002);
-    g_bmTaken[z][k] = r.r;
-    snprintf(m, sizeof m, "A 82/0%u cell %u (pair %u, frame %u): size %s %u x %u, pair %u x %u; small picture", z ? 2 : 0, c, p,
-             kBmFrame[k], rs > 0 ? "answered" : rs < 0 ? "refused" : "not answered", g_bmW[z][k], g_bmH[z][k], g_cellW[z][p],
-             g_cellH[z][p]);
-    bmLogRes(m, r);
-    if (r.r <= 0) {
-      bmHide(c);
-      continue;
-    }
-    bmShow(c, p);
-    g_bmLevel[z][k] = 1;
-    snprintf(m, sizeof m, "A%s%d c%u L1", z ? "" : "k", k + 1, c);
-    bmLabel(m);
-    bmLog(m);
-    if (!bmSleep(3000))
-      return false;
-    if (f38) {
-      bmHB(kSetVisibility, 0x26, 1);
-      g_bmLevel[z][k] = 2;
-      snprintf(m, sizeof m, "A%s%d c%u L2", z ? "" : "k", k + 1, c);
-      bmLabel(m, true);
-      bmLog(m);
-      if (!bmSleep(3000))
-        return false;
-      bmHB(kSetVisibility, 0x17, 0);
-      g_bmLevel[z][k] = 3;
-      snprintf(m, sizeof m, "A%s%d c%u L3", z ? "" : "k", k + 1, c);
-      bmLabel(m, true);
-      bmLog(m);
-      if (!bmSleep(3000))
-        return false;
-      bmHB(kSetVisibility, 0x17, 1);
-      if (!z) {  // the cluster: no c07 (this build sends it to the HUD only)
-        bmHB(kSetVisibility, 0x26, 0);
-        bmHide(c);
-        bmHide(p);
-        continue;
+  u32 gr = gy >> 1;
+  for (u32 c = 0; c < n; c++) {
+    u32 bits = (u32)(kRulDig[ch[c]] >> (3 * (4 - gr))) & 7;
+    for (u32 col = 0; col < 3; col++)
+      if (bits & (4u >> col)) {
+        int x = x0 + (int)(8 * c + 2 * col);
+        rulSet(row, w, x, 255, 255, 255);
+        rulSet(row, w, x + 1, 255, 255, 255);
       }
-      bmC07(0x17, 0x26);
-      g_bmLevel[z][k] = 4;
-      snprintf(m, sizeof m, "A%s%d c%u L4", z ? "" : "k", k + 1, c);
-      bmLabel(m, true);
-      bmLog(m);
-      if (!bmSleep(3000))
-        return false;
-      bmC07(0x26, 0x17);
-      bmHB(kSetVisibility, 0x26, 0);
+  }
+}
+void rulRow(u32 y, u32 w, u32 h, int ox, int oy, u32 cw, u32 chh, u8 *row) {
+  memset(row, 0, w * 4);
+  int Y = (int)y + oy, my = rulMod50(Y), ty = rulMod10(Y);
+  int mx = rulMod50(ox), tx = rulMod10(ox);
+  for (u32 x = 0; x < w; x++) {
+    int X = (int)x + ox;
+    if (mx < 2)
+      rulSet(row, w, (int)x, 0, 200, 255);
+    if (my < 2)
+      rulSet(row, w, (int)x, 255, 220, 0);
+    if ((y < 7 && tx < 2) || (x < 7 && ty < 2))
+      rulSet(row, w, (int)x, 255, 255, 255);
+    if (x < 2 || y < 2 || x + 2 >= w || y + 2 >= h)
+      rulSet(row, w, (int)x, 255, 255, 255);
+    if (cw && Y >= 0 && Y < (int)chh && X >= 0 && X < (int)cw && (X + 2 >= (int)cw || Y + 2 >= (int)chh))
+      rulSet(row, w, (int)x, 255, 0, 255);
+    if (X >= 0 && X < 8 && Y >= 0 && Y < 8)
+      rulSet(row, w, (int)x, 255, 0, 0);
+    if (x + 8 >= w && y < 8)
+      rulSet(row, w, (int)x, 0, 80, 255);
+    if (x < 8 && y + 8 >= h)
+      rulSet(row, w, (int)x, 0, 255, 0);
+    if (x + 8 >= w && y + 8 >= h)
+      rulSet(row, w, (int)x, 255, 140, 0);
+    if (++mx == 50)
+      mx = 0;
+    if (++tx == 10)
+      tx = 0;
+  }
+  if (y >= 9 && y < 19) {  // the x values along the top
+    int m = rulMod50(ox);
+    for (u32 x = 0; x < w; x++) {
+      if (!m && x + 20 < w)
+        rulNum(row, w, (int)x + 3, (int)x + ox, y - 9);
+      if (++m == 50)
+        m = 0;
     }
+  }
+  if (my >= 3 && my < 13 && y >= 20)  // the y values along the left
+    rulNum(row, w, 9, Y - my, (u32)(my - 3));
+}
+u32 bmRuler(u32 w, u32 h, int ox, int oy, u32 cw, u32 chh, u8 *out, u32 cap) {
+  if (w > 512)
+    return 0;
+  BmEnc e;
+  encBegin(e, out, cap, w, h);
+  for (u32 y = 0; y < h; y++) {
+    rulRow(y, w, h, ox, oy, cw, chh, g_bmRow);
+    encRow(e, g_bmRow, w);
+  }
+  return encEnd(e);
+}
+// ---- steps ----
+// a call to the terminal tested without waiting for its answer (the swap and frame-rate steps)
+void bmNw(u16 fkt, const u8 *d, u32 n) {
+  u16 host = g_hostOf[g_bmZ];
+  if (!host || g_bmStop)
+    return;
+  noteSent(fkt, d, n);
+  g_dbg = 0;
+  dbgLine(g_bmZ ? "out 82/02" : "out 82/00", fkt, kOpStartResultAck, d, n);
+  send(host, kFBlock, (u8)(g_bmZ ? 2 : 0), fkt, kOpStartResultAck, d, n, g_tx);
+}
+void bmNwHB(u16 fkt, u16 h, u8 b) {
+  u8 d[3] = {(u8)(h >> 8), (u8)h, b};
+  bmNw(fkt, d, 3);
+}
+void bmNwSwitch(u16 hide, u16 show) {
+  u8 d[4] = {(u8)(hide >> 8), (u8)hide, (u8)(show >> 8), (u8)show};
+  bmNw(kSwitchVisibility, d, 4);
+}
+// a picture into h (cleared first), shown with p hidden (the way that works: 204 h on, 20E, 204 p off, each answered)
+BmRes bmInto(u16 h, u16 p, const u8 *d, u32 n, int x = 0, int y = 0) {
+  bmH(kRemoveAll, h);
+  BmRes r = n ? bmPic(h, d, n, 1, kBmSegMax, x, y) : BmRes{0, 0, 0, 0};
+  bmShow(h, p);
+  return r;
+}
+u16 g_bmShown;  // 44 or 45: the one of the pair shown
+u16 bmHid() {
+  return g_bmShown == 0x2c ? 0x2d : 0x2c;
+}
+BmRes bm44(const u8 *d, u32 n, int x = 0, int y = 0) {
+  u16 h = bmHid(), p = h == 0x2c ? 0x2d : 0x2c;
+  BmRes r = bmInto(h, p, d, n, x, y);
+  g_bmShown = h;
+  return r;
+}
+void bmPolysOff() {  // our picture and lane cells hidden on the HUD (for a bitmap in 44)
+  bmHB(kSetVisibility, 0x1f, 0);
+  bmHB(kSetVisibility, 0x20, 0);
+  bmHB(kSetVisibility, 0x23, 0);
+  bmHB(kSetVisibility, 0x24, 0);
+}
+u32 bmAsk(u16 c) {  // C04 [c][01]: the size answered as w << 16 | h (0 none)
+  u32 z = g_bmZ;
+  u8 q[3] = {(u8)(c >> 8), (u8)c, 1};
+  g_cellW[z][c] = g_cellH[z][c] = 0;
+  bmCall(0xC04, q, 3, g_tx);
+  bmSleep(250);
+  return (u32)g_cellW[z][c] << 16 | g_cellH[z][c];
+}
+// a guide drawn with our polygons, as the scene k of the bitmaps; road: the step's name in the street line
+Guide bmGuide(int k, const char *road, u32 index) {
+  Guide g;
+  memset(&g, 0, sizeof g);
+  static const short kL[2][4][3] = {{{0, 1000, 0}, {0, 1000, 0}, {1, 0, 0}, {2, 90, 90}}, {{0, 1000, -90}, {1, 0, 0}, {2, 90, 90}}};
+  g.nl = k ? 3 : 4;
+  for (u32 n = 0; n < g.nl; n++) {
+    Lane &L = g.lanes[n];
+    L.status = (u32)kL[k][n][0];
+    L.hl = kL[k][n][1];
+    L.ang[L.na++] = kL[k][n][2];
+  }
+  g.active = true;
+  g.type = k ? 2 : 8;  // a right turn; an off-ramp, its angle to the right
+  g.angle = k ? 90 : 45;
+  g.index = index;
+  copyS(g.road, sizeof g.road, road);
+  return g;
+}
+int bmT() {  // day 0, night 1
+  return g_night == 1 ? 1 : 0;
+}
+// R: the ruler in 44, our polygons (scene 0) drawn as a reference: the cell's size at (0,0), the HUD's frame 250 x 116 at (0,0),
+// clusterhud's extended box 482 x 211 at (-194,-49) (the owner 12:03: larger than the cell, the lane cell's own coordinates were not
+// where it shows either)
+bool bmhRulers() {
+  static const struct {
+    u32 w, h;
+    int x, y;
+  } kR[3] = {{184, 89, 0, 0}, {250, 116, 0, 0}, {482, 211, -194, -49}};
+  char m[200];
+  for (int k = 0; k < 3; k++) {
+    if (!bmGoOn())
+      return false;
+    snprintf(m, sizeof m, "R%d ruler %ux%u", k + 1, kR[k].w, kR[k].h);
+    Guide g = bmGuide(0, m, 40 + (u32)k);
+    drawManeuver(g, "300", "m");
+    u32 len = bmRuler(kR[k].w, kR[k].h, kR[k].x, kR[k].y, 184, 89, g_bmPic, sizeof g_bmPic);
+    BmRes r = bm44(g_bmPic, len, kR[k].x, kR[k].y);
+    snprintf(m, sizeof m, "R%d cell %u: ruler %u x %u at (%d,%d), %u bytes, with our polygons (31, 35)", k + 1, g_bmShown, kR[k].w,
+             kR[k].h, kR[k].x, kR[k].y, len);
+    bmLogRes(m, r);
+    if (!bmSleep(6000))
+      return false;
+  }
+  bmHide(0x2c);
+  bmHide(0x2d);
+  drawClear();
+  scEmpty();
+  bmHB(kSetVisibility, 0x17, 1);
+  return true;
+}
+// K: other cells: the lane cell 35 (its pictures at (0,0) and at (0,73), the picture plane's rows where its polygons show), 33, 29
+bool bmhCells() {
+  char m[200];
+  static const struct {
+    u16 c;
+    int y;
+    bool lanes;
+  } kK[4] = {{0x23, 0, true}, {0x23, 73, true}, {0x21, 0, false}, {0x1d, 0, false}};
+  for (int k = 0; k < 4; k++) {
+    if (!bmGoOn())
+      return false;
+    u16 c = kK[k].c, p = (u16)(c + 1);
+    snprintf(m, sizeof m, "K%d c%u y%d", k + 1, c, kK[k].y);
+    bmLabel(m);
+    u32 sz = bmAsk(c);
+    BmRes r = kK[k].lanes ? bmInto(c, p, kB14Lanes35.d, kB14Lanes35.n, 0, kK[k].y) : bmInto(c, p, kBmSmall, kBmSmallLen);
+    snprintf(m, sizeof m, "K%d 82/02 cell %u: size %u x %u; %s at (0,%d)", k + 1, c, sz >> 16, sz & 0xffff,
+             kK[k].lanes ? "five lanes 184 x 17" : "the small picture", kK[k].y);
+    bmLogRes(m, r);
+    if (!bmSleep(4000))
+      return false;
     bmHide(c);
     bmHide(p);
   }
-  return !g_bmStop;
-}
-// B: the colour arrow into the hidden cell of the pair, swapped in; types 0 / 1 / 1 in one call / 4, three rounds
-bool bmB(int k) {
-  u16 c = kBmCell[k], cell[2] = {c, (u16)(c + 1)};
-  static const u32 kTx[4] = {0, 1, 1, 4}, kSeg[4] = {200, 2002, kBmSegMax, 390};
-  static const char *const kName[4] = {"type 0 (200 B calls)", "type 1 (2002 B calls)", "type 1 (one call)", "type 4 (390 B calls)"};
-  u32 t[4][3], calls[4] = {0}, bad[4] = {0};
-  char m[200];
-  bmShowFrame(k);
-  for (int round = 0, z = 0; round < 3; round++)
-    for (int mode = 0; mode < 4; mode++, z ^= 1) {
-      if (!bmGoOn())
-        return false;
-      snprintf(m, sizeof m, "B c%u %u %d", c, kTx[mode], round + 1);
-      bmLabel(m, kBmFrame[k] == 0x26);
-      u16 h = cell[z ^ 1], other = cell[z];
-      const u8 *pic = z ? kBmColourR : kBmColourL;
-      BmRes r = bmPic(h, pic, z ? kBmColourRLen : kBmColourLLen, kTx[mode], kSeg[mode]);
-      t[mode][round] = r.ms;
-      calls[mode] += r.calls;
-      if (r.r <= 0)
-        bad[mode]++;
-      snprintf(m, sizeof m, "B cell %u round %d %s", h, round + 1, kName[mode]);
-      bmLogRes(m, r);
-      bmShow(h, other);
-      if (!bmSleep(1200))
-        return false;
-    }
-  for (int mode = 0; mode < 4; mode++) {
-    snprintf(m, sizeof m, "B cell %u summary %s: median %u ms, %u calls, %u of 3 not taken", c, kName[mode], bmMedian(t[mode], 3),
-             calls[mode], bad[mode]);
-    bmLog(m);
-  }
   return true;
 }
-// C: colour bands, smooth, half transparent over a block
-bool bmC(int k) {
-  u16 c = kBmCell[k], p = (u16)(c + 1);
-  bool f38 = kBmFrame[k] == 0x26;
-  char m[160];
-  bmShowFrame(k);
-  struct {
-    const char *name;
-    const u8 *d;
-    u32 n, ms;
-  } const kStep[2] = {{"bands", kBmBands, kBmBandsLen, 8000}, {"smooth", kBmSmooth, kBmSmoothLen, 5000}};
-  for (int s = 0; s < 2; s++) {
-    snprintf(m, sizeof m, "C c%u %s", c, kStep[s].name);
-    bmLabel(m, f38);
-    bmH(kRemoveAll, p);
-    BmRes r = bmPic(p, kStep[s].d, kStep[s].n, 1, 2002);
-    snprintf(m, sizeof m, "C cell %u %s", p, kStep[s].name);
-    bmLogRes(m, r);
-    bmShow(p, c);
-    if (!bmSleep(kStep[s].ms))
-      return false;
-    bmShow(c, p);
-  }
-  // a polygon block (fill colour 4) on the hidden cell, then the half-transparent picture on the same cell: does the block stay
-  // under the transparent half, and does the C05 take the polygon away?
-  snprintf(m, sizeof m, "C c%u half", c);
-  bmLabel(m, f38);
-  bmH(kRemoveAll, p);
-  tFill(kBmInst, p, 4);
-  tRect(kBmInst, p, 1, 5, 5, 55, 67);
-  BmRes r = bmPic(p, kBmHalf, kBmHalfLen, 1, 2002);
-  snprintf(m, sizeof m, "C cell %u half over a block", p);
+// A: which is on top: a polygon block in 31 and a red frame with a window in 44; B: alpha levels in 44 over the same block
+bool bmhLayers() {
+  char m[200];
+  bmLabel("A layers");
+  tHB(kBmInst, kRemoveAll, 0x1f, 0);
+  tFill(kBmInst, 0x1f, 4);
+  tRect(kBmInst, 0x1f, 1, 10, 10, 110, 62);
+  bmShow(0x1f, 0x20);
+  BmRes r = bm44(kB14Window.d, kB14Window.n);
+  snprintf(m, sizeof m, "A cell %u: a red frame round a window over a white polygon block in 31 (10,10)-(110,62)", g_bmShown);
   bmLogRes(m, r);
-  bmShow(p, c);
-  if (!bmSleep(5000))
+  if (!bmSleep(6000))
     return false;
-  bmHide(p);
-  bmHide(c);
+  bmLabel("B alpha");
+  r = bm44(kB14Alpha.d, kB14Alpha.n);
+  snprintf(m, sizeof m, "B cell %u: white and blue at alpha 255 192 128 96 64 32, white darker instead, over the block", g_bmShown);
+  bmLogRes(m, r);
+  if (!bmSleep(7000))
+    return false;
+  bmHide(0x1f);
+  bmHide(0x20);
+  bmHide(0x2c);
+  bmHide(0x2d);
   return true;
 }
-Guide bmTurn() {
-  Guide g;
-  pbLaneSet(g, 1);
-  g.active = true;
-  g.type = 2;  // right
-  g.index = 1;
-  snprintf(g.road, sizeof g.road, "Bitmap test");
-  return g;
+// E: the time the head unit takes to put a picture together and code it (20 times each)
+void bmhCompose() {
+  char m[240];
+  u32 n[3] = {0, 0, 0}, ms[3];
+  for (int k = 0; k < 3; k++) {
+    u32 t0 = nowMs();
+    for (int i = 0; i < 20; i++)
+      n[k] = k < 2 ? bmScene(k, bmT(), g_bmPic, sizeof g_bmPic) : bmCompass((u32)i & 7, g_bmPic, sizeof g_bmPic);
+    ms[k] = nowMs() - t0;
+  }
+  snprintf(m, sizeof m, "E put together and coded 20 times: scene 0 %u ms (%u bytes), scene 1 %u ms (%u bytes), compass %u ms (%u bytes)",
+           ms[0], n[0], ms[1], n[1], ms[2], n[2]);
+  bmLog(m);
 }
-// D: our polygons, then the bitmap in their colours, then in colour; three rounds. The polygons on 31/32 (both terminals, as
-// drawn), the bitmaps on cell k: 31/32 hidden on the HUD for them when k is not ours.
-bool bmD(int k) {
-  u16 c = kBmCell[k], p = (u16)(c + 1);
-  bool ours = c == 0x1f;
+// G: the guidance as now (our polygons) and as the improved bitmap in 44, two scenes, two rounds each
+bool bmhGuide() {
   char m[200];
-  for (int round = 0; round < 3; round++) {
+  for (int r = 0; r < 4; r++) {
     if (!bmGoOn())
       return false;
-    snprintf(m, sizeof m, "D%d poly", round + 1);
-    bmLabel(m, kBmFrame[k] == 0x26);
-    if (!ours)
-      bmHide(c), bmHide(p);
-    Guide g = bmTurn();
-    g.index = 10 + round;
-    u32 s0 = g_sent, a0 = g_answers, t0 = nowMs();
-    drawManeuver(g, "300", "m");
-    u32 t1 = nowMs(), sent = g_sent - s0;
-    while (g_answers - a0 < sent && nowMs() - t0 < 3000)
-      usleep(2000);
-    snprintf(m, sizeof m, "D round %d polygons (both terminals): %u calls out in %u ms, %u answered in %u ms", round + 1, sent, t1 - t0,
-             g_answers - a0, nowMs() - t0);
+    int k = r & 1;
+    snprintf(m, sizeof m, "G%d poly", r + 1);
+    Guide g = bmGuide(k, m, 50 + (u32)r);
+    drawManeuver(g, k ? "150" : "300", "m");
     bmLog(m);
-    if (!bmSleep(3000))
+    if (!bmSleep(5000))
       return false;
-    for (int col = 0; col < 2; col++) {
-      snprintf(m, sizeof m, "D%d %s", round + 1, col ? "colour" : "mono");
-      bmLabel(m, kBmFrame[k] == 0x26);
-      u16 hid = ours ? (g_visible == 0x1f ? 0x20 : 0x1f) : p, shown = ours ? (u16)(hid == 0x1f ? 0x20 : 0x1f) : c;
-      if (!ours) {  // our polygons off the HUD's picture cells, the bitmap cell's frame on
-        bmHB(kSetVisibility, 0x1f, 0);
-        bmHB(kSetVisibility, 0x20, 0);
-        bmShowFrame(k);
-      }
-      bmH(kRemoveAll, hid);
-      BmRes r = bmPic(hid, col ? kBmColourR : kBmMono, col ? kBmColourRLen : kBmMonoLen, 1, 2002);
-      snprintf(m, sizeof m, "D round %d bitmap %s on cell %u", round + 1, col ? "colour" : "mono", hid);
-      bmLogRes(m, r);
-      bmShow(hid, shown);
-      if (ours)
-        g_visible = hid;
-      if (!bmSleep(3000))
-        return false;
-    }
+    snprintf(m, sizeof m, "G%d bitmap", r + 1);
+    bmLabel(m);
+    bmPolysOff();
+    u32 t0 = nowMs(), len = bmScene(k, bmT(), g_bmPic, sizeof g_bmPic), tc = nowMs() - t0;
+    BmRes res = bm44(g_bmPic, len);
+    snprintf(m, sizeof m, "G%d cell %u: scene %d (%s), put together and coded in %u ms, %u bytes", r + 1, g_bmShown, k,
+             bmT() ? "night" : "day", tc, len);
+    bmLogRes(m, res);
+    if (!bmSleep(5000))
+      return false;
+    bmHide(0x2c);
+    bmHide(0x2d);
   }
   drawClear();
   scEmpty();
   bmHB(kSetVisibility, 0x17, 1);
   return true;
 }
-// E: two arrows swapped 10 times at 1, 2 and 4 a second; then sting's way (220 then C05 on one cell, shown) 5 times
-bool bmE(int k) {
-  u16 c = kBmCell[k], cell[2] = {c, (u16)(c + 1)};
-  static const u32 kEvery[3] = {1000, 500, 250}, kRate[3] = {1, 2, 4};  // no division (the car's libc lacks __aeabi_uidiv)
+// C: the compass as now (polygons, 8 headings) and as the bitmap (card and tape in 44)
+bool bmhCompass() {
   char m[200];
-  bmShowFrame(k);
-  for (int s = 0; s < 3; s++) {
-    snprintf(m, sizeof m, "E c%u %u/s", c, kRate[s]);
-    bmLabel(m, kBmFrame[k] == 0x26);
-    u32 t0 = nowMs(), worst = 0, late = 0;
-    for (int i = 0; i < 10; i++) {
-      if (!bmGoOn())
-        return false;
-      u32 due = t0 + kEvery[s] * (u32)i;
-      while ((int)(nowMs() - due) < 0)
-        usleep(2000);
-      u16 h = cell[(i & 1) ^ 1], o = cell[i & 1];
-      u32 a = nowMs();
-      BmRes r = bmPic(h, (i & 1) ? kBmColourL : kBmColourR, kBmColourRLen, 1, 2002);
-      bmShow(h, o);
-      u32 took = nowMs() - a;
-      if (took > worst)
-        worst = took;
-      if (took > kEvery[s])
-        late++;
-      if (r.r <= 0)
-        bmLogRes("E swap", r);
-    }
-    snprintf(m, sizeof m, "E cell %u: 10 swaps at every %u ms: %u ms in all, the slowest picture + swap %u ms, %u slower than the pace",
-             c, kEvery[s], nowMs() - t0, worst, late);
-    bmLog(m);
+  for (u32 d = 0; d < 8; d++) {
+    if (!bmGoOn())
+      return false;
+    cmpDraw((int)(2 * d), false, false);
+    snprintf(m, sizeof m, "C poly %u", d * 45);
+    bmLabel(m);
     if (!bmSleep(1500))
       return false;
   }
-  snprintf(m, sizeof m, "E c%u clear+draw", c);
-  bmLabel(m, kBmFrame[k] == 0x26);
-  bmHB(kSetVisibility, cell[1], 0);
-  for (int i = 0; i < 5; i++) {
-    if (!bmGoOn())
-      return false;
-    u32 a = nowMs();
-    bmH(kRemoveAll, c);
-    BmRes r = bmPic(c, (i & 1) ? kBmColourL : kBmColourR, kBmColourRLen, 1, 2002);
-    bmHB(kSetVisibility, c, 1);
-    snprintf(m, sizeof m, "E cell %u clear then draw %d (sting's way): %u ms", c, i + 1, nowMs() - a);
-    bmLogRes(m, r);
-    if (!bmSleep(500))
-      return false;
-  }
-  bmHide(cell[0]);
-  bmHide(cell[1]);
-  return true;
-}
-// F: the bitmap arrow with our texts, lane cells and bar (the polygon picture taken off the HUD when the cell is not ours)
-bool bmF(int k) {
-  u16 c = kBmCell[k], p = (u16)(c + 1);
-  bool ours = c == 0x1f;
-  char m[160];
-  Guide g = bmTurn();
-  g.index = 20;
-  drawManeuver(g, "250", "m");
-  if (!ours) {
-    bmHB(kSetVisibility, 0x1f, 0);
-    bmHB(kSetVisibility, 0x20, 0);
-    bmShowFrame(k);
-  }
-  u16 hid = ours ? (g_visible == 0x1f ? 0x20 : 0x1f) : p, shown = ours ? (u16)(hid == 0x1f ? 0x20 : 0x1f) : c;
-  bmH(kRemoveAll, hid);
-  BmRes r = bmPic(hid, kBmColourR, kBmColourRLen, 1, 2002);
-  bmShow(hid, shown);
-  if (ours)
-    g_visible = hid;
-  snprintf(m, sizeof m, "F cell %u: the bitmap arrow with our texts, lanes and bar", hid);
-  bmLogRes(m, r);
-  bool ok = bmSleep(6000);
   drawClear();
   scEmpty();
   bmHB(kSetVisibility, 0x17, 1);
-  bmHide(c);
-  bmHide(p);
-  return ok;
-}
-// G: one picture of about 2, 8, 30 and 56 KB (rows of differing pixels), in one call; 30 KB also in 2002-byte calls
-bool bmG(int k) {
-  u16 c = kBmCell[k], p = (u16)(c + 1);
-  u32 w = g_bmW[1][k] ? g_bmW[1][k] : 120, h = g_bmH[1][k] ? g_bmH[1][k] : 72;
-  if (w > 482)
-    w = 482;
-  if (h > 211)
-    h = 211;
-  static const u32 kKb[5] = {2, 8, 30, 56, 30};
-  char m[200];
-  bmShowFrame(k);
-  for (int s = 0; s < 5; s++) {
+  for (u32 d = 0; d < 8; d++) {
     if (!bmGoOn())
       return false;
-    u32 want = kKb[s] * 1024, rowB = 4 * w + 1 + (w >> 7), rows = 0, sum = 0;
-    while (rows < h && sum + rowB <= want)
-      sum += rowB, rows++;
-    u32 len = 0;
-    while (rows && !(len = bmNoise(w, h, rows, g_bmPic, sizeof g_bmPic)))
-      rows--;
-    snprintf(m, sizeof m, "G c%u %uKB%s", c, len >> 10, s == 4 ? " 2002" : "");
-    bmLabel(m, kBmFrame[k] == 0x26);
-    u16 hid = (s & 1) ? c : p, shown = (s & 1) ? p : c;
-    bmH(kRemoveAll, hid);
-    BmRes r = bmPic(hid, g_bmPic, len, 1, s == 4 ? 2002 : kBmSegMax);
-    snprintf(m, sizeof m, "G cell %u: %u x %u, %u rows drawn, %u bytes in %s", hid, w, h, rows, len, s == 4 ? "2002-byte calls" : "one call");
+    snprintf(m, sizeof m, "C bitmap %u", d * 45);
+    bmLabel(m);
+    u32 len = bmCompass(d, g_bmPic, sizeof g_bmPic);
+    BmRes r = bm44(g_bmPic, len);
+    snprintf(m, sizeof m, "C cell %u: compass %u degrees, %u bytes", g_bmShown, d * 45, len);
     bmLogRes(m, r);
-    bmShow(hid, shown);
-    if (!bmSleep(2500))
+    if (!bmSleep(1500))
       return false;
   }
-  bmHide(c);
-  bmHide(p);
+  bmHide(0x2c);
+  bmHide(0x2d);
   return true;
 }
-void bmEnd() {
-  for (u32 z = 0; z < 2; z++) {
-    if (!g_hostOf[z] || z != (g_bmMode ? 0u : 1u))  // v1.9.13: the terminal tested
-      continue;
-    g_bmZ = z;
-    for (int k = 0; k < 5; k++) {
-      bmH(kRemoveAll, kBmCell[k]);
-      bmHB(kSetVisibility, kBmCell[k], 0);
-      bmH(kRemoveAll, (u16)(kBmCell[k] + 1));
-      bmHB(kSetVisibility, (u16)(kBmCell[k] + 1), 0);
+// S: swapping two pictures (each into the hidden cell, waited for) with the visibility calls not waited for: 0 as now (204 new on,
+// 20E, 204 old off), 1 the old off first (204 old off, 20E, 204 new on), 2 the swap alone (20E)
+bool bmhSwap() {
+  char m[200];
+  u32 la = bmScene(0, bmT(), g_bmPic, sizeof g_bmPic), lb = bmScene(1, bmT(), g_bmPicB, sizeof g_bmPicB);
+  BmRes r = bm44(g_bmPic, la);
+  bmLogRes("S first picture", r);
+  for (int meth = 0; meth < 3; meth++) {
+    static const char *const kName[3] = {"on, swap, off", "off, swap, on", "swap alone"};
+    snprintf(m, sizeof m, "S%d %s", meth + 1, kName[meth]);
+    bmLabel(m);
+    u32 worst = 0;
+    for (int i = 0; i < 6; i++) {
+      if (!bmGoOn())
+        return false;
+      u16 h = bmHid(), o = g_bmShown;
+      bool b = g_bmShown == 0x2c ? (i & 1) == 0 : (i & 1) != 0;
+      bmH(kRemoveAll, h);
+      r = bmPic(h, b ? g_bmPicB : g_bmPic, b ? lb : la, 1, kBmSegMax);
+      if (r.ms > worst)
+        worst = r.ms;
+      if (meth == 0)
+        bmNwHB(kSetVisibility, h, 1), bmNwSwitch(o, h), bmNwHB(kSetVisibility, o, 0);
+      else if (meth == 1)
+        bmNwHB(kSetVisibility, o, 0), bmNwSwitch(o, h), bmNwHB(kSetVisibility, h, 1);
+      else
+        bmNwSwitch(o, h);
+      g_bmShown = h;
+      if (!bmSleep(1200))
+        return false;
     }
-    bmHB(kSetVisibility, 0x26, 0);
-    bmText(0x2a, "");
-    bmHB(kSetVisibility, 0x2a, 0);
-    if (z)
-      bmC07(0x26, 0x17);
-    bmHB(kSetVisibility, 0x17, 1);
-    bmText(0x1a, "");
-    char m[300];
-    int n = snprintf(m, sizeof m, "summary 82/0%u: cells", z ? 2 : 0);
-    for (int k = 0; k < 5; k++)
-      n += snprintf(m + n, sizeof m - n, " %u %s (%u x %u, level %u)%s", kBmCell[k],
-                    g_bmTaken[z][k] > 0 ? "taken" : g_bmTaken[z][k] < 0 ? "refused" : "no answer", g_bmW[z][k], g_bmH[z][k],
-                    g_bmLevel[z][k], k < 4 ? "," : "");
+    snprintf(m, sizeof m, "S%d %s: 6 swaps, the slowest picture %u ms", meth + 1, kName[meth], worst);
     bmLog(m);
   }
-  g_bmZ = g_bmMode ? 0 : 1;
+  bmHide(0x2c);
+  bmHide(0x2d);
+  return true;
 }
+// F: the frame rate: a counter (small, then with 8 rows of differing pixels, about 6 KB more), each picture into the hidden cell
+// (its answer waited for) and swapped in without waiting, as fast as that goes, 6 s each
+bool bmhFps() {
+  char m[220];
+  for (int heavy = 0; heavy < 2; heavy++) {
+    snprintf(m, sizeof m, "F %s", heavy ? "8 KB" : "small");
+    bmLabel(m);
+    u32 t0 = nowMs(), frames = 0, lo = ~0u, hi = 0, bytes = 0, sum = 0;
+    while (nowMs() - t0 < 6000 && frames < 600) {  // 600: 100 a second at most (and an end where the clock stands still)
+      if (!bmGoOn())
+        return false;
+      u32 len = bmCounter(frames, heavy != 0, g_bmPic, sizeof g_bmPic);
+      bytes = len;
+      u16 h = bmHid(), o = g_bmShown;
+      BmRes r = bmPic(h, g_bmPic, len, 1, kBmSegMax);
+      if (r.r <= 0) {
+        bmLogRes("F picture", r);
+        break;
+      }
+      if (r.ms < lo)
+        lo = r.ms;
+      if (r.ms > hi)
+        hi = r.ms;
+      sum += r.ms;
+      bmNwHB(kSetVisibility, h, 1), bmNwSwitch(o, h), bmNwHB(kSetVisibility, o, 0);
+      g_bmShown = h;
+      frames++;
+    }
+    snprintf(m, sizeof m, "F %s: %u pictures in %u ms (the last %u bytes), each answered in %u..%u ms, %u ms in all", heavy ? "heavy" : "small",
+             frames, nowMs() - t0, bytes, lo == ~0u ? 0 : lo, hi, sum);
+    bmLog(m);
+    if (!bmSleep(1000))
+      return false;
+  }
+  bmHide(0x2c);
+  bmHide(0x2d);
+  return true;
+}
+// the end: the cells used cleared and hidden, frames 38 and 47 off, 23 on, 5 s with nothing of the test (G: does anything stay)
+void bmEnd(const u16 *cells, u32 n) {
+  for (u32 i = 0; i < n; i++) {
+    bmH(kRemoveAll, cells[i]);
+    bmHB(kSetVisibility, cells[i], 0);
+  }
+  bmHB(kSetVisibility, 0x26, 0);
+  bmHB(kSetVisibility, 0x2f, 0);
+  bmHB(kSetVisibility, 0x17, 1);
+  bmLabel("End check 5 s");
+  bmSleep(5000);
+  bmText(0x1a, "");
+}
+const u16 kBmHudCells[12] = {0x2c, 0x2d, 0x23, 0x24, 0x21, 0x22, 0x1d, 0x1e, 0x1f, 0x20, 0x27, 0x28};
+bool bmHud() {
+  bmLog("start: the HUD (82/02): R rulers, K cells, A B layers and alpha, E, G guidance, C compass, S swaps, F frame rate");
+  g_bmShown = 0x2d;
+  bool ok = bmhRulers() && bmhCells() && bmhLayers();
+  if (ok)
+    bmhCompose();
+  ok = ok && bmhGuide() && bmhCompass() && bmhSwap() && bmhFps();
+  drawClear();
+  scEmpty();
+  bmEnd(kBmHudCells, 12);
+  return ok;
+}
+// the cluster (82/00): other cells with the small picture, then rulers on the cells that may take a picture
+bool bmCluster() {
+  bmLog("start: the cluster (82/00): K cells 33 29 35 48 50, R rulers on 24 44 39 33 29 35 48");
+  char m[220];
+  static const u16 kK[5] = {0x21, 0x1d, 0x23, 0x30, 0x32}, kKf[5] = {0x17, 0x17, 0x17, 0x2f, 0x2f};
+  for (int k = 0; k < 5; k++) {
+    if (!bmGoOn())
+      return false;
+    u16 c = kK[k], p = (u16)(c + 1);
+    snprintf(m, sizeof m, "Kk%d c%u", k + 1, c);
+    bmLabel(m);
+    u32 sz = bmAsk(c);
+    bmHB(kSetVisibility, kKf[k], 1);
+    BmRes r = bmInto(c, p, kBmSmall, kBmSmallLen);
+    snprintf(m, sizeof m, "Kk%d 82/00 cell %u (frame %u): size %u x %u; the small picture", k + 1, c, kKf[k], sz >> 16, sz & 0xffff);
+    bmLogRes(m, r);
+    if (!bmSleep(3500))
+      return false;
+    bmHide(c);
+    bmHide(p);
+    if (kKf[k] != 0x17)
+      bmHB(kSetVisibility, kKf[k], 0);
+  }
+  static const u16 kR[7] = {0x18, 0x2c, 0x27, 0x21, 0x1d, 0x23, 0x30}, kRf[7] = {0x17, 0x26, 0x26, 0x17, 0x17, 0x17, 0x2f};
+  for (int k = 0; k < 7; k++) {
+    u16 c = kR[k], p = (u16)(c + 1);
+    u32 sz = bmAsk(c), aw = sz >> 16, ah = sz & 0xffff;
+    struct {
+      u32 w, h;
+    } sizes[3] = {{aw, ah}, {221, 158}, {412, 329}};
+    bmHB(kSetVisibility, kRf[k], 1);
+    for (int s = 0; s < 3; s++) {
+      if (!bmGoOn())
+        return false;
+      u32 w = sizes[s].w, h = sizes[s].h;
+      if (!s && (!w || !h || w > 512 || (w == 221 && h == 158) || (w == 412 && h == 329)))
+        continue;
+      snprintf(m, sizeof m, "Rk c%u %ux%u", c, w, h);
+      bmLabel(m);
+      u32 len = bmRuler(w, h, 0, 0, aw, ah, g_bmPic, sizeof g_bmPic);
+      BmRes r = bmInto(c, p, g_bmPic, len);
+      snprintf(m, sizeof m, "Rk 82/00 cell %u (frame %u, size answered %u x %u): ruler %u x %u, %u bytes", c, kRf[k], aw, ah, w, h, len);
+      bmLogRes(m, r);
+      if (!bmSleep(3500))
+        return false;
+    }
+    bmHide(c);
+    bmHide(p);
+    if (kRf[k] != 0x17)
+      bmHB(kSetVisibility, kRf[k], 0);
+  }
+  return true;
+}
+// the headlights (the owner 12:26: D, done by him): our polygon guidance (arrow in 31, lanes in 35: not, can, recommended) and the
+// bitmap lanes in 44 right of the arrow; the bitmap turned to night colours when CarPlay's night mode comes; then the HUD switched
+// off and on by its button: do the pictures stay?
+bool bmhLanesShow(int t) {
+  char m[160];
+  u32 len = bmHlLanes(t, g_bmPic, sizeof g_bmPic);
+  BmRes r = bm44(g_bmPic, len);
+  snprintf(m, sizeof m, "N cell %u: the bitmap lanes in %s colours", g_bmShown, t ? "night" : "day");
+  bmLogRes(m, r);
+  return r.r > 0;
+}
+void bmhPrompt(const char *s, u32 idx) {
+  Guide g = bmGuide(0, s, idx);
+  g.nl = 3;
+  static const short kL[3][3] = {{0, 1000, 0}, {1, 0, 0}, {2, 90, 90}};
+  for (u32 n = 0; n < 3; n++) {
+    Lane &L = g.lanes[n];
+    memset(&L, 0, sizeof L);
+    L.status = (u32)kL[n][0];
+    L.hl = kL[n][1];
+    L.ang[L.na++] = kL[n][2];
+  }
+  g.type = 2;
+  g.angle = 90;
+  drawManeuver(g, "300", "m");
+}
+// waits up to ms for CarPlay's night mode to be want; returns the time it took (~0u: not seen)
+u32 bmWaitNight(int want, u32 ms) {
+  u32 t0 = nowMs();
+  while (nowMs() - t0 < ms) {
+    if (g_night == want)
+      return nowMs() - t0;
+    if (!bmSleep(100))
+      return ~0u;
+  }
+  return ~0u;
+}
+bool bmLights() {
+  char m[200];
+  bmLog("start: the headlights (82/02): polygon lanes in 35 and bitmap lanes in 44; lights on, off; the HUD off and on");
+  g_bmShown = 0x2d;
+  bmhPrompt("N1 lights ON", 60);
+  int t = bmT();
+  bmhLanesShow(t);
+  snprintf(m, sizeof m, "N1 lights on asked (night %d now)", g_night);
+  bmLog(m);
+  u32 w = bmWaitNight(1, 30000);
+  if (g_bmStop)
+    return false;
+  snprintf(m, sizeof m, "N1 night %s", w == ~0u ? "not seen in 30 s" : "seen");
+  if (w != ~0u) {
+    u32 t0 = nowMs();
+    bmhLanesShow(1);
+    snprintf(m, sizeof m, "N1 night seen after %u ms; the bitmap in night colours %u ms later", w, nowMs() - t0);
+  }
+  bmLog(m);
+  bmhPrompt("N2 hold 10 s", 61);
+  if (!bmSleep(10000))
+    return false;
+  bmhPrompt("N3 lights OFF", 62);
+  w = bmWaitNight(0, 30000);
+  if (g_bmStop)
+    return false;
+  snprintf(m, sizeof m, "N3 day %s", w == ~0u ? "not seen in 30 s" : "seen");
+  if (w != ~0u) {
+    u32 t0 = nowMs();
+    bmhLanesShow(0);
+    snprintf(m, sizeof m, "N3 day seen after %u ms; the bitmap in day colours %u ms later", w, nowMs() - t0);
+  }
+  bmLog(m);
+  bmhPrompt("N4 hold 5 s", 63);
+  if (!bmSleep(5000))
+    return false;
+  bmhPrompt("N5 HUD off then on", 64);
+  bmLog("N5 the HUD off and on again by its button (20 s), nothing sent");
+  if (!bmSleep(20000))
+    return false;
+  bmLabel("N6 check");
+  bmLog("N6 check: nothing sent since the HUD came back (8 s)");
+  if (!bmSleep(8000))
+    return false;
+  bmhPrompt("N7 sent again", 65);
+  bmhLanesShow(bmT());
+  bmLog("N7 everything sent again");
+  if (!bmSleep(6000))
+    return false;
+  return true;
+}
+const u16 kBmClusterCells[18] = {0x21, 0x22, 0x1d, 0x1e, 0x23, 0x24, 0x30, 0x31, 0x32, 0x33, 0x18, 0x19, 0x2c, 0x2d, 0x27, 0x28, 0x1f, 0x20};
 void *bmThread(void *) {
   g_bmStop = 0;
   g_bmChk = 0;
-  g_bmZ = g_bmMode ? 0 : 1;
-  memset(g_bmTaken, 0, sizeof g_bmTaken);
-  memset(g_bmLevel, 0, sizeof g_bmLevel);
-  memset(g_bmW, 0, sizeof g_bmW);
-  memset(g_bmH, 0, sizeof g_bmH);
+  g_bmZ = g_bmMode == 1 ? 0 : 1;
   g_bmOn = 1;
   g_probeMs = nowMs();
   Guide g;
   if (!g_hostOf[g_bmZ]) {
-    bmLog(g_bmMode ? "no cluster (82/00) in the registry: nothing done" : "no HUD (82/02) in the registry: nothing done");
+    bmLog(g_bmZ ? "no HUD (82/02) in the registry: nothing done" : "no cluster (82/00) in the registry: nothing done");
   } else if (readGuide(g) && g.active) {
     bmLog("a route is active: the test needs none (parked, no route)");
-  } else if (g_bmMode) {  // v1.9.13: the cluster's cells alone (A')
-    bmLog("start: the cluster (82/00), cells only (A'); format 0x81; the step's name in the cluster's street line");
-    drawClear();
-    scEmpty();
-    bmHB(kSetVisibility, 0x17, 1);
-    bool ok = bmA();
-    bmEnd();
-    drawClear();
-    scEmpty();
-    bmLog(ok ? "over: the position or the route's guidance drawn again" : "stopped early: cleared, the position or the guidance drawn again");
   } else {
-    bmLog("start: the HUD (82/02), A-G; format 0x81; the step's name in the HUD's street line");
     drawClear();
     scEmpty();
     bmHB(kSetVisibility, 0x17, 1);
-    bool ok = bmA();
-    int a = bmPick(0x17), b = bmPick(0x26);
-    char m[120];
-    snprintf(m, sizeof m, "cells for B-G: frame 23 %d, frame 38 %d (index into 31 24 44 39 19, -1 none)", a, b);
-    bmLog(m);
-    for (int pass = 0; pass < 2 && ok; pass++) {
-      int k = pass ? b : a;
-      if (k < 0)
-        continue;
-      ok = bmB(k) && bmC(k) && bmE(k) && bmG(k);
-    }
-    int d = a >= 0 ? a : b;
-    if (ok && d >= 0)
-      ok = bmD(d) && bmF(d);
-    bmEnd();
+    bool ok;
+    if (g_bmMode == 1) {
+      ok = bmCluster();
+      bmEnd(kBmClusterCells, 18);
+    } else if (g_bmMode == 2) {
+      ok = bmLights();
+      drawClear();
+      scEmpty();
+      bmEnd(kBmHudCells, 12);
+    } else
+      ok = bmHud();
     drawClear();
     scEmpty();
     bmLog(ok ? "over: the position or the route's guidance drawn again" : "stopped early: cleared, the position or the guidance drawn again");
@@ -8192,9 +8485,9 @@ void runCmds() {
       g_scStep = 0;
       g_scAt = 1;
       ran++;
-    } else if (lineIs(l, "bmtest") || lineIs(l, "bmtestk")) {  // v1.9.12 (bmThread); v1.9.13: k = the cluster's cells
-      if (!g_bmRun) {
-        g_bmMode = lineIs(l, "bmtestk") ? 1 : 0;
+    } else if (lineIs(l, "bmtest") || lineIs(l, "bmtestk") || lineIs(l, "bmtestn")) {  // v1.9.12 (bmThread); v1.9.14: k the
+      if (!g_bmRun) {                                                                     // cluster, n the headlights
+        g_bmMode = lineIs(l, "bmtestk") ? 1 : lineIs(l, "bmtestn") ? 2 : 0;
         g_bmRun = 1;
         g_scKind = 8;
         g_scAt = 1;
@@ -8202,7 +8495,7 @@ void runCmds() {
         if (pthread_create(&t, 0, bmThread, 0) != 0) {
           g_bmRun = 0;
           g_scAt = 0;
-          logT("CarPlayMenu: HUD: v1.9.12 bitmap test: no thread");
+          logT("CarPlayMenu: HUD: v1.9.14 bitmap test: no thread");
         }
       }
       ran++;

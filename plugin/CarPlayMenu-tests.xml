@@ -16,7 +16,7 @@
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
        50       Touchpad sensitivity: Low, Medium, High
-      212   Tests (the owner's menu only, tools/tests_menu.py): Test: separators (v1.9.06), Test: type 0 vs 4, Force transmission type 4 (v1.9.09), Test: bitmap HUD (v1.9.12), Test: bitmap cluster (v1.9.13) -->
+      212   Tests (the owner's menu only, tools/tests_menu.py): Test: bitmap HUD (v1.9.12), Test: bitmap cluster (v1.9.13), Test: headlights (v1.9.14) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
     <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>
@@ -65,11 +65,9 @@
       <raAction id="242"/>
       <raAction id="196"/>
       <hmiAction id="211" target="212"/>
-      <raAction id="221"/>
-      <raAction id="226"/>
-      <raAction id="216"/>
       <raAction id="440"/>
       <raAction id="450"/>
+      <raAction id="460"/>
       <raAction id="207"/>
     </actions>
     <models>
@@ -145,28 +143,20 @@
       <textIdModel id="198" textId="45"><synonyms/></textIdModel>
       <textIdModel id="213" textId="55"><synonyms/></textIdModel>
       <textIdModel id="215" textId="54"><synonyms/></textIdModel>
-      <raBoolModel id="222"/>
-      <textIdModel id="223" textId="57"><synonyms/></textIdModel>
-      <raBoolModel id="227"/>
-      <textIdModel id="228" textId="67"><synonyms/></textIdModel>
-      <raBoolModel id="217"/>
-      <textIdModel id="218" textId="68"><synonyms/></textIdModel>
       <raBoolModel id="441"/>
       <textIdModel id="442" textId="69"><synonyms/></textIdModel>
       <raBoolModel id="451"/>
       <textIdModel id="452" textId="103"><synonyms/></textIdModel>
-      <textIdModel id="422" textId="98"><synonyms/></textIdModel>
-      <raPreviewModel id="423" modelType="StatePreview" previewState="420"/>
-      <textIdModel id="426" textId="99"><synonyms/></textIdModel>
-      <raPreviewModel id="427" modelType="StatePreview" previewState="424"/>
-      <textIdModel id="430" textId="100"><synonyms/></textIdModel>
-      <raPreviewModel id="431" modelType="StatePreview" previewState="428"/>
+      <raBoolModel id="461"/>
+      <textIdModel id="462" textId="105"><synonyms/></textIdModel>
       <textIdModel id="434" textId="101"><synonyms/></textIdModel>
       <raPreviewModel id="435" modelType="StatePreview" previewState="432"/>
       <textIdModel id="446" textId="102"><synonyms/></textIdModel>
       <raPreviewModel id="447" modelType="StatePreview" previewState="444"/>
       <textIdModel id="456" textId="104"><synonyms/></textIdModel>
       <raPreviewModel id="457" modelType="StatePreview" previewState="454"/>
+      <textIdModel id="466" textId="106"><synonyms/></textIdModel>
+      <raPreviewModel id="467" modelType="StatePreview" previewState="464"/>
       <raBoolModel id="209"/>
       <textIdModel id="210" textId="53"><synonyms/></textIdModel>
       <textIdModel id="200" textId="46"><synonyms/></textIdModel>
@@ -252,26 +242,9 @@
       </hmiState>
       <hmiState id="212" text="Tests" textModel="213">
         <components>
-          <checkbox action="221" id="224" model="222" previewModel="423" text="" textModel="223"/>
-          <checkbox action="226" id="229" model="227" previewModel="427" text="" textModel="228"/>
-          <checkbox action="216" id="219" model="217" previewModel="431" text="" textModel="218"/>
           <checkbox action="440" id="443" model="441" previewModel="447" text="" textModel="442"/>
           <checkbox action="450" id="453" model="451" previewModel="457" text="" textModel="452"/>
-        </components>
-      </hmiState>
-      <hmiState id="420" text="" textModel="422">
-        <components>
-          <label id="421" model="422" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
-        </components>
-      </hmiState>
-      <hmiState id="424" text="" textModel="426">
-        <components>
-          <label id="425" model="426" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
-        </components>
-      </hmiState>
-      <hmiState id="428" text="" textModel="430">
-        <components>
-          <label id="429" model="430" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+          <checkbox action="460" id="463" model="461" previewModel="467" text="" textModel="462"/>
         </components>
       </hmiState>
       <hmiState id="432" text="" textModel="434">
@@ -287,6 +260,11 @@
       <hmiState id="454" text="" textModel="456">
         <components>
           <label id="455" model="456" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="464" text="" textModel="466">
+        <components>
+          <label id="465" model="466" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
       <hmiState id="41" text="iDrive control" textModel="42">

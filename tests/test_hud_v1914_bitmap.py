@@ -1,16 +1,23 @@
-"""v1.9.12 Test: bitmap (hud.h bmThread, the owner 2026-12-14): C05 pictures (format 0x81) on a fake 6WB HUD and cluster: the cells
-asked and tried in order, frame 38's levels (c07 to the HUD only), B-G on the first cell taken in frame 23 and in frame 38, type 4
-refused and logged with its code, a 19 that does not answer skipped after its wait, every cell cleared, frame 38 off and c07 back at
-the end, nothing longer than one MOST High block; an active route: nothing done. v1.9.13: the cluster's cells (A') a test of its
-own ("bmtestk"): the cluster alone, no c07, nothing sent to the HUD. The harness of
-test_hud_v1910_mini (the clock moves with usleep)."""
+"""v1.9.14 bitmap tests (hud.h bmThread; the owner 2026-12-14 11:25-12:27, the project's v1.9.14-plan): on a fake 6WB that, as the
+car, answers a C05 on every cell (not with type 4):
+- the HUD test (bmtest): the rulers in 44 (the one at (-194,-49) with those coordinates in its C05 head), the cells 35 / 33 / 29, the
+  layers and alpha, the compose times, the guidance and compass (polygons, then bitmaps), three swaps, the frame rate, every cell
+  hidden at the end and 5 s with nothing of the test; nothing longer than one MOST High block a call;
+- the cluster test (bmtestk): the small picture on 33 29 35 48 50, rulers up to 412 x 329 (one call: about 37 KB), nothing to the HUD;
+- the headlights test (bmtestn): the bitmap lanes again in night colours when CarPlay's night mode comes, in day colours when it
+  goes; without it, said after 30 s;
+- an active route: nothing done;
+- the pictures put together on the head unit are byte for byte tools/art/bm14.py's (scenes by day and night, the compass), the ruler
+  decodes to its marks. The harness of test_hud_v1910_mini (the clock moves with usleep)."""
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools' / 'art'))
 HARNESS = r'''
 #include <cstdio>
 #include <cstdlib>
@@ -25,7 +32,13 @@ int usleep(unsigned);
 }
 #include "src/hud.h"
 using namespace hud;
-extern "C" int usleep(unsigned us) { g_fakeMs += us / 1000 + 1; return 0; }
+static unsigned g_nightOn, g_nightOff;  // the fake clock's times for CarPlay's night mode on and off (0: never)
+extern "C" int usleep(unsigned us) {
+  g_fakeMs += us / 1000 + 1;
+  if (g_nightOn && g_fakeMs >= g_nightOn && (!g_nightOff || g_fakeMs < g_nightOff)) g_night = 1;
+  if (g_nightOff && g_fakeMs >= g_nightOff) g_night = 0;
+  return 0;
+}
 static unsigned g_id;
 unsigned char g_lastTxt[64]; unsigned g_lastTxtN;
 unsigned g_c05, g_c05Max;
@@ -95,18 +108,16 @@ static void sWrite(void *, const void *pv, unsigned n) {
       unsigned w = 0, ht = 0;
       if (h == 0x1f || h == 0x20) w = inst ? 120 : 221, ht = inst ? 72 : 158;
       if (inst && (h == 0x2c || h == 0x2d)) w = 184, ht = 89;
+      if (h == 0x23 || h == 0x24) w = inst ? 184 : 283, ht = inst ? 17 : 40;
+      if (!inst && (h == 0x18 || h == 0x19)) w = 305, ht = 44;
       const unsigned char a[7] = { d[0], d[1], 1, (unsigned char)(w >> 8), (unsigned char)w, (unsigned char)(ht >> 8), (unsigned char)ht };
       inject(0, 0x82, inst, dst, g_self, fkt, 0xD, a, 7);
       return;
     }
-    if (fkt == 0xC05) {
-      bool take = inst ? (h == 0x18 || h == 0x19 || h == 0x2c || h == 0x2d) && tx != 4 : (h == 0x18 || h == 0x19);
-      if (inst && (h == 0x13 || h == 0x14)) return;
-      if (!take) {
-        const unsigned char e[3] = { d[0], d[1], (unsigned char)(tx == 4 ? 0x03 : 0x07) };
-        inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
-        return;
-      }
+    if (fkt == 0xC05 && tx == 4) {
+      const unsigned char e[3] = { d[0], d[1], 0x03 };
+      inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
+      return;
     }
     inject(0, 0x82, inst, dst, g_self, fkt, 0xD, d, dn < 8 ? dn : 8);
     return;
@@ -173,10 +184,28 @@ int main() {
       copyS(g.road, sizeof g.road, "Main St");
       drawManeuver(g, "170", "m");
       state();
-    } else if (!strcmp(cmd, "bm") || !strcmp(cmd, "bmk")) {
-      g_bmMode = cmd[2] == 'k';
+    } else if (!strcmp(cmd, "bm") || !strcmp(cmd, "bmk") || !strcmp(cmd, "bmn")) {
+      g_bmMode = cmd[2] == 'k' ? 1 : cmd[2] == 'n' ? 2 : 0;
       bmThread(0);
       printf("BM run %d scAt %u c05 %u max %u\n", g_bmRun, g_scAt, g_c05, g_c05Max);
+    } else if (!strcmp(cmd, "nightat")) {  // decimal: on and off after this many fake ms from now
+      unsigned on = 0, off = 0;
+      sscanf(line + 8, "%u %u", &on, &off);
+      g_nightOn = g_fakeMs + on; g_nightOff = off ? g_fakeMs + off : 0; g_night = 0;
+    } else if (!strcmp(cmd, "scene") || !strcmp(cmd, "compass14") || !strcmp(cmd, "ruler") || !strcmp(cmd, "counter")) {
+      static unsigned char out[150000];
+      unsigned n = 0;
+      if (cmd[0] == 's') n = bmScene((int)a, (int)b, out, sizeof out);
+      else if (cmd[0] == 'c' && cmd[1] == 'o' && cmd[2] == 'm') n = bmCompass(a, out, sizeof out);
+      else if (cmd[0] == 'c') n = bmCounter(a, b != 0, out, sizeof out);
+      else {
+        unsigned w, h, cw, ch; int ox, oy;
+        sscanf(line + 6, "%u %u %d %d %u %u", &w, &h, &ox, &oy, &cw, &ch);
+        n = bmRuler(w, h, ox, oy, cw, ch, out, sizeof out);
+      }
+      printf("PIC %u ", n);
+      for (unsigned i = 0; i < n; i++) printf("%02x", out[i]);
+      printf("\n");
     } else if (!strcmp(cmd, "fit")) {
       fitBox(a, b);
       printf("MINI %d\n", miniHud());
@@ -215,12 +244,12 @@ int main() {
 '''
 
 
-class HudV1912Bitmap(unittest.TestCase):
+class HudV1914Bitmap(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if not shutil.which('clang++'):
             raise unittest.SkipTest('clang++ not found')
-        cls.tmp = tempfile.TemporaryDirectory(prefix='hud-1912-')
+        cls.tmp = tempfile.TemporaryDirectory(prefix='hud-1914-')
         cls.dir = Path(cls.tmp.name)
         (cls.dir / 'h.cpp').write_text(HARNESS)
         cls.exe = cls.dir / 'h'
@@ -232,7 +261,7 @@ class HudV1912Bitmap(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_h(self, route=False, cmd='bm'):
+    def run_h(self, cmds, route=False):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
@@ -242,74 +271,116 @@ class HudV1912Bitmap(unittest.TestCase):
                           'maneuver_type:n:2\n')
         elif rg.exists():
             rg.unlink()
-        out = subprocess.run([str(self.exe)], input='model 9\nswitches\nregistry 101 101\n%s\n' % cmd, capture_output=True, text=True,
-                             timeout=120).stdout
-        return out
+        return subprocess.run([str(self.exe)], input='model 9\nswitches\nregistry 101 101\n%s\n' % cmds, capture_output=True,
+                              text=True, timeout=300).stdout
 
-    def test_cells_steps_and_clean_up(self):
-        out = self.run_h()
-        log = [l for l in out.splitlines() if 'bitmap test' in l]
-        text = '\n'.join(log)
-        self.assertIn('82/02 cell 31 (pair 32, frame 23): size answered 120 x 72', text)
-        self.assertRegex(text, r'82/02 cell 31 .*small picture: refused, 1 calls .*code 07 to fkt c05')
-        self.assertRegex(text, r'82/02 cell 24 .*small picture: taken')
-        self.assertRegex(text, r'82/02 cell 44 .*size answered 184 x 89.*small picture: taken')
-        self.assertRegex(text, r'82/02 cell 19 .*small picture: not answered')
-        self.assertIn('cells for B-G: frame 23 1, frame 38 2', text)
-        self.assertIn('A3 c44 L4', text)
-        self.assertNotIn('A2 c24 L2', text)  # frame 23's cells: level 1 only
-        self.assertRegex(text, r'B cell 24 summary type 4 \(390 B calls\): median \d+ ms, \d+ calls, 3 of 3 not taken')
-        self.assertRegex(text, r'B cell 24 summary type 1 \(one call\): median \d+ ms, 3 calls, 0 of 3 not taken')
-        self.assertRegex(text, r'B cell 4[45] summary type 0 \(200 B calls\): median \d+ ms, \d+ calls, 0 of 3 not taken')
-        self.assertIn('C cell 25 bands: taken', text)
-        self.assertRegex(text, r'D round 3 bitmap colour on cell 25: taken')
-        self.assertRegex(text, r'E cell 24: 10 swaps at every 250 ms')
-        self.assertRegex(text, r'G cell 25: 120 x 72, 4 rows drawn, \d+ bytes in one call: taken')
-        self.assertRegex(text, r'G cell 4[45]: 184 x 89, 7[0-9] rows drawn, 5[0-9]{4} bytes in one call: taken')
-        self.assertNotIn("82/00 cell", text)
-        self.assertIn('summary 82/02: cells 31 refused', text)
-        self.assertNotIn('summary 82/00', text)
+    @staticmethod
+    def log(out):
+        return '\n'.join(l for l in out.splitlines() if 'bitmap test' in l)
+
+    @staticmethod
+    def sent(out):
+        return [l for l in out.splitlines() if l[:1].isdigit()]
+
+    def test_hud(self):
+        out = self.run_h('bm')
+        text = self.log(out)
+        self.assertIn('v1.9.14 bitmap test: start: the HUD (82/02)', text)
+        for k, (w, h, x, y) in enumerate(((184, 89, 0, 0), (250, 116, 0, 0), (482, 211, -194, -49))):
+            self.assertRegex(text, r'R%d cell 4[45]: ruler %d x %d at \(%d,%d\), \d+ bytes, with our polygons \(31, 35\): taken'
+                             % (k + 1, w, h, x, y))
+        sent = self.sent(out)
+        self.assertTrue([l for l in sent if l.split()[3] == 'c05' and l.split()[6:10] == ['ff', '3e', 'ff', 'cf']])
+        self.assertRegex(text, r'K1 82/02 cell 35: size 184 x 17; five lanes 184 x 17 at \(0,0\): taken')
+        self.assertRegex(text, r'K2 82/02 cell 35: .* at \(0,73\): taken')
+        self.assertRegex(text, r'K3 82/02 cell 33: .*the small picture')
+        self.assertRegex(text, r'K4 82/02 cell 29: .*the small picture')
+        self.assertRegex(text, r'A cell 4[45]: a red frame round a window .*: taken')
+        self.assertRegex(text, r'B cell 4[45]: white and blue at alpha .*: taken')
+        self.assertRegex(text, r'E put together and coded 20 times: scene 0 \d+ ms \(\d+ bytes\), scene 1 \d+ ms')
+        for r in range(1, 5):
+            self.assertRegex(text, r'G%d cell 4[45]: scene %d \(day\), put together and coded in \d+ ms' % (r, (r - 1) & 1))
+        self.assertIn('C cell', text)
+        self.assertRegex(text, r'C cell 4[45]: compass 315 degrees')
+        for m in ('S1 on, swap, off: 6 swaps', 'S2 off, swap, on: 6 swaps', 'S3 swap alone: 6 swaps'):
+            self.assertIn(m, text)
+        self.assertRegex(text, r'F small: \d+ pictures in \d+ ms')
+        self.assertRegex(text, r'F heavy: \d+ pictures in \d+ ms \(the last [6-9]\d{3} bytes\)')
         self.assertIn('over:', text)
-        sent = [l for l in out.splitlines() if l[:1].isdigit()]
-        # c07 to the HUD only: the level 4 and back; never to the cluster
-        c07 = [l for l in sent if l.split()[3] == 'c07']
-        self.assertTrue(c07 and all(l.split()[2] == '02' for l in c07), c07)
-        self.assertEqual(c07[-1].split()[4:], ['00', '26', '00', '17', '02'])
-        # at the end: every cell cleared and hidden on both terminals, frame 38 off, frame 23 on
-        tail = sent[-60:]
-        for inst in ('02',):
-            for c in ('1f', '20', '18', '19', '2c', '2d', '27', '28', '13', '14'):
-                self.assertIn('0 82 %s 204 00 %s 00' % (inst, c), tail)
-            self.assertIn('0 82 %s 204 00 26 00' % inst, tail)
+        # the polygons drawn for G poly and C poly; swaps alone (20E without 204) in S3
+        self.assertTrue([l for l in sent if l.split()[3] == '21d' and l.split()[2] == '02'])
+        texts = [bytes.fromhex(''.join(l.split()[7:])).split(b'\0')[0] for l in sent if l.split()[3] == '210' and l.split()[4:6] == ['00', '1a']]
+        self.assertIn(b'End check 5 s', texts)
+        # at the end every cell of the test hidden on the HUD, frame 38 and 47 off, 23 on
+        tail = sent[-80:]
+        for c in ('2c', '2d', '23', '24', '21', '22', '1d', '1e', '1f', '20'):
+            self.assertIn('0 82 02 204 00 %s 00' % c, tail)
+        for f, v in (('26', '00'), ('2f', '00'), ('17', '01')):
+            self.assertIn('0 82 02 204 00 %s %s' % (f, v), tail)
         m = [l for l in out.splitlines() if l.startswith('BM ')][0].split()
-        self.assertEqual(m[2], '0')  # not running
+        self.assertEqual(m[2], '0')
         self.assertLessEqual(int(m[8]), 57344 + 10)
-        self.assertGreater(int(m[6]), 50)
+        self.assertFalse([l for l in sent if l.split()[3] in ('c05', 'c04') and l.split()[2] != '02'])
 
-    def test_cluster_cells_alone(self):
-        out = self.run_h(cmd='bmk')
-        text = '\n'.join(l for l in out.splitlines() if 'bitmap test' in l)
-        self.assertIn('start: the cluster (82/00), cells only', text)
-        self.assertRegex(text, r'82/00 cell 31 .*size answered 221 x 158.*small picture: refused')
-        self.assertRegex(text, r'82/00 cell 24 .*small picture: taken')
-        self.assertIn('summary 82/00: cells 31 refused', text)
-        self.assertNotIn('82/02 cell', text)
-        self.assertNotIn('B cell', text)
+    def test_cluster(self):
+        out = self.run_h('bmk')
+        text = self.log(out)
+        self.assertIn('start: the cluster (82/00)', text)
+        for k, c in enumerate((33, 29, 35, 48, 50)):
+            self.assertRegex(text, r'Kk%d 82/00 cell %d \(frame \d+\): size \d+ x \d+; the small picture: taken' % (k + 1, c))
+        self.assertRegex(text, r'Rk 82/00 cell 24 \(frame 23, size answered 305 x 44\): ruler 305 x 44')
+        self.assertRegex(text, r'Rk 82/00 cell 44 \(frame 38, size answered 0 x 0\): ruler 412 x 329, \d+ bytes: taken, 1 calls')
+        self.assertNotRegex(text, r'Rk 82/00 cell 44 .*ruler 0 x 0')
+        self.assertRegex(text, r'Rk 82/00 cell 35 .*ruler 283 x 40')
+        sent = self.sent(out)
+        self.assertFalse([l for l in sent if l.split()[3] in ('c05', 'c04') and l.split()[2] != '00'])
         self.assertIn('over:', text)
-        sent = [l for l in out.splitlines() if l[:1].isdigit()]
-        bm = [l for l in sent if l.split()[3] in ('c05', 'c07', 'c04')]
-        self.assertTrue(bm and all(l.split()[2] == '00' for l in bm if l.split()[3] != 'c07'), bm[:5])
-        # no c07 of the test (the HUD's own c07 before a connection's first texts may come from the drawing code)
-        self.assertFalse([l for l in sent if l.split()[3] == 'c07' and (l.split()[2] == '00' or l.split()[4:] == ['00', '17', '00', '26', '02'])])
-        tail = sent[-60:]
-        for c in ('1f', '20', '18', '19', '2c', '2d', '27', '28', '13', '14'):
-            self.assertIn('0 82 00 204 00 %s 00' % c, tail)
-        self.assertIn('0 82 00 204 00 26 00', tail)
+
+    def test_headlights(self):
+        out = self.run_h('nightat 3000 40000\nbmn')
+        text = self.log(out)
+        self.assertIn('start: the headlights (82/02)', text)
+        self.assertRegex(text, r'N1 night seen after \d+ ms; the bitmap in night colours \d+ ms later')
+        self.assertRegex(text, r'N cell 4[45]: the bitmap lanes in night colours: taken')
+        self.assertRegex(text, r'N3 day seen after \d+ ms; the bitmap in day colours')
+        self.assertIn('N5 the HUD off and on again', text)
+        self.assertIn('N7 everything sent again', text)
+        self.assertIn('over:', text)
+        out = self.run_h('bmn')
+        self.assertIn('N1 night not seen in 30 s', self.log(out))
 
     def test_route_active_nothing_done(self):
-        out = self.run_h(route=True)
+        out = self.run_h('bm', route=True)
         self.assertIn('a route is active: the test needs none', out)
         self.assertIn('BM run 0 scAt 0 c05 0', out)
+
+    def test_pictures_as_the_generator(self):
+        import bm14
+        import bm_test
+        cmds = ['scene 0 0', 'scene 0 1', 'scene 1 0', 'scene 1 1'] + ['compass14 %d' % k for k in range(8)]
+        out = self.run_h('\n'.join(cmds))
+        pics = [bytes.fromhex(l.split()[2]) for l in out.splitlines() if l.startswith('PIC ')]
+        self.assertEqual(len(pics), 12)
+        want = [bm_test.rle32(bm14.norm(bm14.scene(k, t))) for k in (0, 1) for t in ('day', 'night')]
+        want += [bm_test.rle32(bm14.norm(bm14.compass(h))) for h in bm14.HEADINGS]
+        for i, (a, b) in enumerate(zip(pics, want)):
+            self.assertEqual(a, b, cmds[i])
+
+    def test_ruler(self):
+        import bm_test
+        out = self.run_h('ruler 482 211 -194 -49 184 89\nruler 412 329 0 0 0 0\ncounter 123 1')
+        pics = [bytes.fromhex(l.split()[2]) for l in out.splitlines() if l.startswith('PIC ')]
+        im = bm_test.unrle32(pics[0])
+        self.assertEqual(im.size, (482, 211))
+        px = im.load()
+        self.assertEqual(px[194 + 3, 49 + 3], (255, 0, 0, 255))        # the cell's (0,0): red
+        self.assertEqual(px[194 + 183, 49 + 40], (255, 0, 255, 255))   # its far edge: magenta
+        self.assertEqual(px[194 + 100, 49 + 30], (0, 200, 255, 255))   # x = 100: a cyan line
+        self.assertEqual(px[0, 0], (255, 255, 255, 255))               # the border
+        self.assertEqual(px[481, 3], (0, 80, 255, 255))                # top right: blue
+        self.assertLess(len(pics[1]), 135540)                          # the cluster's 412 x 329 fits a cell's buffer
+        self.assertEqual(bm_test.unrle32(pics[1]).size, (412, 329))
+        self.assertTrue(6000 <= len(pics[2]) <= 12000, len(pics[2]))   # the heavy counter: about 8 KB
 
 
 if __name__ == '__main__':

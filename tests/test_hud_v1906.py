@@ -242,9 +242,10 @@ class HudV1906(unittest.TestCase):
         self.assertEqual([s for s in st if s], ['0:10' + p + name for p in seps] * 2)
         self.assertEqual([s for s in di if s], ['1', '2', '3', '4', '5'] * 2)
         self.assertIn('v1.9.06 test (separators): over', '\n'.join(out))
+        # v1.9.14: the Tests row is out (the owner: done, kept as it is); the word stays on the test channel
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        self.assertIn('askTest(kModelTest2, "septest\\n"', cpm)
-        self.assertIn("57: 'Test: separators (30 s)'", (ROOT / 'src' / 'texts.py').read_text())
+        self.assertNotIn('"septest\\n"', cpm)
+        self.assertNotIn('id="221"', (ROOT / 'plugin' / 'CarPlayMenu-tests.xml').read_text())
 
     # ---- Setup, the handlers, the install's tick ----
     def test_setup_back_to_its_four_rows_and_a_handler_for_every_row(self):

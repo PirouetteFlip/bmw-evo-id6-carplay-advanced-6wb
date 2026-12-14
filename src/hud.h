@@ -589,6 +589,13 @@ volatile int g_txtPend[2];
 volatile u32 g_tailFrom, g_txtSentMs[2], g_barMoveM = 150;
 const u32 kBootFixMs = 120000, kBootFixWaitMs = 1500;  // v1.8.04: the BMW navigation's start-up on the terminals (onData, bootFixStep)
 volatile u32 g_bootFixAt;
+// v1.9.15 (car 2026-12-14 13:00, Test: headlights N5): the HUD switched off and on by its button came back empty: frame 23 hidden
+// again and nothing of ours on it (a new text not seen either) until all was sent again (N7). The only call seen then: 82/00 C01
+// status to the HMI, 3c 78 when it went off and 7c 78 when it came back (bit 0x40; one off/on seen, none at other times in the
+// logs). Its rise sets a whole redraw kHudBackWaitMs later (onData: hudShownSeen, worker: hudBackStep).
+const u32 kHudBackWaitMs = 1500;
+volatile u32 g_hudBackAt, g_hudOffMs, g_hudOnMs;
+void hudShownSeen(u8 b);
 // v1.1: (1) during the hold and the tail only the HUD (the copies' terminal, 82/02) yields to the navigation; the cluster (82/00) is
 // drawn as without a warning, its texts too (mirrorHost gives 0 while held). (2) The tail also ends when the car went g_tailMoveM by
 // CarPlay's distance after the 0 (hud_tail_move, 0 off, default 100 m). (3) g_againMs after the picture came back (hud_bar_again,
@@ -999,6 +1006,8 @@ void onData(void *, void *is) {
     u32 an = len >= 32 ? rd32(p + 28) : 0;
     if (32 + an > len)
       an = 0;
+    if (fb == 0x82 && inst == 0x00 && fkt == 0xC01 && op == 0xC && an >= 1 && src != g_self)
+      hudShownSeen(p[32]);  // v1.9.15
     // day / night, for the effect colour (see g_night): the HMI tells Connectivity CarPlay's night mode (a method: sender handle, then
     // the value, last byte non-zero = night; read from the HMI's MOST map, not seen in a car yet). The first sightings are logged.
     if ((fb == 0x24 && inst == 0x70 && fkt == 0xCD7) || (fb == 0x05 && fkt == 0xC31)) {
@@ -1755,7 +1764,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.14 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.15 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -5175,6 +5184,45 @@ void songPanelStep(const char *song) {
     g_songPanel = false;
   }
 }
+// v1.9.15: 82/00 C01's first byte, bit 0x40 = the HUD shown (see g_hudBackAt)
+void hudShownSeen(u8 b) {
+  static int last = -1;
+  static u32 logs;
+  int on = (b & 0x40) != 0;
+  if (on == last)
+    return;
+  u32 t = nowMs();
+  if (logs < 40) {
+    logs++;
+    char m[120];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.15 the HUD %s (82/00 C01 %02x)", on ? "shown" : "hidden by its button", b);
+    logT(m);
+  }
+  if (on)
+    g_hudOnMs = t ? t : 1;
+  else
+    g_hudOffMs = t ? t : 1;
+  if (on && last == 0) {
+    u32 at = t + kHudBackWaitMs;
+    g_hudBackAt = at ? at : 1;
+  }
+  last = on;
+}
+// v1.9.15: the HUD came back (hudShownSeen): everything of ours drawn again. Not while a test of the Tests folder runs (the worker
+// does not get here then) nor during a warning (the cover draws it again after).
+void hudBackStep() {
+  u32 at = g_hudBackAt;
+  if (!at || (int)(nowMs() - at) < 0)
+    return;
+  g_hudBackAt = 0;
+  if (held())
+    return;
+  redrawSoon();
+  memset(g_lastRoad, 0xff, sizeof g_lastRoad);
+  memset(g_lastNum, 0xff, sizeof g_lastNum);
+  memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+  logT("CarPlayMenu: HUD: v1.9.15 the HUD came back: everything of ours drawn again");
+}
 // v1.8.04: the BMW navigation's start-up wrote over ours (onData): everything of ours once more, kBootFixWaitMs after its last call
 void bootFixStep() {
   static u32 fixes;
@@ -8203,7 +8251,7 @@ bool bmHud() {
 }
 // the cluster (82/00): other cells with the small picture, then rulers on the cells that may take a picture
 bool bmCluster() {
-  bmLog("start: the cluster (82/00): K cells 33 29 35 48 50, R rulers on 24 44 39 33 29 35 48");
+  bmLog("start: the cluster (82/00): K cells 33 29 35 48 50, R rulers on 44 39 33 29 35 48 24");
   char m[220];
   static const u16 kK[5] = {0x21, 0x1d, 0x23, 0x30, 0x32}, kKf[5] = {0x17, 0x17, 0x17, 0x2f, 0x2f};
   for (int k = 0; k < 5; k++) {
@@ -8224,7 +8272,9 @@ bool bmCluster() {
     if (kKf[k] != 0x17)
       bmHB(kSetVisibility, kKf[k], 0);
   }
-  static const u16 kR[7] = {0x18, 0x2c, 0x27, 0x21, 0x1d, 0x23, 0x30}, kRf[7] = {0x17, 0x26, 0x26, 0x17, 0x17, 0x17, 0x2f};
+  // v1.9.15: 24 last (car 2026-12-14: its picture, the band at the top of the middle screen, stayed after it was hidden and covered
+  // the others' rulers at the same place); each cell emptied after its step
+  static const u16 kR[7] = {0x2c, 0x27, 0x21, 0x1d, 0x23, 0x30, 0x18}, kRf[7] = {0x26, 0x26, 0x17, 0x17, 0x17, 0x2f, 0x17};
   for (int k = 0; k < 7; k++) {
     u16 c = kR[k], p = (u16)(c + 1);
     u32 sz = bmAsk(c), aw = sz >> 16, ah = sz & 0xffff;
@@ -8249,6 +8299,8 @@ bool bmCluster() {
     }
     bmHide(c);
     bmHide(p);
+    bmH(kRemoveAll, c);
+    bmH(kRemoveAll, p);
     if (kRf[k] != 0x17)
       bmHB(kSetVisibility, kRf[k], 0);
   }
@@ -8335,6 +8387,13 @@ bool bmLights() {
   bmLog("N6 check: nothing sent since the HUD came back (8 s)");
   if (!bmSleep(8000))
     return false;
+  {
+    u32 t = nowMs(), off = g_hudOffMs, on = g_hudOnMs;
+    char m[200];
+    snprintf(m, sizeof m, "N6 the HUD's own signal (82/00 C01): hidden %s %u ms ago, shown %s %u ms ago", off ? "seen" : "not seen",
+             off ? t - off : 0, on ? "seen" : "not seen", on ? t - on : 0);
+    bmLog(m);
+  }
   bmhPrompt("N7 sent again", 65);
   bmhLanesShow(bmT());
   bmLog("N7 everything sent again");
@@ -8358,6 +8417,14 @@ void *bmThread(void *) {
     drawClear();
     scEmpty();
     bmHB(kSetVisibility, 0x17, 1);
+    if (g_bmMode != 1) {
+      // v1.9.15 (car 2026-12-14 13:00): 44/45 are in frame 38 (0x26) and show only while it is shown; v1.9.14 never showed it, so
+      // none of its HUD bitmaps was seen (v1.9.13's showed after its step L2 had shown frame 38). Its texts 41-43 emptied first.
+      bmText(0x29, "");
+      bmText(0x2a, "");
+      bmText(0x2b, "");
+      bmHB(kSetVisibility, 0x26, 1);
+    }
     bool ok;
     if (g_bmMode == 1) {
       ok = bmCluster();
@@ -9525,6 +9592,7 @@ void *worker(void *) {
       continue;
     posAskStep();  // v1.8.02
     bootFixStep();  // v1.8.04
+    hudBackStep();  // v1.9.15
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)

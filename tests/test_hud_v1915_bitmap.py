@@ -1,4 +1,4 @@
-"""v1.9.14 bitmap tests (hud.h bmThread; the owner 2026-12-14 11:25-12:27, the project's v1.9.14-plan): on a fake 6WB that, as the
+"""v1.9.14 / v1.9.15 bitmap tests (hud.h bmThread; the owner 2026-12-14 11:25-12:27, the project's v1.9.14-plan): on a fake 6WB that, as the
 car, answers a C05 on every cell (not with type 4):
 - the HUD test (bmtest): the rulers in 44 (the one at (-194,-49) with those coordinates in its C05 head), the cells 35 / 33 / 29, the
   layers and alpha, the compose times, the guidance and compass (polygons, then bitmaps), three swaps, the frame rate, every cell
@@ -7,6 +7,8 @@ car, answers a C05 on every cell (not with type 4):
 - the headlights test (bmtestn): the bitmap lanes again in night colours when CarPlay's night mode comes, in day colours when it
   goes; without it, said after 30 s;
 - an active route: nothing done;
+- v1.9.15: the HUD tests show frame 38 (0x26, the frame of 44/45) before their first picture; the cluster's rulers end with 24; the
+  HUD's own C01 status (82/00, bit 0x40) going 0 -> 1 draws everything of ours again 1.5 s later, not at once and not on 1 -> 1;
 - the pictures put together on the head unit are byte for byte tools/art/bm14.py's (scenes by day and night, the compass), the ruler
   decodes to its marks. The harness of test_hud_v1910_mini (the clock moves with usleep)."""
 import shutil
@@ -188,6 +190,15 @@ int main() {
       g_bmMode = cmd[2] == 'k' ? 1 : cmd[2] == 'n' ? 2 : 0;
       bmThread(0);
       printf("BM run %d scAt %u c05 %u max %u\n", g_bmRun, g_scAt, g_c05, g_c05Max);
+    } else if (!strcmp(cmd, "hudc01")) {  // 82/00 C01 status to the HMI (first byte hex)
+      const unsigned char d[2] = { (unsigned char)strtoul(line + 7, 0, 16), 0x78 };
+      inject(0, 0x82, 0, 0x0101, 0x2022, 0xC01, 0xC, d, 2);
+      printf("BACKAT %u\n", g_hudBackAt ? 1u : 0u);
+    } else if (!strcmp(cmd, "backstep")) {  // decimal fake ms later, then the worker's step
+      g_shown = true;
+      g_fakeMs += (unsigned)strtoul(line + 9, 0, 10);
+      hudBackStep();
+      printf("SHOWN %d BACKAT %u\n", g_shown ? 1 : 0, g_hudBackAt ? 1u : 0u);
     } else if (!strcmp(cmd, "nightat")) {  // decimal: on and off after this many fake ms from now
       unsigned on = 0, off = 0;
       sscanf(line + 8, "%u %u", &on, &off);
@@ -244,12 +255,12 @@ int main() {
 '''
 
 
-class HudV1914Bitmap(unittest.TestCase):
+class HudV1915Bitmap(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if not shutil.which('clang++'):
             raise unittest.SkipTest('clang++ not found')
-        cls.tmp = tempfile.TemporaryDirectory(prefix='hud-1914-')
+        cls.tmp = tempfile.TemporaryDirectory(prefix='hud-1915-')
         cls.dir = Path(cls.tmp.name)
         (cls.dir / 'h.cpp').write_text(HARNESS)
         cls.exe = cls.dir / 'h'
@@ -291,6 +302,10 @@ class HudV1914Bitmap(unittest.TestCase):
                              % (k + 1, w, h, x, y))
         sent = self.sent(out)
         self.assertTrue([l for l in sent if l.split()[3] == 'c05' and l.split()[6:10] == ['ff', '3e', 'ff', 'cf']])
+        # v1.9.15: frame 38 shown on the HUD before the first picture
+        f38 = [i for i, l in enumerate(sent) if l.split()[1:7] == ['82', '02', '204', '00', '26', '01']]
+        c05 = [i for i, l in enumerate(sent) if l.split()[3] == 'c05']
+        self.assertTrue(f38 and c05 and f38[0] < c05[0], (f38[:1], c05[:1]))
         self.assertRegex(text, r'K1 82/02 cell 35: size 184 x 17; five lanes 184 x 17 at \(0,0\): taken')
         self.assertRegex(text, r'K2 82/02 cell 35: .* at \(0,73\): taken')
         self.assertRegex(text, r'K3 82/02 cell 33: .*the small picture')
@@ -385,3 +400,22 @@ class HudV1914Bitmap(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class HudV1915Back(HudV1915Bitmap):
+    def test_cluster_24_last(self):
+        out = self.run_h('bmk')
+        rk = [l for l in self.log(out).splitlines() if ' Rk 82/00 cell ' in l]
+        self.assertTrue(rk)
+        self.assertIn('cell 44 ', rk[0])
+        self.assertIn('cell 24 ', rk[-1])
+
+    def test_hud_back(self):
+        out = self.run_h('hudc01 7c\nhudc01 3c\nhudc01 7c\nbackstep 100\nbackstep 1500')
+        self.assertIn('v1.9.15 the HUD hidden by its button (82/00 C01 3c)', out)
+        self.assertIn('v1.9.15 the HUD shown (82/00 C01 7c)', out)
+        backs = [l for l in out.splitlines() if l.startswith('BACKAT')]
+        self.assertEqual(backs, ['BACKAT 0', 'BACKAT 0', 'BACKAT 1'])  # the first 7c: no earlier state, nothing to redo
+        steps = [l for l in out.splitlines() if l.startswith('SHOWN')]
+        self.assertEqual(steps, ['SHOWN 1 BACKAT 1', 'SHOWN 0 BACKAT 0'])
+        self.assertIn('v1.9.15 the HUD came back: everything of ours drawn again', out)

@@ -22,6 +22,23 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.15 (2026-12-14, test build)
+
+- **The directions come back when the HUD is switched off and on by its button.** Until now the arrow, lanes and distance stayed empty after the HUD came back until the next direction (found in v1.9.14's headlights test). Now everything is drawn again about 1.5 s after the HUD comes back. The signal was found from one off/on, so the headlights test (N6) checks it again.
+- Bitmap tests fixed: the HUD's cells 44/45 show only while **frame 38** is shown, and v1.9.14's tests never showed it, so none of its bitmaps was seen. The HUD and headlights tests now show frame 38 first.
+- Cluster test: cell 24's picture (the band at the top of the middle screen) stayed after it was hidden and covered the other cells' rulers; 24 is now last and every cell is emptied after its step.
+
+<details><summary>Details</summary>
+
+- The HUD's shown signal: 82/00 C01 status (to the HMI), first byte bit 0x40. In the 2026-12-14 13:00 log 3c 78 when it went off and 7c 78 when it came back, at no other time in any log. 0 -> 1 draws everything again 1.5 s later (`redrawSoon` and the texts again; `hudShownSeen`, `hudBackStep`). Not during a warning (drawn again after it).
+- The headlights test's N6 logs whether it saw this signal.
+- HUD and headlights bitmap tests: frame 38's texts 41-43 emptied and frame 38 shown at the start (hidden at the end).
+- Cluster rulers in the order 44 39 33 29 35 48 24, RemoveAll on each cell after it.
+- v1.9.14's zip logged "personal build v1.9.13": the version line was set after the build (the test code was v1.9.14's). Built again this time.
+- Tests: tests/test_hud_v1915_bitmap.py (renamed from v1914; frame 38, the cluster's order, the HUD coming back).
+
+</details>
+
 ## v1.9.14 (2026-12-14, test build)
 
 - The Tests folder tidied: the three tests done (separators, type 0 vs 4, Force transmission type 4) out; one row a thing to film.

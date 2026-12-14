@@ -159,6 +159,8 @@ volatile bool g_bgOn, g_bgDirty, g_bgFrameOk;  // v1.9.16: the HUD bitmap guidan
 volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the answers to C05 (ImageAddBitmap) alone, for the bitmap guidance
 void bgHide(bool frame);
 bool bgNoDistText();
+bool bgArriving();  // v1.9.18: the HUD's arrival screen (hudbg.h)
+void bgTripEnd();
 void bgIgnitionOn();
 // the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
 // refusals with code 41 (1.5.2); g_askTx the transmission type field of the answer (the DSI message's first word)
@@ -1780,7 +1782,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.17 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.18 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3559,7 +3561,8 @@ void catS(char *d, u32 cap, const char *a) {
   if (k < cap)
     d[k] = 0;
 }
-bool g_optTime = true, g_optAddr = true, g_optCompass = true, g_optSong = true;  // v1.8.03: Setup's four options (optRead)
+bool g_optAddr = true, g_optCompass = true, g_optSong = true;  // v1.8.03: Setup's options (optRead; v1.9.18: the time left out)
+bool g_optEta;  // v1.9.18: Setup > HUD: arrival time instead of time left (hud_eta, present = the arrival time)
 bool g_optFast = true;  // v1.9.05: quick redraw on a new turn (v1.9.06: no Setup row, only the switch file hud_fast_off; optRead)
 // v1.9.06 (the owner, 2026-12-11; the drive log: "0:00" and "0:01" in turn nine times before the arrival, the iPhone's arrival time
 // moving a few seconds either way): the minutes shown go down and stay; one minute more is not shown, only more than one (the route
@@ -3578,60 +3581,12 @@ u32 minutesShown(const Guide &g) {
   last = m;
   return m;
 }
-void timeFront(Guide &g) {  // while guiding: "0:14 · street"
-  u32 m = minutesShown(g);
-  if (m == ~0u)
-    return;
-  char t[16], o[96];
-  hmText(m, t, sizeof t);
-  copyS(o, sizeof o, t);
-  if (g.road[0]) {
-    catS(o, sizeof o, " \xc2\xb7 ");
-    catS(o, sizeof o, g.road);
-  }
-  copyS(g.road, sizeof g.road, o);
-}
-// v1.9.06 (the owner, 2026-12-11): the departure line in two screens in turn instead of one line the cell cut: "0:12 · 3.2km 남음"
-// and the destination, 2.5 s each for kDepartMs; after that, with no turn yet (an underground start), "0:12 · 3.2km 남음" stays
-// (its numbers kept up to date) until the first turn. Only the destination while the time is 0:00 or there is no remaining
-// distance, only the time and distance without a destination. The owner: middle dots, no comma (the street line sends it as a space).
-void departTime(const Guide &g, char *o, u32 cap) {  // "0:12 · 3.2km 남음" ("" at 0:00 or without a remaining distance)
-  o[0] = 0;
-  u32 m = minutesShown(g);
-  if (m == ~0u || m == 0 || !g.remS[0])
-    return;
-  hmText(m, o, cap);
-  catS(o, cap, " \xc2\xb7 ");
-  for (const char *q = g.remS; *q; q++) {  // "3.2" (or "3.2 km"): no space
-    char c[2] = {*q, 0};
-    if (*q != ' ')
-      catS(o, cap, c);
-  }
-  static const char *const kU[5] = {"km", "mi", "m", "yd", "ft"};
-  bool unit = false;
-  for (const char *q = g.remS; *q; q++)
-    if ((*q >= 'a' && *q <= 'z') || (u8)*q >= 0x80)
-      unit = true;
-  if (!unit && g.remUnits < 5)
-    catS(o, cap, kU[g.remUnits]);
-  catS(o, cap, " \xeb\x82\xa8\xec\x9d\x8c");  // " 남음"
-}
+// v1.9.18 (the owner, 2026-12-14 22:25): the time left is no longer put before the street name (v1.8.02-v1.9.17: "0:14 · street",
+// Setup > Time left before street name) nor in the departure line ("0:12 · 3.2km 남음" and the destination in turn): the HUD's
+// bitmap shows the time and distance left (hudbg.h); the street line shows the destination while departing.
 extern u32 g_departAt;  // routeScreen: the departure's start (0: none)
-const u32 kDepartSwapMs = 2500;
-void departText(const Guide &g, char *o, u32 cap) {
-  char t[96];
-  departTime(g, t, sizeof t);
-  u32 in = g_departAt ? nowMs() - g_departAt : kDepartMs;
-  bool screen2 = in < kDepartMs && ((in >= kDepartSwapMs && in < 2 * kDepartSwapMs) || in >= 3 * kDepartSwapMs);
-  if (!t[0] || (screen2 && g.dest[0]))
-    copyS(o, cap, g.dest);
-  else
-    copyS(o, cap, t);
-}
-void routeFirst(Guide &g) {  // before the first turn: the start marker, the departure text, the distance and unit cells empty
-  char o[96];
-  departText(g, o, sizeof o);
-  copyS(g.road, sizeof g.road, o);
+void routeFirst(Guide &g) {  // before the first turn: the start marker, the destination, the distance and unit cells empty
+  copyS(g.road, sizeof g.road, g.dest);
   g.roadFrom = 0;
   g.active = true;
   g.type = 11;
@@ -4669,8 +4624,8 @@ void drawManeuver(const Guide &g, const char *dn, const char *du, u32 level = 0)
   g_onScreen = true;
 }
 void drawClear() {  // the state the BMW navigation leaves the terminal in at the end of a route
-  if (g_bgOn)
-    bgHide(false);  // v1.9.16
+  if (g_bgOn && !bgArriving())
+    bgHide(false);  // v1.9.16; v1.9.18: the HUD's arrival screen stays its 30 s
   callHB(kSetVisibility, hFrame, 0);
   callH(kRemoveAll, hBufA);
   callH(kRemoveAll, hBufB);
@@ -5059,7 +5014,7 @@ void addrStep(const char *song = 0) {  // v1.8.03: song: the song's line in plac
 // ---- v1.8.03 (the owner, 2026-12-09): Setup's four options and the song's title ----
 // Switch files in the menu's folder, present = off (all on by default, so a car updated shows them at once), read when the worker
 // starts and every 5 s with hud_debug (a menu change shows within 5 s):
-//   hud_time_off     Time left before street name: "0:14 · street" while guiding (the departure screen keeps its time anyway)
+//   (hud_time_off    Time left before street name: v1.8.03-v1.9.17; v1.9.18: the time left is in the HUD's bitmap, hud_eta)
 //   hud_offnavi_off  Street name and drive time (off navi): the position screen without a route (off: nothing, as up to v1.8)
 //   hud_compass_off  Compass (off navi): the compass and the tape without a route (v1.8.04: also with hud_offnavi_off, the texts empty)
 //   hud_song_off     Song title on change: "♬ title - artist" for kSongMs in the street line when the song changes
@@ -5074,8 +5029,7 @@ bool optOff(const char *name) {
   close(f);
   return true;
 }
-bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (hud_bitmap, present = on)
-volatile int g_bgNightCol = 3;  // v1.9.16: Setup > HUD night colours (hud_night_col 1..3, none: 3)
+bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v1.9.18: on unless hud_bitmap_off; v1.9.16-17: hud_bitmap, present = on)
 int optNum(const char *name, int def) {
   char p[96];
   copyS(p, sizeof p, kOptDir);
@@ -5090,36 +5044,31 @@ int optNum(const char *name, int def) {
 }
 void optRead() {
   static bool said;
-  bool bmp = optOff("hud_bitmap");  // v1.9.16 (present = on)
-  int nc = optNum("hud_night_col", 3);
-  if (nc < 1 || nc > 3)
-    nc = 3;
-  if (bmp != g_optBitmap || nc != g_bgNightCol || !said) {
-    if (said || bmp) {
-      char m[120];
-      snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.16 options: bitmap guidance %s, night colours %d", bmp ? "on" : "off", nc);
-      logT(m);
-    }
-    if (nc != g_bgNightCol)
+  bool bmp = !optOff("hud_bitmap_off"), eta = optOff("hud_eta");  // v1.9.18: the bitmap on by default; the arrival time instead
+  if (bmp != g_optBitmap || eta != g_optEta || !said) {
+    char m[160];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 options: bitmap guidance %s, the HUD shows the %s", bmp ? "on" : "off",
+             eta ? "arrival time (hud_eta)" : "time left");
+    logT(m);
+    if (eta != g_optEta)
       g_bgDirty = true;
     g_optBitmap = bmp;
-    g_bgNightCol = nc;
+    g_optEta = eta;
   }
-  bool t = !optOff("hud_time_off"), a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
+  bool a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
   bool fa = !optOff("hud_fast_off");  // v1.9.05; v1.9.06: the switch file only (no Setup row)
-  if (said && t == g_optTime && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast)
+  if (said && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast)
     return;
   said = true;
-  g_optTime = t;
   g_optAddr = a;
   g_optCompass = c;
   g_optSong = so;
   g_optFast = fa;
   char m[260];
   snprintf(m, sizeof m,
-           "CarPlayMenu: HUD: v1.8.03 options: time left %s, position off navi %s, compass %s, song title %s; v1.9.05: quick redraw "
-           "on a new turn %s%s",
-           t ? "on" : "off", a ? "on" : "off", c ? "on" : "off", so ? "on" : "off", fa ? "on" : "off", fa ? "" : " (hud_fast_off)");
+           "CarPlayMenu: HUD: v1.8.03 options: position off navi %s, compass %s, song title %s; v1.9.05: quick redraw on a new turn "
+           "%s%s",
+           a ? "on" : "off", c ? "on" : "off", so ? "on" : "off", fa ? "on" : "off", fa ? "" : " (hud_fast_off)");
   logT(m);
 }
 // v1.9.05 let a street line wider than the 6WB cluster's street cell scroll; v1.9.06 takes it out again (the owner, 2026-12-11, after
@@ -9512,21 +9461,18 @@ bool routeScreen(Guide &g, bool got, bool have) {
     if (!dep)
       return have;
     routeFirst(g);
-  } else if (depText) {
-    char o[96];
-    departText(g, o, sizeof o);
-    copyS(g.road, sizeof g.road, o);
-    g.roadFrom = 0;
-  } else {
-    if (have && g_optTime)
-      timeFront(g);
+  } else if (depText) {  // v1.9.18: the destination (the HUD's bitmap has the time and distance left)
+    if (g.dest[0]) {
+      copyS(g.road, sizeof g.road, g.dest);
+      g.roadFrom = 0;
+    }
+  } else
     return have;
-  }
   if (!firstSaid && g_log) {
     firstSaid = true;
     char m[300];
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.03 departure screen (%s): \"%s\", remaining \"%s\" units %u, arrival %u",
-             g.type == 11 ? "no turn yet: the start marker" : "a turn already there: its picture, the street line for 10 s", g.road,
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 departure screen (%s): \"%s\", remaining \"%s\" units %u, arrival %u",
+             g.type == 11 ? "no turn yet: the start marker" : "a turn already there: its picture, the destination for 10 s", g.road,
              g.remS, g.remUnits, g.eta);
     logT(m);
   }
@@ -10056,6 +10002,8 @@ void *worker(void *) {
       } else if (flagAt ? t - flagAt < kArriveFlagMs : zeroAt ? t - zeroAt < kCancelMs : t - lastLive < kGuideGapMs)
         continue;
       else {
+        if (!flagAt)
+          bgTripEnd();  // v1.9.18: stopped away from the destination: no arrival screen, the next route's trip starts anew
         drawClear();
         if (g_log)
           logT(flagAt ? "CarPlayMenu: HUD: cleared (v1.7.10: after the destination flag)"

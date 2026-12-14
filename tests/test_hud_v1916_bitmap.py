@@ -227,13 +227,25 @@ int main() {
     } else if (!strcmp(cmd, "bgon")) {  // v1.9.16: the switch read, the bitmap guidance checked
       optRead(); bgCheck();
       printf("BGON %d\n", g_bgOn ? 1 : 0);
-    } else if (!strcmp(cmd, "bgroute") || !strcmp(cmd, "bgoff")) {
+    } else if (!strcmp(cmd, "bgroute") || !strcmp(cmd, "bgoff") || !strcmp(cmd, "bgstart") || !strcmp(cmd, "bgdep") ||
+               !strcmp(cmd, "bgarrive")) {
       unsigned before = g_bgPics;
-      if (cmd[2] == 'r') { static Guide g; readGuide(g); g.active = true; bgRoute(g); }
-      else bgOffRoute(a != 0, b != 0);
+      static Guide g;
+      if (cmd[2] == 'o') bgOffRoute(a != 0, b != 0);
+      else {
+        readGuide(g); g.active = true;
+        if (cmd[2] == 's') routeFirst(g);                            // v1.9.18: the start marker before the first turn
+        if (cmd[2] == 'd') g_departAt = g_fakeMs ? g_fakeMs : 1;     // v1.9.18: the first kDepartMs of a route loaded here
+        if (cmd[2] == 'a') { g.type = 10; g.index = 0xfffeu; g.nl = 0; g.hasNext = false; }  // the destination flag
+        bgRoute(g);
+      }
       printf("BGPIC %u %u ", g_bgPics - before, g_bgShown);
       if (g_bgPics != before) for (unsigned i = 0; i < g_bgLen; i++) printf("%02x", g_bgPic[i]);
       printf("\n");
+    } else if (!strcmp(cmd, "odo")) {  // v1.9.18: the GPS distance (hex metres)
+      g_odoCm = a * 100;
+    } else if (!strcmp(cmd, "utc")) {  // v1.9.18: the head unit's clock (hex seconds)
+      g_fakeUtc = a;
     } else if (!strcmp(cmd, "gps")) {  // heading in tenths (hex), fix
       g_gpsMs = g_fakeMs ? g_fakeMs : 1; g_gpsHdg = a; g_gpsFix = b; g_gpsSpd = 1000;
     } else if (!strcmp(cmd, "night")) {
@@ -450,10 +462,10 @@ class HudV1916Guide(HudV1915Bitmap):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
-        if bitmap:
-            (self.dir / 'hud_bitmap').write_text('1')
+        if not bitmap:
+            (self.dir / 'hud_bitmap_off').write_text('1')  # v1.9.18: on by default (v1.9.16-17: hud_bitmap, off by default)
         if night_col:
-            (self.dir / 'hud_night_col').write_text(str(night_col))
+            (self.dir / 'hud_night_col').write_text(str(night_col))  # v1.9.18: not read any more
         rg = self.dir / 'routeguidance'
         if route is not None:
             d = dict(ms=0, dist=900, type=2, lanes='0/1000/-90;1/1000/0;2/90/0,90')
@@ -529,11 +541,10 @@ class HudV1916Guide(HudV1915Bitmap):
         n3 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}))[0])
         self.assertGreater(self.count(n3, (31, 0, 91, 60), (251, 116, 59)), 300)        # orange arrow
         self.assertGreater(self.count(n3, (60, 63, 184, 89), (60, 160, 240)), 30)       # recommended sky blue
+        # v1.9.18: the night colours' choice is gone (orange and sky blue, its default); an old hud_night_col changes nothing
         n2 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}, night_col=2))[0])
-        self.assertGreater(self.count(n2, (60, 63, 184, 89), (230, 230, 225)), 30)      # recommended white
-        self.assertEqual(self.count(n2, (60, 63, 184, 89), (60, 160, 240)), 0)
-        n1 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}, night_col=1))[0])
-        self.assertGreater(self.count(n1, (31, 0, 91, 60), (215, 215, 215)), 300)
+        self.assertGreater(self.count(n2, (60, 63, 184, 89), (60, 160, 240)), 30)
+        self.assertGreater(self.count(n2, (31, 0, 91, 60), (251, 116, 59)), 300)
 
     def test_no_copies_of_our_polygons(self):
         out = self.run_g('bgon\nlanes\ncompass')

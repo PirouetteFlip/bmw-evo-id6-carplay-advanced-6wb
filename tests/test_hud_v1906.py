@@ -38,7 +38,7 @@ EXTRA = r"""
       Guide g; memset(&g, 0, sizeof g); unsigned in = 0, s = 0; char rem[16] = "", dest[96] = ""; sscanf(line + 4, "%u %u %15s %95s", &in, &s, rem, dest);
       g.eta = g_fakeUtc + s; g.loadMs = 7; if (strcmp(rem, "-")) strcpy(g.remS, rem); if (strcmp(dest, "-")) strcpy(g.dest, dest);
       g_departAt = nowMs() - in; if (!g_departAt) g_departAt = 1;
-      char o[96]; departText(g, o, sizeof o); printf("DEP [%s]\n", o);
+      printf("DEP [%s]\n", g.dest);  // v1.9.18: the departure line is the destination (departText out)
     }
     else if (!strcmp(cmd, "autolearn")) g_autoLearn = a != 0;
     else if (!strcmp(cmd, "readcar")) readCar();
@@ -175,21 +175,15 @@ class HudV1906(unittest.TestCase):
             cmds.append('dep ' + c)
         return [l[5:-1] for l in self.run_h(*cmds) if l.startswith('DEP [')]
 
-    def test_two_screens_in_turn_2_5_s_each_for_10_s_then_the_time(self):
-        d = self.deps(*['%d 725 3.1 가나다아파트' % t for t in (0, 2400, 2600, 4900, 5100, 7400, 7600, 9900, 10100, 30000)])
-        a, b = '0:12' + DOT + '3.1km 남음', '가나다아파트'
-        self.assertEqual(d, [a, a, b, b, a, a, b, b, a, a])
-
-    def test_without_a_time_or_a_distance_the_destination_without_one_the_time(self):
-        d = self.deps('0 30 3.1 가나다아파트', '0 725 - 가나다아파트', '3000 725 3.1 -', '0 30 - -')
-        self.assertEqual(d, ['가나다아파트', '가나다아파트', '0:12' + DOT + '3.1km 남음', ''])
-
     def test_the_departure_code(self):
+        """v1.9.18 (the owner, 2026-12-14 22:25): the departure line in two screens (v1.9.06-v1.9.17) is out: the street line
+        shows the destination, the HUD's bitmap the time and distance left"""
         src = (ROOT / 'src' / 'hud.h').read_text()
-        self.assertIn('const u32 kDepartSwapMs = 2500;', src)
+        self.assertNotIn('kDepartSwapMs', src)
+        self.assertNotIn('departText', src)
         self.assertIn('const u32 kDepartMs = 10000;', src)
-        self.assertIn('u32 m = minutesShown(g);', src)
-        self.assertNotIn('minutesLeft(g.eta);\n  if (m != ~0u && m > 0 && g.remS[0])', src)
+        self.assertIn('copyS(g.road, sizeof g.road, g.dest);', src)
+        self.assertIn('u32 m = minutesShown(g);', (ROOT / 'src' / 'hudbg.h').read_text())
 
     # ---- Other (automatic) on a 6WB ----
     def test_other_found_a_6wb_is_the_menus_6wb(self):
@@ -245,7 +239,7 @@ class HudV1906(unittest.TestCase):
         # v1.9.14: the Tests row is out (the owner: done, kept as it is); the word stays on the test channel
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('"septest\\n"', cpm)
-        self.assertNotIn('id="221"', (ROOT / 'plugin' / 'CarPlayMenu-tests.xml').read_text())
+        self.assertFalse((ROOT / 'plugin' / 'CarPlayMenu-tests.xml').exists())  # v1.9.18: no Tests folder
 
     # ---- Setup, the handlers, the install's tick ----
     def test_setup_back_to_its_four_rows_and_a_handler_for_every_row(self):

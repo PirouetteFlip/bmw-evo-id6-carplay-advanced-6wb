@@ -22,6 +22,33 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.18 (2026-12-14, test build)
+
+- **The HUD picture's text bigger and bolder.** The labels (DRIVE TIME, ARRIVAL, THEN, ...), too small and thin to read on the real HUD, are gone; the numbers are bigger, in the bolder Inter Display ExtraBold.
+  - Far from the turn: **time left / distance left** on the right in two lines (digits 14 -> 21 px), left-aligned, centred on the divider.
+  - Near the turn: the next arrow (30 -> 36 px) over the next distance, whose digits are the stock distance's height (16 px), so it does not read as the distance to the turn ahead.
+  - The divider in the middle is thicker and brighter (1 -> 3 px).
+- **Setup: "HUD: arrival time instead of time left".** The default is the time left.
+- **No time left before the street name** (cluster and HUD). Setup's "Time left before street name" row is gone (the new option takes its place).
+- **The departure screen changed.** The street line no longer shows "0:12 · 3.2km 남음" and the destination in turn: it shows the destination. The HUD picture shows **the start icon | time left, distance left** until the GPS is found; with the GPS already there, **the turn | time left, distance left** for 10 s.
+- **A new arrival screen.** At the destination the HUD picture shows **the arrival icon | the trip's time and distance** (since the guidance started) for 30 s. A guidance cancelled on the way shows none; a new guidance during it shows at once. The cluster keeps its flag and "목적지 도착" for 5 s.
+- **Without a route, a new HUD layout.** On the left **an arrow pointing to the north**, on the right the drive time over the drive distance (no tenths from 10 km), and the **compass tape** where the lanes go. The tape now has 16 points like the cluster's, N E S W large between the ticks, and the blue pointer and the divider on one line.
+- **HUD bitmap guidance on by default.** The "HUD night colours" folder is gone; the night colours are orange and sky blue.
+- **No more overlap with a camera warning.** A warning that begins during the 1-2 s a picture takes to go in keeps it from showing; it is drawn again after the warning. During a warning ours is only hidden, not emptied.
+- **The Tests folder is gone.** The tests in the car are done.
+
+<details><summary>Details</summary>
+
+- Glyphs and pieces: `tools/art/bm16.py` -> `src/hudbm16.h`. Digits 28 / 22 / 36 / 11 px, units 13 / 11 px (the numbers' colour), each digit its own advance (tabular before). The label pieces (`kWord`) are gone. Compass letters 23 / 17 px as pieces put by their centre, the pointer 13 x 8. The next arrow and the small roundabouts at 36 px (`kArrowPx {60, 36}`). The north mark (`kNeedle`): a navigation arrow (tip (0,-27), back corners (+-17,22), notch (0,13)), the tip rounded 2 px and the back corners 3 px, 32 directions. Data 73,858 -> 90,651 bytes.
+- Screens (`src/hudbg.h`): `bgTwoLines` (two 28 px lines, baselines 27 / 55, the block centred on x 141 / 139 without a route), `bgRouteCv(g, stage, dep)`: departing (`bgDeparting`: the start marker, index 0xfffd, or `kDepartMs` from `g_departAt`) the time and distance left whatever the stage, arriving (index 0xfffe) the trip's time and distance, a roundabout's exit number 36 px centred. The time left by `minutesShown` (minutes rounded down), the arrival time (`bgEta`) with `hud_eta`. Without a route `bgOffCv`: the north mark at (46, 30), the two lines at x 139, the divider 91..93, `bgTape`: every 22.5 degrees, 1.4 px a degree, letters centred on row 77, ticks 3 x 16, the pointer on row 59. Two palettes, day and night (`cLine` 165, `cUnit` = the numbers' colour, `cNorth` red).
+- The trip: `bgTripTick` (starts at a route's first tick or a new `route_load_ms`; after a cancel the same `route_load_ms` goes on), `bgArriveStart` (the flag's first tick), `kBgArriveMs` 30 s, drawn first by `bgOffRoute` without a route. `drawClear` (the cluster's flag over) does not hide the HUD's picture during the arrival screen. A cancel (cleared without the flag) calls `bgTripEnd`.
+- Camera overlap (the 2026-12-14 20:57 drive, 235 s): after its C05 `bgSend` checks `bgBusy()` (held, or the BMW navigation drawing within 5 s): not shown, `g_bgDirty`. `bgHide` only hides (the next picture empties its cell before it goes in).
+- Street line: `timeFront`, `departTime`, `departText`, `kDepartSwapMs` out; `routeFirst` and the departure's 10 s use `g.dest`. `g_optTime` out, `g_optEta` new (`hud_eta`, present = the arrival time).
+- Menu: row 230 / 231 is now "HUD: arrival time instead of time left" (`hud_eta`, texts 59 / 79); 470 / 471 `hud_bitmap_off` (present = off, on by default; `hud_bitmap` not read). The night colours' folder (480-513, texts 109-117) and `hud_night_col` out. `build.sh` no longer makes the Tests menus (`CarPlayMenu-tests.xml`, `-hud-tests.xml`); the test channel's words (`bmtest`, ...) stay.
+- Tests: none new; test_hud_v1803 / v1906 / v1916_bitmap / test_menu_car_type changed for the new behaviour.
+
+</details>
+
 ## v1.9.17 (2026-12-14, test build)
 
 - **HUD bitmap guidance fixed.** In v1.9.16 the bitmap never showed, and with it on, CarPlay's sound could break up and the head unit's screen could go to "no signal". The pictures now go the way the test button sends them (the channel for large data).

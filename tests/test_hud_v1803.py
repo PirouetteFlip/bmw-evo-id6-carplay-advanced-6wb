@@ -45,7 +45,7 @@ EXTRA = r"""
     else if (!strcmp(cmd, "panel")) { songPanelStep(songStep()); printf("SCENE\n"); }
     else if (!strcmp(cmd, "addrs")) { addrStep(songStep()); printf("SCENE\n"); }
     else if (!strcmp(cmd, "optread")) optRead();
-    else if (!strcmp(cmd, "opts")) printf("OPTS %d %d %d %d\n", g_optTime, g_optAddr, g_optCompass, g_optSong);
+    else if (!strcmp(cmd, "opts")) printf("OPTS %d %d %d %d\n", g_optEta, g_optAddr, g_optCompass, g_optSong);
     else if (!strcmp(cmd, "ign")) { unsigned char d[10] = {3, (unsigned char)a, 0, 0, 0, 6, 6, 0xb4, 0, 0}; inject(0xe0, 0, 0x0101, 0x2022, 0x543, 0xC, d, 10); }
     else if (!strcmp(cmd, "drive")) { char o[16]; driveText(o, sizeof o); printf("DRIVE [%s]\n", o); }
     else if (!strcmp(cmd, "tidy")) { char o[96]; songTidy(line + 5, o, sizeof o); printf("TIDY [%s]\n", o); }
@@ -135,8 +135,8 @@ class HudV1803(unittest.TestCase):
         self.route(man=3, eta=NOW + 13 * 60 + 59, load=777)
         out = self.run_h('clock 20000', 'car6wa', 'utc %d' % NOW, 'rs', 'clock 30100', 'rs')
         rs = self.rs(out)
-        self.assertIn('road [0:13 · 3.2km 남음]', rs[0])  # v1.9.06: the departure's first screen
-        self.assertIn('road [0:13%s가나로]' % DOT, rs[1])
+        self.assertIn('road [가나다수영장]', rs[0])  # v1.9.18: the departure: the destination (the time left is the HUD bitmap's)
+        self.assertIn('road [가나로]', rs[1])
         self.route(eta=NOW + 75 * 60, load=778)
         rs = self.rs(self.run_h('clock 20000', 'car6wa', 'utc %d' % NOW, 'rs'))
         self.assertIn('have 1 type 11', rs[0])
@@ -200,46 +200,46 @@ class HudV1803(unittest.TestCase):
 
     # ---- the departure screen ----
     def test_departure_with_a_turn(self):
-        """a route loaded here with a turn already there (GPS fix): the turn's picture and distance at once, the street line
-        "0:13 · 3.2km 남음" (13 min 59 s rounded down) and the destination 2.5 s each for 10 s (v1.9.06), then "0:13 · road" """
+        """a route loaded here with a turn already there (GPS fix): the turn's picture and distance at once, the street line the
+        destination for 10 s (v1.9.18; v1.9.06-v1.9.17: "0:13 · 3.2km 남음" and the destination in turn), then the road alone"""
         self.route(man=3, eta=NOW + 13 * 60 + 59, load=777)
         sc, out = self.scenes('utc %d' % NOW, 'rs', 'clock 29900', 'rs', 'clock 30100', 'rs')
         rs = self.rs(out)
-        self.assertIn('have 1 type 2 index 3 road [0:13 · 3.2km 남음] dist [450] unit [m]', rs[0])
-        self.assertIn('road [가나다수영장]', rs[1])  # 9.9 s: the destination's screen
-        self.assertIn('type 2 index 3 road [0:13%s가나로]' % DOT, rs[2])
-        self.assertIn('v1.8.03 departure screen (a turn already there', '\n'.join(out))
+        self.assertIn('have 1 type 2 index 3 road [가나다수영장] dist [450] unit [m]', rs[0])
+        self.assertIn('road [가나다수영장]', rs[1])  # 9.9 s
+        self.assertIn('type 2 index 3 road [가나로]', rs[2])
+        self.assertIn('v1.9.18 departure screen (a turn already there', '\n'.join(out))
         self.assertIn('450', self.texts(sc[0], 2, DIST))
 
     def test_departure_before_a_turn(self):
         """no turn yet (no GPS): the start marker's picture, the distance and unit cells empty, as long as no turn comes; past
-        10 s (v1.9.06) "1:15 · 3.2km 남음" stays"""
+        10 s the destination stays (v1.9.18; "1:15 · 3.2km 남음" before)"""
         self.route(eta=NOW + 75 * 60, load=777)
         sc, out = self.scenes('utc %d' % NOW, 'rs', 'clock 60000', 'rs')
         rs = self.rs(out)
         for r in rs:
-            self.assertIn('have 1 type 11 index 65533 road [1:15 · 3.2km 남음]', r)
+            self.assertIn('have 1 type 11 index 65533 road [가나다수영장]', r)
             self.assertRegex(r, r'dist \[ ?\] unit \[ ?\]')
         for inst in (0, 2):
-            self.assertIn('1:15 · 3.2km 남음', self.texts(sc[0], inst, STREET))
+            self.assertIn('가나다수영장', self.texts(sc[0], inst, STREET))
             self.assertFalse([t for t in self.texts(sc[0], inst, DIST) if '3.2' in t])
 
     def test_destination_alone(self):
-        """the time left 0:00 (Naver's first ticks: the arrival = now) or no remaining distance: the destination alone"""
+        """v1.9.18: the departure's street line is the destination whatever the time and distance left"""
         for eta, rem in ((NOW, '3.2'), (NOW + 59, '3.2'), (NOW + 600, ''), (0, '3.2')):
             self.route(eta=eta, rem=rem, load=5)
             out = self.run_h('clock 20000', 'car6', 'utc %d' % NOW, 'rs')
             self.assertIn('road [가나다수영장]', self.rs(out)[0], (eta, rem))
-        self.route(eta=NOW + 600, rem='800 m', units=2, load=5)  # a text with its unit: as it is, no space
+        self.route(eta=NOW + 600, rem='800 m', units=2, load=5)
         out = self.run_h('clock 20000', 'car6', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [0:10 · 800m 남음]', self.rs(out)[0])
+        self.assertIn('road [가나다수영장]', self.rs(out)[0])
 
     def test_no_departure_without_a_load(self):
         """a route running when CarPlay connects again (no state 3 seen this session): no departure screen; the same load again
         neither; a new load: again"""
         self.route(man=3, eta=NOW + 14 * 60)
         out = self.run_h('clock 20000', 'car6', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [0:14%s가나로]' % DOT, self.rs(out)[0])
+        self.assertIn('road [가나로]', self.rs(out)[0])
         self.route(eta=NOW + 14 * 60)
         out = self.run_h('clock 20000', 'car6', 'utc %d' % NOW, 'rs')
         self.assertIn('RS have 0', self.rs(out)[0])
@@ -247,8 +247,8 @@ class HudV1803(unittest.TestCase):
         self.route(man=3, eta=NOW + 14 * 60, load=9)
         out = self.run_h(*r1.split('\n'), 'rs', 'clock 40000', 'rs')
         rs = self.rs(out)
-        self.assertIn('남음', rs[0])
-        self.assertNotIn('남음', rs[1])
+        self.assertIn('road [가나다수영장]', rs[0])
+        self.assertIn('road [가나로]', rs[1])
 
     def test_route_end_and_a_new_load(self):
         """the departure ends with the route (any state but 1, 5, 6); only another load mark starts the next one"""
@@ -257,26 +257,22 @@ class HudV1803(unittest.TestCase):
         self.assertIn('if (got && !rOn)\n    g_departAt = 0;', r)
         self.assertIn('if (rOn && g.loadMs && g.loadMs != loadSeen) {', r)
 
-    def test_time_left_rounded_down_and_option(self):
-        """while guiding: minutes rounded down (59 s: 0:00); hud_time_off: the street alone, the departure keeps its time"""
-        self.route(man=3, eta=NOW + 59)
-        out = self.run_h('clock 20000', 'car6', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [0:00%s가나로]' % DOT, self.rs(out)[0])
-        (self.dir / 'hud_time_off').write_text('1')
-        self.route(man=3, eta=NOW + 20 * 60)
-        out = self.run_h('clock 20000', 'car6', 'optread', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [가나로]', self.rs(out)[0])
-        self.route(man=3, eta=NOW + 20 * 60, load=3)
-        out = self.run_h('clock 20000', 'car6', 'optread', 'utc %d' % NOW, 'rs')
-        self.assertIn('road [0:20 · 3.2km 남음]', self.rs(out)[0])
+    def test_no_time_on_the_street_line(self):
+        """v1.9.18 (the owner, 2026-12-14 22:25): no time left before the street (v1.8.02-v1.9.17: "0:14 · street", hud_time_off)"""
+        for off in (False, True):
+            if off:
+                (self.dir / 'hud_time_off').write_text('1')
+            self.route(man=3, eta=NOW + 59)
+            out = self.run_h('clock 20000', 'car6', 'optread', 'utc %d' % NOW, 'rs')
+            self.assertIn('road [가나로]', self.rs(out)[0])
 
     # ---- the options ----
     def test_options_off_files(self):
         """all on without files; each file switches its option off; a change is logged once"""
         out = self.run_h('optread', 'opts')
-        self.assertIn('OPTS 1 1 1 1', out)
-        for n, want in (('hud_time_off', 'OPTS 0 1 1 1'), ('hud_offnavi_off', 'OPTS 0 0 1 1'), ('hud_compass_off', 'OPTS 0 0 0 1'),
-                        ('hud_song_off', 'OPTS 0 0 0 0')):
+        self.assertIn('OPTS 0 1 1 1', out)  # v1.9.18: the first is hud_eta (present = the arrival time), off by default
+        for n, want in (('hud_eta', 'OPTS 1 1 1 1'), ('hud_offnavi_off', 'OPTS 1 0 1 1'), ('hud_compass_off', 'OPTS 1 0 0 1'),
+                        ('hud_song_off', 'OPTS 1 0 0 0')):
             (self.dir / n).write_text('1')
             out = self.run_h('optread', 'optread', 'opts')
             self.assertIn(want, out)
@@ -407,8 +403,8 @@ class WorkerV1803(unittest.TestCase):
 
     def test_menu(self):
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        for f, a, m, label in (('hud_time_off', 230, 231, 'Time left before street name'),
-                               ('hud_offnavi_off', 234, 235, 'Street name and drive time (off navi)'),
+        self.assertIn('{ "hud_eta", 230, 231, "HUD: arrival time instead of time left", false },', cpm)  # v1.9.18
+        for f, a, m, label in (('hud_offnavi_off', 234, 235, 'Street name and drive time (off navi)'),
                                ('hud_compass_off', 238, 239, 'Compass (off navi)'), ('hud_song_off', 242, 243, 'Song title on change')):
             self.assertIn('{ "%s", %d, %d, "%s", true, true },' % (f, a, m, label), cpm)
         self.assertIn('g_options[i].on = g_options[i].inv ? !flagGet(p) : flagGet(p);', cpm)
@@ -417,7 +413,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', '470', '480', None, '147'], x)  # v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap
+            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', '470', None, '147'], x)  # v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap; v1.9.18: no night colours
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

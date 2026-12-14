@@ -1,21 +1,29 @@
 // ---- CPA_own v1.9.16: the HUD's guidance as one bitmap (the owner, 2026-12-14 15:05-18:55; the project's hud-184x89-ideas,
 // lane-rules, bitmap-apply-plan, hud-compass-ideas, hud-more-info-ideas) ----
 // Included by hud.h inside namespace hud, after the bitmap tests (it uses their cell coding: g_cv, cvPix, cvCode).
-// With Setup > "HUD bitmap guidance" (switch file hud_bitmap, off by default) on a 6WB with copies to the HUD (82/02), the HUD
+// With Setup > "HUD bitmap guidance" (v1.9.18: on by default, switch file hud_bitmap_off; v1.9.16-17: hud_bitmap, off by default) on
+// a 6WB with copies to the HUD (82/02), the HUD
 // gets no copies of our picture and lane cells (31/32, 35/36: call()'s copies and the lane-cell loops skip them, bgPolyOff) and
 // shows instead one picture of 184 x 89 in its junction-view cell 44/45 (frame 38; car 2026-12-14, v1.9.15), in full colour:
 //   main screen (x 31..90, rows 0..59): the turn, 60 px; sky blue at the turn ("now")
-//   side screen (x 99..183, centre 141): far from the turn ARRIVAL hh:mm / DISTANCE to the destination; near it THEN + the turn
-//     after it, small, and its distance; at a roundabout with an exit number EXIT n
+//   side screen (x 99..183, centre 141): far from the turn the time left (Setup > HUD: arrival time instead of time left, hud_eta:
+//     the arrival time) over the distance left to the destination; near it the turn after it (36 px) over its distance (22 px: the
+//     stock distance's digit height); at a roundabout with an exit number that number. v1.9.18 (the owner, 2026-12-14 21:48-22:43):
+//     no labels (DRIVE TIME, ARRIVAL, THEN, EXIT were 8 px, unreadable on the HUD), Inter Display ExtraBold, the two lines 28 px,
+//     left-aligned, centred on the divider (3 px, 94..96, rows 6..53). The departure screen (a route loaded here: the start marker
+//     until the first turn, else the turn, for kDepartMs) has the time and distance left whatever the stage; the arrival screen
+//     (the destination flag at the route's end, kBgArriveMs) the trip's time and distance since the route started
 //   bottom (rows 63..88): the lanes, 26 rows (7 lanes 25, 8 lanes 22), as the app sends them: recommended sky blue, can white,
 //     not grey, a lane's other ways grey (lane-rules, 17:08)
 //   the top left (x 0..30, rows 0..29) stays empty: the distance text's unit comes into the cell there (v1.9.15 R1: "m" x 2..15)
 // Stages by the app's maneuver state (0x5201 field 2; Naver's logs: prepare from about 600 m, execute from about 80..90 m): 0 / 1
-// far, 2 near, 3 now; an app that never sends 2 or 3: 600 m / 90 m. Without a route (Setup's position / compass options):
-// DRIVE TIME and DISTANCE (the drive's metres by the GPS speed, from the ignition, kept over CarPlay reconnections in
-// /dev/shmem/carplaymenu-odo) and a compass tape (32 rows, 1.6 px a degree); the HUD's distance text is empty then (the cluster
-// keeps the driving time). Colours by day and by the night colour chosen (Setup > HUD night colours: 1 day colours dimmed, 2 the
-// stock night look, 3 orange with sky blue for now / recommended, the default; file hud_night_col).
+// far, 2 near, 3 now; an app that never sends 2 or 3: 600 m / 90 m. Without a route (Setup's position / compass options), v1.9.18:
+// the north mark (a navigation arrow pointing to the north, 32 directions) in the left half, the drive's time over its distance
+// (the drive's metres by the GPS speed, from the ignition, kept over CarPlay reconnections in /dev/shmem/carplaymenu-odo) in the
+// right half, the divider on column 92 under the tape's pointer, and the compass tape in the lanes' rows (16 points, 1.4 px a
+// degree, N E S W / NE SE SW NW in the tick row between 3 x 16 px ticks); the HUD's distance text is empty then (the cluster keeps
+// the driving time). Colours by day and at night orange with sky blue for now / recommended (v1.9.18: the night colours' choice
+// is gone, this was its default).
 // A picture goes when what it shows changes: into the hidden cell (RemoveAll, then its C05 calls, each answered), then shown
 // without waiting (the old one hidden first, swapped, the new one shown: v1.9.16-plan B3, before its test says otherwise). During a
 // speed camera warning or the BMW navigation's guidance our cell is hidden and drawn again after.
@@ -47,12 +55,13 @@ enum {
   cTick,
   cPtr,
   cExit,
+  cNorth,  // v1.9.18: the tape's N
   cBgN
 };
 struct BgRgb {
   u8 r, g, b;
 };
-const BgRgb kBgPal[4][cBgN] = {
+const BgRgb kBgPal[2][cBgN] = {
   // day
   { { 250, 250, 250 },
     { 70, 185, 255 },
@@ -60,8 +69,8 @@ const BgRgb kBgPal[4][cBgN] = {
     { 215, 215, 215 },
     { 165, 165, 165 },
     { 250, 250, 250 },
-    { 165, 165, 165 },
-    { 70, 70, 70 },
+    { 250, 250, 250 },  // v1.9.18: the units as the numbers (165 before)
+    { 165, 165, 165 },  // v1.9.18: the divider brighter (70 before: hardly seen)
     { 70, 185, 255 },
     { 250, 250, 250 },
     { 95, 95, 95 },
@@ -69,50 +78,17 @@ const BgRgb kBgPal[4][cBgN] = {
     { 165, 165, 165 },
     { 130, 130, 130 },
     { 70, 185, 255 },
-    { 70, 185, 255 } },
-  // night 1: the day's colours dimmed
-  { { 215, 215, 215 },
-    { 60, 160, 240 },
-    { 90, 100, 115 },
-    { 185, 185, 185 },
-    { 150, 150, 150 },
-    { 215, 215, 215 },
-    { 150, 150, 150 },
-    { 60, 60, 60 },
-    { 60, 160, 240 },
-    { 215, 215, 215 },
-    { 75, 75, 75 },
-    { 215, 215, 215 },
-    { 150, 150, 150 },
-    { 110, 110, 110 },
-    { 60, 160, 240 },
-    { 60, 160, 240 } },
-  // night 2: the stock night look (orange, white where the way goes)
-  { { 251, 116, 59 },
-    { 230, 230, 225 },
-    { 149, 39, 27 },
-    { 220, 100, 50 },
-    { 190, 90, 45 },
-    { 251, 116, 59 },
-    { 190, 90, 45 },
-    { 90, 40, 30 },
-    { 230, 230, 225 },
-    { 251, 116, 59 },
-    { 149, 39, 27 },
-    { 251, 116, 59 },
-    { 190, 90, 45 },
-    { 150, 60, 35 },
-    { 230, 230, 225 },
-    { 230, 230, 225 } },
-  // night 3: orange, sky blue for now and the recommended lanes (default)
+    { 70, 185, 255 },
+    { 240, 70, 50 } },
+  // night: orange, sky blue for now and the recommended lanes (v1.9.16's night 3)
   { { 251, 116, 59 },
     { 60, 160, 240 },
     { 149, 39, 27 },
     { 220, 100, 50 },
     { 190, 90, 45 },
     { 251, 116, 59 },
+    { 251, 116, 59 },
     { 190, 90, 45 },
-    { 90, 40, 30 },
     { 60, 160, 240 },
     { 251, 116, 59 },
     { 149, 39, 27 },
@@ -120,13 +96,11 @@ const BgRgb kBgPal[4][cBgN] = {
     { 190, 90, 45 },
     { 150, 60, 35 },
     { 60, 160, 240 },
-    { 60, 160, 240 } },
+    { 60, 160, 240 },
+    { 240, 70, 50 } },
 };
 int bgPalOf() {
-  if (g_night != 1)
-    return 0;
-  int k = g_bgNightCol;
-  return k < 1 || k > 3 ? 3 : k;
+  return g_night == 1 ? 1 : 0;
 }
 const BgRgb &bgC(int pal, int c) {
   return kBgPal[pal][c];
@@ -163,20 +137,21 @@ void bgPut(u32 i, int x, int y, const BgRgb &c, bool mir = false, int mw = 0, u3
 int bgAdv(u32 i) {
   return i < sizeof bg::kPc / sizeof bg::kPc[0] ? bg::kPc[i].adv : 0;
 }
-// digits ':' '.' at size z (0: 23 px, 1: 18 px, 2: 36 px, 3: 11 px), and a unit after them (uz 0: 10 px, 1: 9 px; unit -1: none),
-// centred on cx at the baseline y
+// digits ':' '.' at size z (v1.9.18: 0 28 px, 1 22 px, 2 36 px, 3 11 px; each its own advance) and a unit after them (uz 0: 13 px,
+// 1: 11 px; unit -1: none), at the baseline y
 int bgGlyph(int z, char ch) {
   return ch >= '0' && ch <= '9' ? bg::kNum[z][ch - '0'] : ch == ':' ? bg::kNum[z][10] : ch == '.' ? bg::kNum[z][11] : -1;
 }
-void bgValue(int cx, int y, const char *s, int z, int unit, int uz, const BgRgb &cv, const BgRgb &cu) {
+int bgValW(const char *s, int z, int unit, int uz) {
   int w = 0;
   for (const char *q = s; *q; q++) {
     int g = bgGlyph(z, *q);
     if (g >= 0)
       w += bgAdv((u32)g);
   }
-  int uw = unit >= 0 && unit < 5 ? 2 + bgAdv(bg::kUnit[uz][unit]) : 0;
-  int x = cx - ((w + uw) >> 1);
+  return w + (unit >= 0 && unit < 5 && s[0] ? 2 + bgAdv(bg::kUnit[uz][unit]) : 0);
+}
+void bgValueAt(int x, int y, const char *s, int z, int unit, int uz, const BgRgb &cv, const BgRgb &cu) {  // left end at x
   for (const char *q = s; *q; q++) {
     int g = bgGlyph(z, *q);
     if (g < 0)
@@ -184,12 +159,27 @@ void bgValue(int cx, int y, const char *s, int z, int unit, int uz, const BgRgb 
     bgPut((u32)g, x, y, cv);
     x += bgAdv((u32)g);
   }
-  if (uw)
+  if (unit >= 0 && unit < 5 && s[0])
     bgPut(bg::kUnit[uz][unit], x + 2, y, cu);
 }
-void bgWord(int cx, int y, int word, const BgRgb &c) {
-  u32 i = bg::kWord[word];
-  bgPut(i, cx - (bgAdv(i) >> 1), y, c);
+void bgValue(int cx, int y, const char *s, int z, int unit, int uz, const BgRgb &cv, const BgRgb &cu) {  // centred on cx
+  bgValueAt(cx - (bgValW(s, z, unit, uz) >> 1), y, s, z, unit, uz, cv, cu);
+}
+// v1.9.18: two 28 px lines (a and b, each with its unit or -1), left-aligned, the block centred on cx; baselines 27 and 55: the
+// digits on rows 5..54, centred on the divider's rows 6..53 (the owner 22:18)
+void bgTwoLines(int cx, const char *a, int ua, const char *b, int ub, int pal) {
+  int wa = bgValW(a, 0, ua, 0), wb = bgValW(b, 0, ub, 0);
+  int x = cx - ((wa > wb ? wa : wb) >> 1);
+  bgValueAt(x, 27, a, 0, ua, 0, bgC(pal, cValue), bgC(pal, cUnit));
+  bgValueAt(x, 55, b, 0, ub, 0, bgC(pal, cValue), bgC(pal, cUnit));
+}
+// metres as km: "8.7" below 10 km, "123" from 10 km (v1.9.18: no tenths from 10 km)
+void bgKm(u32 m, char *o, u32 cap) {
+  u32 hm = div100(m), km = hm / 10u;
+  if (km >= 10)
+    snprintf(o, cap, "%u", km);
+  else
+    snprintf(o, cap, "%u.%u", km, hm - km * 10);
 }
 void bgRect(int x0, int y0, int x1, int y1, const BgRgb &c, u32 a = 255) {
   for (int y = y0; y <= y1; y++)
@@ -306,75 +296,139 @@ bool bgRbType(u32 t) {
 bool bgPin(u32 t) {  // the start marker and the arrivals: no side screen of a turn after
   return t == 10 || t == 11 || t == 12 || t == 24 || t == 25 || t == 27;
 }
-// the route's picture; returns its key (what it shows) in *key
-void bgRouteCv(const Guide &g, u32 stage) {
+// v1.9.18: the trip since the route started (the arrival screen) and the arrival screen's state. The start: the first tick of a
+// route (a new route_load_ms, or after a cancel / an arrival); a route seen again with the same route_load_ms after a gap (a CarPlay
+// reconnection) goes on with its start.
+u32 g_bgTripAt, g_bgTripOdo, g_bgTripLoad;
+bool g_bgTripEnded;
+volatile u32 g_bgArriveAt;  // the arrival screen's start (0: none)
+u32 g_bgArrMin, g_bgArrM;
+bool g_bgArrKnown;  // the trip's start was seen
+Guide g_bgArrG;  // the route's last guide (the flag's picture)
+const u32 kBgArriveMs = 30000;
+bool bgArriving() {
+  return g_bgArriveAt && nowMs() - g_bgArriveAt < kBgArriveMs;
+}
+void bgTripEnd() {  // hud.h: the route stopped away from the destination (no arrival screen)
+  g_bgTripEnded = true;
+}
+void bgTripTick(const Guide &g) {
+  bool fresh = !g_bgTripAt || (g.loadMs && g.loadMs != g_bgTripLoad) || (g_bgTripEnded && !g.loadMs);
+  if (!fresh) {
+    g_bgTripEnded = false;
+    return;
+  }
+  u32 t = nowMs();
+  g_bgTripAt = t ? t : 1;
+  g_bgTripOdo = g_odoCm;
+  g_bgTripLoad = g.loadMs;
+  g_bgTripEnded = false;
+  if (g_log)
+    logf1("CarPlayMenu: HUD: v1.9.18 bitmap guidance: a route's trip starts (route_load_ms %u)", g.loadMs);
+}
+void bgArriveStart(const Guide &g) {  // the destination flag: the trip's time and distance kept for kBgArriveMs
+  u32 t = nowMs();
+  g_bgArriveAt = t ? t : 1;
+  g_bgArrG = g;
+  g_bgArrKnown = g_bgTripAt != 0;
+  g_bgArrMin = g_bgTripAt ? (t - g_bgTripAt) / 60000u : 0;
+  g_bgArrM = g_bgTripAt && g_odoCm > g_bgTripOdo ? div100(g_odoCm - g_bgTripOdo) : 0;
+  g_bgTripAt = 0;
+  g_bgTripEnded = false;
+  if (g_log) {
+    char m[160];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 bitmap guidance: arrived: the trip %u min, %u m on the HUD for %u s", g_bgArrMin,
+             g_bgArrM, kBgArriveMs / 1000);
+    logT(m);
+  }
+}
+bool bgDeparting(const Guide &g) {  // the departure screen: the start marker before the first turn, or the first kDepartMs
+  return g.index == 0xfffdu || (g_departAt && nowMs() - g_departAt < kDepartMs);
+}
+// the side screen's time: the time left ("1:05", minutes rounded down as Naver), or with hud_eta the arrival time; "" unknown
+void bgTimeText(const Guide &g, char *o, u32 cap) {
+  o[0] = 0;
+  if (g_optEta) {
+    bgEta(g.eta, o, cap);
+    return;
+  }
+  u32 m = minutesShown(g);
+  if (m != ~0u)
+    hmText(m, o, cap);
+}
+void bgRemText(const Guide &g, char *o, u32 cap) {  // the distance left without its unit: "12.5"
+  u32 k = 0;
+  for (const char *q = g.remS; *q && k + 1 < cap; q++)
+    if ((*q >= '0' && *q <= '9') || *q == '.' || *q == ',')
+      o[k++] = *q == ',' ? '.' : *q;
+  o[k] = 0;
+}
+// the route's picture (stage: 0 far, 1 near, 2 now; dep: the departure screen)
+void bgRouteCv(const Guide &g, u32 stage, bool dep) {
   int pal = bgPalOf();
   memset(g_cv, 0, sizeof g_cv);
   bgTurn(g, g.type, g.angle, g.side, 0, 31, 0, bgC(pal, stage == 2 ? cNow : cArrow), bgC(pal, cSide), true);
-  bgRect(95, 6, 95, 53, bgC(pal, cLine));
+  bgRect(94, 6, 96, 53, bgC(pal, cLine));
   const int cx = 141;
-  bool exitNo = bgRbType(g.type) && g.type >= 28 && stage >= 1;
-  if (exitNo) {
-    bgWord(cx, 11, bg::kWExit, bgC(pal, cLabel));
+  bool arrive = g.index == 0xfffeu;
+  bool exitNo = !dep && !arrive && bgRbType(g.type) && g.type >= 28 && stage >= 1;
+  if (arrive) {  // the trip: its time over its distance (nothing when its start was not seen)
+    if (!g_bgArrKnown)
+      return;
+    char t[12], d[16];
+    hmText(g_bgArrMin, t, sizeof t);
+    bgKm(g_bgArrM, d, sizeof d);
+    bgTwoLines(cx, t, -1, d, 0, pal);
+  } else if (exitNo) {  // the exit number, 36 px, centred on the divider
     char nb[4];
     snprintf(nb, sizeof nb, "%u", g.type - 27);
-    bgValue(cx, 50, nb, 2, -1, 0, bgC(pal, cExit), bgC(pal, cExit));
-  } else if (stage >= 1 && g.hasNext && !bgPin(g.type) && !bgPin(g.nType)) {
-    bgWord(cx, 11, bg::kWThen, bgC(pal, cLabel));
-    bgTurn(g, g.nType, g.nAngle, g.nSide, 1, 103, 18, bgC(pal, cSmall), bgC(pal, cSide), false);
+    bgValue(cx, 43, nb, 2, -1, 0, bgC(pal, cExit), bgC(pal, cExit));
+  } else if (!dep && stage >= 1 && g.hasNext && !bgPin(g.type) && !bgPin(g.nType)) {  // the turn after: 36 px over its distance
+    bgTurn(g, g.nType, g.nAngle, g.nSide, 1, cx - (bg::kArrowPx[1] >> 1), 1, bgC(pal, cSmall), bgC(pal, cSide), false);
     char nb[16];
     int u = bgSplit(g.nStr, nb, sizeof nb);
-    bgValue(159, 42, nb, 1, u, 1, bgC(pal, cValue), bgC(pal, cUnit));
-  } else if (g.type != 10 && g.type != 12 && g.type != 24 && g.type != 25 && g.type != 27) {
-    char t[8], rn[16];
-    bgEta(g.eta, t, sizeof t);
-    if (t[0]) {
-      bgWord(cx, 11, bg::kWArrival, bgC(pal, cLabel));
-      bgValue(cx, 29, t, 1, -1, 1, bgC(pal, cValue), bgC(pal, cUnit));
-    }
-    if (g.remS[0]) {
-      int u = g.remUnits <= 4 ? (int)g.remUnits : -1;
-      u32 k = 0;
-      for (const char *q = g.remS; *q && k + 1 < sizeof rn; q++)
-        if ((*q >= '0' && *q <= '9') || *q == '.' || *q == ',')
-          rn[k++] = *q == ',' ? '.' : *q;
-      rn[k] = 0;
-      bgWord(cx, 41, bg::kWDistance, bgC(pal, cLabel));
-      bgValue(cx, 58, rn, 1, u, 1, bgC(pal, cValue), bgC(pal, cUnit));
-    }
+    bgValue(cx, 55, nb, 1, u, 1, bgC(pal, cValue), bgC(pal, cUnit));
+  } else if (dep || (g.type != 10 && g.type != 12 && g.type != 24 && g.type != 25 && g.type != 27)) {
+    char t[12], rn[16];
+    bgTimeText(g, t, sizeof t);
+    bgRemText(g, rn, sizeof rn);
+    int u = g.remUnits <= 4 ? (int)g.remUnits : -1;
+    bgTwoLines(cx, t, -1, rn, u, pal);
   }
-  bgLanes(g, pal);
+  if (!arrive)
+    bgLanes(g, pal);
 }
-// the compass tape: 32 rows from y0, the heading in tenths of a degree, 1.6 px a degree; grey when the GPS is lost
-void bgTape(int y0, u32 hdg10, bool lost, int pal) {
-  const BgRgb &maj = bgC(pal, lost ? cNot : cMaj), &mn = bgC(pal, lost ? cNot : cMin), &tick = bgC(pal, lost ? cNot : cTick);
+// v1.9.18 (the owner 22:07-22:15): the compass tape in the lanes' rows: 16 points (22.5 degrees), 1.4 px a degree, the letters in
+// the tick row (N E S W 23 px, the others 17 px, N red), 3 x 16 px ticks between them, the ends fading over 30 px, the pointer
+// (13 x 8) on column 92 above; grey when the GPS is lost
+const int kTapeMid = 77, kTapePtr = 59;
+void bgTape(u32 hdg10, bool lost, int pal) {
+  const BgRgb &maj = bgC(pal, lost ? cNot : cMaj), &mn = bgC(pal, lost ? cNot : cMin), &nc = bgC(pal, lost ? cNot : cNorth);
   const int cx = 92;
-  // every 5 degrees within +-60 of the heading: x = cx + (a * 10 - hdg10) * 16 / 100
   int h = (int)hdg10;
-  int a0 = (h - 600 + 7200) / 50 * 5 - 720;  // a multiple of 5 degrees at or below the heading - 60 (may be below 0)
-  for (int a = a0; a <= a0 + 125; a += 5) {
-    int off = a * 10 - h;  // tenths of a degree from the heading
-    int x = cx + (off >= 0 ? (off * 16 + 50) / 100 : -((-off * 16 + 50) / 100));
-    if (x < 0 || x > 183)
+  int k0 = (h - 700 + 7200) / 225 - 32;  // the point at or below the heading - 70 degrees
+  for (int k = k0; k <= k0 + 8; k++) {
+    int a = k * 225, off = a - h;  // tenths of a degree
+    int x = cx + (off >= 0 ? (off * 14 + 50) / 100 : -((-off * 14 + 50) / 100));
+    if (x < 1 || x > 182)
       continue;
-    int ed = x < 92 ? x : 183 - x;  // the ends fade over 33 px
-    u32 f = ed >= 33 ? 256 : (u32)(ed * 256 / 33);
-    int aa = ((a % 360) + 360) % 360;
-    bool card = aa % 90 == 0, half = aa % 45 == 0;
-    int len = half ? 6 : aa % 15 == 0 ? 4 : 2;
-    const BgRgb &tc = card ? maj : half ? mn : tick;
-    for (int y = y0 + 8; y < y0 + 8 + len; y++) {
-      bgPix(x, y, tc, (255 * f) >> 8);
-      if (half)
-        bgPix(x + 1, y, tc, (255 * f) >> 8);
-    }
-    if (half) {
-      u32 di = (u32)(aa / 45);
-      u32 i = bg::kDir[di & 7];
-      bgPut(i, x + 1 - (bgAdv(i) >> 1), y0 + 30, card ? maj : mn, false, 0, f);
+    int ed = x < 92 ? x : 183 - x;
+    u32 f = ed >= 30 ? 256 : (u32)(ed * 256 / 30);
+    int aa = ((a % 3600) + 3600) % 3600;
+    if (aa % 450 == 0) {
+      u32 di = (u32)(aa / 450) & 7;
+      bgPut(bg::kDir[di], x, kTapeMid, di == 0 ? nc : di % 2 == 0 ? maj : mn, false, 0, f);
+    } else {
+      for (int y = kTapeMid - 8; y < kTapeMid + 8; y++)
+        for (int dx = -1; dx <= 1; dx++)
+          bgPix(x + dx, y, mn, (255 * f) >> 8);
     }
   }
-  bgPut(bg::kPointer, cx + 1, y0, bgC(pal, lost ? cNot : cPtr));
+  bgPut(bg::kPointer, cx, kTapePtr, bgC(pal, lost ? cNot : cPtr));
+}
+u32 bgNeedleOf(u32 hdg10) {  // the north mark's direction: clockwise from up, 0..kNeedleN-1
+  u32 h = hdg10 % 3600u, rel = (3600u - h) % 3600u;
+  return ((rel * (u32)bg::kNeedleN + 1800u) / 3600u) % (u32)bg::kNeedleN;
 }
 // the drive's metres: the GPS speed summed (g_odoCm) from the ignition; kept in /dev/shmem over a CarPlay reconnection
 #define HUD_ODO "/dev/shmem/carplaymenu-odo"
@@ -418,26 +472,28 @@ void bgIgnitionOn() {  // ignSeen: the driving time starts again, and so does th
   g_bgOdoRead = true;
   bgOdoSave();
 }
+// v1.9.18: without a route: the north mark (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
+// centred on 139), the divider on column 92 (the tape's pointer), the tape in the lanes' rows
 void bgOffCv(bool trip, bool tape) {
   int pal = bgPalOf();
   memset(g_cv, 0, sizeof g_cv);
+  bool lost = !gpsLive() || g_gpsFix != 4;
+  if (tape)
+    bgPut(bg::kNeedle[bgNeedleOf(g_gpsHdg)], 46, 30, bgC(pal, lost ? cNot : cValue));
   if (trip) {
     char t[12], d[16];
     driveText(t, sizeof t);
-    u32 m = bgDriveM(), hm = div100(m);  // tenths of a km
-    u32 km = hm / 10u;
-    if (km >= 1000)
-      snprintf(d, sizeof d, "%u", km);
-    else
-      snprintf(d, sizeof d, "%u.%u", km, hm - km * 10);
-    bgWord(46, 20, bg::kWDriveTime, bgC(pal, cLabel));
-    bgValue(46, 44, t, 0, -1, 0, bgC(pal, cValue), bgC(pal, cUnit));
-    bgWord(138, 20, bg::kWDistance, bgC(pal, cLabel));
-    bgValue(138, 44, d, 0, 0, 0, bgC(pal, cValue), bgC(pal, cUnit));
-    bgRect(91, 9, 91, 44, bgC(pal, cLine));
+    bgKm(bgDriveM(), d, sizeof d);
+    bgTwoLines(139, t, -1, d, 0, pal);
   }
+  if (trip && tape)
+    bgRect(91, 6, 93, 53, bgC(pal, cLine));
   if (tape)
-    bgTape(57, g_gpsHdg, !gpsLive() || g_gpsFix != 4, pal);
+    bgTape(g_gpsHdg, lost, pal);
+}
+// v1.9.18: the arrival screen without a route any more (the cluster's flag over after kArriveFlagMs): the flag | the trip
+void bgArriveCv() {
+  bgRouteCv(g_bgArrG, 0, false);
 }
 // ---- sending ----
 // to the HUD, waited for: 1 taken, -1 refused, 0 no answer. v1.9.17: C05 goes as type 1 (MOST High), in one call, as the bitmap
@@ -489,11 +545,12 @@ void bgPolyOff() {
   tHB(2, kSetVisibility, kLaneB, 0);
   g_laneShown[1] = 0;
 }
-// our cell hidden (a warning, the BMW navigation, no route and nothing to show); frame too: when the bitmap is turned off
+// our cell hidden (a warning, the BMW navigation, no route and nothing to show); frame too: when the bitmap is turned off.
+// v1.9.18: hidden only, not emptied (RemoveAll): the BMW navigation's own camera picture may use cell 44/45 (a guess, the v1.9.14
+// plan); the next picture empties its cell before it goes in anyway (bgSend)
 void bgHide(bool frame) {
   if (g_bgShown) {
     tHB(2, kSetVisibility, g_bgShown, 0);
-    tHB(2, kRemoveAll, g_bgShown, 0);
     g_bgShown = 0;
   }
   if (frame) {
@@ -501,6 +558,10 @@ void bgHide(bool frame) {
     g_bgFrameOk = false;
   }
   g_bgKey = 0;
+}
+bool bgBusy() {  // a speed camera warning, or the BMW navigation drawing (navSeen's wait)
+  u32 n = g_navMs;
+  return held() || (n && nowMs() - n < 5000);
 }
 bool bgSend(const char *what) {
   u32 len = cvCode(g_bgPic, sizeof g_bgPic);
@@ -543,6 +604,18 @@ bool bgSend(const char *what) {
   }
   g_bgFailRow = 0;
   g_bgRetryAt = 0;
+  // v1.9.18 (the 2026-12-14 20:57 drive, 235 s: a camera warning began 0.1 s after a 14 KB picture started; its 1.5 s upload ended
+  // in the warning and frame 38 and the picture were shown over it for about 1 s): a warning or the BMW navigation's guidance that
+  // began while the picture went in: not shown, drawn again after (the worker hides ours then and draws it when it is over)
+  if (bgBusy()) {
+    if (g_bgShown)
+      bgHide(false);
+    g_bgDirty = true;
+    if (g_log)
+      logT("CarPlayMenu: HUD: v1.9.18 bitmap guidance: a camera warning or the BMW navigation came while the picture went in: not "
+           "shown, drawn again after it");
+    return false;
+  }
   if (!g_bgFrameOk) {  // frame 38 shown, its own texts emptied (v1.9.15)
     bgText(0x29, "");
     bgText(0x2a, "");
@@ -561,7 +634,7 @@ bool bgSend(const char *what) {
   g_bgPics++;
   if ((g_bgPics <= 40 || verbose()) && g_log) {
     char m[200];
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.16 bitmap guidance: %s: %u bytes in %u ms", what, len, nowMs() - t0);
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 bitmap guidance: %s: %u bytes in %u ms", what, len, nowMs() - t0);
     logT(m);
   }
   return true;
@@ -569,11 +642,22 @@ bool bgSend(const char *what) {
 u32 bgMix(u32 h, u32 v) {
   return (h ^ v) * 16777619u;
 }
-// the route's step (worker, every tick with a route)
+// the route's step (worker, every tick with a route; also the destination flag, index 0xfffe, for its kArriveFlagMs)
 void bgRoute(const Guide &g) {
   if (!g_bgOn)
     return;
   bgOdoSave();
+  bool arrive = g.index == 0xfffeu;
+  if (arrive) {
+    if (!g_bgArriveAt)
+      bgArriveStart(g);
+  } else {
+    if (g_bgArriveAt) {  // a new route during the arrival screen: at once
+      g_bgArriveAt = 0;
+      g_bgDirty = true;
+    }
+    bgTripTick(g);
+  }
   if (held()) {
     if (g_bgShown)
       bgHide(false);
@@ -582,15 +666,17 @@ void bgRoute(const Guide &g) {
   }
   if (bgWaiting() || g_bmOn)  // v1.9.17: also while a bitmap test runs (it uses the same message buffer)
     return;
-  u32 st = bgStage(g);
+  bool dep = !arrive && bgDeparting(g);
+  u32 st = dep || arrive ? 0 : bgStage(g);
   u32 h = 2166136261u;
-  h = bgMix(h, 1);
+  h = bgMix(h, arrive ? 3 : 1);
   h = bgMix(h, g.type), h = bgMix(h, (u32)g.angle), h = bgMix(h, g.side), h = bgMix(h, st), h = bgMix(h, (u32)bgPalOf());
+  h = bgMix(h, dep), h = bgMix(h, g_optEta);
   h = bgMix(h, g.hasNext ? g.nType * 1000u + (u32)(g.nAngle + 500) : 0), h = bgMix(h, g.nSide);
   for (const char *q = g.nStr; *q; q++)
     h = bgMix(h, (u8)*q);
-  char t[8];
-  bgEta(g.eta, t, sizeof t);
+  char t[12];
+  bgTimeText(g, t, sizeof t);
   for (const char *q = t; *q; q++)
     h = bgMix(h, (u8)*q);
   for (const char *q = g.remS; *q; q++)
@@ -607,15 +693,17 @@ void bgRoute(const Guide &g) {
     h = 1;
   if (h == g_bgKey && !g_bgDirty)
     return;
-  // a change of the far screen's numbers alone (arrival minute, remaining distance) waits 5 s after the last picture
+  // a change of the far screen's numbers alone (time, remaining distance) waits 5 s after the last picture
   static u32 farKey;
-  u32 fk = bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl);
-  if (!g_bgDirty && st == 0 && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 5000)
+  u32 fk = bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep);
+  if (!g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 5000)
     return;
-  bgRouteCv(g, st);
+  bgRouteCv(g, st, dep);
   char m[120];
   snprintf(m, sizeof m, "route, maneuver %u type %u, %s, %u lanes, %s", g.index, g.type,
-           st == 2   ? "now"
+           arrive  ? "arrival"
+           : dep   ? "departure"
+           : st == 2 ? "now"
            : st == 1 ? "near"
                      : "far",
            g.nl, bgPalOf() ? "night" : "day");
@@ -625,18 +713,26 @@ void bgRoute(const Guide &g) {
     g_bgDirty = false;
   }
 }
-// without a route (worker, with the position or compass options); nothing to show: hidden
+// without a route (worker, with the position or compass options or neither); v1.9.18: the arrival screen first, for kBgArriveMs;
+// nothing to show: hidden
 void bgOffRoute(bool trip, bool tape) {
   if (!g_bgOn)
     return;
   bgOdoSave();
+  bool arr = bgArriving();
+  if (!arr && g_bgArriveAt) {  // the arrival screen is over
+    g_bgArriveAt = 0;
+    g_bgDirty = true;
+    if (g_log)
+      logT("CarPlayMenu: HUD: v1.9.18 bitmap guidance: the arrival screen is over");
+  }
   if (held()) {
     if (g_bgShown)
       bgHide(false);
     g_bgDirty = true;
     return;
   }
-  if (!trip && !tape) {
+  if (!arr && !trip && !tape) {
     if (g_bgShown)
       bgHide(false);
     return;
@@ -645,16 +741,22 @@ void bgOffRoute(bool trip, bool tape) {
     return;
   bool lost = !gpsLive() || g_gpsFix != 4;
   u32 h = 2166136261u;
-  h = bgMix(h, 2);
-  h = bgMix(h, trip), h = bgMix(h, tape), h = bgMix(h, lost), h = bgMix(h, (u32)bgPalOf());
-  if (tape && !lost)
-    h = bgMix(h, g_gpsHdg / 14u);  // the car's own step (1.4 degrees)
-  if (trip) {
-    char t[12];
-    driveText(t, sizeof t);
-    for (const char *q = t; *q; q++)
-      h = bgMix(h, (u8)*q);
-    h = bgMix(h, div100(bgDriveM()));
+  if (arr) {
+    h = bgMix(h, 3);
+    h = bgMix(h, g_bgArrG.type), h = bgMix(h, (u32)g_bgArrG.angle), h = bgMix(h, g_bgArrG.side), h = bgMix(h, (u32)bgPalOf());
+    h = bgMix(h, g_bgArrMin), h = bgMix(h, g_bgArrM);
+  } else {
+    h = bgMix(h, 2);
+    h = bgMix(h, trip), h = bgMix(h, tape), h = bgMix(h, lost), h = bgMix(h, (u32)bgPalOf());
+    if (tape && !lost)
+      h = bgMix(h, g_gpsHdg / 10u);  // a degree: 1.4 px of the tape
+    if (trip) {
+      char t[12];
+      driveText(t, sizeof t);
+      for (const char *q = t; *q; q++)
+        h = bgMix(h, (u8)*q);
+      h = bgMix(h, div100(bgDriveM()));
+    }
   }
   if (!h)
     h = 1;
@@ -662,13 +764,16 @@ void bgOffRoute(bool trip, bool tape) {
     return;
   if (!g_bgDirty && g_bgSentMs && nowMs() - g_bgSentMs < 900)  // at most a picture a second (the heading comes once a second)
     return;
-  bgOffCv(trip, tape);
-  if (bgSend("no route: drive time, distance, compass")) {
+  if (arr)
+    bgArriveCv();
+  else
+    bgOffCv(trip, tape);
+  if (bgSend(arr ? "arrival: the trip's time and distance" : "no route: north, drive time, distance, compass")) {
     g_bgKey = h;
     g_bgDirty = false;
   }
 }
-// worker, every tick: the switch and the night colour (optRead), the HUD there; on <-> off
+// worker, every tick: the switch (optRead), the HUD there; on <-> off
 bool bgWanted() {
   return g_optBitmap && !g_bgGaveUp && g_6wb && g_mirror && g_hostOf[1] && !miniHud() && fixedHandles();
 }

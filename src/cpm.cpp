@@ -26,7 +26,8 @@
 //       (167 / 168 Show the next turn, hud_next, and 171 / 172 Shorten long street names, hud_street_fit: v1.5 .. v1.8.02, taken
 //        out in v1.8.03 with what they did; the ids and file names stay unused)
 //       v1.8.03 (the owner, 2026-12-09), on by default (the file present = off), hud.h reads them every 5 s (optRead):
-//       230 / 231 Time left before street name           hud_time_off: "0:14 · street" while guiding
+//       230 / 231 HUD: arrival time instead of time left  hud_eta (v1.9.18; v1.8.03-v1.9.17: Time left before street name,
+//                                                         hud_time_off, the street line's "0:14 · street", taken out)
 //       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
 //       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
 //       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
@@ -264,7 +265,7 @@ enum {
   OPT_BLINK,
   OPT_HUDDBG,
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
-  OPT_TIME,     // v1.8.03: Setup > Time left before street name (v1.5 .. v1.8.02: OPT_NEXT, OPT_FIT, taken out)
+  OPT_TIME,     // v1.8.03: Setup > Time left before street name; v1.9.18: HUD: arrival time instead of time left (hud_eta)
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
   OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
   OPT_SONG,     // v1.8.03: Setup > Song title on change
@@ -284,11 +285,11 @@ Option g_options[OPT_N] = {
   { "hud_debug", 108, 109, "HUD debug log", false },  // hud.h checks the file every 5 s: in the HMI and in mm-ipod (HUD-only)
   { "debug_log", 147, 148, "CarPlay debug log", false },  // v1.1: read when the CarPlay session starts (rghook) / the HMI starts
   // v1.8.03: on unless the file is there; hud.h reads them every 5 s (in mm-ipod with the HUD-only menu)
-  { "hud_time_off", 230, 231, "Time left before street name", true, true },
+  { "hud_eta", 230, 231, "HUD: arrival time instead of time left", false },  // v1.9.18 (hud_time_off before: its row reused)
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
-  { "hud_bitmap", 470, 471, "HUD bitmap guidance", false },  // v1.9.16: off by default; hud.h reads it every 5 s
+  { "hud_bitmap_off", 470, 471, "HUD bitmap guidance", true, true },  // v1.9.18: on by default (v1.9.16-17: hud_bitmap, off)
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -1952,42 +1953,8 @@ bool setColour(int k) {
   logLine(b);
   return true;
 }
-// v1.9.16 "HUD night colours": radio buttons for hud_night_col 1..3 (no file: 3), read by hud.h every 5 s, both menus
-struct NightCol {
-  unsigned action, model;
-  const char *label;
-};
-const NightCol kNightCols[3] = { { 490, 493, "Day colours dimmed" }, { 491, 494, "Stock look" }, { 492, 495, "Orange and sky blue" } };
-const char *const kHudNightCol = "/var/opt/hmi/data/rw/carplaymenu/hud_night_col";
-int nightColLevel() {
-  return (int)flagNum(kHudNightCol, 3, 1, 3) - 1;
-}
-bool setNightCol(int k) {
-  char v[8];
-  int n = snprintf(v, sizeof v, "%d", k + 1);
-  mkdir(kCfgDir, 0777);
-  int fd = open(kHudNightCol, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  if (fd >= 0) {
-    long w = write(fd, v, (unsigned long)n);
-    (void)w;
-    close(fd);
-  }
-  for (int j = 0; j < 3; j++)
-    g_app->updateModel(kNightCols[j].model, j == k);
-  char b[120];
-  snprintf(b, sizeof b, "CarPlayMenu: HUD night colours -> %s (applies within 5 s)", kNightCols[k].label);
-  logLine(b);
-  return true;
-}
-bool onNight1(void *, const bmw::Parcel &) {
-  return setNightCol(0);
-}
-bool onNight2(void *, const bmw::Parcel &) {
-  return setNightCol(1);
-}
-bool onNight3(void *, const bmw::Parcel &) {
-  return setNightCol(2);
-}
+// (v1.9.16-v1.9.17 "HUD night colours": radio buttons 490-492 / 493-495 for hud_night_col; v1.9.18 the owner: the folder out, the
+// night colours are the default "Orange and sky blue". Ids 480-513 and texts 109-117 not to be used again.)
 bool onColOrange(void *, const bmw::Parcel &) {
   return setColour(0);
 }
@@ -2373,13 +2340,6 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = sens[k];
     self->addHandler(kSens[k].action, d);
   }
-  static const Stub nights[3] = { onNight1, onNight2, onNight3 };
-  for (int k = 0; k < 3; k++) {  // v1.9.16: both menus
-    bmw::ActionDelegate d;
-    d.object = self;
-    d.stub = nights[k];
-    self->addHandler(kNightCols[k].action, d);
-  }
   static const Stub cols[3] = { onColOrange, onColGrey, onColWhite };
   for (int k = 0; k < 3 && !kHudOnly; k++) {  // v1.1: the HUD-only menu has no Effect colour page
     bmw::ActionDelegate d;
@@ -2419,9 +2379,6 @@ bool appOnInit(bmw::PluginApp *self) {
   int lv = sensLevel(padMm());
   for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kSens[k].model, k == lv);
-  int nl = nightColLevel();
-  for (int k = 0; k < 3; k++)
-    self->updateModel(kNightCols[k].model, k == nl);
   int cl = colourLevel();
   for (int k = 0; k < 3 && !kHudOnly; k++)
     self->updateModel(kColours[k].model, k == cl);

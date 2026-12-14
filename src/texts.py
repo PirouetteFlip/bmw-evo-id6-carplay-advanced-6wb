@@ -39,7 +39,7 @@ TEXTS = {
     37: 'MINI + HUD',  # v1.5 (ghackt 1.5.3)
     63: 'BMW G series (Ethernet cluster)',  # v1.9.01 (switch kombi_g)
     # 38 'Show the next turn' (v1.5, ghackt 1.5.4) and 39 'Shorten long street names' (v1.5): out in v1.8.03 (ids kept unused)
-    59: 'Time left before street name',  # v1.8.03, Setup
+    59: 'HUD: arrival time instead of time left',  # v1.8.03, Setup (v1.9.18: was Time left before street name)
     60: 'Street name and drive time (off navi)',
     61: 'Compass (off navi)',
     62: 'Song title on change',
@@ -81,7 +81,7 @@ TEXTS = {
     76: 'Knob tilts, touchpad and knob zoom in CarPlay.',
     77: 'The version installed.',
     78: 'Pick your car. Use Other only if yours is not in the list.',
-    79: 'Puts the time left to the destination before the street name.',
+    79: 'The HUD picture shows the arrival time instead of the time left (default: the time left).',
     80: 'Without a route: the area, the road and the drive time.',
     81: 'Without a route: a compass in the picture box.',
     82: "Shows a new song's title for 5 seconds.",
@@ -111,7 +111,7 @@ TEXTS = {
     105: 'Test: headlights (2 min)',  # v1.9.14
     106: 'Polygon and bitmap lanes by day and night, then the HUD off and on. Parked, no route; film the HUD and follow the street line.',
     107: 'HUD bitmap guidance',  # v1.9.16
-    108: 'The HUD shows the guidance as one full-colour picture: the turn, the turn after it or the arrival time, and the lanes. The cluster stays as it is.',  # v1.9.16
+    108: 'The HUD shows the guidance as one full-colour picture: the turn, the turn after it or the time and distance left, and the lanes. The cluster stays as it is.',  # v1.9.16
     109: 'HUD night colours',  # v1.9.16
     110: '> HUD night colours',  # v1.9.16
     111: 'The colours of the HUD bitmap at night (headlights on). Changes show within 5 s.',  # v1.9.16
@@ -157,7 +157,7 @@ KO = {
     23: '회색',
     24: '흰색',
     25: 'HUD 디버그 로그',
-    59: '길 이름 앞에 남은 시간',
+    59: 'HUD에 남은 시간 대신 도착 시각',
     60: '경로 없을 때 도로와 주행 시간',
     61: '경로 없을 때 나침반',
     62: '노래가 바뀌면 제목',
@@ -191,7 +191,7 @@ KO = {
     76: 'CarPlay에서 노브 기울이기, 터치패드, 노브 확대를 정합니다.',
     77: '설치된 버전입니다.',
     78: '내 차종을 고르세요. 목록에 없을 때만 기타를 고릅니다.',
-    79: '길 이름 앞에 목적지까지 남은 시간을 붙입니다.',
+    79: 'HUD 그림에 남은 시간 대신 도착 시각을 보여 줍니다 (기본: 남은 시간).',
     80: '경로가 없을 때 동네, 도로, 주행 시간을 보여 줍니다.',
     81: '경로가 없을 때 그림 칸에 나침반을 보여 줍니다.',
     82: '노래가 바뀌면 제목을 5초 동안 보여 줍니다.',
@@ -220,7 +220,7 @@ KO = {
     105: '시험: 전조등 (2분)',
     106: '도형 차선과 비트맵 차선을 밤낮으로, 그다음 HUD 껐다 켜기. 주차 중, 경로 없이, HUD 촬영, 길 이름 줄 안내대로.',
     107: 'HUD 비트맵 길 안내',
-    108: 'HUD에 길 안내를 풀컬러 그림 한 장으로 보여 줍니다: 회전, 그다음 회전 또는 도착 시각, 차선. 계기판은 그대로입니다.',
+    108: 'HUD에 길 안내를 풀컬러 그림 한 장으로 보여 줍니다: 회전, 그다음 회전 또는 남은 시간과 거리, 차선. 계기판은 그대로입니다.',
     109: 'HUD 밤 색',
     110: '> HUD 밤 색',
     111: '밤(전조등 켜짐)에 HUD 비트맵의 색입니다. 바꾸면 5초 안에 보입니다.',

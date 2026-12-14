@@ -156,6 +156,7 @@ volatile int g_layoutGuess;
 volatile u32 g_picTaken, g_picRefused;
 volatile u32 g_bmZ, g_bmOn, g_bmAck, g_bmErr, g_bmErrCode, g_bmErrFkt, g_bmStop;  // v1.9.12 Test: bitmap (bmThread)
 volatile bool g_bgOn, g_bgDirty, g_bgFrameOk;  // v1.9.16: the HUD bitmap guidance (hudbg.h)
+volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the answers to C05 (ImageAddBitmap) alone, for the bitmap guidance
 void bgHide(bool frame);
 bool bgNoDistText();
 void bgIgnitionOn();
@@ -1069,10 +1070,17 @@ void onData(void *, void *is) {
         !(varVal >= 4 && varVal <= 9)) {
       if (op == kOpResultAck) {
         g_bmAck++;
+        if (fkt == 0xC05)
+          g_c05Ack++;
       } else if (op == 0xF || op == 9) {
         g_bmErrCode = errCode(op, p + 32, an);
         g_bmErrFkt = fkt;
         g_bmErr++;
+        if (fkt == 0xC05) {
+          g_c05ErrCode = g_bmErrCode;
+          g_c05ErrInfo = op == 0xF && an >= 2 ? p[33] : 0;  // 2 bytes: code, info (2026-12-14: 0c 02, then 0c 01 per part)
+          g_c05Err++;
+        }
       }
     }
     // ImageGetSize answers: [handle][w][h] (F54, 6 bytes) or [handle][01][w][h] (6WB, 7 bytes), sizes u16 big-endian. The F54 also
@@ -1772,7 +1780,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.16 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v1.9.17 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -9531,7 +9539,10 @@ bool routeScreen(Guide &g, bool got, bool have) {
 // the turn (4 of 5), and on 2026-12-09 a left turn 30 m before the camera (no route, no 0) left the HUD waiting till the car was
 // parked. With it, CarPlay's distance (150 m) and the 60 s wait after a new maneuver are not used (they stay for a car without c17).
 // newBar: a new bar value since the last call. Returns -1 without the GPS, 0 to go on holding, 4 gone on, 5 turned off.
-const u32 kBarGoneCm = 10000, kBarTurnCm = 1500, kBarTurnDeg10 = 600, kBarTurnMs = 2000;
+// v1.9.17 (a 6WA owner's log, 2026-12-13: a 6.4 km section control): its bar comes in 100 m steps about every 5 s, so at motorway
+// speed the car went more than 100 m before the next value and the warning ended by the GPS 8 times, CarPlay's guidance and the BMW
+// warning taking turns on the HUD. From a last value of kBarLongM on the end is kBarGoneLongCm on (the bar's own 0 still ends it).
+const u32 kBarGoneCm = 10000, kBarTurnCm = 1500, kBarTurnDeg10 = 600, kBarTurnMs = 2000, kBarLongM = 1000, kBarGoneLongCm = 30000;
 int barGps(bool newBar) {
   static u32 gOdo, gHdg, turnAt;
   static bool gOk;
@@ -9557,15 +9568,16 @@ int barGps(bool newBar) {
   char rNow[kPosL];
   roadNow(rNow);
   bool turned = turnAt && nowMs() - turnAt >= kBarTurnMs && gone >= kBarTurnCm && !sameS(rNow, gRoad);
-  if (gone < kBarGoneCm && !turned)
+  u32 goneCm = g_barLast >= kBarLongM ? kBarGoneLongCm : kBarGoneCm;
+  if (gone < goneCm && !turned)
     return 0;
   if (g_log) {
     char m[kPosL * 2 + 200];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 warning over by the GPS (%s): %u m gone since the bar's last value, heading %u.%u degrees away, road \"%s\" then, \"%s\" now",
-             gone < kBarGoneCm ? "turned off" : "gone on", div100(gone), turnDeg / 10, turnDeg % 10, gRoad, rNow);
+             gone < goneCm ? "turned off" : "gone on", div100(gone), turnDeg / 10, turnDeg % 10, gRoad, rNow);
     logT(m);
   }
-  return gone < kBarGoneCm ? 5 : 4;
+  return gone < goneCm ? 5 : 4;
 }
 // v1.9.05 (the owner, 2026-12-11, after the MINI build's v1.6.47 hud_fast: in town, with many turns close together, a new turn
 // came a little late): the worker slept 0.5 s between its looks at the guidance file, so what the iPhone sent (0x5201 about once a

@@ -23,6 +23,11 @@
 // since something may have hidden it (declared at the top of hud.h)
 volatile u16 g_bgShown;  // the cell shown (0x2c / 0x2d), 0 none
 volatile u32 g_bgKey, g_bgSentMs, g_bgPics, g_bgFails, g_bgLen;
+// v1.9.17 (the 2026-12-14 19:45 drive): a picture not taken is not sent again at once: kBgRetryMs later; kBgGiveUp in a row turn the
+// bitmap off for this connection (mm-ipod starts anew with the next one), the HUD gets our polygons again
+volatile u32 g_bgFailRow, g_bgRetryAt;
+volatile bool g_bgGaveUp;
+const u32 kBgRetryMs = 10000, kBgGiveUp = 3;
 const u16 kBgFrame = 0x26, kBgA = 0x2c, kBgB = 0x2d;
 u8 g_bgPic[24576];
 enum {
@@ -435,22 +440,32 @@ void bgOffCv(bool trip, bool tape) {
     bgTape(57, g_gpsHdg, !gpsLive() || g_gpsFix != 4, pal);
 }
 // ---- sending ----
-int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs = 1500) {  // to the HUD, waited for: 1 taken, -1 refused, 0 no answer
+// to the HUD, waited for: 1 taken, -1 refused, 0 no answer. v1.9.17: C05 goes as type 1 (MOST High), in one call, as the bitmap
+// tests that showed (v1.9.13: type 1 at once the fastest; the control channel, type 0, takes about 200 bytes a call). v1.9.16 sent it
+// with the drawing's type 0: the HUD refused every picture (0c 02, then 0c 01 for each of its parts) and, sent again each tick, the
+// refusals filled the MOST control channel (2026-12-14: CarPlay's sound broke, the head unit's screen went to "no signal"). C05 is
+// judged by C05's own answers (g_c05Ack / g_c05Err), the other calls by any answer of the HUD as before.
+int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs = 1500) {
   u16 host = g_hostOf[1];
   if (!host)
     return 0;
-  u32 a0 = g_bmAck, e0 = g_bmErr, t0 = nowMs();
+  bool pic = fkt == 0xC05;
+  volatile u32 *ack = pic ? &g_c05Ack : &g_bmAck, *err = pic ? &g_c05Err : &g_bmErr;
+  u32 a0 = *ack, e0 = *err, t0 = nowMs();
   noteSent(fkt, d, n);
-  if (!send(host, kFBlock, 2, fkt, kOpStartResultAck, d, n, g_tx))
+  if (!send(host, kFBlock, 2, fkt, kOpStartResultAck, d, n, pic ? 1 : g_tx))
     return 0;
   while (nowMs() - t0 < waitMs) {
-    if (g_bmAck != a0)
+    if (*ack != a0)
       return 1;
-    if (g_bmErr != e0)
+    if (*err != e0)
       return -1;
     usleep(1000);
   }
   return 0;
+}
+bool bgWaiting() {  // after a picture not taken, until g_bgRetryAt
+  return g_bgRetryAt && (int)(nowMs() - g_bgRetryAt) < 0;
 }
 void bgText(u16 h, const char *s) {  // a HUD text, ISO-8859-15
   u8 d[48];
@@ -508,13 +523,26 @@ bool bgSend(const char *what) {
     m[0] = (u8)(next >> 8), m[1] = (u8)next, m[2] = m[3] = m[4] = m[5] = 0;
     m[6] = 0x81, m[7] = (u8)(k + 1), m[8] = (u8)segs, m[9] = 0;
     memcpy(m + 10, g_bgPic + o, part);
-    if (bgCall(0xC05, m, 10 + part, 3000) <= 0) {
+    int r = bgCall(0xC05, m, 10 + part, 3000);
+    if (r <= 0) {
       g_bgFails++;
-      if (g_bgFails <= 20)
-        logf1("CarPlayMenu: HUD: v1.9.16 bitmap guidance: the picture was not taken (%u bytes)", len);
+      g_bgFailRow++;
+      g_bgRetryAt = (nowMs() + kBgRetryMs) | 1;
+      if (g_bgFailRow >= kBgGiveUp)
+        g_bgGaveUp = true;  // bgCheck turns it off
+      if (g_bgFails <= 20 && g_log) {
+        char e[200];
+        snprintf(e, sizeof e,
+                 "CarPlayMenu: HUD: v1.9.17 bitmap guidance: the picture was not taken (%u bytes, %s %02x %02x), %u in a row: %s", len,
+                 r < 0 ? "refused" : "no answer in 3 s", r < 0 ? g_c05ErrCode : 0, r < 0 ? g_c05ErrInfo : 0, g_bgFailRow,
+                 g_bgGaveUp ? "the bitmap off for this connection" : "again in 10 s");
+        logT(e);
+      }
       return false;
     }
   }
+  g_bgFailRow = 0;
+  g_bgRetryAt = 0;
   if (!g_bgFrameOk) {  // frame 38 shown, its own texts emptied (v1.9.15)
     bgText(0x29, "");
     bgText(0x2a, "");
@@ -552,6 +580,8 @@ void bgRoute(const Guide &g) {
     g_bgDirty = true;
     return;
   }
+  if (bgWaiting() || g_bmOn)  // v1.9.17: also while a bitmap test runs (it uses the same message buffer)
+    return;
   u32 st = bgStage(g);
   u32 h = 2166136261u;
   h = bgMix(h, 1);
@@ -611,6 +641,8 @@ void bgOffRoute(bool trip, bool tape) {
       bgHide(false);
     return;
   }
+  if (bgWaiting() || g_bmOn)  // v1.9.17: also while a bitmap test runs (it uses the same message buffer)
+    return;
   bool lost = !gpsLive() || g_gpsFix != 4;
   u32 h = 2166136261u;
   h = bgMix(h, 2);
@@ -638,7 +670,7 @@ void bgOffRoute(bool trip, bool tape) {
 }
 // worker, every tick: the switch and the night colour (optRead), the HUD there; on <-> off
 bool bgWanted() {
-  return g_optBitmap && g_6wb && g_mirror && g_hostOf[1] && !miniHud() && fixedHandles();
+  return g_optBitmap && !g_bgGaveUp && g_6wb && g_mirror && g_hostOf[1] && !miniHud() && fixedHandles();
 }
 void bgCheck() {
   bool want = bgWanted();
@@ -654,7 +686,9 @@ void bgCheck() {
     bgHide(true);
     tHB(2, kRemoveAll, kBgA, 0);
     tHB(2, kRemoveAll, kBgB, 0);
-    logT("CarPlayMenu: HUD: v1.9.16 bitmap guidance off: the HUD gets our polygons again");
+    logT(g_bgGaveUp ? "CarPlayMenu: HUD: v1.9.17 bitmap guidance off for this connection: 3 pictures in a row not taken; the HUD gets "
+                      "our polygons again"
+                    : "CarPlayMenu: HUD: v1.9.16 bitmap guidance off: the HUD gets our polygons again");
   }
   redrawSoon();
 }

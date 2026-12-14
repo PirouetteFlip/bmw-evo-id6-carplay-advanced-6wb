@@ -22,6 +22,21 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v1.9.17 (2026-12-14, test build)
+
+- **HUD bitmap guidance fixed.** In v1.9.16 the bitmap never showed, and with it on, CarPlay's sound could break up and the head unit's screen could go to "no signal". The pictures now go the way the test button sends them (the channel for large data).
+  - Safeguard: a picture that is refused is not sent again at once but after 10 s; after 3 refusals in a row the bitmap is off for that connection and the HUD gets the usual pictures again.
+- **Section control: the BMW warning and CarPlay's guidance no longer take turns.** A long warning (1 km or more left, a section control) stays a warning until the car has gone 300 m without a new bar value (100 m before). Found in a 6WA owner's log; the 6WB is the same.
+- **Lanes passed no longer stay.** Lanes that went away in the middle of a long step (a junction on a motorway) were held till the step's end; now only lanes that go within 300 m of the turn are held.
+
+<details><summary>Details</summary>
+
+- The bitmap's cause: the guidance bitmap (`hudbg.h` `bgCall`) sent C05 with the drawing's type 0 (the control channel, about 200 bytes a call); the HUD refused each 6-15 KB picture with `0c 02` and each further part with `0c 01`, and the same picture went again each tick: about 20,000 refusals a minute filled the control channel. The test button (`bmPic`) sends type 1. C05 now goes as type 1 in one call, judged by C05's own answers (`g_c05Ack`/`g_c05Err`; before, any answer of the HUD counted). After a refusal 10 s (`kBgRetryMs`), 3 in a row (`kBgGiveUp`) turn it off for the connection (`g_bgGaveUp`; mm-ipod starts anew with the next). Log "v1.9.17 bitmap guidance: the picture was not taken (… refused 0c 02 …)". No guidance bitmap while a bitmap test runs (the same message buffer).
+- Section control: `barGps`'s end by the distance since the bar's last value is 300 m (`kBarGoneLongCm`) when `g_barLast` ≥ 1000 m, else 100 m as before. The bar's 0 and turning off the road end it as before.
+- Lane hold (1.5.5, upstream issue #49): `lanes_shown` no longer holds lanes that went away farther than `LANE_HOLD_NEAR` (300 m) from the maneuver (log "ended (far from the maneuver, …)"). Switch `lanes_no_hold` as before.
+
+</details>
+
 ## v1.9.16 (2026-12-14, test build)
 
 - **HUD bitmap guidance (new, switched on in the menu).** With Setup > **HUD bitmap guidance** the HUD shows the guidance as one full-colour picture (184 x 89). The cluster stays as it is.

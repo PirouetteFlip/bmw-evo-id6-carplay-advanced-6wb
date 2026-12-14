@@ -660,8 +660,12 @@ static u32 cur_view(u32 *dist, char *ds, u32 cap) {
      * the distance to it has not grown more than LANE_HOLD_BACK past the least seen (driving away: passed or missed);
      * the route has not arrived (state 2) and a maneuver is current.
    Lanes from the iPhone always replace them. The MOST HUD (publish) and the KOMBI (rg_view_get) get the same lanes. Switch
-   lanes_no_hold: as before (the iPhone's lanes only). Under the state lock, as both callers are. */
+   lanes_no_hold: as before (the iPhone's lanes only). Under the state lock, as both callers are.
+   v1.9.17 (a 6WA owner's log, 2026-12-13, Naver Map): on a long step (9.8 km on, 1.3 km on) Naver showed a junction's lanes on the
+   way and then none, and they were held till the step's end, kilometres after that junction. Now they are held only when they go
+   within LANE_HOLD_NEAR of the maneuver (issue #49's case: they went a few metres before it); farther away the hold ends. */
 #define LANE_HOLD_BACK 50
+#define LANE_HOLD_NEAR 300
 static struct {
   u32 on, logged, idx, type, step, road, least;
   struct rgs_lanes set;
@@ -712,6 +716,8 @@ static const struct rgs_lanes *lanes_shown(u32 cur, u32 dist) {
     why = "another maneuver";
   else if (dist > hold.least + LANE_HOLD_BACK)
     why = "driving away";
+  else if (dist > LANE_HOLD_NEAR)
+    why = "far from the maneuver";
   if (why) {
     hold.on = 0;
     if (rg_debug_log()) {

@@ -1,8 +1,8 @@
 # bmw-evo-id6-carplay-advanced-6wb
 
-![v1.8로 네이버지도 길 안내를 띄운 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v1.8-cluster-hud.jpg)
+![v2.0 길 안내: 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v2.0-cluster-hud.jpg)
 
-*v1.8, 실제 차: 네이버지도의 258 m 앞 우회전을 계기판(왼쪽)과 HUD(오른쪽)에. 거리 막대와 순정 내비 자리의 차선까지 나옵니다. (길 이름 일부는 가렸습니다.)*
+*v2.0, 실제 차: 400 m 앞 우회전을 계기판(왼쪽)과 HUD(오른쪽)에. HUD는 그림 한 장에 화살표, 그다음 회전(300 m 뒤 좌회전), 차선을 보여 줍니다. 시험 메뉴의 샘플 화면으로 찍었습니다(길 이름은 지어낸 것).*
 
 **아이폰 CarPlay 길 안내(네이버지도 등)를 BMW 계기판과 HUD에 띄우는 프로그램**인 CarPlay Advanced(ghackt 배포본)를, BMW 6WB 디지털 계기판 + HUD 차에 맞게 고친 개인 수정판입니다.
 
@@ -30,6 +30,8 @@
 
 ### HUD 비트맵 길 안내
 
+![HUD 비트맵 길 안내의 여러 화면](docs/design/v2.0-hud-screens-ko.png)
+
 6WB 계기판 + HUD 차에서 HUD 길 안내를 순정 내비처럼 풀컬러 그림 한 장(184×89)으로 보여 줍니다(v2.0부터 기본 켬). 계기판은 그대로입니다. 끄려면 Setup > **HUD bitmap guidance**.
 
 - **왼쪽**: 회전 화살표. 회전 직전(약 90 m)에는 하늘색입니다.
@@ -42,9 +44,9 @@
 
 ### 경로가 없을 때: 동·도로·주행 시간·나침반
 
-![실제 차: 경로가 없을 때 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v1.9-no-route-cluster-hud.jpg)
+![실제 차: 경로가 없을 때 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v2.0-no-route-cluster-hud.jpg)
 
-*시험판 v1.8.03, 실제 차: 경로 없이 달릴 때 계기판(왼쪽)과 HUD(오른쪽). 맨 위 "동 · 도로"(가렸습니다), 그 아래 주행 시간, 나침반판과 방위띠. 사진은 낮 색입니다.*
+*v2.0, 실제 차, 경로 없이 곡이 바뀐 때: 맨 위 노래 제목, 그 아래 주행 시간, 계기판은 나침반판과 방위띠, HUD는 북쪽 화살표·운행 시간·거리·방위띠. GPS가 잡히지 않은 곳에서 찍어 회색입니다(GPS가 잡히면 흰색·빨간 N).*
 
 CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 안내 자리를 씁니다.
 
@@ -60,11 +62,7 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 ### 길 이름 줄: 출발 안내·노래 제목
 
-![실제 차: 곡이 바뀌었을 때 계기판(왼쪽)과 HUD(오른쪽)](docs/design/v1.9-song-cluster-hud.jpg)
-
-*시험판 v1.8.04, 실제 차, 경로 없이: 곡이 바뀌면 길 이름 줄에 "♬ 제목 - 가수"가 5초 뜨고, 그 아래 주행 시간과 나침반이 그대로 있습니다. 계기판(왼쪽)과 HUD(오른쪽)는 다른 곡일 때 찍었습니다. 사진은 낮 색입니다.*
-
-![계기판과 HUD에 나오는 것: 길 안내 중, 출발 안내, 곡이 바뀜, 길 안내 끝, 경로 없을 때](docs/design/v1.9-screens-ko.png)
+곡이 바뀌었을 때의 사진은 위 "경로가 없을 때"에 있습니다.
 
 - **길 안내 중**: 길 이름. 도착까지 남은 시간은 v2.0부터 HUD 그림에 있어 길 이름 앞에 붙이지 않습니다(v1.9는 "0:12 · 길 이름").
 - **출발 안내**: 경로를 새로 불러오면 길 이름 줄에 목적지를 10초 보여 줍니다. GPS를 잡기 전이면 출발 그림과 함께 첫 회전이 올 때까지 보여 줍니다. 남은 시간과 거리는 HUD 그림에 나옵니다.
@@ -74,7 +72,7 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 ### Setup에서 켜고 끄기
 
-![Setup 메뉴 예시: 네 옵션](docs/design/menu-setup-v1.9-ko.png)
+![Setup 메뉴 예시](docs/design/menu-setup-v2.0-ko.png)
 
 Media/Radio → CarPlay Advanced Settings → Setup의 줄입니다. 처음 설치하면 맨 위 줄만 꺼져 있고 나머지는 켜져 있습니다. 바꾸면 5초 안에 적용됩니다.
 
@@ -410,9 +408,9 @@ v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 H
 
 ## English
 
-![The cluster (left) and the HUD (right) with Naver Map's directions, v1.8](docs/design/v1.8-cluster-hud.jpg)
+![v2.0's directions on the cluster (left) and the HUD (right)](docs/design/v2.0-cluster-hud.jpg)
 
-*v1.8 in the car: Naver Map's right turn in 258 m on the cluster (left) and the HUD (right), with the distance bar and the lanes where the built-in navigation shows its own. (Part of the street name blurred.)*
+*v2.0 in the car: a right turn in 400 m on the cluster (left) and the HUD (right). The HUD's one picture has the arrow, the turn after (left in 300 m) and the lanes. Taken with the test menu's sample screens (a made-up street).*
 
 A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-advanced), which shows the iPhone's CarPlay directions (Naver Map, Apple Maps, ...) on a BMW's instrument cluster and HUD, adapted for BMWs with the **6WB digital cluster + HUD**.
 
@@ -437,6 +435,8 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 ### HUD bitmap guidance
 
+![The HUD bitmap guidance's screens](docs/design/v2.0-hud-screens.png)
+
 On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour picture (184 x 89), as the built-in navigation does (on by default from v2.0; the cluster stays as it is; Setup > **HUD bitmap guidance** turns it off).
 - **Left**: the turn arrow, sky blue right at the turn (about 90 m).
 - **Right**: far from the turn the **time left / distance left** (or the **arrival time**, a Setup option), near it (about 600 m) **the turn after and its distance**, at a roundabout the **exit number**. From 10 km without tenths.
@@ -448,9 +448,9 @@ On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour pictu
 
 ### Without a route: district, road, driving time, compass
 
-![In the car: the cluster (left) and the HUD (right) without a route](docs/design/v1.9-no-route-cluster-hud.jpg)
+![In the car: the cluster (left) and the HUD (right) without a route](docs/design/v2.0-no-route-cluster-hud.jpg)
 
-*The test build v1.8.03 in the car, driving without a route: the cluster (left) and the HUD (right). On top "district · road" (blurred), below it the driving time, the compass card and the heading tape. Day colours.*
+*v2.0 in the car, without a route, a new song: its title on top, the driving time below it; the cluster's compass card and tape, the HUD's north arrow, drive time and distance, and tape. Grey: taken where the GPS had no fix (white with a red N once it has one).*
 
 Without CarPlay directions (just driving) the cluster's and the HUD's guidance places are used too.
 - **Street line**: "district · road" where you are, from the position the built-in navigation sends when either changes; the district alone without a road.
@@ -465,11 +465,7 @@ At night the cluster's ticks are orange, so a red N was hard to see. From v1.9 t
 
 ### The street line: departure, song
 
-![In the car: a new song on the cluster (left) and the HUD (right)](docs/design/v1.9-song-cluster-hud.jpg)
-
-*The test build v1.8.04 in the car, without a route: a new song shows "♬ title - artist" in the street line for 5 s, the driving time and the compass staying below it. The cluster (left) and the HUD (right) were taken during different songs. Day colours.*
-
-![What the cluster and the HUD show: guiding, departure, a new song, the route's end, no route](docs/design/v1.9-screens.png)
+A new song's photo is under "Without a route" above.
 - **Guiding**: the street. From v2.0 the time left is in the HUD picture, not before the street name (v1.9: "0:12 · street").
 - **Departure**: a newly loaded route shows its destination in the street line for 10 s; before a GPS fix with the start picture, until the first turn. The time and distance left are in the HUD picture.
 - **Song title**: a new song shows "♬ title - artist" for 5 s, without the parts in brackets (Feat. and the like); without a route too; on the cluster only during a speed-camera warning; not for the song already playing when CarPlay connects.
@@ -478,7 +474,7 @@ At night the cluster's ticks are orange, so a red N was hard to see. From v1.9 t
 
 ### Setup options
 
-![The Setup menu, an illustration: the four options](docs/design/menu-setup-v1.9.png)
+![The Setup menu, an illustration](docs/design/menu-setup-v2.0.png)
 
 The rows of Media/Radio -> CarPlay Advanced Settings -> Setup: after the install all on but the first, applied within 5 s of a change.
 

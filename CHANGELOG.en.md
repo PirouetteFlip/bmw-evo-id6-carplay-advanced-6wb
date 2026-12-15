@@ -24,50 +24,40 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 
 ## v2.0 (2026-12-15)
 
-**In one line: the HUD's guidance is one full-colour picture now (on by default), and the G series (Ethernet cluster), MINI and 6WA get more. The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.**
+The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.
 
-**HUD (6WB cluster + HUD)**
-- **HUD bitmap guidance (on by default).** The HUD shows the guidance as one full-colour picture (184 x 89); the cluster stays as it is. Setup > HUD bitmap guidance turns it off.
-  - Left: the turn arrow, sky blue right at the turn (about 90 m).
-  - Right: far from the turn the **time left / distance left** (or the arrival time, a Setup option), near it (about 600 m) **the turn after and its distance**, at a roundabout the **exit number**. From 10 km without tenths (rounded down).
-  - Bottom: the lanes as the app sends them: recommended sky blue, possible white, not grey; lanes with several ways, up to 8 lanes.
-  - **Departure screen**: time and distance left for 10 s after a route starts (or until its first turn).
-  - **Arrival screen**: the trip's time and distance for 30 s at the destination.
-  - **Without a route**: an arrow pointing north, the drive's time and distance, a compass tape.
-  - Orange and sky blue at night. Hidden during a speed-camera warning or the built-in navigation's guidance, drawn again after.
-- **Compass and tape in 16 steps (22.5 degrees).** Cluster and HUD both turn in whole steps, at the same moment (3 degrees past a step's edge, from 5 km/h): no more tape slightly off when driving a little off north. The HUD's tape as the cluster's: N E S W only, long bars at 45 degrees, short ones at 22.5, N in vivid red.
-- **HUD pictures come faster**: made smaller with the same look (the no-route picture about 16 -> 8 KB); without a route a new one only when the heading's step changes (before: every degree).
-- **The HUD turned off and on by its button** shows the guidance again about 1.5 s later.
+![v2.0's directions on the cluster (left) and the HUD (right)](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/raw/main/docs/design/v2.0-cluster-hud.jpg)
 
-**The street line (cluster and HUD)**
-- The destination for 10 s at the departure; no time left before the street name (it is in the HUD picture).
-- Long street names no longer scroll: cut at the cell's end. Song titles 5 s.
-- The time left no longer flips between 0:00 and 0:01 just before the destination.
-- **"목적지 도착" (arrived) follows the street names' language**: Korean for Hangul, Chinese (到达目的地) for Han characters, else English (Arrived).
+**The HUD shows a full-colour picture, as the built-in navigation does** (6WB cluster + HUD)
+- The turn arrow, the time and distance left (near the turn: the turn after it) and the lanes in one picture; the arrow turns sky blue right at the turn.
+- When a route starts: the time and distance left; at the destination: the trip's time and distance.
+- Without a route: an arrow pointing north, the drive's time and distance, a heading tape.
+- On from the start; Setup > HUD bitmap guidance turns it off for the old look.
+
+![The HUD's screens](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/raw/main/docs/design/v2.0-hud-screens.png)
+
+**A cleaner heading tape.** The cluster and the HUD turn in whole 22.5-degree steps, at the same moment, so driving a little off north no longer leaves the tape off-centre.
 
 **Fixed**
-- **Section control**: the speed-camera warning and CarPlay's guidance took turns; a long warning (1 km or more left) now lasts until the car went 300 m without a bar.
-- **Lanes left behind**: only lanes that went within 300 m of the turn are held (a junction's lanes shown for a moment on a long motorway stretch stayed to its end).
-- A picture met by a speed-camera warning while it went in is not shown over the warning.
-- Without a route, the HUD's tape follows the heading during a speed-camera warning too.
+- During section control, the built-in warning and CarPlay's directions took turns
+- A motorway junction's lanes stayed long after it
+
+**More cars**
+- **G series (Ethernet cluster)**: 대구ll오사방's work, made and tested on his G30: steadier and quicker lanes, no frozen arrow when the cluster rejects a route, and Naver Map's lanes no longer missing. Pick **BMW G series** as the car type.
+- **6WA cluster**: with the car type **BMW 6WA cluster**, the time left, the departure line and the screen without a route (not tried on a 6WA yet).
+- **MINI**: fixes from 서울ll뮈헴's (shinjy0720) MINI build, with his permission. For a MINI his build, [MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer), is recommended.
+- The car type "Automatic" is called **Other (automatic)** now; the setting stays as it was.
 
 **Menu**
-- A short description on the right of each row. With the head unit in **Korean the menu is Korean**, in **Simplified Chinese it is Chinese** (new, not seen in a car yet).
-- The car type "Automatic" is **"Other (automatic)"**, at the bottom; found to be a 6WB, it does all "BMW 6WB cluster" does. An "Automatic" setting stays as it was.
-- **BMW 6WA cluster** gets the time left, the departure and the screen without a route (district, road, drive time, compass) too (not tried on a 6WA yet).
-- One "Debug log" row for the CarPlay and HUD logs, on from the first install.
-- "Install update from USB" restarts the head unit when it succeeded; the USB rows' ticks stay.
+- In **Korean** when the head unit is set to Korean, with a description for each row; a Simplified Chinese menu too.
+- An update installed from USB restarts the head unit by itself.
 
-**G series (Ethernet cluster)** — only with the car type **BMW G series (Ethernet cluster)**. Made and checked on a G30 540i (TMAP) by 대구ll오사방.
-- Composite lanes (several arrows a lane), a 120 ms position feed, no more previous / next lanes flashing at a junction, a new road's lanes sooner.
-- A route graph the KOMBI rejects: cleared, sent again 10 s later, off after 3 in a row (the arrow stayed until a reboot before). The one rejection he traced (Type40 0x26): the BMW navigation first, then drawn again once.
-- TMAP: lanes kept when only the maneuver numbers change, a near turn's new lanes taken sooner, motorway IC / JC lanes shown quickly.
-- **Naver Map: lanes missing for a whole turn, fixed.** Naver changes the lane reference a little before the turn; it was blocked as the old turn's.
-- The first lanes shown are an exception to the graph's 5 s redraw limit.
-- Log files copied to USB are named in Korean time.
-- Not testable on this build's car (6WB): try it on other G cars once his car has confirmed it.
-
-**MINI** — the car type "MINI" (one arrow display) draws the HUD as shinjy0720's MINI build (the turn in the middle, the lanes in the lane cell below, the distance bar, the compass without a route). Not tried in a MINI. **For a MINI, shinjy0720's MINI build is recommended** (see the README).
+**Thank you**
+- **대구ll오사방**: built and tested the G series support on his G30, many times over.
+- **서울ll뮈헴** (shinjy0720): allowed his MINI build's fixes in.
+- **울산ll푸른산**: showed how to draw in the HUD's lane cell.
+- The cafe members who sent logs and photos (4딸라, the G30 and G32 owners), and the GitHub issue authors who sent the Chinese words.
+- st1ng, ghackt, bugfinderx, NBT-AAD (nanaisu), JayJay3071 and Mapbox, whose work all this stands on.
 
 <details><summary>Details</summary>
 
@@ -273,7 +263,7 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 **In one line: a new turn, distance or street is drawn at once; a street name or song title too long for the cluster's street cell scrolls; the ticks of Install update from USB and Copy logs to USB stay.**
 
 - **Drawn at once**: while our guidance shows, the guidance file is looked at every 0.1 s and anything new (maneuver, lanes, distance, unit, street) is drawn at once (it waited for a look every 0.5 s: 0.25 s late on average). Nothing more is sent, only sooner. As in the MINI build (v1.6.47) of 서울II뮈헴. Setup > Quick redraw on a new turn turns it off. Not for the G series (Ethernet cluster).
-- **Long texts scroll (6WB)**: a line wider than the street cell (the cluster's about 10 Hangul characters, measured 2026-12-09) stays 2 s, moves one character every 0.5 s, stays 1.5 s at its end, then starts again. A short head such as "0:14 · " or "탄방동 · " stays where it is. The HUD gets the same line. A long song title stays until it has scrolled through once (20 s at most). Setup > Scroll long street names turns it off. Not on a 6WA (its cell not measured).
+- **Long texts scroll (6WB)**: a line wider than the street cell (the cluster's about 10 Hangul characters, measured 2026-12-09) stays 2 s, moves one character every 0.5 s, stays 1.5 s at its end, then starts again. A short head such as "0:14 · " or "가나동 · " stays where it is. The HUD gets the same line. A long song title stays until it has scrolled through once (20 s at most). Setup > Scroll long street names turns it off. Not on a 6WA (its cell not measured).
 - **Ticks**: Install update from USB and Copy logs to USB keep their tick on success (off at the next press, on again when it succeeds; gone with a restart). The copy ticks 1 s after the copy. Restart head unit: 5 s as before.
 - Setup has two more rows (on by default): Quick redraw on a new turn, Scroll long street names.
 

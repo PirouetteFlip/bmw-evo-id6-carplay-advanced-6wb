@@ -16,7 +16,7 @@ The README's (v1.9):
 screens9    v1.9-screens.png                the cluster and the HUD while guiding, at a departure, on a new song, at a route's end and
                                             without a route (cells from the code, texts in a stand-in font cut at each screen's width)
 compass9    v1.9-compass.png                the compass without a route: by day, at night up to v1.8.03 and from v1.8.04
-menu9       menu-setup-v1.9.png             an illustration of Setup's four options
+menu9       menu-setup-v2.0.png             an illustration of Setup's rows (v2.0; v1.9: menu-setup-v1.9.png, four options)
 (v1.9-no-route-cluster-hud.jpg is a car photo with the street line blurred, not made here.)
 Older (English only, linked from the changelog): lanes (v1.5-lanes.png), roundabout (roundabout-straight-v1.5.png), menu
 (menu-v1.5.png).
@@ -525,31 +525,33 @@ def compass9():
     save(S, 'v1.9-compass.png')
 
 
-def menu9():
-    W, H = 760, 700
+def menu9():  # v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
+    W, H = 760, 860
     S = Image.new('RGB', (W, H), (22, 26, 32))
     d = ImageDraw.Draw(S)
     d.text((30, 20), 'Setup', font=f(30, True), fill=(255, 255, 255))
-    rows = [('> Car and HUD type', None, None), ('> Debug logs', None, None),
-            ('Time left before street name', True, T('0:12 · street', '0:12 · 길 이름')),
+    rows = [('> Car and HUD type', None, None), ('Debug log', True, T('for bug reports (on after the first install)', '문제 보고용 (처음 설치하면 켜짐)')),
+            ('HUD: arrival time instead of time left', False, T('14:32 instead of 0:12 (off)', '0:12 대신 14:32 (꺼짐)')),
+            ('HUD bitmap guidance', True, T('one full-colour HUD picture', 'HUD에 풀컬러 그림 한 장')),
             ('Street name and drive time (off navi)', True, T('district · road, 0:05', '동 · 도로, 0:05')),
             ('Compass (off navi)', True, T('compass and tape', '나침반과 방위띠')),
             ('Song title on change', True, T('♬ title - artist, 5 s', '♬ 제목 - 가수, 5초'))]
     for i, (r, box, note) in enumerate(rows):
-        y = 80 + i * 78
-        d.rounded_rectangle((25, y, W - 25, y + 64), 8, fill=(45, 60, 85) if box else (36, 40, 48))
-        if box:
-            d.rectangle((45, y + 20, 69, y + 44), outline=(220, 220, 220), width=2)
-            d.line((49, y + 32, 56, y + 40, 66, y + 24), fill=(255, 255, 255), width=3)
-            d.text((90, y + 22), r, font=f(23), fill=(255, 255, 255), anchor='lm')
-            d.text((90, y + 48), note, font=f(17), fill=(185, 195, 210), anchor='lm')
+        y = 80 + i * 92
+        d.rounded_rectangle((25, y, W - 25, y + 76), 8, fill=(45, 60, 85) if box else (36, 40, 48))
+        if box is not None:
+            d.rectangle((45, y + 26, 69, y + 50), outline=(220, 220, 220), width=2)
+            if box:
+                d.line((49, y + 38, 56, y + 46, 66, y + 30), fill=(255, 255, 255), width=3)
+            d.text((90, y + 26), r, font=f(23), fill=(255, 255, 255), anchor='lm')
+            d.text((90, y + 54), note, font=f(17), fill=(185, 195, 210), anchor='lm')
         else:
-            d.text((50, y + 32), r, font=f(23), fill=(255, 255, 255), anchor='lm')
-    d.text((30, H - 76), T('Blue rows (v1.9): on from the start; a change applies within 5 s.',
-                         '파란 줄(v1.9): 처음부터 켜져 있고, 바꾸면 5초 안에 적용됩니다.'), font=f(19), fill=(220, 220, 220))
+            d.text((50, y + 38), r, font=f(23), fill=(255, 255, 255), anchor='lm')
+    d.text((30, H - 76), T('Ticked rows: on from the start; a change applies within 5 s.',
+                         '체크된 줄: 처음부터 켜져 있고, 바꾸면 5초 안에 적용됩니다.'), font=f(19), fill=(220, 220, 220))
     d.text((30, H - 42), T('Illustration (the car looks different). Media/Radio -> CarPlay Advanced Settings -> Setup',
                          '예시 그림 (실제 화면과 다름). Media/Radio → CarPlay Advanced Settings → Setup'), font=f(18), fill=(180, 180, 180))
-    save(S, 'menu-setup-v1.9.png')
+    save(S, 'menu-setup-v2.0.png')
 
 
 JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu, 'lanes8': lanes8, 'arrows8': arrows8,

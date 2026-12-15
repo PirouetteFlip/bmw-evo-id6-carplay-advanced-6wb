@@ -75,6 +75,8 @@ class Usb(unittest.TestCase):
         sh.write_text(u)
         e = dict(os.environ, PATH=path)
         e.pop('TZ', None)
+        if act == 'update' and 'USB_NO_REBOOT' not in env and 'USB_ONOFF_BINS' not in env:
+            e['USB_NO_REBOOT'] = '1'  # v1.9.09: a good install restarts the unit (test_v1909_reboot_after_install)
         e.update(env)
         subprocess.run(['/bin/sh', str(sh), act, 'test'], timeout=60, env=e)
         return Path(root, 'dev/shmem/carplaymenu-usb.result').read_text().strip()
@@ -128,7 +130,7 @@ class Usb(unittest.TestCase):
             self.assertEqual(self.run_usb(r, 'update', path=b), 'fail another install (%d) is going on' % os.getpid())
             (il / 'pid').write_text('%d\n' % dead.pid)
             self.assertEqual(self.run_usb(r, 'update', path=b, LD_PRELOAD='/nowhere/librghook.so'),
-                             'ok CPA_own_v1.5 installed: restart the head unit')
+                             'ok CPA_own_v1.5 installed: restarting the head unit')
             self.assertFalse(il.exists())
             self.assertIn('preload []', (r / 'dev/shmem/carplaymenu-update.log').read_text())
             self.assertIn("the installer's stale lock removed", (r / 'dev/shmem/carplaymenu-usb.log').read_text())
@@ -155,7 +157,7 @@ class Usb(unittest.TestCase):
                     (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
             self.assertTrue(self.run_usb(r, 'update').startswith('fail not a HUD-only'))
             (r / 'var/opt/hmi/data/rw/Plugins/CarPlayMenu/hud_only').write_text('1')
-            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10 installed: restart the head unit')
+            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10 installed: restarting the head unit')
             log = (r / 'dev/shmem/carplaymenu-update.log').read_text()
             self.assertIn('--payload %s/fs/sda1/opt/cpa-own/CPA_own_v1.10/plugin --kind id6 --mode hud --yes' % r, log)
             self.assertTrue([f for f in os.listdir(r / 'mnt/umassT') if f.endswith('_update.log')])
@@ -165,7 +167,7 @@ class Usb(unittest.TestCase):
                 (f / 'plugin').mkdir(parents=True)
                 (f / 'VERSION.txt').write_text('x')
                 (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
-            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restart the head unit')
+            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restarting the head unit')
             # v1.6.09: after a good install only its own copy stays; a failed one removes nothing
             dest = r / 'fs/sda1/opt/cpa-own'
             self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09'])
@@ -177,7 +179,7 @@ class Usb(unittest.TestCase):
             self.assertTrue(self.run_usb(r, 'update').startswith('fail CPA_own_v1.11 not installed'))
             self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09', 'CPA_own_v1.11', 'keep.txt'])
             (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
-            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.11 installed: restart the head unit')
+            self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.11 installed: restarting the head unit')
             self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.11', 'keep.txt'])
             self.assertIn('update: 1 earlier copies removed', (r / 'dev/shmem/carplaymenu-usb.log').read_text())
 
@@ -228,7 +230,7 @@ class Usb(unittest.TestCase):
             names = sorted(f.split('_', 3)[3] for f in os.listdir(r / 'mnt/umassT') if f.startswith('cpa_'))
             # v1.8.04: cpa_<MMDD>_<HHMM>_<kind>.log by the log's own time; the same name and another size: _2, _3, ...
             self.assertEqual(names, ['menu.log', 'menu.log', 'menu_2.log', 'menu_3.log', 'rghook.log', 'update.log', 'usb.log'])
-            t4 = time.strftime('%m%d_%H%M', time.gmtime(old))  # no carplaymenu-tz here: UTC, like the names
+            t4 = time.strftime('%m%d_%H%M', time.gmtime(old + 9 * 3600))  # v1.9.09: no carplaymenu-tz here: Korean time
             self.assertTrue(os.path.exists(r / 'mnt/umassT' / ('cpa_%s_menu.log' % t4)))
             # copied again: nothing new but usb.sh's own log (it grew)
             res = self.run_usb(r, 'copy')
@@ -242,6 +244,28 @@ class Usb(unittest.TestCase):
             (r / 'var/opt/hmi/data/rw/Plugins/CarPlayMenu/hud_only').write_text('1')
             self.assertTrue(self.run_usb(r, 'update').startswith('ok CPA_own_v1.5.02 installed'))
             self.assertIn('installer-said-this', (k / 'carplaymenu-update.log').read_text())
+
+    def test_v1909_reboot_after_install(self):
+        # v1.9.09: a good install restarts the head unit at once (appreset); a failed one does not
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            self.tree(r)
+            calls = r / 'calls'
+            onoff = r / 'OnOffDSICommander'
+            onoff.write_text('#!/bin/sh\necho "onoff $*" >> %s\nexit 0\n' % calls)
+            onoff.chmod(0o755)
+            (r / 'var/opt/hmi/data/rw/Plugins/CarPlayMenu/hud_only').write_text('1')
+            f = r / 'mnt/umassT/CPA_own_v1.9.09'
+            (f / 'plugin').mkdir(parents=True)
+            (f / 'VERSION.txt').write_text('x')
+            (f / 'carplay-advanced.sh').write_text('echo FAILED; exit 3\n')
+            res = self.run_usb(r, 'update', USB_ONOFF_BINS=str(onoff), USB_REBOOT_WAIT='0')
+            self.assertTrue(res.startswith('fail CPA_own_v1.9.09 not installed'), res)
+            self.assertFalse(calls.exists())
+            (f / 'carplay-advanced.sh').write_text('echo SUCCESS: install completed\n')
+            self.run_usb(r, 'update', USB_ONOFF_BINS=str(onoff), USB_REBOOT_WAIT='0')
+            self.assertEqual(calls.read_text(), 'onoff appreset\n')
+            self.assertIn('update: restarting the head unit now', (r / 'dev/shmem/carplaymenu-usb.log').read_text())
 
     def test_v1502_reboot(self):
         # v1.5.02: "Restart head unit": OnOffDSICommander appreset, then (still running) libcpreboot.so; waits for another run, and

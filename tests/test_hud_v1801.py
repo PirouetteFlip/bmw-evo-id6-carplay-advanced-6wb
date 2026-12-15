@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location('p6', ROOT / 'tests' / 'test_hud_6
 p6 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p6)
 EXTRA = r"""
+    else if (!strcmp(cmd, "noscroll")) {}  // v1.9.05 (no scroll since v1.9.06: nothing to do)
     else if (!strcmp(cmd, "car6")) { g_car = kCar6wbHud; g_hostOf[1] = 0x0102; g_mirror = 1; use6wb("test"); }
     else if (!strcmp(cmd, "mark")) printf("MARK\n");
     else if (!strcmp(cmd, "pos")) {  // pos <hex bytes>: a 27b status from 52/00 (200d) to the HMI (2022)
@@ -114,7 +115,8 @@ class HudV1801(unittest.TestCase):
         """dong · road in the street line on both terminals, the panel shown, c07 and the texts again (the HUD's shift), the
         unit empty (v1.8.02: the distance cell the driving time, the compass drawn); a new road: the street line only; no road:
         the dong alone; empty: v1.8.02 the street line empty, the rest stays (v1.8.01: the panel hidden)"""
-        sc, out = self.scenes('pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로12번길'), 'addr',
+        # the whole line as composed (v1.9.05: wider than the cluster's cell it scrolls: tests/test_hud_v1905.py)
+        sc, out = self.scenes('noscroll', 'pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로12번길'), 'addr',
                               'pos ' + pos_bytes('가나', '가나구', '가나다동', '다라로'), 'addr', 'addr',
                               'pos ' + pos_bytes('가나', '가나구', '가나다동'), 'addr',
                               'pos 02 00', 'addr')

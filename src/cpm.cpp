@@ -26,10 +26,13 @@
 //       (167 / 168 Show the next turn, hud_next, and 171 / 172 Shorten long street names, hud_street_fit: v1.5 .. v1.8.02, taken
 //        out in v1.8.03 with what they did; the ids and file names stay unused)
 //       v1.8.03 (the owner, 2026-12-09), on by default (the file present = off), hud.h reads them every 5 s (optRead):
-//       230 / 231 Time left before street name           hud_time_off: "0:14 · street" while guiding
+//       230 / 231 HUD: arrival time instead of time left  hud_eta (v1.9.18; v1.8.03-v1.9.17: Time left before street name,
+//                                                         hud_time_off, the street line's "0:14 · street", taken out)
 //       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
 //       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
 //       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
+//       v1.9.05 had two more rows (250-257, texts 64 / 65: Quick redraw on a new turn, Scroll long street names); v1.9.06 takes
+//       both out (the quick redraw is always on, the switch file hud_fast_off still stops it; the scroll is gone). Not used again.
 //       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
 //                                           (ghackt 1.5.4's "Large lane arrows" is left out: our own lanes on a 6WB)
 //     iDrive control
@@ -262,10 +265,11 @@ enum {
   OPT_BLINK,
   OPT_HUDDBG,
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
-  OPT_TIME,     // v1.8.03: Setup > Time left before street name (v1.5 .. v1.8.02: OPT_NEXT, OPT_FIT, taken out)
+  OPT_TIME,     // v1.8.03: Setup > Time left before street name; v1.9.18: HUD: arrival time instead of time left (hud_eta)
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
   OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
   OPT_SONG,     // v1.8.03: Setup > Song title on change
+  OPT_BITMAP,   // v1.9.16: Setup > HUD bitmap guidance
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -281,10 +285,11 @@ Option g_options[OPT_N] = {
   { "hud_debug", 108, 109, "HUD debug log", false },  // hud.h checks the file every 5 s: in the HMI and in mm-ipod (HUD-only)
   { "debug_log", 147, 148, "CarPlay debug log", false },  // v1.1: read when the CarPlay session starts (rghook) / the HMI starts
   // v1.8.03: on unless the file is there; hud.h reads them every 5 s (in mm-ipod with the HUD-only menu)
-  { "hud_time_off", 230, 231, "Time left before street name", true, true },
+  { "hud_eta", 230, 231, "HUD: arrival time instead of time left", false },  // v1.9.18 (hud_time_off before: its row reused)
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
+  { "hud_bitmap_off", 470, 471, "HUD bitmap guidance", true, true },  // v1.9.18: on by default (v1.9.16-17: hud_bitmap, off)
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -330,14 +335,17 @@ struct CarType {
   const char *word, *label;
 };
 // MINI + HUD (mini_hud): 1.5.3, ghackt/Carplay-advanced-installer issue #45 (CPA_own: ids 163/164; upstream's 147/148 are our CarPlay debug log)
-const int kNCars = 6;
+// BMW G series (g_series): v1.9.01, also writes kombi_g (the Ethernet KOMBI's G series changes, rgkombi.cpp / kombi.h); hud.h reads
+// the word as Automatic
+const int kNCars = 7;
 // clang-format off
-const CarType kCars[kNCars] = { { 124, 129, "auto", "Automatic" },
+const CarType kCars[kNCars] = { { 124, 129, "auto", "Other (automatic)" },
                                 { 125, 130, "6wa", "BMW 6WA cluster" },
                                 { 126, 131, "6wb", "BMW 6WB cluster" },
                                 { 127, 132, "6wb_hud", "BMW 6WB cluster + HUD" },
                                 { 128, 133, "mini", "MINI" },
-                                { 163, 164, "mini_hud", "MINI + HUD" } };
+                                { 163, 164, "mini_hud", "MINI + HUD" },
+                                { 246, 247, "g_series", "BMW G series (Ethernet cluster)" } };
 // clang-format on
 const char *const kHudCar = "/var/opt/hmi/data/rw/carplaymenu/hud_car";
 // the radio button for the word in hud_car (no file or a word it does not know: Automatic)
@@ -377,6 +385,16 @@ void loadOptions() {
   for (int i = 0; i < OPT_N; i++) {
     optPath(i, p, sizeof p);
     g_options[i].on = g_options[i].inv ? !flagGet(p) : flagGet(p);
+  }
+  // v1.9.09: one "Debug log" row (Setup) for debug_log and hud_debug; a car with only one of them on gets both
+  if (g_options[OPT_DBG].on != g_options[OPT_HUDDBG].on) {
+    bool on = g_options[OPT_DBG].on || g_options[OPT_HUDDBG].on;
+    mkdir(kCfgDir, 0777);
+    for (int i = OPT_HUDDBG; i <= OPT_DBG; i++) {
+      g_options[i].on = on;
+      optPath(i, p, sizeof p);
+      flagSet(p, on);
+    }
   }
   snprintf(p, sizeof p, "%s/hud_lane_row", kCfgDir);  // v1.5: the cluster's lane row is gone (hud.h no longer reads it)
   unlink(p);
@@ -1734,8 +1752,8 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_HUDDBG || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS ||
-         i == OPT_SONG;  // v1.1: fill, blink
+  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG ||
+         i == OPT_BITMAP;  // v1.1: fill, blink
                                                                                                                  // and colour left
 }
 
@@ -1815,7 +1833,7 @@ bool toggle(int i) {
     logLine(b);
     return true;
   }
-  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG) {  // v1.8.03: the HUD reads them every 5 s
+  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG || i == OPT_BITMAP) {  // v1.8.03: the HUD reads them every 5 s
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies within 5 s)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -1829,6 +1847,13 @@ bool toggle(int i) {
     return true;
   }
   if (i == OPT_DBG) {  // v1.1: mm-ipod reads debug_log when a CarPlay session starts; this menu's own lines after a restart
+    // v1.9.09 (the owner, 2026-12-13): one "Debug log" row for both logs: hud_debug (the HUD's calls, seen within 5 s) follows it
+    {  // the file only: its model has no row (the HUD-only menu does not even define it)
+      char q[128];
+      g_options[OPT_HUDDBG].on = on;
+      optPath(OPT_HUDDBG, q, sizeof q);
+      flagSet(q, on);
+    }
     char b[200];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies at the next CarPlay connection; the per-event lines go to /var/iap/rghook.log)",
              g_options[i].label, on ? "ON" : "OFF");
@@ -1928,6 +1953,8 @@ bool setColour(int k) {
   logLine(b);
   return true;
 }
+// (v1.9.16-v1.9.17 "HUD night colours": radio buttons 490-492 / 493-495 for hud_night_col; v1.9.18 the owner: the folder out, the
+// night colours are the default "Orange and sky blue". Ids 480-513 and texts 109-117 not to be used again.)
 bool onColOrange(void *, const bmw::Parcel &) {
   return setColour(0);
 }
@@ -1947,6 +1974,19 @@ bool setCar(int k) {
     long w = write(fd, kCars[k].word, n);
     (void)w;
     close(fd);
+  }
+  {  // v1.9.01: kombi_g present only with BMW G series (read by mm-ipod at the next CarPlay connection)
+    char kg[96];
+    snprintf(kg, sizeof kg, "%s/kombi_g", kCfgDir);
+    if (k == kNCars - 1) {
+      int f = open(kg, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+      if (f >= 0) {
+        long w = write(f, "1", 1);
+        (void)w;
+        close(f);
+      }
+    } else
+      unlink(kg);
   }
   for (int j = 0; j < kNCars; j++)
     g_app->updateModel(kCars[j].model, j == k);
@@ -1970,6 +2010,9 @@ bool onCar3(void *, const bmw::Parcel &) {
 }
 bool onCar4(void *, const bmw::Parcel &) {
   return setCar(4);
+}
+bool onCar6(void *, const bmw::Parcel &) {
+  return setCar(6);
 }
 bool onCar5(void *, const bmw::Parcel &) {
   return setCar(5);
@@ -2018,6 +2061,9 @@ bool onCompass(void *, const bmw::Parcel &) {
 }
 bool onSong(void *, const bmw::Parcel &) {
   return toggle(OPT_SONG);
+}
+bool onBitmap(void *, const bmw::Parcel &) {  // v1.9.16
+  return toggle(OPT_BITMAP);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2149,7 +2195,17 @@ again:
     goto again;
   }
   if (st == 2 && g_app) {
+    // v1.9.05 (the owner, 2026-12-11): "Install update from USB" and "Copy logs to USB" keep their tick (it goes with the row's
+    // next press, which takes it off at once, or the restart); the copy's 1 s after usb.sh's "ok" (hu-omap has no sync: the owner
+    // never had a copy cut short with no wait at all, the stick takes a moment to pull). The restart's for 5 s as before (the 5 s
+    // had no other reason).
+    if (kind == 0)
+      usleep(1000000);
+    if (g_runs != run)  // pressed again meanwhile: that run ticks
+      return 0;
     g_app->updateModel(model, true);
+    if (kind != 2)
+      return 0;
     usleep(5000000);
     if (g_runs == run)
       g_app->updateModel(model, false);
@@ -2202,7 +2258,8 @@ bool onReboot(void *, const bmw::Parcel &) {
 // Test: HUD text shift (216 and 226 out, their tests done; staletest / abtest / lanegallery still run from the test channel).
 // v1.7.13: the row is Test: camera warning (camtest; shifttest still on the test channel). v1.8.01: Test: street texts (streettest).
 // v1.8.02: Test: v1.8.02 (v1802test: the colon's fall-backs, a note in front of a song, the compass's bridges; streettest out)
-const unsigned kActTest2 = 221, kModelTest2 = 222;
+// v1.9.06: Test: separators (septest: five separators after the time left; v1802test out)
+// (221, model 222: v1.9.06 Test: separators, out in v1.9.14: done, kept as it was; septest still on the test channel)
 const char *const kHudCmd = "/dev/shmem/carplaymenu-hudcmd";
 bool askTest(unsigned model, const char *word, const char *name) {
   if (g_app)
@@ -2226,8 +2283,24 @@ bool askTest(unsigned model, const char *word, const char *name) {
   logLine(m);
   return true;
 }
-bool onTest2(void *, const bmw::Parcel &) {  // v1.8.02 (v1.8.01: streettest; v1.7.13: camtest; v1.7.12: shifttest; v1.7.10, v1.7.11: abtest)
-  return askTest(kModelTest2, "v1802test\n", "v1.8.02 (about 3 min, parked, no route, film the cluster and the HUD)");
+// v1.9.09's Test: type 0 vs 4 (txtest, still on the test channel) and "Force transmission type 4" (226 / 216): out in v1.9.14, done
+// (the owner, 2026-12-14: type 4 showed the same and gave nothing; the switch hud_tx stays the installer's --hud-tx)
+// v1.9.12 (the owner, 2026-12-14): Test: bitmap ("bmtest", hud.h bmThread): which HUD and cluster cells take a C05 picture
+// v2.0: the row is Test: picture swap ("bgswap", hud.h bgSwapTest); bmtest stays on the test channel
+const unsigned kActTest5 = 440, kModelTest5 = 441;
+bool onTest5(void *, const bmw::Parcel &) {
+  return askTest(kModelTest5, "bgswap\n", "picture swap on the HUD (about 70 s, parked, no route, film the HUD)");
+}
+// v1.9.13 (the owner: one button each): Test: bitmap on the cluster ("bmtestk": the cluster's cells alone)
+const unsigned kActTest6 = 450, kModelTest6 = 451;
+bool onTest6(void *, const bmw::Parcel &) {
+  // v2.0: the row is Test: sample screens ("demotest", hud.h demoGuide); bmtestk stays on the test channel
+  return askTest(kModelTest6, "demotest\n", "sample screens on the cluster and the HUD (2 minutes, parked, no route, photos)");
+}
+// v1.9.14 (the owner: a test a thing to film): Test: headlights ("bmtestn": polygon and bitmap lanes, the lights, the HUD off and on)
+const unsigned kActTest7 = 460, kModelTest7 = 461;
+bool onTest7(void *, const bmw::Parcel &) {
+  return askTest(kModelTest7, "bmtestn\n", "headlights (about 2 minutes, parked, no route, film the HUD, follow the street line)");
 }
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
@@ -2249,9 +2322,11 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
-                                     onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
-                                     onCompass,    onSong };
+  static const Stub stubs[] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
+                                onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
+                                onCompass,    onSong, onBitmap };
+  // v1.9.06: one handler for every row of g_options (v1.9.05 added two rows and no handlers: they did nothing in the car)
+  static_assert(sizeof stubs / sizeof stubs[0] == OPT_N, "a handler for every option row");
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     if (kHudOnly && !inHudMenu(i))
@@ -2274,7 +2349,7 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cols[k];
     self->addHandler(kColours[k].action, d);
   }
-  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5 };
+  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5, onCar6 };
   for (int k = 0; k < kNCars; k++) {
     bmw::ActionDelegate d;
     d.object = self;
@@ -2292,8 +2367,12 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActReboot, d);  // v1.5.02
     d.stub = usb::onVersion;
     self->addHandler(usb::kActVersion, d);  // v1.6
-    d.stub = usb::onTest2;
-    self->addHandler(usb::kActTest2, d);  // v1.7.02, the owner's Tests folder (no row in the other menu: never pressed there)
+    d.stub = usb::onTest5;
+    self->addHandler(usb::kActTest5, d);  // v1.9.12, the owner's Tests folder (no row in the other menu: never pressed there)
+    d.stub = usb::onTest6;
+    self->addHandler(usb::kActTest6, d);  // v1.9.13
+    d.stub = usb::onTest7;
+    self->addHandler(usb::kActTest7, d);  // v1.9.14
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2312,7 +2391,6 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   self->updateModel(usb::kModelVersion, false);
-  self->updateModel(usb::kModelTest2, false);
   logLine("CarPlayMenu: onInit, handlers registered");
   return ok;
 }

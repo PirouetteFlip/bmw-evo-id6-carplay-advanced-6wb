@@ -111,6 +111,7 @@ static void layoutLine() {
 }
 int main() {
   g_log = logLine;
+  g_autoLearn = true;  // v1.9.06: Automatic learning as these tests were written (test_hud_v1906.py turns it off)
   S.streamCtor = sCtor; S.streamWrite = sWrite; S.streamSend = sSend; S.streamDtor = sDtor;
   static char cli[0x400];
   g_cli = cli; g_attached = 1; g_registered = 1; g_client = 7; g_self = 0x205e; g_host = 0x0101; g_hostOf[0] = 0x0101;

@@ -22,8 +22,29 @@ struct rg_view {
                                     6 proceed to route) */
   unsigned known;                /* 1 = the current maneuver's own data (0x5202) arrived */
   unsigned lane_index;           /* the iPhone's current lane guidance index */
+  unsigned transition_pending, transition_age, transition_ready; /* B3-B3 evidence */
+  unsigned lp_generation;        /* LP-08: nonzero only for current explicitly referenced, freshly received lane set */
+  unsigned fr_update_seq, fr_update_ms; /* FR-01: complete active distance update, independent of debug logging */
+  unsigned lane_epoch;           /* v1.9.01 G series (Ethernet only): bumped at a reroute / arrival / ended route (rghook.c kl) */
 };
 
+enum { CC_LANE, CC_MAN, CC_FEED, CC_WORKER, CC_HOLD, CC_AWAY, CC_GRAPH, CC_WITHIN, CC_D1, CC_D2, CC_TRACE, CC_B3, CC_FALLBACK, CC_DEBUG, CC_COUNT };
+static const unsigned cc_default[CC_COUNT] = {7,4,120,120,600,250,5000,0,12000,2000,256,1,1,2};
+#ifdef G30_CC
+unsigned rg_g30_value(unsigned i);
+int rg_g30_profile_valid(void);
+#else
+static inline unsigned rg_g30_value(unsigned i) { return cc_default[i]; }
+static inline int rg_g30_profile_valid(void) { return 0; }
+#endif
+
+/* Keep v1.9.03 timeout policy; no return to the historical 50-second blank. */
+enum rg_transition_action { RG_TRANS_PASS, RG_TRANS_WAIT, RG_TRANS_CLEAR, RG_TRANS_LATE };
+static inline int rg_transition_decide(const struct rg_view *v, int shown, unsigned index, unsigned epoch) {
+  if (!v->active || v->rs != 1 || !v->transition_pending || v->transition_ready ||
+      (shown && (v->index == index || v->lane_epoch != epoch))) return RG_TRANS_PASS;
+  return v->transition_age >= rg_g30_value(CC_HOLD) ? RG_TRANS_LATE : RG_TRANS_WAIT;
+}
 int rg_view_get(struct rg_view *v);                        /* rghook.c: 1 = guidance state filled in, 0 = none yet */
 int rg_file_read(const char *path, char *buf, unsigned cap); /* rghook.c: bytes read (NUL-terminated), -1 = no file */
 int rg_file_write(const char *path, const char *text);     /* rghook.c: 0 ok */
@@ -32,6 +53,8 @@ long rg_fd_read(int fd, void *buf, unsigned n);            /* rghook.c: libc's r
 void rg_log_line(const char *s);                           /* rghook.c: one line to rghook.log */
 int rg_lower_priority(int max);                            /* rghook.c: the calling thread's priority to at most max; the old one */
 int rg_debug_log(void);                                    /* rghook.c: 1 = switch debug_log set (per-event lines), read once */
+int rg_g_series(void);                                     /* rghook.c v1.9.01: 1 = menu car type "BMW G series" (switch kombi_g) */
+void rg_kombi_invalidate_lanes(void);                      /* rghook.c v1.9.01 G series: a route ended after its grace period */
 int rg_song(char *title, char *artist, unsigned cap, unsigned *seq); /* rghook.c v1.8.03: the song now playing (title, artist) and
                                                            its change count (not the session's first song); 1 = one known */
 void rgk_kick(void);                                       /* rgkombi.cpp: guidance arrived; starts the KOMBI worker once */

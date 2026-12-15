@@ -2165,6 +2165,7 @@ WRAP
         for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key; do
             n=${f##*/}
             [ "$n" != hud_guidance ] || continue
+            # (v1.9.09-v1.9.18 left st1ng's 2.0 beta switches behind here, once; out in v2.0: done on the owner's car 2026-12-14)
             if [ -f "$f" ] && [ ! -L "$f" ]; then
                 copy_verified "$f" "$BACKUP/staged-settings/$n"
                 kept="$kept $n"
@@ -2180,6 +2181,14 @@ WRAP
             done
             kept="$kept logs/"
         fi
+    fi
+    # v1.9.09 (the owner, 2026-12-13): the debug log is on from the first install (both switches the menu's one "Debug log" row
+    # sets); hud_dbg_default marks that it was done once, so a log the owner turned off stays off over later updates
+    if [ ! -f "$BACKUP/staged-settings/hud_dbg_default" ]; then
+        for n in debug_log hud_debug hud_dbg_default; do
+            echo 1 > "$BACKUP/staged-settings/$n" || die "Cannot stage the $n switch."
+        done
+        say 'Debug log on (first install with this version; the menu turns it off: Setup > Debug log).'
     fi
     chmod 755 "$BACKUP/staged-settings"
     say 'Route-guidance wrapper (mm-ipod + librghook) staged (the turn-by-turn install).'

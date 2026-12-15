@@ -469,15 +469,42 @@ class KombiTest(Harness, unittest.TestCase):
             self.tick(d=7, lanes='', metres=400, dist='400', road='Elm Street', now=now)
             self.assertEqual(self.k.take(), [], now)
 
-    def test_rejection_stops_the_output(self):
+    def test_rejection_clears_retries_and_stops_after_three(self):
+        # v1.9.09 (G32 2019, Kakao Map, 2026-12-12: a rejected route graph left the arrow frozen until a reboot): a rejection clears
+        # the KOMBI at once (the factory cancel, 6 requests on a fresh connection), the whole graph again 10 s later, and after 3
+        # rejections in a row it stays cleared and off
         self.k.reject.add(0x3)
-        st, logs = self.tick()
-        self.assertEqual(st['failed'], '1')
-        self.assertTrue(any('rejected the route graph' in l for l in logs), logs)
-        self.k.take()
-        self.tick(d=7)
-        self.tick(have=0)
+        st, logs = self.tick(now=1000)
+        self.assertEqual(st['failed'], '0')
+        self.assertTrue(any('rejected the route graph (1 of 3): cleared; the whole graph again in 10 s' in l for l in logs), logs)
+        cancel = self.k.take()[-6:]
+        self.assertEqual(st['shown'], '0')
+        self.tick(now=6000)                                       # within the 10 s: nothing
         self.assertEqual(self.k.take(), [])
+        st, logs = self.tick(now=11500)                           # again, rejected again
+        self.assertTrue(any('(2 of 3)' in l for l in logs), logs)
+        self.assertEqual(st['failed'], '0')
+        st, logs = self.tick(now=22000)
+        self.assertTrue(any('rejected the route graph (3 of 3): cleared; CarPlay arrows off until the HMI restarts' in l
+                            for l in logs), logs)
+        self.assertEqual(st['failed'], '1')
+        self.k.take()
+        self.tick(d=7, now=40000)
+        self.tick(have=0, now=41000)
+        self.assertEqual(self.k.take(), [])
+        self.assertTrue(cancel)
+
+    def test_rejection_count_starts_again_after_a_graph_taken(self):
+        self.k.reject.add(0x3)
+        self.tick(now=1000)                                       # 1 of 3
+        self.k.reject.clear()
+        st, logs = self.tick(now=12000)                           # taken: the count goes back to 0
+        self.assertEqual((st['shown'], st['failed']), ('1', '0'))
+        self.k.take()
+        self.k.reject.add(0x3)
+        st, logs = self.tick(d=7, now=13000)                      # the next maneuver's whole graph rejected: 1 of 3 again
+        self.assertTrue(any('(1 of 3)' in l for l in logs), logs)
+        self.k.reject.clear()
 
     def test_in_place_rejected_falls_back_to_whole_graph(self):
         self.tick()
@@ -485,7 +512,9 @@ class KombiTest(Harness, unittest.TestCase):
         self.k.reject.add(0xC)                                    # the in-place block's list frame
         st, logs = self.tick(d=7)
         self.assertTrue(any('in-place update rejected' in l for l in logs), logs)
-        self.assertEqual(st['failed'], '1')                       # the whole graph has the same frame: rejected too, off
+        # the whole graph has the same frame: rejected too, cleared and tried again later (v1.9.09; off at once up to v1.9.08)
+        self.assertTrue(any('rejected the route graph (1 of 3)' in l for l in logs), logs)
+        self.assertEqual(st['failed'], '0')
         self.k.reject.clear()
 
     def test_magic_cookies_are_skipped(self):

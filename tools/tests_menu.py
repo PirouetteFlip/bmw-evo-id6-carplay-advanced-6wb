@@ -10,7 +10,9 @@ the menu without it. Added: on the main page (state 20), before the version row,
 component 229; v1.6.06-v1.6.08: the bar tests), v1.7.04 "Test: lane alignment" (v1.7.05: "Test: lane cell") (raAction 216, model 217, text model 218,
 component 219; v1.7.01-v1.7.03: "Test: HUD lane cell", the first row; 216 and 226 out in v1.7.09, their tests done). v1.7.10: three
 rows again: 216 "Test: quick" (text 56), 221 "Test: HUD texts" (57, in place of Test: lane probe), 226 "Test: cluster lanes" (58).
-v1.7.12: the one row 221 "Test: HUD text shift" (57); 216 and 226 out again. v1.7.13: 221 "Test: camera warning". v1.8.01: 221 "Test: street texts". v1.8.02: 221 "Test: v1.8.02". Texts 54, 55, 57
+v1.7.12: the one row 221 "Test: HUD text shift" (57); 216 and 226 out again. v1.7.13: 221 "Test: camera warning". v1.8.01: 221 "Test: street texts". v1.8.02: 221 "Test: v1.8.02". v1.9.06: 221 "Test: separators". v1.9.12: 440 "Test: bitmap" (model 441, text model 442 / text 69, component 443,
+description 444-447 / text 102). v1.9.13: that row the HUD alone, 450 "Test: bitmap cluster" (451, 452 / 103, 453,
+454-457 / 104). v1.9.14: 221, 226 and 216 out (their tests done); 460 "Test: headlights" (461, 462 / 105, 463, 464-467 / 106). Texts 54, 55, 57
 (src/texts.py). (The ids
 180-195 / 201 of v1.5's test builds are not used again.)"""
 import re
@@ -28,21 +30,37 @@ def main(src, dst):
         assert not ind.strip(), before
         s = s[:ls] + ''.join(ind + l + '\n' for l in new) + s[ls:]
 
-    assert not re.search(r'id="21[1-9]"|id="22[1-9]"', s)
-    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="221"/>'])
+    assert not re.search(r'id="21[1-9]"|id="22[1-9]"|id="4[2-6]\d"', s)
+    # v1.9.16: 450 (the cluster's cells) and 460 (the headlights) out, their tests done; 440 the HUD's swaps and units
+    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="440"/>', '<raAction id="450"/>'])  # v2.0: 450 sample screens
+    # v1.9.09: each row's description (raPreviewModel -> a page with one label, as the main menu's rows), ids 420-431
+    # v1.9.14: separators, type 0 vs 4 and Force transmission type 4 out (done: the owner, 11:37-11:42); 460 the headlights
+    desc = [(214, 432, 101), (443, 444, 102), (453, 454, 104)]  # component, first id, text id
+    pv = []
+    for comp, i, tid in desc:
+        pv += ['<textIdModel id="%d" textId="%d"><synonyms/></textIdModel>' % (i + 2, tid),
+               '<raPreviewModel id="%d" modelType="StatePreview" previewState="%d"/>' % (i + 3, i)]
     put(r'<raBoolModel id="209" ?/>', ['<textIdModel id="213" textId="55"><synonyms/></textIdModel>',
                                        '<textIdModel id="215" textId="54"><synonyms/></textIdModel>',
-                                       '<raBoolModel id="222"/>', '<textIdModel id="223" textId="57"><synonyms/></textIdModel>'])
-    put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" text=""/>'])
+                                       '<raBoolModel id="441"/>', '<textIdModel id="442" textId="69"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="451"/>', '<textIdModel id="452" textId="103"><synonyms/></textIdModel>'] + pv)
+    put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" previewModel="435" text=""/>'])
     i = s.index('<hmiState id="20"')
     e = s.index('</hmiState>', i) + len('</hmiState>')
     ls = s.rfind('\n', 0, i) + 1
     ind = s[ls:i]
     step = '  '
     st = ['<hmiState id="212" text="Tests" textModel="213">', step + '<components>',
-          step * 2 + '<checkbox action="221" id="224" model="222" text="" textModel="223"/>', step + '</components>', '</hmiState>']
+          step * 2 + '<checkbox action="440" id="443" model="441" previewModel="447" text="" textModel="442"/>',
+          step * 2 + '<checkbox action="450" id="453" model="451" previewModel="457" text="" textModel="452"/>',
+          step + '</components>', '</hmiState>']
+    for comp, i, tid in desc:
+        st += ['<hmiState id="%d" text="" textModel="%d">' % (i, i + 2), step + '<components>',
+               step * 2 + '<label id="%d" model="%d" text=""><properties><property id="2" value="false"/><property id="9" value="560"/>'
+               '<property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>'
+               % (i + 1, i + 2), step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: v1.8.02 (v1.8.02) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: picture swap (row 440; v1.9.12-18: Test: bitmap HUD), Test: sample screens (row 450, v2.0) -->', 1)
     open(dst, 'w').write(s)
 
 

@@ -2160,17 +2160,12 @@ WRAP
     # the handle maps the plugin learnt (hud_*), the KOMBI street's width (kombi_*, 1.3.5), and debug_log. The rest of it stays in the
     # backup only: an earlier full install's layouts, carplay.ini and Connectivity wrapper must not be linked by boot.sh in a
     # turn-by-turn install.
-    kept= stale=
+    kept=
     if [ -d "$SETTINGS" ]; then
         for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key; do
             n=${f##*/}
             [ "$n" != hud_guidance ] || continue
-            # v1.9.09 (one-off, to be taken out later): the switches st1ng's 2.0 beta (nbtevo-carplay-advanced) writes and this
-            # plugin never reads: a car that had it installed and came back would carry them on (the owner's car, 2026-12-13)
-            case "$n" in
-                hud_video|hud_video.*|hud_video_*|hud_map_mode|hud_guidance_mode|hud_black|hud_black_forced)
-                    stale="$stale $n"; continue ;;
-            esac
+            # (v1.9.09-v1.9.18 left st1ng's 2.0 beta switches behind here, once; out in v2.0: done on the owner's car 2026-12-14)
             if [ -f "$f" ] && [ ! -L "$f" ]; then
                 copy_verified "$f" "$BACKUP/staged-settings/$n"
                 kept="$kept $n"
@@ -2198,7 +2193,6 @@ WRAP
     chmod 755 "$BACKUP/staged-settings"
     say 'Route-guidance wrapper (mm-ipod + librghook) staged (the turn-by-turn install).'
     [ -z "$kept" ] || say "HUD settings kept from the earlier $SETTINGS:$kept"
-    [ -z "$stale" ] || say "Left behind (another plugin's switches, not read here):$stale"
 fi
 
 NEW_SS=
@@ -2275,12 +2269,6 @@ if [ "$ACTION" = install ]; then
     fi
 elif [ "$KEEP_CONFIG" -eq 0 ] && exists "$SETTINGS"; then
     mv "$SETTINGS" "$BACKUP/settings"
-fi
-if [ "$ACTION" = install ] && [ -d "${SETTINGS%/*}/clusterhud" ]; then
-    # v1.9.09 (one-off, to be taken out later): st1ng's clusterhud service (2.0 beta), left by a car that had it installed; this
-    # plugin never starts it (the owner's car, 2026-12-13). Its kept originals (carplay-advanced-backups/originals) stay.
-    if rm -rf "${SETTINGS%/*}/clusterhud"; then say "Removed leftovers of another plugin: ${SETTINGS%/*}/clusterhud"
-    else say "Note: ${SETTINGS%/*}/clusterhud (another plugin's) could not be removed."; fi
 fi
 if [ "$ACTION" = install ]; then  # CPA_own v1.6: the owner's key kept (not fatal)
     if [ -n "$OWNER_KEY" ]; then

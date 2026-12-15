@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes CarPlayMenu_ALL_Texts.zip (the plugin's text database, TextDBFile in CarPlayMenu.manifest): one <language>.txt per HMI
 language, lines "id=text"; 100000 is the language name. The ids are the textId of the textIdModels in CarPlayMenu.xml. English in
-every language but Korean (v1.9.09: ko-KR.txt and ko.txt from KO). Run by build.sh."""
+every language but Korean (v1.9.09: ko-KR.txt and ko.txt from KO) and Simplified Chinese (v2.0: zh-CN.txt and zh.txt from ZH). Run by build.sh."""
 import sys, zipfile
 
 from pathlib import Path as _P
@@ -69,7 +69,7 @@ TEXTS = {
     # v1.9.09: the Tests folder's two new rows (tools/tests_menu.py)
     67: 'Test: type 0 vs 4 (1 min)',
     68: 'Force transmission type 4',
-    69: 'Test: bitmap HUD (1 min)',  # v1.9.12; v1.9.13 the HUD alone; v1.9.16 swaps and the unit
+    69: 'Test: picture swap (70 s)',  # v1.9.12-18: Test: bitmap HUD; v2.0 the picture swap (bgswap)
     66: 'Display',  # v1.9.09: Setup's header over the four display rows
     # v1.9.09: the descriptions on the right of each row (raPreviewModel states in CarPlayMenu.xml)
     70: 'CarPlay fills the whole screen instead of a window. Applies after a restart.',
@@ -105,9 +105,9 @@ TEXTS = {
     99: 'One scene drawn 10 times with type 0 and 10 times with type 4; the times go to the log. Parked, Debug log on.',
     100: 'Sends every cluster and HUD call as type 4 until you switch it off. Applies after Restart head unit.',
     101: "Tests for the owner's car.",
-    102: 'Four ways to swap two HUD pictures, then how far the distance unit (m, km) comes into the picture cell. Parked, no route; film the HUD.',
-    103: 'Test: bitmap cluster (2 min)',  # v1.9.13
-    104: 'Pictures (C05) on the cluster cells: which show them, and rulers on them. Parked, no route; film the cluster.',
+    102: 'A HUD picture put in without emptying its cell first, then without waiting for it, then as today (twice). Orange in the ring = the old one shows. Parked, no route; film the HUD.',
+    103: 'Test: sample screens (2 min)',  # v1.9.13-18: Test: bitmap cluster; v2.0 the README's screens for photos (demotest)
+    104: 'The README screens on the cluster and HUD for photos: 0 s no route, 15 s song, 25 s departure, 37 s far, 49 s near, 61 s now, 73 s roundabout, 88 s arrival. Parked, no route.',
     105: 'Test: headlights (2 min)',  # v1.9.14
     106: 'Polygon and bitmap lanes by day and night, then the HUD off and on. Parked, no route; film the HUD and follow the street line.',
     107: 'HUD bitmap guidance',  # v1.9.16
@@ -180,7 +180,7 @@ KO = {
     57: '시험: 구분 기호 (30초)',
     67: '시험: type 0 대 4 (1분)',
     68: '전송 type 4 고정',
-    69: '시험: 비트맵 HUD (1분)',
+    69: '시험: 그림 바꾸기 (70초)',
     53: '버전: CPA_own',
     70: 'CarPlay를 창 대신 화면 전체로 보여 줍니다. 재시작 뒤 적용됩니다.',
     71: '아이폰의 다음 회전을 계기판과 HUD에 화살표로 보여 줍니다.',
@@ -214,9 +214,9 @@ KO = {
     99: '같은 장면을 type 0과 type 4로 10번씩 그리고 걸린 시간을 로그에 남깁니다. 주차 중, 디버그 로그 켜고.',
     100: '끌 때까지 계기판·HUD 호출을 모두 type 4로 보냅니다. 헤드유닛 다시 시작 뒤 적용됩니다.',
     101: '주인 차에서만 쓰는 시험입니다.',
-    102: 'HUD 그림을 바꾸는 방법 네 가지, 그다음 거리 단위(m, km)가 그림 칸에 얼마나 들어오는지. 주차 중, 경로 없이, HUD 촬영.',
-    103: '시험: 비트맵 계기판 (2분)',
-    104: '계기판 칸에 그림(C05)을 보내 어느 칸에 보이는지, 눈금판으로 범위를 봅니다. 주차 중, 경로 없이, 계기판 촬영.',
+    102: 'HUD 그림을 칸 비우기 없이, 비우기 답을 안 기다리고, 지금 방식으로 넣어 봅니다(두 번). 고리 안팎에 주황이 보이면 옛 그림이 비침. 주차 중, 경로 없이, HUD 촬영.',
+    103: '시험: 샘플 화면 (2분)',
+    104: 'README 사진용 화면을 계기판·HUD에 띄웁니다: 0초 경로 없음, 15초 노래, 25초 출발, 37초 먼 단계, 49초 가까운 단계, 61초 지금 단계, 73초 회전교차로, 88초 도착. 주차 중, 경로 없이.',
     105: '시험: 전조등 (2분)',
     106: '도형 차선과 비트맵 차선을 밤낮으로, 그다음 HUD 껐다 켜기. 주차 중, 경로 없이, HUD 촬영, 길 이름 줄 안내대로.',
     107: 'HUD 비트맵 길 안내',
@@ -232,18 +232,106 @@ KO = {
     117: '순정처럼 주황, 지금 회전과 추천 차선은 낮과 같은 하늘색.',
 }
 KO[53] += ' v' + _VER
+# v2.0 (issues #4 and #5, 6WB cars in China; the owner, 2026-12-14 18:19): a head unit set to Simplified Chinese reads zh-CN.txt (the
+# name st1ng's build uses; zh.txt as well, as ko-KR / ko): the menu in Chinese (Claude's translation; not seen in a car yet). The
+# owner's test rows stay English. A key missing here is English there.
+ZH = {
+    100000: '简体中文',
+    1: 'CarPlay 高级设置',
+    2: '全屏 CarPlay',
+    3: '启用旋钮拨动',
+    4: '启用触控板',
+    5: 'HUD 显示 CarPlay 导航',
+    7: '双指轻点返回',
+    9: 'iDrive 控制',
+    10: '触控板',
+    11: '轻点触控板即选择',
+    12: '触控板灵敏度',
+    13: '低',
+    14: '中',
+    15: '高',
+    16: '旋转旋钮缩放',
+    18: '调试日志',
+    19: '接近转弯时填充',
+    20: '接近转弯时闪烁',
+    21: '效果颜色',
+    22: '橙色',
+    23: '灰色',
+    24: '白色',
+    25: 'HUD 调试日志',
+    26: '车型与 HUD',
+    27: '其他（自动）',
+    28: 'BMW 6WA 仪表',
+    29: 'BMW 6WB 仪表',
+    30: 'BMW 6WB 仪表 + HUD',
+    31: 'MINI',
+    33: '调试日志',
+    34: '复制日志到 USB',
+    35: '从 USB 安装更新',
+    36: '设置',
+    37: 'MINI + HUD',
+    45: '重启主机',
+    46: '> 设置',
+    48: '> iDrive 控制',
+    49: '> 触控板',
+    50: '> 触控板灵敏度',
+    51: '> 车型与 HUD',
+    52: '> 调试日志',
+    53: '版本: CPA_own',
+    59: 'HUD: 显示到达时间而非剩余时间',
+    60: '无路线时显示道路和行驶时间',
+    61: '无路线时显示指南针',
+    62: '切歌时显示歌名',
+    63: 'BMW G 系列（以太网仪表）',
+    66: '显示',
+    70: 'CarPlay 占满整个屏幕，而不是一个窗口。重启后生效。',
+    71: '在仪表和 HUD 上以箭头显示 iPhone 的下一个转弯。',
+    72: '车型、仪表和 HUD 显示的内容，以及调试日志。',
+    73: '将日志复制到 U 盘。打勾后请等几秒再拔出。',
+    74: '安装 U 盘中最新的 CPA_own 文件夹。完成后主机会自动重启。',
+    75: '重启主机。约需一分钟：请在停车时进行。',
+    76: 'CarPlay 中的旋钮拨动、触控板和旋钮缩放。',
+    77: '已安装的版本。',
+    78: '请选择您的车型。只有列表中没有时才选“其他”。',
+    79: 'HUD 图片显示到达时间而非剩余时间（默认：剩余时间）。',
+    80: '无路线时：显示区域、道路和行驶时间。',
+    81: '无路线时：在图片框中显示指南针。',
+    82: '换新歌时显示歌名 5 秒。',
+    83: '记录每条 CarPlay 消息以及仪表和 HUD 的每次调用，用于问题报告。从下次 CarPlay 连接起完全生效。',
+    84: '全数字仪表，无 HUD。',
+    85: '全数字仪表，带挡风玻璃 HUD。',
+    86: '只有一个箭头显示屏的 MINI：无 HUD，或指针仪表加 HUD。',
+    87: '两个指针表盘之间有彩色屏幕的车。',
+    88: '带 HUD 的 MINI 数字仪表：两处都显示箭头。',
+    89: '使用以太网仪表的 BMW G 系列。',
+    90: '自动识别车型，可能识别错误：如果您的车在上面的列表中，请直接选择。',
+    91: '拨动旋钮在 CarPlay 中移动。',
+    92: '在 CarPlay 中使用控制器的触控板。',
+    93: '旋转旋钮缩放 CarPlay 地图。',
+    94: '在触控板上滑动以在 CarPlay 中移动。',
+    95: '轻点触控板即选择，如同按下旋钮。',
+    96: '每次滑动移动的距离。',
+    97: '双指轻点返回。',
+    107: 'HUD 位图导航',
+    108: 'HUD 以一张全彩图片显示导航：转弯、下一个转弯或剩余时间和距离，以及车道。仪表不变。',
+}
+ZH[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']
 KO_LANGS = ['ko-KR', 'ko']  # v1.9.09
+ZH_LANGS = ['zh-CN', 'zh']  # v2.0
 
 
 def main(out):
     body = '100000=English\n' + ''.join('%d=%s\n' % (k, TEXTS[k]) for k in sorted(TEXTS))
     ko = ''.join('%d=%s\n' % (k, KO.get(k, TEXTS.get(k))) for k in sorted(set(TEXTS) | {100000}))
+    zh = ''.join('%d=%s\n' % (k, ZH.get(k, TEXTS.get(k))) for k in sorted(set(TEXTS) | {100000}))
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for lang in LANGS:
             z.writestr(zipfile.ZipInfo('%s.txt' % lang, (2026, 11, 11, 0, 0, 0)), body.encode('utf-8'), zipfile.ZIP_DEFLATED)
         for lang in KO_LANGS:
             z.writestr(zipfile.ZipInfo('%s.txt' % lang, (2026, 11, 11, 0, 0, 0)), ko.encode('utf-8'), zipfile.ZIP_DEFLATED)
+        for lang in ZH_LANGS:
+            z.writestr(zipfile.ZipInfo('%s.txt' % lang, (2026, 11, 11, 0, 0, 0)), zh.encode('utf-8'), zipfile.ZIP_DEFLATED)
 
 
 if __name__ == '__main__':

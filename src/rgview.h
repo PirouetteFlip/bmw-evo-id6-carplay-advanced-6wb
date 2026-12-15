@@ -23,14 +23,12 @@ struct rg_view {
   unsigned known;                /* 1 = the current maneuver's own data (0x5202) arrived */
   unsigned lane_index;           /* the iPhone's current lane guidance index */
   unsigned transition_pending, transition_age, transition_ready; /* B3-B3 evidence */
+  unsigned lp_generation;        /* LP-08: nonzero only for current explicitly referenced, freshly received lane set */
+  unsigned fr_update_seq, fr_update_ms; /* FR-01: complete active distance update, independent of debug logging */
   unsigned lane_epoch;           /* v1.9.01 G series (Ethernet only): bumped at a reroute / arrival / ended route (rghook.c kl) */
 };
 
 enum { CC_LANE, CC_MAN, CC_FEED, CC_WORKER, CC_HOLD, CC_AWAY, CC_GRAPH, CC_WITHIN, CC_D1, CC_D2, CC_TRACE, CC_B3, CC_FALLBACK, CC_DEBUG, CC_COUNT };
-/* v1.9.03 (the G30 owner's car-tested profile, 2026-12-10, as the G series' own values; read only with the G series menu row): lane and
-   maneuver ticks 7 / 4 (0.84 s / 0.48 s at 120 ms), B3-B3 on with 600 ms; the composite lanes' fallback kept on (the owner of CPA_own:
-   a G car that refuses them goes on with one arrow a lane instead of stopping; a G30 accepts them, so it never acts there). No
-   profile file (G30_CC is not built). */
 static const unsigned cc_default[CC_COUNT] = {7,4,120,120,600,250,5000,0,12000,2000,256,1,1,2};
 #ifdef G30_CC
 unsigned rg_g30_value(unsigned i);
@@ -40,10 +38,7 @@ static inline unsigned rg_g30_value(unsigned i) { return cc_default[i]; }
 static inline int rg_g30_profile_valid(void) { return 0; }
 #endif
 
-/* B3-B3: bound the old display hold; never publish an unproven snapshot on timeout. */
-/* v1.9.03: after the hold the new maneuver goes out as it is (RG_TRANS_LATE, logged), never a cleared cluster: the author's clear left
-   it empty for 50 s after a reroute whose new first turn had the old one's distance (14:38:33, the G30 owner's log of 2026-12-10).
-   The worst case is v1.9.01's (an old or next lane row for a moment). RG_TRANS_CLEAR is no longer returned. */
+/* Keep v1.9.03 timeout policy; no return to the historical 50-second blank. */
 enum rg_transition_action { RG_TRANS_PASS, RG_TRANS_WAIT, RG_TRANS_CLEAR, RG_TRANS_LATE };
 static inline int rg_transition_decide(const struct rg_view *v, int shown, unsigned index, unsigned epoch) {
   if (!v->active || v->rs != 1 || !v->transition_pending || v->transition_ready ||

@@ -493,6 +493,7 @@ static u32 patch_ident(const u8 *msg, u32 n, u8 *out) {
 #define RG_LANESETS 48
 struct rgs_man {
   u32 used, idx, type, dist, side, jtype, nang;
+  u32 lp_gen; /* LP-08: typed maneuver received in the evidence generation */
   s32 exit_angle;
   u32 angle_src; /* exit_angle: 0 the iPhone's (field 11), 1 the description's clock direction, 2 the exit number on the junction */
   s16 ang[8];
@@ -500,6 +501,7 @@ struct rgs_man {
 };
 struct rgs_lanes {
   u32 used, idx, n;
+  u32 lp_gen; /* LP-08: provenance for optimization only */
   struct {
     u32 pos, status, na;
     s32 hl;
@@ -508,6 +510,7 @@ struct rgs_lanes {
 };
 static struct {
   u32 route_state, maneuver_state, dist, dist_units, rem, rem_units, eta, cur_idx, has_cur, next_idx, has_next;
+  u32 ic_third, ic_list3; /* IC-01: exact three-entry maneuver list */
   u32 load_ms; /* v1.8.03: when the route state last went to 3 (Loading) in this session (rg_now_ms, never 0); 0 = not yet */
   char road[128], dest[128], dist_s[32], rem_s[32], src[64];
   struct rgs_man man[RG_MANS];
@@ -520,11 +523,30 @@ static struct {
    never re-use an old lane reference across a maneuver / route boundary. A reference can come before its new set; the same old
    index needs a fresh set, and an omitted reference needs a new explicit one. The publish() file (MOST) keeps lanes_shown (1.5.5);
    the KOMBI's rg_view_get takes these rules instead, and kombi.h keeps the last row shown (steadyLanes). B3-B3 adds a bounded
-   old-display hold and an evidence gate for the G series (v1.9.03: on with the G series row; after 600 ms what came goes out). */
-static struct { u32 epoch, need_ref, blocked, blocked_idx; } kl;
+   old-display hold and an evidence gate for the G series. */
+static struct { u32 epoch, need_ref, blocked, blocked_idx, ic_alias_valid, ic_alias_index;
+  u32 lp_rx_ms, lp_rx_idx, lp_rx_cur, lp_ref_ms, lp_ref_idx, lp_ref_cur;
+  u32 lp_pending, lp_target, lp_target_ref;
+  u32 fr_update_seq, fr_update_ms;
+  u32 pre_ms, pre_from, pre_cur; /* v2.0: a lane reference changed under the same maneuver (Naver: just before the maneuver) */
+} kl;
+/* LP-08: independent conservative evidence generation. Never changes baseline lane cache. */
+static u32 lp_gen = 1, lp_ref_valid, lp_ref_idx, lp_ref_cur, lp_dist_valid;
+static void lp_boundary(void) {
+  if (!++lp_gen) ++lp_gen;
+  lp_ref_valid = lp_dist_valid = 0;
+}
+/* HW-01 prototype: independent, G30/TMAP-only exit row, not a distance gate. */
+static struct { u32 phase, cur, ref, started, least, gen; struct rgs_lanes row; } hw;
+static void hw_clear(void) { memset(&hw,0,sizeof hw); }
 static struct { u32 pending, idx, started, old_dist, dist_evidence, off_evidence; } bt;
 static void kl_boundary(u32 had_lane, u32 lane_idx, int route) {
+  kl.ic_alias_valid = 0;
+  kl.fr_update_ms = 0;
+  kl.lp_rx_ms = kl.lp_ref_ms = kl.lp_pending = 0;
   if (route) {
+    hw_clear();
+    lp_boundary();
     memset(&bt, 0, sizeof bt);
     ++kl.epoch;
     /* Old route indices can be reused. Fail closed rather than display a cached old row. */
@@ -588,6 +610,54 @@ static const struct rgs_lanes *lanes_get(u32 idx) {
   int i = key_find(st.lanes, RG_LANESETS, sizeof st.lanes[0], idx);
   return i >= 0 ? &st.lanes[i] : 0;
 }
+#ifdef RGHOOK_KOMBI
+/* IC-01: a renumbered list is not necessarily a different maneuver.
+   Narrow exception: identical three named maneuver records, explicit unchanged
+   destination, distances and visible lane reference, well before the turn.
+   Do not infer equivalence from a road name or lane index alone. */
+static int ic_same_man(u32 a, u32 b) {
+  const struct rgs_man *x = man_get(a), *y = man_get(b);
+  if (!x->used || !y->used || !x->road[0] || !x->dist ||
+      x->type != y->type || x->dist != y->dist || x->side != y->side ||
+      x->jtype != y->jtype || x->nang != y->nang || x->exit_angle != y->exit_angle ||
+      x->angle_src != y->angle_src || strcmp(x->road,y->road) ||
+      strcmp(x->desc,y->desc) || strcmp(x->exit,y->exit)) return 0;
+  for (u32 j=0; j<x->nang; ++j) if (x->ang[j]!=y->ang[j]) return 0;
+  return 1;
+}
+#endif
+#ifdef RGHOOK_KOMBI
+/* Narrow observed classifier; unknown road types keep IC-03 behavior. */
+static int hw_exit(const struct rgs_man *m) {
+  if (!m->used || !(m->type == 23 || m->type == 22 || (m->type >= 49 && m->type <= 53))) return 0;
+  for (u32 i=0; m->road[i] && i+2<sizeof m->road; ++i)
+    if ((m->road[i]=='I' || m->road[i]=='J') && m->road[i+1]=='C' &&
+        (!m->road[i+2] || m->road[i+2]==' ' || m->road[i+2]=='/')) return 1;
+  return 0;
+}
+/* A retransmission is not a new lane selection. Preserve already proved
+   identity only when every decoded lane attribute and route generation agree. */
+static int hw_same_row(const struct rgs_lanes *a, const struct rgs_lanes *b) {
+  if (!a || !b || !a->used || !b->used || a->idx!=b->idx ||
+      a->lp_gen!=b->lp_gen || a->n!=b->n || a->n>8) return 0;
+  for (u32 i=0;i<a->n;++i) {
+    if (a->l[i].pos!=b->l[i].pos || a->l[i].status!=b->l[i].status ||
+        a->l[i].hl!=b->l[i].hl || a->l[i].na!=b->l[i].na || a->l[i].na>4) return 0;
+    for (u32 j=0;j<a->l[i].na;++j) if (a->l[i].ang[j]!=b->l[i].ang[j]) return 0;
+  }
+  return 1;
+}
+static int hw_row_valid(const struct rgs_lanes *r) {
+  if (!r || !r->n || r->n>8) return 0;
+  int recommended=0;
+  for(u32 i=0;i<r->n;++i) {
+    if (r->l[i].status>2 || (i && r->l[i].pos<=r->l[i-1].pos) ||
+        (!r->l[i].na && r->l[i].hl==1000)) return 0;
+    if(r->l[i].status) recommended=1;
+  }
+  return recommended;
+}
+#endif
 static void cpstr(char *d, u32 cap, const u8 *s, u32 n) {
   u32 k = 0;
   while (k < n && k + 1 < cap && s[k]) {
@@ -1049,7 +1119,14 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   u32 old_cur = st.cur_idx, had_cur = st.has_cur, old_rs = st.route_state;
   u32 old_lane = st.lane_idx, had_lane = st.has_lane_idx, explicit_lane = 0;
   u32 d2_fields = 0, d2_old_dist = st.dist;
-  u32 bt_dist = 0, bt_text = 0, bt_show = 0;
+  u32 bt_dist = 0, bt_text = 0, bt_show = 0, lp_dest_changed = 0;
+  u32 ic_fields = 0, ic_old_next = st.next_idx, ic_old_third = st.ic_third,
+      ic_old_list3 = st.ic_list3, ic_old_rem = st.rem;
+  int lp_old_off = st.has_lane_show && !st.lane_show;
+  int ic_old_visible = st.has_lane_show && st.lane_show && !kl.blocked && !kl.need_ref;
+  char ic_old_dest[128];
+  int ic_old_tmap = !strcmp(st.src,"TMAP");
+  if (mid == 0x5201) memcpy(ic_old_dest, st.dest, sizeof ic_old_dest);
   static u32 d2_seq, d2_logged;
   const int gs = rg_g_series(), d2_trace = gs && mid == 0x5201 && rg_debug_log();
   u32 d2_rx_ms = d2_trace ? rg_now_ms() : 0;
@@ -1085,6 +1162,7 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     if (mid == 0x5201) {
 #ifdef RGHOOK_KOMBI
       if (d2_trace && id < 32) d2_fields |= (1u << id);
+      if (gs && id < 32 && dn) ic_fields |= (1u << id);
       if (gs && id == 10 && dn == 4) bt_dist = 1;
       if (gs && id == 11 && dn > 1) bt_text = 1;
       if (gs && id == 18 && dn >= 1) bt_show = 1;
@@ -1106,6 +1184,13 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
           cpstr(st.road, sizeof st.road, d, dn);
           break;
         case 4:
+#ifdef RGHOOK_KOMBI
+          if (gs) {
+            char dest[sizeof st.dest];
+            cpstr(dest, sizeof dest, d, dn);
+            if (strcmp(dest, st.dest)) lp_dest_changed = 1;
+          }
+#endif
           cpstr(st.dest, sizeof st.dest, d, dn);
           break;
         case 5:
@@ -1135,6 +1220,8 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
             st.has_cur = 1;
             st.has_next = dn >= 4;
             st.next_idx = dn >= 4 ? be16(d + 2) : 0;
+            st.ic_list3 = dn == 6;
+            st.ic_third = dn == 6 ? be16(d + 4) : 0;
           }
           break;
         case 19:
@@ -1165,13 +1252,116 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   }
 #ifdef RGHOOK_KOMBI
   if (gs && mid == 0x5201) {
+    // Missing/uncertain route identity disables only the fast path. Do not guess from Field 17.
+    if (lp_dest_changed || st.route_state != old_rs) lp_boundary();
+    if (!had_cur || old_cur != st.cur_idx || st.route_state != 1)
+      lp_ref_valid = lp_dist_valid = 0;
+    if (st.has_lane_show && !st.lane_show) lp_ref_valid = 0;
+    if (st.has_cur && st.route_state == 1 && bt_dist && bt_text) lp_dist_valid = 1;
+    if (explicit_lane && st.has_cur && st.route_state == 1 &&
+        st.has_lane_show && st.lane_show) {
+      lp_ref_valid = 1;
+      lp_ref_idx = st.lane_idx;
+      lp_ref_cur = st.cur_idx;
+    }
     int route_boundary = st.route_state != old_rs && (st.route_state == 5 || st.route_state == 2);
-    if (route_boundary || (had_cur && st.has_cur && old_cur != st.cur_idx))
-      kl_boundary(had_lane, old_lane, route_boundary);
-    int bt_new = 0;
+    int changed = had_cur && st.has_cur && old_cur != st.cur_idx;
+    const u32 required = (1u<<1)|(1u<<4)|(1u<<7)|(1u<<10)|(1u<<11)|(1u<<13)|(1u<<16)|(1u<<18);
+    const struct rgs_lanes *ic_row = had_lane ? lanes_get(old_lane) : 0;
+    int ic_alias = rg_g30_value(CC_B3) && changed && !route_boundary &&
+      old_rs == 1 && st.route_state == 1 && ic_old_tmap && !strcmp(st.src,"TMAP") &&
+      (ic_fields & required) == required && ic_old_dest[0] && !strcmp(ic_old_dest,st.dest) &&
+      bt_dist && bt_text && bt_show && d2_old_dist > 30 && st.dist == d2_old_dist && st.rem == ic_old_rem &&
+      (!bt.pending || bt.dist_evidence) &&
+      ic_old_visible && explicit_lane && st.lane_show && st.lane_idx == old_lane && ic_row && ic_row->n &&
+      ic_old_list3 && st.ic_list3 && old_cur < ic_old_next && ic_old_next < ic_old_third &&
+      ic_old_third < st.cur_idx && st.cur_idx < st.next_idx && st.next_idx < st.ic_third &&
+      ic_same_man(old_cur,st.cur_idx) && ic_same_man(ic_old_next,st.next_idx) &&
+      ic_same_man(ic_old_third,st.ic_third);
+    /* IC-02: only recognize the observed near-turn sequence: a different,
+       freshly received lane set is explicitly selected while old lanes were
+       off, followed promptly by an advancing maneuver list.  Do not release
+       the blocked row until a separate distance message matches the new
+       maneuver record. Any route/destination change discards the candidate. */
+    u32 lp_now = rg_now_ms();
+    int lp_cont = old_rs == 1 && st.route_state == 1 && ic_old_tmap && !strcmp(st.src,"TMAP") &&
+      (ic_fields & ((1u<<1)|(1u<<4))) == ((1u<<1)|(1u<<4)) &&
+      ic_old_dest[0] && !strcmp(ic_old_dest,st.dest);
+    int lp_explicit = explicit_lane && bt_show && st.lane_show;
+    if (!lp_cont || (bt_show && !st.lane_show) || (explicit_lane && kl.lp_ref_ms && st.lane_idx != kl.lp_ref_idx))
+      kl.lp_ref_ms = 0;
+    if (!lp_cont || (bt_show && !st.lane_show) || (explicit_lane && kl.lp_pending && st.lane_idx != kl.lp_target_ref))
+      kl.lp_pending = 0;
+    if (lp_cont && !changed && had_cur && had_lane && lp_old_off && lp_explicit &&
+        old_lane != st.lane_idx && d2_old_dist <= 10 && st.dist == d2_old_dist &&
+        lp_now && kl.lp_rx_ms && lp_now-kl.lp_rx_ms <= 120 && kl.lp_rx_cur == old_cur &&
+        kl.lp_rx_idx == st.lane_idx && lanes_get(st.lane_idx) && lanes_get(st.lane_idx)->n) {
+      kl.lp_ref_ms=lp_now; kl.lp_ref_idx=st.lane_idx; kl.lp_ref_cur=old_cur;
+    }
+    int lp_cross = rg_g30_value(CC_B3) && lp_cont && changed && !route_boundary &&
+      (ic_fields & required) == required && lp_explicit && lp_now && kl.lp_ref_ms &&
+      lp_now-kl.lp_ref_ms <= 120 && kl.lp_ref_cur == old_cur && kl.lp_ref_idx == st.lane_idx &&
+      old_lane == st.lane_idx && d2_old_dist <= 10 && st.dist == d2_old_dist && st.rem == ic_old_rem &&
+      ic_old_list3 && st.ic_list3 && old_cur < ic_old_next && ic_old_next < ic_old_third &&
+      ic_old_third < st.cur_idx && st.cur_idx < st.next_idx && st.next_idx < st.ic_third &&
+      man_get(st.cur_idx)->used && man_get(st.cur_idx)->dist > d2_old_dist &&
+      lanes_get(st.lane_idx) && lanes_get(st.lane_idx)->n;
+    /* Use only a fresh row explicitly selected under this current maneuver.
+       Capture before a transient OFF overwrites the reference; activate after
+       the independent distance evidence matches the maneuver's segment distance. */
+    int hw_full = (ic_fields & required)==required;
+    int hw_alias = rg_g30_value(CC_B3) && hw.phase==2 && hw.gen==lp_gen && hw.cur==old_cur && changed && lp_cont && hw_full &&
+      hw_exit(man_get(st.cur_idx)) && st.dist==d2_old_dist && st.rem==ic_old_rem &&
+      ic_old_list3 && st.ic_list3 && old_cur<ic_old_next && ic_old_next<ic_old_third &&
+      ic_old_third<st.cur_idx && st.cur_idx<st.next_idx && st.next_idx<st.ic_third &&
+      ic_same_man(old_cur,st.cur_idx) && ic_same_man(ic_old_next,st.next_idx) &&
+      ic_same_man(ic_old_third,st.ic_third) &&
+      ((lp_explicit && st.lane_idx==hw.ref) || (bt_show && !st.lane_show && explicit_lane && st.lane_idx==0));
+    /* Destination change must also invalidate the sender's displayed row:
+       dropping only this cache is interpreted as missing data by steadyLanesG. */
+    if (hw.phase>=2 && lp_dest_changed) {
+      kl_boundary(had_lane,old_lane,1);
+      if(rg_debug_log()) log_text("HW-01: destination changed; invalidate displayed row\n");
+    }
+    if (hw.phase && (!lp_cont || hw.gen!=lp_gen || !hw_exit(man_get(st.cur_idx)) ||
+        (changed && !hw_alias))) hw_clear();
+    if (hw_alias) hw.cur=st.cur_idx;
+    if (ic_alias || hw_alias) {
+      /* Preserve the sender's logical maneuver identity, so a renumbering
+         neither redraws the graph nor resets the lane-away/confirmation state. */
+      if (!kl.ic_alias_valid) kl.ic_alias_index = old_cur;
+      kl.ic_alias_valid = 1;
+      memset(&bt, 0, sizeof bt);
+      if (rg_debug_log()) {
+        char ib[180];
+        snprintf(ib,sizeof ib,"IC-01: equivalent maneuver list renumbered %u->%u; retained explicit lane reference %u; logical=%u\n",old_cur,st.cur_idx,st.lane_idx,kl.ic_alias_index);
+        log_text(ib);
+      }
+    } else if (route_boundary || changed) {
+      /* v2.0 (a G30 530i's log, Naver Map, 2026-12-13): Naver changes the lane reference (field 16) for the coming maneuver
+         20..60 ms before the maneuver itself changes, and sends the same reference all through it; blocking that reference as the
+         old maneuver's left the whole maneuver without lanes. A reference changed under the same maneuver within 1 s before the
+         change is taken as the new maneuver's: the one before it is blocked instead. TMAP (new reference after the change, the
+         rule's origin) as before. */
+      u32 bl = old_lane;
+      if (!route_boundary && strcmp(st.src, "TMAP") && kl.pre_ms && lp_now && lp_now - kl.pre_ms <= 1000 &&
+          kl.pre_cur == old_cur && kl.pre_from != old_lane) {
+        bl = kl.pre_from;
+        if (rg_debug_log()) {
+          char ib[140];
+          snprintf(ib, sizeof ib, "v2.0 G series lanes: reference %u came %u ms before maneuver %u: taken as its own\n", old_lane,
+                   lp_now - kl.pre_ms, st.cur_idx);
+          log_text(ib);
+        }
+      }
+      kl.pre_ms = 0;
+      kl_boundary(had_lane, bl, route_boundary);
+      if (lp_cross) { kl.lp_pending=1; kl.lp_target=st.cur_idx; kl.lp_target_ref=st.lane_idx; }
+    }
+    int bt_new = 0; /* v1.9.03: only a subsequent message can prove the new distance. */
     if (st.route_state != 1 || old_rs != 1) memset(&bt, 0, sizeof bt);
-    else if (had_cur && st.has_cur && old_cur != st.cur_idx) {
-      bt_new = 1; /* v1.9.03: this message's fields may still be the old maneuver's: proof from the next ones */
+    else if (changed && !ic_alias && !hw_alias) {
+      bt_new = 1;
       memset(&bt, 0, sizeof bt);
       bt.started = rg_now_ms();
       bt.pending = bt.started != 0;
@@ -1179,20 +1369,87 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
       bt.old_dist = d2_old_dist;
     }
     if (bt.pending && bt.idx == st.cur_idx && !bt_new) {
-      /* v1.9.03: a distance and its text that came after the change; not "a value other than the old one" (the author's): a
-         reroute's new first turn at the old one's 18 m never proved itself and the cluster was cleared for 50 s (G30, 2026-12-10) */
       if (bt_dist && bt_text) bt.dist_evidence = 1;
       if (bt_show) bt.off_evidence = !st.lane_show;
+    }
+    if (kl.lp_pending && !changed && lp_cont && bt.pending && bt.idx == kl.lp_target &&
+        st.cur_idx == kl.lp_target && lp_explicit && st.lane_idx == kl.lp_target_ref &&
+        bt_dist && bt_text && bt.dist_evidence && lp_now && lp_now-bt.started <= rg_g30_value(CC_HOLD) &&
+        man_get(st.cur_idx)->used && st.dist == man_get(st.cur_idx)->dist &&
+        lanes_get(st.lane_idx) && lanes_get(st.lane_idx)->n) {
+      kl.blocked=0; kl.lp_pending=0;
+      if (rg_debug_log()) log_text("IC-02: pre-referenced fresh lane accepted after new maneuver distance\n");
     }
     if (explicit_lane && st.route_state != 5 && st.route_state != 2) {
       kl.need_ref = 0;
       if (kl.blocked && st.lane_idx != kl.blocked_idx) kl.blocked = 0;
+    }
+    if (hw.phase && hw.cur==st.cur_idx && explicit_lane && bt_show &&
+        ((st.lane_show && st.lane_idx!=hw.ref) || (!st.lane_show && st.lane_idx!=0 && st.lane_idx!=hw.ref))) hw_clear();
+    /* A changed same-index row needs a fresh explicit selection. Retain the
+       established maneuver identity, not the old recommendation as evidence.
+       A mid-segment update need not equal the initial segment distance. */
+    if (hw.phase==3) {
+      const struct rgs_lanes *replacement=lanes_get(hw.ref);
+      if (!lp_now || lp_now-hw.started>rg_g30_value(CC_HOLD) ||
+          (bt_dist && st.dist>hw.least && st.dist-hw.least>rg_g30_value(CC_AWAY))) hw_clear();
+      else if (hw_full && !changed && lp_explicit && st.lane_idx==hw.ref &&
+          !kl.need_ref && !kl.blocked && bt_dist && bt_text && st.dist<=st.rem &&
+          (!bt.pending || bt.dist_evidence) && hw_row_valid(replacement) &&
+          replacement->lp_gen==lp_gen && man_get(st.cur_idx)->lp_gen==lp_gen) {
+        hw.row=*replacement; hw.phase=2;
+        if(st.dist<hw.least) hw.least=st.dist;
+        if(rg_debug_log()) log_text("HW-01: updated exit row explicitly confirmed\n");
+      }
+    }
+    if (lp_cont && hw_full && !changed && lp_explicit && !kl.need_ref && !kl.blocked &&
+        hw_exit(man_get(st.cur_idx)) && lp_now && kl.lp_rx_ms && lp_now-kl.lp_rx_ms<=rg_g30_value(CC_HOLD) &&
+        kl.lp_rx_cur==st.cur_idx && kl.lp_rx_idx==st.lane_idx &&
+        (!hw.phase || hw.ref!=st.lane_idx) && hw_row_valid(lanes_get(st.lane_idx)) &&
+        lanes_get(st.lane_idx)->lp_gen==lp_gen && man_get(st.cur_idx)->lp_gen==lp_gen) {
+      hw.phase=1; hw.cur=st.cur_idx; hw.ref=st.lane_idx; hw.started=lp_now; hw.gen=lp_gen;
+      hw.row=*lanes_get(st.lane_idx);
+      if(rg_debug_log()) log_text("HW-01: candidate captured\n");
+    }
+    if(hw.phase==1) {
+      if(!lp_now || lp_now-hw.started>rg_g30_value(CC_HOLD)) hw_clear();
+      else if(hw_full && bt_dist && bt_text && st.dist==man_get(st.cur_idx)->dist &&
+              st.dist<=st.rem && (!bt.pending || bt.dist_evidence)) {
+        hw.phase=2; hw.least=st.dist;
+        if(rg_debug_log()) log_text("HW-01: exit row confirmed\n");
+      }
+    } else if(hw.phase==2 && bt_dist && bt_text) {
+      if(st.dist>hw.least && st.dist-hw.least>rg_g30_value(CC_AWAY)) hw_clear();
+      else if(st.dist<hw.least) hw.least=st.dist;
+    }
+    if (explicit_lane && had_lane && had_cur && st.has_cur && !changed && st.lane_idx != old_lane && lp_now) {
+      kl.pre_ms = lp_now; kl.pre_from = old_lane; kl.pre_cur = st.cur_idx;  /* v2.0: see the maneuver change above */
+    }
+    if (changed || lp_dest_changed || old_rs != st.route_state) kl.fr_update_ms = 0;
+    if (i == n && st.has_cur && st.route_state == 1 && bt_dist && bt_text && st.dist_s[0] && lp_now) {
+      ++kl.fr_update_seq; if (!kl.fr_update_seq) ++kl.fr_update_seq;
+      kl.fr_update_ms = lp_now;
     }
   }
 #endif
   if (mid == 0x5204 && idx != 0xffffffff) {
     on_lanes(idx, p, n);
 #ifdef RGHOOK_KOMBI
+    if (gs && st.route_state == 1 && st.has_cur && lanes_get(idx) && lanes_get(idx)->n) {
+      kl.lp_rx_ms=rg_now_ms(); kl.lp_rx_idx=idx; kl.lp_rx_cur=st.cur_idx;
+    }
+    if (gs) {
+      int slot = key_find(st.lanes, RG_LANESETS, sizeof st.lanes[0], idx);
+      if (slot >= 0 && st.lanes[slot].n && st.route_state == 1)
+        st.lanes[slot].lp_gen = lp_gen;
+    }
+    if(gs && hw.phase && idx==hw.ref && !hw_same_row(&hw.row,lanes_get(idx))) {
+      const struct rgs_lanes *replacement=lanes_get(idx);
+      if ((hw.phase==2 || hw.phase==3) && hw.gen==lp_gen && hw.cur==st.cur_idx &&
+          st.route_state==1 && hw_row_valid(replacement) && replacement->lp_gen==lp_gen) {
+        if(hw.phase==2) { hw.phase=3; hw.started=rg_now_ms(); }
+      } else hw_clear();
+    }
     if (gs && kl.blocked && idx == kl.blocked_idx) {
       const struct rgs_lanes *fresh = lanes_get(idx);
       if (fresh && fresh->n) kl.blocked = 0;
@@ -1274,6 +1531,9 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
       i += ln;
     }
     exit_fallback(M);
+#ifdef RGHOOK_KOMBI
+    if (gs && typed && M->used && st.route_state == 1) M->lp_gen = lp_gen;
+#endif
     if (M->angle_src && k < 560)
       k += snprintf(b + k, sizeof b - k, " (exit angle %d from the %s)", (int)M->exit_angle,
                     M->angle_src == 1 ? "description" : "exit number");
@@ -1832,6 +2092,7 @@ int rg_view_get(struct rg_view *v) {
 #ifdef RGHOOK_KOMBI
   const int gs = rg_g_series();
   v->lane_epoch = gs ? kl.epoch : 0;
+  if (gs) { v->fr_update_seq = kl.fr_update_seq; v->fr_update_ms = kl.fr_update_ms; }
 #endif
   v->hold = rs == 3 || rs == 4;
   if (have) {
@@ -1864,6 +2125,24 @@ int rg_view_get(struct rg_view *v) {
       const struct rgs_lanes *S = lanes_shown(cur, dist);
 #endif
       v->lane_index = st.lane_idx;
+#ifdef RGHOOK_KOMBI
+      if (gs && kl.lp_ref_ms && kl.lp_ref_cur == cur && kl.lp_ref_idx == st.lane_idx) {
+        u32 lp_view_now=rg_now_ms();
+        if (lp_view_now && lp_view_now-kl.lp_ref_ms <= 120) S=0;
+      }
+      if (gs && S && S->n && S->lp_gen == lp_gen && rs == 1 && v->known && M->lp_gen == lp_gen && lp_dist_valid &&
+          lp_ref_valid && lp_ref_idx == st.lane_idx && lp_ref_cur == cur &&
+          st.has_lane_show && st.lane_show) v->lp_generation = lp_gen;
+#endif
+#ifdef RGHOOK_KOMBI
+      if(gs && hw.phase==2 && hw.gen==lp_gen && rs==1 && cur==st.cur_idx && hw.cur==cur &&
+          !strcmp(st.src,"TMAP") && hw_exit(M) && !kl.need_ref && !kl.blocked &&
+          (!S || st.lane_idx==hw.ref)) {
+        S=&hw.row; v->lane_index=hw.ref;
+        /* Reuse LP-08 first-row debounce, only for a confirmed current-generation row. */
+        if (v->known && M->lp_gen==hw.gen) v->lp_generation=hw.gen;
+      }
+#endif
       if (S)
         for (u32 q = 0; q < S->n && q < 8; q++) {
           struct rg_lane *L = &v->lanes[v->nl++];
@@ -1885,6 +2164,7 @@ int rg_view_get(struct rg_view *v) {
           (v->nl || (bt.off_evidence && st.has_lane_show && !st.lane_show));
     }
   }
+  if (gs && have && kl.ic_alias_valid && v->index == st.cur_idx) v->index = kl.ic_alias_index;
 #endif
   st_unlock();
   return have;

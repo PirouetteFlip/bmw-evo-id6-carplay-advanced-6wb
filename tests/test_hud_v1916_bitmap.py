@@ -39,6 +39,12 @@ int close(int);
 int unlink(const char *);
 int usleep(unsigned);
 }
+#include <fcntl.h>
+// v2.0: QNX's open flags (0x301: O_WRONLY | O_CREAT | O_TRUNC there) as this system's, so the files hud.h writes are written here
+static int qnxOpen(const char *p, int f, int m = 0) {
+  return (open)(p, f == 0x301 ? O_WRONLY | O_CREAT | O_TRUNC : f, m);
+}
+#define open qnxOpen
 #include "src/hud.h"
 using namespace hud;
 static unsigned g_nightOn, g_nightOff;  // the fake clock's times for CarPlay's night mode on and off (0: never)
@@ -248,6 +254,23 @@ int main() {
       g_fakeUtc = a;
     } else if (!strcmp(cmd, "gps")) {  // heading in tenths (hex), fix
       g_gpsMs = g_fakeMs ? g_fakeMs : 1; g_gpsHdg = a; g_gpsFix = b; g_gpsSpd = 1000;
+    } else if (!strcmp(cmd, "spd")) {  // v2.0: the GPS speed (hex cm/s)
+      g_gpsSpd = a;
+    } else if (!strcmp(cmd, "lang")) {  // v2.0: a street name seen (the rest of the line)
+      langSeen(line + 5);
+      printf("LANG %d %s\n", (int)g_lang, langArrived());
+    } else if (!strcmp(cmd, "demo")) {  // v2.0 Test: sample screens from now
+      g_demoAt = g_fakeMs ? g_fakeMs : 1;
+    } else if (!strcmp(cmd, "demoguide")) {
+      const char *d = demoGuide();
+      printf("DEMO %d %s\n", demoScene(), d ? "made-up" : "real");
+      if (d) { static Guide g; readGuide(g); printf("DEMOG active %d type %u dist %u ms %u nl %u road %s rem %s\n", g.active ? 1 : 0,
+                 g.type, g.dist, g.ms, g.nl, g.road, g.remS); }
+    } else if (!strcmp(cmd, "caltext")) {  // v2.0: the street line of the day's picture
+      const char *t = calText();
+      printf("CALTEXT %s\n", t ? t : "-");
+    } else if (!strcmp(cmd, "tz")) {  // v2.0: the car's time zone seen (hex minutes)
+      g_carTzMin = (int)a;
     } else if (!strcmp(cmd, "night")) {
       g_night = (int)a;
     } else if (!strcmp(cmd, "hold")) {

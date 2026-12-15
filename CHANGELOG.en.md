@@ -22,6 +22,62 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v2.0 (2026-12-15)
+
+**In one line: the HUD's guidance is one full-colour picture now (on by default), and the G series (Ethernet cluster), MINI and 6WA get more. The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.**
+
+**HUD (6WB cluster + HUD)**
+- **HUD bitmap guidance (on by default).** The HUD shows the guidance as one full-colour picture (184 x 89); the cluster stays as it is. Setup > HUD bitmap guidance turns it off.
+  - Left: the turn arrow, sky blue right at the turn (about 90 m).
+  - Right: far from the turn the **time left / distance left** (or the arrival time, a Setup option), near it (about 600 m) **the turn after and its distance**, at a roundabout the **exit number**. From 10 km without tenths (rounded down).
+  - Bottom: the lanes as the app sends them: recommended sky blue, possible white, not grey; lanes with several ways, up to 8 lanes.
+  - **Departure screen**: time and distance left for 10 s after a route starts (or until its first turn).
+  - **Arrival screen**: the trip's time and distance for 30 s at the destination.
+  - **Without a route**: an arrow pointing north, the drive's time and distance, a compass tape.
+  - Orange and sky blue at night. Hidden during a speed-camera warning or the built-in navigation's guidance, drawn again after.
+- **Compass and tape in 16 steps (22.5 degrees).** Cluster and HUD both turn in whole steps, at the same moment (3 degrees past a step's edge, from 5 km/h): no more tape slightly off when driving a little off north. The HUD's tape as the cluster's: N E S W only, long bars at 45 degrees, short ones at 22.5, N in vivid red.
+- **HUD pictures come faster**: made smaller with the same look (the no-route picture about 16 -> 8 KB); without a route a new one only when the heading's step changes (before: every degree).
+- **The HUD turned off and on by its button** shows the guidance again about 1.5 s later.
+
+**The street line (cluster and HUD)**
+- The destination for 10 s at the departure; no time left before the street name (it is in the HUD picture).
+- Long street names no longer scroll: cut at the cell's end. Song titles 5 s.
+- The time left no longer flips between 0:00 and 0:01 just before the destination.
+- **"목적지 도착" (arrived) follows the street names' language**: Korean for Hangul, Chinese (到达目的地) for Han characters, else English (Arrived).
+
+**Fixed**
+- **Section control**: the speed-camera warning and CarPlay's guidance took turns; a long warning (1 km or more left) now lasts until the car went 300 m without a bar.
+- **Lanes left behind**: only lanes that went within 300 m of the turn are held (a junction's lanes shown for a moment on a long motorway stretch stayed to its end).
+- A picture met by a speed-camera warning while it went in is not shown over the warning.
+- Without a route, the HUD's tape follows the heading during a speed-camera warning too.
+
+**Menu**
+- A short description on the right of each row. With the head unit in **Korean the menu is Korean**, in **Simplified Chinese it is Chinese** (new, not seen in a car yet).
+- The car type "Automatic" is **"Other (automatic)"**, at the bottom; found to be a 6WB, it does all "BMW 6WB cluster" does. An "Automatic" setting stays as it was.
+- **BMW 6WA cluster** gets the time left, the departure and the screen without a route (district, road, drive time, compass) too (not tried on a 6WA yet).
+- One "Debug log" row for the CarPlay and HUD logs, on from the first install.
+- "Install update from USB" restarts the head unit when it succeeded; the USB rows' ticks stay.
+
+**G series (Ethernet cluster)** — only with the car type **BMW G series (Ethernet cluster)**. Made and checked on a G30 540i (TMAP) by 대구ll오사방.
+- Composite lanes (several arrows a lane), a 120 ms position feed, no more previous / next lanes flashing at a junction, a new road's lanes sooner.
+- A route graph the KOMBI rejects: cleared, sent again 10 s later, off after 3 in a row (the arrow stayed until a reboot before). The one rejection he traced (Type40 0x26): the BMW navigation first, then drawn again once.
+- TMAP: lanes kept when only the maneuver numbers change, a near turn's new lanes taken sooner, motorway IC / JC lanes shown quickly.
+- **Naver Map: lanes missing for a whole turn, fixed.** Naver changes the lane reference a little before the turn; it was blocked as the old turn's.
+- The first lanes shown are an exception to the graph's 5 s redraw limit.
+- Log files copied to USB are named in Korean time.
+- Not testable on this build's car (6WB): try it on other G cars once his car has confirmed it.
+
+**MINI** — the car type "MINI" (one arrow display) draws the HUD as shinjy0720's MINI build (the turn in the middle, the lanes in the lane cell below, the distance bar, the compass without a route). Not tried in a MINI. **For a MINI, shinjy0720's MINI build is recommended** (see the README).
+
+<details><summary>Details</summary>
+
+- New in this build (after v1.9.18): the 16-step tape and the cluster's choice (`hudbg.h bgHdg16` -> `cmpPick`), the tape's look (`bgTape`: N E S W, long bars 3 x 20 / short 3 x 12 px, 1 px a degree, +-140 degrees, a letter the edge cuts left out; colours `cLong`, `cShort`, N 255,25,25), pictures made smaller (`cvShrink`: in each row a pixel within 8 of the one before in each of RGBA merged into it, edge alpha in 8 levels), the right column (divider 91..93, two lines left-aligned at x 102, the near stage and the exit number centred on x 139, the big arrow at x 29, `bgNoTenths`), the arrival picture's key (`bgArrKey`: it went twice), "arrived" by language (`hud.h langSeen` / `langArrived`, `hud_lang`), the menu's zh-CN / zh files (`texts.py ZH`), the installer's one-off st1ng clean-up out.
+- G series: 대구ll오사방's G30 port (from v1.9.03) merged three-way (`rghook.c`, `kombi.h`, `rgkombi.cpp`, `rgview.h`). FR-01 only for the Type40 idx3 0x26 rejection (`frIntercept`), every other rejection v1.9.09's `rejected()`. IC-01, IC-02 and HW-01 for TMAP alone, LP-08 and FR-01 for every G car. `build.sh` builds with `-DG30_CC`: a `g30_cc_profile` file gives the values (checked, else the defaults), none: `rgview.h cc_default`. Naver's lanes: a lane reference changed within 1 s before a maneuver change under the same maneuver is the new maneuver's (`kl.pre_*`, not TMAP). His 7 tests are in (`tests/test_cc_live.py` and others).
+- Each test build's details: v1.9.01-v1.9.18 below.
+- The owner's Tests folder: Test: picture swap (without emptying the cell / without waiting for it / as now), Test: sample screens (the README's screens for photos, 2 minutes).
+
+</details>
+
 ## v1.9.18 (2026-12-14, test build)
 
 - **The HUD picture's text bigger and bolder.** The labels (DRIVE TIME, ARRIVAL, THEN, ...), too small and thin to read on the real HUD, are gone; the numbers are bigger, in the bolder Inter Display ExtraBold.

@@ -59,5 +59,12 @@ Modifications in this repository (bmw-evo-id6-carplay-advanced-6wb)
   PolyForm Noncommercial License 1.0.0. Changed source files: src/hud.h, src/hudshapes.h, src/rghook.c; the files in plugin/ are
   built from them. CHANGELOG.md lists the changes by version; the first commit is unchanged upstream 1.5.0.
   Required Notice: Copyright 2026 PirouetteFlip (the modifications)
+* v2.0: the G series (Ethernet cluster) parts of src/rghook.c, src/kombi.h, src/rgkombi.cpp and src/rgview.h, and the tests
+  tests/test_cc_live.py, test_fr01.py, test_ic01.py, test_ic02.py, test_lp08.py, test_lp08_receiver.py and test_port_b3.py, are the
+  G30 port by 대구ll오사방 (Naver cafe "BMW 코딩 배움터"), merged here with his permission, under this repository's license.
+* v1.9.09-v1.9.11: the MINI parts of src/hud.h (the car type "MINI") follow shinjy0720's MINI build
+  (https://github.com/shinjy0720/MINI-Custom-App-Installer), with his permission.
+* Fonts drawn into pictures (src/hudbm16.h, src/hudcompass.h, src/hudcal.h): Inter Display (Rasmus Andersson) and Nanum Brush Script
+  (NHN), both under the SIL Open Font License 1.1; only rendered glyph pictures are included, no font files.
 * docs/upstream/ holds the upstream README and changelog of 1.5.0, unchanged.
 * docs/design/ holds drafts of the pictures planned for the next version, drawn for this repository.

@@ -900,6 +900,7 @@ struct Client {
   int fd;
   u16 session;
   char detail[96];
+  bool frType40Reject; // exact matching error from the observed graph frame only
 
   void init(const u8 *addr = 0, u16 p = 30502, u32 tmo = 3000) {
     static const u8 kDef[4] = { 160, 48, 199, 96 };
@@ -909,6 +910,7 @@ struct Client {
     fd = -1;
     session = 0;
     detail[0] = 0;
+    frType40Reject = false;
   }
   void why(const char *t) {
     u32 i = 0;
@@ -1097,6 +1099,9 @@ struct Client {
     u16 svc = (u16)(m[0] << 8 | m[1]), rm = (u16)(m[2] << 8 | m[3]), cid = (u16)(m[8] << 8 | m[9]), rs = (u16)(m[10] << 8 | m[11]);
     if (svc != 0xB006 || rm != method || cid != kClientId || rs != sess || m[14] != 0x80 || m[15] != 0x00) {
       rejected = true;
+      frType40Reject = svc == 0xB006 && rm == method && cid == kClientId && rs == sess &&
+          m[12] == 1 && m[13] == 1 && m[14] == 0x81 && m[15] == 0x26 &&
+          method == 0x000e && modelType(body,len) == 40 && modelIndex(body,len) == 3;
       if (g_d1_frame) g_d1_frame("RX_REJECT", method, sess, m, n);
       why("reply is not a matching E_OK");
       return false;
@@ -1110,12 +1115,14 @@ struct Client {
     kRejected = 2
   };
   // the frames in order on the persistent connection; a connection error gets one reconnect and that frame again (idempotent updates)
-  Result send(const Batch &b) {
+  Result send(const Batch &b, bool noLinkRetry = false) {
+    frType40Reject = false;
     for (u32 i = 0; i < b.n; i++) {
       bool done = false;
-      for (int attempt = 1; attempt <= 2 && !done; attempt++) {
+      const int tries = noLinkRetry ? 1 : 2;
+      for (int attempt = 1; attempt <= tries && !done; attempt++) {
         if (fd < 0 && (fd = connectFd(timeoutMs)) < 0) {
-          if (attempt == 2)
+          if (attempt == tries)
             return kLink;
           continue;
         }
@@ -1127,7 +1134,7 @@ struct Client {
         if (rej)
           return kRejected;
         closeFd();
-        if (attempt == 2)
+        if (attempt == tries)
           return kLink;
       }
     }
@@ -1145,6 +1152,13 @@ struct Client {
     close(f);
     return ok;
   }
+  // FR-01: require all existing cancel frames to be acknowledged, no state-0 shortcut.
+  bool frCancelFull(const Graph &g) {
+    static Batch full;
+    g.cancel(full);
+    closeFd();
+    return full.n && runPhase(full, 400);
+  }
   // the factory cancel on a fresh connection, else its state-0 frame alone
   bool cancel(const Graph &g) {
     static Batch full, s0;
@@ -1159,6 +1173,7 @@ struct Client {
 struct Man {
   int dir;
   u32 laneEpoch; // Ethernet route boundary, even if the phone reuses the maneuver index
+  u32 lpGeneration, lpLaneId; // LP-08: evidence metadata, not graph content
   u32 index;  // the iPhone's maneuver index (1.6.3: another arrow or street on the same maneuver waits for kManTicks ticks)
   int unit;
   char road[96];
@@ -1575,6 +1590,8 @@ inline void manOf(const rg_view &v, Man &m) {
   m.dir = direction(v.type, v.angle, v.side);
   m.index = v.index;
   m.laneEpoch = v.lane_epoch;
+  m.lpGeneration = (!v.transition_pending || v.transition_ready) ? v.lp_generation : 0;
+  m.lpLaneId = v.lane_index;
   m.roadFb = v.roadfb != 0;
   u32 width = roadWidth();
   {
@@ -1713,6 +1730,8 @@ struct Output {
   Batch b, all;
   bool shown, inplaceOk, failed, clearFailed;
   u32 rejects;  // v1.9.09: rejections in a row (route graph or distance), see rejected()
+  bool frNeedsClear, frWaiting, frSpent, frRetrying;  // FR-01 (G series, 오사방's G30 port, v2.0)
+  u32 frLastSeq, frRetryAt;
   int lastDir, lastUnit;
   char lastRoad[96], lastDist[16];
   Lanes lastLanes;
@@ -1725,6 +1744,17 @@ struct Output {
   int candDir;
   char candRoad[96];
   u32 candManTicks;
+  // LP-08: independent proof streak; no changes to existing seven-tick debounce.
+  bool lpEverLane;
+  u32 lpTicks, lpGen, lpId;
+  Lanes lpLanes;
+  void lpResetProof() { lpTicks = lpGen = lpId = 0; lpLanes.n = 0; }
+  void lpObserve(const Man &m, bool eligible) {
+    if (!eligible || !m.lpGeneration || !m.lanes.n) { lpResetProof(); return; }
+    if (lpGen != m.lpGeneration || lpId != m.lpLaneId || !sameLanes(lpLanes, m.lanes)) {
+      lpGen = m.lpGeneration; lpId = m.lpLaneId; lpLanes = m.lanes; lpTicks = 1;
+    } else if (lpTicks < candTicksNeed()) ++lpTicks;
+  }
 
   // G series (the G30 owner's, from his captures): the batch's current position (Type 17, offset 22) and the guidance state's
   // (Type 33, 59 bytes, state 2, offset 47) set to the position the feed sends, so the KOMBI gets one position, not two
@@ -1751,6 +1781,8 @@ struct Output {
     c.init();
     reset();
     failed = clearFailed = false;
+    frNeedsClear = frWaiting = frSpent = frRetrying = false;
+    frLastSeq = frRetryAt = 0;
     retryAt = 0;
     rejects = 0;
   }
@@ -1769,6 +1801,7 @@ struct Output {
     candDir = -1;
     candRoad[0] = 0;
     candManTicks = 0;
+    lpEverLane = false; lpResetProof();
   }
   void log(const char *fmt, const char *a = "", const char *b2 = "") {
     if (!g_log)
@@ -1806,7 +1839,7 @@ struct Output {
   }
 
   int send(const char *what, const Batch &x) {
-    Client::Result r = c.send(x);
+    Client::Result r = c.send(x, frRetrying);
     if (r != Client::kOk)
       log("CarPlayMenu: KOMBI: %s FAILED: %s", what, c.detail);
     return r;
@@ -1851,6 +1884,14 @@ struct Output {
     }
     return false;
   }
+  bool frIntercept(int r) {
+    if (!gSeries() || r == Client::kOk || (!frRetrying && (r != Client::kRejected || !c.frType40Reject))) return false;
+    if (frRetrying) log("FR-01: recovery graph failed; cleanup only");
+    frRetrying = false;
+    frNeedsClear = true;
+    log("FR-01: Type40 idx3 0x26; stop batch, defer cleanup to ownership check");
+    return true;
+  }
   bool showManeuver(const Man &m, u32 now) {
     if (g_d1_context) g_d1_context("MANEUVER", m.index, m.metres, m.lanes.n, 0, g.m0, g.span);
     const Lanes *lp = m.lanes.n ? &m.lanes : 0;
@@ -1858,6 +1899,7 @@ struct Output {
     if (shown && inplaceOk && g.maneuver(m.dir, m.road, m.dist, m.unit, lp, all, b)) {
       syncCurrent(b, false, m);
       int r = send("in-place maneuver", b);
+      if (frIntercept(r)) return false;
       if (r == Client::kOk)
         done = true;
       else if (r == Client::kRejected && composite(lp)) {  // G series: perhaps the lanes with more than one arrow (fallback below)
@@ -1866,6 +1908,7 @@ struct Output {
         if (g.maneuver(m.dir, m.road, m.dist, m.unit, lp, all, b)) {
           syncCurrent(b, false, m);
           r = send("in-place maneuver", b);
+          if (frIntercept(r)) return false;
           if (r == Client::kOk)
             done = true;
         }
@@ -1892,6 +1935,7 @@ struct Output {
       }
       syncCurrent(b, true, m);
       int r = send("route graph", b);
+      if (frIntercept(r)) return false;
       if (r == Client::kRejected && composite(lp)) {  // G series: once, the same graph with one arrow a lane
         compositeOff() = true;
         log("CarPlayMenu: KOMBI: route graph with composite lanes rejected: one arrow a lane from now on (G series)");
@@ -1901,6 +1945,7 @@ struct Output {
         }
         syncCurrent(b, true, m);
         r = send("route graph", b);
+        if (frIntercept(r)) return false;
       }
       if (r == Client::kRejected) {
         rejected("route graph", now);
@@ -1910,6 +1955,7 @@ struct Output {
         linkLost(now);
         return false;
       }
+      frRetrying = false;
       // 1.6.3 (J29 / A90 Supra, USA: "randomly changes to the European speed limit sign on the cluster and the HUD, then back to
       // the US one"): a whole graph is a route start for the KOMBI (guidance state 1, then 2) and the clear its end (7, 5, 0), as
       // the BMW navigation's own. None of the fields sent names a country or a sign style that is known, and the template is a US
@@ -1920,6 +1966,10 @@ struct Output {
       log("CarPlayMenu: KOMBI: route start (the whole graph)");
       rejects = 0;
     }
+    if (!shown || lastIndex != m.index || lastEpoch != m.laneEpoch) {
+      lpEverLane = false; lpResetProof();
+    }
+    if (m.lanes.n) lpEverLane = true;
     shown = true;
     tGraph = now;
     lastDir = m.dir;
@@ -2053,6 +2103,7 @@ struct Output {
   // G series (the G30 owner's LaneFix): a maneuver is the same only with its index and the route's (lane epoch); its lane row is
   // held until another maneuver, a new route or kLaneAwayM further away (steadyLanesG)
   void tickG(bool have, const Man &m, u32 now) {
+    if (frNeedsClear || frWaiting) return; // worker owns recovery
     if (failed)
       return;
     if (!have) {
@@ -2096,10 +2147,17 @@ struct Output {
       lanesNear = m.metres <= lanesWithin() + (lanesNear ? kLanesSlackM : 0);
       if (!lanesNear) mm.lanes.n = 0;
     }
+    // Observe the raw candidate before steadyLanesG can replace it with the displayed row.
+    lpObserve(mm, same && sameIdx && m.dir == lastDir && roadSame && !laneBlocked && !invalidate && !lpEverLane && !lastLanes.n);
     if (laneBlocked) mm.lanes.n = 0;
     else if (sameIdx)
       steadyLanesG(mm, now);
-    if (!same || invalidate || (!sameLanes(mm.lanes, lastLanes) && now - tGraph >= rg_g30_value(CC_GRAPH))) {
+    const bool lpFirst = same && sameIdx && m.dir == lastDir && roadSame && !invalidate && !laneBlocked && !lpEverLane &&
+        !lastLanes.n && mm.lanes.n && lpTicks >= candTicksNeed() && lpGen &&
+        sameLanes(mm.lanes, lpLanes);
+    if (!same || invalidate || (!sameLanes(mm.lanes, lastLanes) && (lpFirst || now - tGraph >= rg_g30_value(CC_GRAPH)))) {
+      if (lpFirst && now - tGraph < rg_g30_value(CC_GRAPH) && g_debug && g_debug())
+        log("LP-08: first lane proof; graph interval exception");
       if (showManeuver(mm, now) && g_debug && g_debug()) {
         char d[48];  // "02, 190 (2 lanes)": the lane row as sent (1.5.7)
         u32 k = 0;

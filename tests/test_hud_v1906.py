@@ -239,7 +239,11 @@ class HudV1906(unittest.TestCase):
         # v1.9.14: the Tests row is out (the owner: done, kept as it is); the word stays on the test channel
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('"septest\\n"', cpm)
-        self.assertFalse((ROOT / 'plugin' / 'CarPlayMenu-tests.xml').exists())  # v1.9.18: no Tests folder
+        # v2.0: the Tests folder again, without the separators (Test: picture swap, Test: sample screens)
+        t = (ROOT / 'plugin' / 'CarPlayMenu-tests.xml').read_text()
+        self.assertIn('action="440"', t)
+        self.assertIn('action="450"', t)
+        self.assertNotIn('action="221"', t)
 
     # ---- Setup, the handlers, the install's tick ----
     def test_setup_back_to_its_four_rows_and_a_handler_for_every_row(self):

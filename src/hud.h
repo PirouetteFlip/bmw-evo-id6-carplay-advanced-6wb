@@ -160,6 +160,7 @@ volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the an
 void bgHide(bool frame);
 bool bgNoDistText();
 bool bgArriving();  // v1.9.18: the HUD's arrival screen (hudbg.h)
+const char *calText();  // v2.0 (hudbg.h)
 void bgTripEnd();
 void bgIgnitionOn();
 // the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
@@ -1782,7 +1783,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v1.9.18 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.0 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3179,18 +3180,84 @@ void roundaboutFromText(Guide &g, const char *desc) {
   g.type = type;
   g.angle = a;
 }
+// v2.0 Test: sample screens ("demotest", the owner's Tests row 450; the owner, 2026-12-15 12:15): the screens the README shows, on
+// the cluster and the HUD at once, parked, for photos in place of the ones taken while driving. About 2 minutes, from the start:
+//   0 s no route (the real position screen and compass), 15 s a new song's title, 25 s a route's departure, 37 s far from a turn
+//   (lanes), 49 s near (the turn after), 61 s at the turn, 73 s a roundabout's third exit, 85 s the destination ahead, 88 s the
+//   route's end (the cluster's flag, the HUD's arrival screen), 120 s over: everything drawn again as it is.
+// The route is made up (no real street); readGuide takes it in place of the routeguidance file, the song in place of the iPhone's.
+// Refused with a route on; a route started meanwhile waits for the end.
+volatile u32 g_demoAt;  // the start (0: off)
+u32 utcSec();
+int demoScene() {  // -1 off
+  u32 a = g_demoAt;
+  if (!a)
+    return -1;
+  static const u32 kEnd[9] = { 15000, 25000, 37000, 49000, 61000, 73000, 85000, 88000, 120000 };
+  u32 t = nowMs() - a;
+  for (int i = 0; i < 9; i++)
+    if (t < kEnd[i])
+      return i;
+  g_demoAt = 0;
+  logT("CarPlayMenu: HUD: v2.0 Test: sample screens: over, everything drawn again as it is");
+  redrawSoon();
+  return -1;
+}
+// the made-up routeguidance of the scene, or 0 (no route scenes: the real file)
+const char *demoGuide() {
+  static char b[1200];
+  int sc = demoScene();
+  if (sc < 2)
+    return 0;
+  if (sc == 8)
+    return "@routeguidance\nroute_state:n:0\n";
+  static const u32 kDist[6] = { 1200, 1100, 400, 80, 250, 40 }, kRem[6] = { 8600, 8400, 7600, 7300, 5100, 40 };
+  static const u32 kMins[6] = { 14, 14, 12, 11, 8, 0 }, kMs[6] = { 1, 1, 2, 3, 2, 3 }, kType[6] = { 2, 2, 2, 2, 30, 10 };
+  static const char *const kDistS[6] = { "1.2 km", "1.1 km", "400 m", "80 m", "250 m", "40 m" };
+  static const char *const kRemS[6] = { "8.6", "8.4", "7.6", "7.3", "5.1", "40" };
+  int k = sc - 2;
+  u32 utc = utcSec(), load = g_demoAt + 25000;
+  char eta[32] = "";
+  if (utc)
+    snprintf(eta, sizeof eta, "eta:n:%u\n", utc + kMins[k] * 60u);
+  // "한빛대로", "한빛 도서관" (made up)
+  snprintf(b, sizeof b,
+           "@routeguidance\nroute_state:n:1\nroute_load_ms:n:%u\nmaneuver_state:n:%u\ndist_to_maneuver:n:%u\n"
+           "dist_to_maneuver_string::%s\ndist_to_maneuver_units:n:%u\ndistance_remaining:n:%u\ndistance_remaining_string::%s\n"
+           "distance_remaining_units:n:%u\n%sdestination::\xed\x95\x9c\xeb\xb9\x9b \xeb\x8f\x84\xec\x84\x9c\xea\xb4\x80\n"
+           "maneuver_index:n:%u\nmaneuver_type:n:%u\nmaneuver_exit_angle:n:%d\nmaneuver_driving_side:n:0\n"
+           "maneuver_road::\xed\x95\x9c\xeb\xb9\x9b\xeb\x8c\x80\xeb\xa1\x9c\nlanes::%s\n%s",
+           load ? load : 1, kMs[k], kDist[k], kDistS[k], kDist[k] >= 1000 ? 0u : 2u, kRem[k], kRemS[k], kRem[k] >= 1000 ? 0u : 2u,
+           eta, k < 4 ? 3u : k == 4 ? 4u : 5u, kType[k], k == 4 ? 90 : k == 5 ? 0 : 90,
+           k < 4 ? "0/1000/-90;1/1000/0;1/1000/0;2/90/0,90" : "",
+           k == 2 || k == 3 ? "next_maneuver_index:n:4\nnext_maneuver_type:n:1\nnext_maneuver_exit_angle:n:-90\n"
+                              "next_maneuver_driving_side:n:0\nnext_maneuver_step_length:n:300\nnext_maneuver_step_string::300 m\n"
+                            : "");
+  return b;
+}
 bool readGuide(Guide &g) {
   memset(&g, 0, sizeof g);
-  int fd = open(kPps, 0);
-  g_noFile = fd < 0;
-  if (fd < 0)
-    return false;
   char b[2048];
-  long n = read(fd, b, sizeof b - 1);
-  close(fd);
-  if (n <= 0)
-    return false;
-  b[n] = 0;
+  long n;
+  if (const char *d = demoGuide()) {  // v2.0 Test: sample screens
+    g_noFile = false;
+    n = 0;
+    while (d[n] && n + 1 < (long)sizeof b) {  // the whole text (copyS stops at a line's end)
+      b[n] = d[n];
+      n++;
+    }
+    b[n] = 0;
+  } else {
+    int fd = open(kPps, 0);
+    g_noFile = fd < 0;
+    if (fd < 0)
+      return false;
+    n = read(fd, b, sizeof b - 1);
+    close(fd);
+    if (n <= 0)
+      return false;
+    b[n] = 0;
+  }
   u32 rs = 0;
   bool man = false;
   char cur[96] = "", desc[96] = "";
@@ -3584,6 +3651,58 @@ u32 minutesShown(const Guide &g) {
 // v1.9.18 (the owner, 2026-12-14 22:25): the time left is no longer put before the street name (v1.8.02-v1.9.17: "0:14 · street",
 // Setup > Time left before street name) nor in the departure line ("0:12 · 3.2km 남음" and the destination in turn): the HUD's
 // bitmap shows the time and distance left (hudbg.h); the street line shows the destination while departing.
+// v2.0 (issues #4 and #5, a 6WB in China; the owner, 2026-12-14 18:11): our own words on the cluster and the HUD ("목적지 도착")
+// in the language of the iPhone's street names: Hangul -> Korean, Han characters without Hangul -> Chinese, else English. The last
+// judgement is kept in hud_lang (the first connection: as the last one, never seen: Korean, as before)
+volatile int g_lang = -1;  // -1 not known yet, 0 English, 1 Korean, 2 Chinese
+bool g_langRead;
+void langRead() {
+  if (g_langRead)
+    return;
+  g_langRead = true;
+  int fd = open(HUD_SWITCHES "hud_lang", 0);
+  if (fd >= 0) {
+    char b[4] = { 0 };
+    long n = read(fd, b, 2);
+    close(fd);
+    if (n == 2)
+      g_lang = b[0] == 'k' ? 1 : b[0] == 'z' ? 2 : b[0] == 'e' ? 0 : -1;
+  }
+}
+void langSeen(const char *s) {
+  langRead();
+  bool hangul = false, han = false, letter = false;
+  for (const unsigned char *q = (const unsigned char *)s; *q;) {
+    u32 c = *q;
+    if (c < 0x80) {
+      letter = letter || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+      q++;
+    } else if ((c & 0xf0) == 0xe0 && q[1] && q[2]) {
+      c = (c & 15) << 12 | (u32)(q[1] & 63) << 6 | (u32)(q[2] & 63);
+      hangul = hangul || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0x1100 && c <= 0x11ff) || (c >= 0x3130 && c <= 0x318f);
+      han = han || (c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf);
+      q += 3;
+    } else
+      q++;
+  }
+  int l = hangul ? 1 : han ? 2 : letter ? 0 : -1;
+  if (l < 0 || l == g_lang)
+    return;
+  g_lang = l;
+  int fd = open(HUD_SWITCHES "hud_lang", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd >= 0) {
+    long w = write(fd, l == 1 ? "ko\n" : l == 2 ? "zh\n" : "en\n", 3);
+    (void)w;
+    close(fd);
+  }
+  logf1("CarPlayMenu: HUD: v2.0 our words in language %u (0 English, 1 Korean, 2 Chinese: the iPhone's street names)", (u32)l);
+}
+const char *langArrived() {  // the destination flag's street line
+  langRead();
+  return g_lang == 0 ? "Arrived"
+         : g_lang == 2 ? "\xe5\x88\xb0\xe8\xbe\xbe\xe7\x9b\xae\xe7\x9a\x84\xe5\x9c\xb0"  // 到达目的地 (issue #5's own words)
+                       : "\xeb\xaa\xa9\xec\xa0\x81\xec\xa7\x80 \xeb\x8f\x84\xec\xb0\xa9";  // 목적지 도착 (v1.7.11, the owner)
+}
 extern u32 g_departAt;  // routeScreen: the departure's start (0: none)
 void routeFirst(Guide &g) {  // before the first turn: the start marker, the destination, the distance and unit cells empty
   copyS(g.road, sizeof g.road, g.dest);
@@ -5117,6 +5236,8 @@ const char *songStep() {
   static u32 seqSeen, pendAt;
   static bool init, heldSeen;
   static char line[96];
+  if (demoScene() == 1)  // v2.0 Test: sample screens: a made-up song
+    return "\xe2\x99\xac Highway Drive - CPA Band";
   if (!g_song)
     return 0;
   char t[128], a[128];
@@ -7504,7 +7625,7 @@ bool txTestStep() {
 //           221 x 158, 412 x 329)
 //   bmtestn (row 460, the headlights, the HUD): polygon lanes and bitmap lanes; lights on, off; the HUD off and on by its button
 volatile int g_bmRun;
-u32 g_bmMode;  // 0 the HUD, 1 the cluster, 2 the headlights
+u32 g_bmMode;  // 0 the HUD, 1 the cluster, 2 the headlights, 3 v2.0's picture swap
 u32 g_bmChk;
 const u32 kBmSegMax = 57344 - 10;
 u8 g_bmMsg[57344 + 16];  // one C05 call: the 10-byte head and its share of the picture
@@ -8501,6 +8622,76 @@ bool bmLights() {
   return true;
 }
 const u16 kBmClusterCells[18] = {0x21, 0x22, 0x1d, 0x1e, 0x23, 0x24, 0x30, 0x31, 0x32, 0x33, 0x18, 0x19, 0x2c, 0x2d, 0x27, 0x28, 0x1f, 0x20};
+// v2.0 Test: picture swap ("bgswap", row 440; the owner, 2026-12-15 10:32): can a picture go into the HUD's hidden cell without
+// emptying it first, or without waiting for the emptying's answer (about 0.3 s a picture, the 12-15 08:05 drive)? Not known: every
+// picture so far went after RemoveAll and its answer. Two risks: RemoveAll (type 0) and C05 (type 1) go by different channels, so
+// an unwaited RemoveAll may come after the new picture and empty it; without RemoveAll the old picture may show through the new
+// one's transparent parts. Each round: both cells get an orange block (the way of today), then the hidden one a white ring with a
+// hole and the round's letter in sky blue, by a (no RemoveAll), b (RemoveAll not waited) or c (today's way), shown for 6 s. Seen
+// orange in the hole or around the ring: the old picture shows through; nothing: the cell was emptied by the new picture.
+// a, b, c twice, about 70 s, parked, no route; film the HUD.
+void bgSwapPic(int mode) {  // mode -1: the orange block; 0..2: the ring and a / b / c
+  memset(g_cv, 0, sizeof g_cv);
+  const BgRgb org = { 251, 116, 59 }, wht = { 250, 250, 250 }, sky = { 70, 185, 255 };
+  if (mode < 0) {
+    bgRect(0, 0, (int)kCvW - 1, (int)kCvH - 1, org);
+    return;
+  }
+  for (int y = 0; y < (int)kCvH; y++)
+    for (int x = 0; x < 140; x++) {
+      int dx = x - 70, dy = y - 44, r2 = dx * dx + dy * dy;
+      if (r2 <= 40 * 40 && r2 >= 22 * 22)
+        bgPix(x, y, wht, 255);
+    }
+  bgRect(146, 20, 176, 68, sky);  // the round's mark: a sky-blue bar with a, b, c's number of gaps cut in it
+  for (int k = 0; k < mode + 1; k++)
+    for (int y = 24 + k * 14; y <= 29 + k * 14; y++)
+      for (int x = 146; x <= 176; x++) {
+        u8 *t = g_cv + ((u32)y * kCvW + (u32)x) * 4;
+        t[0] = t[1] = t[2] = t[3] = 0;
+      }
+}
+int bgSwapPut(u16 cell, int mode, int rm, u32 *bytes) {  // rm: bgUpload's (0 none, 1 not waited, 2 waited)
+  bgSwapPic(mode);
+  cvShrink();
+  u32 len = cvCode(g_bgPic, sizeof g_bgPic);
+  *bytes = len;
+  return len ? bgUpload(cell, len, rm) : 0;
+}
+bool bgSwapTest() {
+  bmLog("v2.0 Test: picture swap: a no RemoveAll, b RemoveAll not waited, c RemoveAll waited (today), twice; a ring with a hole "
+        "over an orange block: orange seen = the old picture shows through");
+  for (int round = 0; round < 6; round++) {
+    int m = round % 3;
+    u32 n = 0, t0 = nowMs();
+    int r1 = bgSwapPut(kBgA, -1, 2, &n);
+    bmHB(kSetVisibility, kBgB, 0);
+    bmHB(kSetVisibility, kBgA, 1);
+    int r2 = bgSwapPut(kBgB, -1, 2, &n);
+    if (!bmSleep(1500))
+      return false;
+    u32 t1 = nowMs();
+    int r3 = bgSwapPut(kBgB, m, m, &n);  // into the hidden cell, as a picture of the guidance (bgSend)
+    u32 up = nowMs() - t1;
+    bmHB(kSetVisibility, kBgA, 0);
+    bmSwitch(kBgA, kBgB);
+    bmHB(kSetVisibility, kBgB, 1);
+    char b[200];
+    snprintf(b, sizeof b, "v2.0 Test: picture swap: round %d (%c): blocks %d %d, ring %d (%u bytes, %u ms with its emptying), %u ms in all",
+             round + 1, 'a' + m, r1, r2, r3, n, up, nowMs() - t0);
+    bmLog(b);
+    if (!bmSleep(6000))
+      return false;
+  }
+  bmHB(kSetVisibility, kBgA, 0);
+  bmHB(kSetVisibility, kBgB, 0);
+  bmH(kRemoveAll, kBgA);
+  bmH(kRemoveAll, kBgB);
+  g_bgShown = 0;
+  g_bgKey = 0;
+  g_bgDirty = true;
+  return true;
+}
 void *bmThread(void *) {
   g_bmStop = 0;
   g_bmChk = 0;
@@ -8533,6 +8724,10 @@ void *bmThread(void *) {
       drawClear();
       scEmpty();
       bmEnd(kBmHudCells, 12);
+    } else if (g_bmMode == 3) {
+      if (g_bgShown)
+        bgHide(false);
+      ok = bgSwapTest();
     } else
       ok = bmHud();
     drawClear();
@@ -8651,9 +8846,22 @@ void runCmds() {
       g_scStep = 0;
       g_scAt = 1;
       ran++;
-    } else if (lineIs(l, "bmtest") || lineIs(l, "bmtestk") || lineIs(l, "bmtestn")) {  // v1.9.12 (bmThread); v1.9.14: k the
-      if (!g_bmRun) {                                                                     // cluster, n the headlights
-        g_bmMode = lineIs(l, "bmtestk") ? 1 : lineIs(l, "bmtestn") ? 2 : 0;
+    } else if (lineIs(l, "demotest")) {  // v2.0 Test: sample screens (demoGuide)
+      Guide g;
+      if (g_demoAt)
+        ;
+      else if (readGuide(g) && g.active)
+        logT("CarPlayMenu: HUD: v2.0 Test: sample screens: a route is active: the test needs none (parked, no route)");
+      else {
+        u32 t = nowMs();
+        g_demoAt = t ? t : 1;
+        logT("CarPlayMenu: HUD: v2.0 Test: sample screens: 0 s no route, 15 s a song, 25 s departure, 37 s far, 49 s near, 61 s "
+             "now, 73 s roundabout, 85 s destination ahead, 88 s the route's end, over at 120 s");
+      }
+      ran++;
+    } else if (lineIs(l, "bmtest") || lineIs(l, "bmtestk") || lineIs(l, "bmtestn") || lineIs(l, "bgswap")) {  // v1.9.12 (bmThread);
+      if (!g_bmRun) {  // v1.9.14: k the cluster, n the headlights; v2.0: bgswap the picture swap (bgSwapTest)
+        g_bmMode = lineIs(l, "bmtestk") ? 1 : lineIs(l, "bmtestn") ? 2 : lineIs(l, "bgswap") ? 3 : 0;
         g_bmRun = 1;
         g_scKind = 8;
         g_scAt = 1;
@@ -9913,11 +10121,15 @@ void *worker(void *) {
       continue;
     Guide g;
     bool got = g_enabled && readGuide(g);
+    if (got && g.active && g.road[0])
+      langSeen(g.road);  // v2.0
     if (got)
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
     bool have = got && g.active;
     have = routeScreen(g, got, have);  // v1.8.02
     const char *song = songStep();      // v1.8.03
+    if (const char *day = calText())    // v2.0: in the street line as a song's title
+      song = day;
     if (have && song) {
       copyS(g.road, sizeof g.road, song);
       g.roadFrom = 0;
@@ -9992,7 +10204,7 @@ void *worker(void *) {
         g.dist = g.step = 0;
         g.units = 5;  // no unit
         copyS(g.distS, sizeof g.distS, " ");
-        copyS(g.road, sizeof g.road, "\xeb\xaa\xa9\xec\xa0\x81\xec\xa7\x80 \xeb\x8f\x84\xec\xb0\xa9");  // v1.7.11: "목적지 도착" (the owner)
+        copyS(g.road, sizeof g.road, langArrived());  // v1.7.11: "목적지 도착" (the owner); v2.0: in the street names' language
         g.roadFrom = 0;
         g.hasNext = false;
         have = true;

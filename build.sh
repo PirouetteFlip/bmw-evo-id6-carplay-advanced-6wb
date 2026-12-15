@@ -106,7 +106,9 @@ HUDXML
 # brings back: python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml (and -hud)
 # v1.9.06: the Tests folder again (Test: separators); v1.9.18: no folder again (its last row, Test: bitmap HUD, done: the owner,
 # 2026-12-14 22:28; the words bmtest, bmtestk, bmtestn stay on the test channel)
-rm -f $OUT/CarPlayMenu-tests.xml $OUT/CarPlayMenu-hud-tests.xml
+# v2.0: the Tests folder again (Test: picture swap, Test: sample screens: the README's screens for photos; the owner, 2026-12-15)
+python3 tools/tests_menu.py $OUT/CarPlayMenu.xml $OUT/CarPlayMenu-tests.xml
+python3 tools/tests_menu.py $OUT/CarPlayMenu-hud.xml $OUT/CarPlayMenu-hud-tests.xml
 # v1.7.01-v1.7.13: the Tests folder (v1.7.13: Test: camera warning, its test done in v1.7.14: no folder again)
 # v1.8.01-v1.8.04: the Tests folder again (Test: street texts, Test: v1.8.02); v1.9: no folder again (the owner, 2026-12-10)
 # touchpad / knob / pinch hook preloaded into Connectivity
@@ -121,21 +123,22 @@ clang "${CF[@]}" -x c -c src/cpdiag.c -o out/cpdiag.o
 # installer probe: which cluster output the car has (Ethernet KOMBI or MOST); LD_PRELOAD=libcpprobe.so /bin/cat (see src/probe.cpp; also clears a left-over KOMBI arrow for librghook-kombi.so)
 clang "${CF[@]}" -c src/probe.cpp -o out/probe.o
 "${LD[@]}" -soname libcpprobe.so -o $OUT/libcpprobe.so out/probe.o "${LIBS[@]}"
-# "Add route guidance to HUD": preloaded into mm-ipod
+# "Add route guidance to HUD": preloaded into mm-ipod. v2.0: -DG30_CC (오사방's G30 port): a G series car with the file
+# g30_cc_profile reads its timings from it (checked, else the defaults); every other car runs on the defaults (rgview.h cc_default)
 clang -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access \
-      -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook.o
+      -DG30_CC -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook.o
 "${LD[@]}" -soname librghook.so -o $OUT/librghook.so out/rghook.o "${LIBS[@]}"
 # ... and its variants, one of which the installer puts in place of librghook.so (same soname: the mm-ipod wrapper preloads
 # "librghook.so"): -kombi sends the guidance to an Ethernet KOMBI (src/rgkombi.cpp); -most draws it on the MOST HUDTerminal from
 # mm-ipod (src/rghud.cpp, the plugin's hud.h), for installs without the menu plugin; -both does the two. The C++ parts each keep hidden
 # copies of the EABI memcpy/memclr helpers: --allow-multiple-definition keeps one.
-clang "${CF[@]}" -c src/rgkombi.cpp -o out/rgkombi.o
+clang "${CF[@]}" -DG30_CC -c src/rgkombi.cpp -o out/rgkombi.o
 clang "${CF[@]}" -c src/rghud.cpp -o out/rghud.o
 for v in kombi most both; do
   case $v in kombi) D=(-DRGHOOK_KOMBI); O=(out/rgkombi.o) ;; most) D=(-DRGHOOK_MOST); O=(out/rghud.o) ;;
               both) D=(-DRGHOOK_KOMBI -DRGHOOK_MOST); O=(out/rgkombi.o out/rghud.o) ;; esac
   clang -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access "${D[@]}" \
-        -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-$v.o
+        -DG30_CC -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-$v.o
   "${LD[@]}" --allow-multiple-definition -soname librghook.so -o $OUT/librghook-$v.so out/rghook-$v.o "${O[@]}" "${LIBS[@]}"
 done
 # menu texts

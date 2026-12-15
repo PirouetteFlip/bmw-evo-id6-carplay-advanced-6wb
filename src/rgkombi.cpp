@@ -438,7 +438,7 @@ void *worker(void *) {
   }
   if (kombi::gSeries()) {
     char msg[250];
-    snprintf(msg,sizeof msg,"kombi: v1.9.03 G series: G30CC1 profile=%d lane=%u man=%u feed=%u worker=%u hold=%u away=%u graph=%u within=%u D1=%u D2=%u trace=%u b3=%u fallback=%u debug=%u",rg_g30_profile_valid(),rg_g30_value(CC_LANE),rg_g30_value(CC_MAN),rg_g30_value(CC_FEED),rg_g30_value(CC_WORKER),rg_g30_value(CC_HOLD),rg_g30_value(CC_AWAY),rg_g30_value(CC_GRAPH),kombi::lanesWithin(),rg_g30_value(CC_D1),rg_g30_value(CC_D2),rg_g30_value(CC_TRACE),rg_g30_value(CC_B3),rg_g30_value(CC_FALLBACK),rg_g30_value(CC_DEBUG));
+    snprintf(msg,sizeof msg,"G30CC1 profile=%d lane=%u man=%u feed=%u worker=%u hold=%u away=%u graph=%u within=%u D1=%u D2=%u trace=%u b3=%u fallback=%u debug=%u",rg_g30_profile_valid(),rg_g30_value(CC_LANE),rg_g30_value(CC_MAN),rg_g30_value(CC_FEED),rg_g30_value(CC_WORKER),rg_g30_value(CC_HOLD),rg_g30_value(CC_AWAY),rg_g30_value(CC_GRAPH),kombi::lanesWithin(),rg_g30_value(CC_D1),rg_g30_value(CC_D2),rg_g30_value(CC_TRACE),rg_g30_value(CC_B3),rg_g30_value(CC_FALLBACK),rg_g30_value(CC_DEBUG));
     stampLog(msg);
   }
   bool watching = false, prevHave = false, yielded = false, everActive = false, inGap = false, waiting = false;
@@ -471,7 +471,7 @@ void *worker(void *) {
     slog.poll(now);
     bool started = have && !prevHave;
     prevHave = have;
-    if (slog.w.active && started) {
+    if (slog.w.active && started && !g_out.frNeedsClear && !g_out.frWaiting) {
       slog.w.release();
       stampLog("kombi: BMW-route yield released: a new CarPlay route");
     }
@@ -479,6 +479,11 @@ void *worker(void *) {
       if (!yielded) {
         stampLog("kombi: BMW navigation route: CarPlay arrows step aside");
         g_out.reset();
+        if (g_out.frNeedsClear || g_out.frWaiting) {
+          g_out.frNeedsClear = g_out.frWaiting = false;
+          g_out.frSpent = true;
+          stampLog("FR-01: recovery abandoned for BMW route; no cancel sent");
+        }
         g_out.c.closeFd();
         rg_file_unlink(marker);
         yielded = true;
@@ -489,9 +494,56 @@ void *worker(void *) {
       stampLog("kombi: BMW route ended: CarPlay arrows back");
       yielded = false;
     }
+    if (g_out.frNeedsClear) {
+      // Do not send a new graph before full cleanup of our partial graph.
+      // Ownership was polled above; if observation is unavailable, fail closed.
+      g_out.frNeedsClear = false;
+      const bool alreadyTried = g_out.frSpent;
+      g_out.frSpent = true;
+      // A partial initial graph may already be visible: preserve our existing
+      // watcher ownership marker until cancel is acknowledged.
+      if (rg_file_write(marker, mine) != 0) {
+        stampLog("FR-01: marker write failed; output stopped");
+        g_out.c.closeFd();
+        return 0;
+      }
+      if (!watching) { rg_watch_once(); watching = true; }
+      if (slog.fd < 0) {
+        stampLog("FR-01: BMW-route watch unavailable; no recovery packets sent");
+        g_out.c.closeFd();
+        return 0;
+      }
+      const bool ok = g_out.c.frCancelFull(g_out.g);
+      g_out.reset();
+      g_out.clearFailed = !ok;
+      if (!ok) {
+        stampLog("FR-01: full cancel FAILED; output stopped; marker retained");
+        return 0;
+      }
+      rg_file_unlink(marker);
+      if (alreadyTried) {
+        stampLog("FR-01: retry budget exhausted; cleared; output stopped");
+        return 0;
+      }
+      // Require a new valid distance update AFTER cleanup and a 5 s cooldown.
+      rg_view fresh;
+      g_out.frLastSeq = rg_view_get(&fresh) ? fresh.fr_update_seq : (got ? v.fr_update_seq : 0);
+      g_out.frRetryAt = nowMs() + 5000;
+      g_out.frWaiting = true;
+      stampLog("FR-01: full cancel OK; waiting for fresh guidance and cooldown");
+      continue;
+    }
+    if (g_out.frWaiting) {
+      if (slog.fd < 0 || !active || v.rs != 1 || !v.known || (v.transition_pending && !v.transition_ready) ||
+          !v.fr_update_seq || v.fr_update_seq == g_out.frLastSeq || !v.fr_update_ms ||
+          now - v.fr_update_ms > 3000 || (!v.dist && !v.dist_s[0]) ||
+          (int)(now - g_out.frRetryAt) < 0) continue;
+      g_out.frWaiting = false;
+      g_out.frRetrying = true;
+      stampLog("FR-01: fresh guidance; one whole-graph recovery attempt");
+    }
     if (kombi::gSeries() && rg_g30_value(CC_B3)) {
-      // B3-B3 (the G30 owner's, v1.9.03): a new maneuver waits up to 600 ms for its own distance after the change; then it goes
-      // out as it is (RG_TRANS_LATE), never a cleared cluster.
+      // v1.9.03: preserve the bounded hold and late-send policy; do not clear on timeout.
       // Arrival, disabled HUD, reroute, BMW yield and ordinary ticks bypass this gate.
       int transition = got ? rg_transition_decide(&v, g_out.shown, g_out.lastIndex, g_out.lastEpoch) : RG_TRANS_PASS;
       if (rg_debug_log() && got && v.transition_pending && traceCount < rg_g30_value(CC_TRACE) &&
@@ -501,14 +553,14 @@ void *worker(void *) {
         stampLog(message);
         traceIdx = v.index; traceEpoch = v.lane_epoch; traceAction = transition; ++traceCount;
       }
-      if (transition == RG_TRANS_LATE && lateIdx != v.index) {  // v1.9.03: sent as it is, once logged a maneuver
+      if (transition == RG_TRANS_LATE && lateIdx != v.index) {
         lateIdx = v.index;
         char m[120];
-        snprintf(m, sizeof m, "B3-B3: v1.9.03 no proof for maneuver %u within %u ms: sent as it came (not cleared)", v.index,
-                 rg_g30_value(CC_HOLD));
+        snprintf(m, sizeof m, "B3-B3: v1.9.03 no proof for maneuver %u within %u ms: sent as it came (not cleared)", v.index, rg_g30_value(CC_HOLD));
         stampLog(m);
+        g_out.lpResetProof();
       }
-      if (transition == RG_TRANS_WAIT) continue;
+      if (transition == RG_TRANS_WAIT) { g_out.lpResetProof(); continue; }
       // A named new maneuver without its own data must not keep the previous lane row while waiting.
       if (got && g_out.shown && g_out.lastLanes.n && (!v.known || (within && !v.dist && !v.dist_s[0])) &&
           (v.index != g_out.lastIndex || v.lane_epoch != g_out.lastEpoch)) {
@@ -521,6 +573,7 @@ void *worker(void *) {
         stampLog("LaneFix: cleared old maneuver while waiting for new data");
       }
     }
+    if (!active) g_out.lpResetProof();
     if (!have && !within && got && v.hold && g_out.shown)
       continue;  // Loading / Locating between routes: keep the last arrow
     if (within) {
@@ -540,8 +593,10 @@ void *worker(void *) {
         waitIdx = v.index;
         waitSince = now;
       }
-      if (now - waitSince < (g_out.shown ? kUnknownHoldMs : kUnknownMs))
+      if (now - waitSince < (g_out.shown ? kUnknownHoldMs : kUnknownMs)) {
+        g_out.lpResetProof();
         continue;
+      }
     } else
       waiting = false;
     have = active || within;

@@ -32,17 +32,18 @@ def main(src, dst):
 
     assert not re.search(r'id="21[1-9]"|id="22[1-9]"|id="4[2-6]\d"', s)
     # v1.9.16: 450 (the cluster's cells) and 460 (the headlights) out, their tests done; 440 the HUD's swaps and units
-    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="440"/>'])
+    put(r'<raAction id="207" ?/>', ['<hmiAction id="211" target="212"/>', '<raAction id="440"/>', '<raAction id="450"/>'])  # v2.0: 450 sample screens
     # v1.9.09: each row's description (raPreviewModel -> a page with one label, as the main menu's rows), ids 420-431
     # v1.9.14: separators, type 0 vs 4 and Force transmission type 4 out (done: the owner, 11:37-11:42); 460 the headlights
-    desc = [(214, 432, 101), (443, 444, 102)]  # component, first id, text id
+    desc = [(214, 432, 101), (443, 444, 102), (453, 454, 104)]  # component, first id, text id
     pv = []
     for comp, i, tid in desc:
         pv += ['<textIdModel id="%d" textId="%d"><synonyms/></textIdModel>' % (i + 2, tid),
                '<raPreviewModel id="%d" modelType="StatePreview" previewState="%d"/>' % (i + 3, i)]
     put(r'<raBoolModel id="209" ?/>', ['<textIdModel id="213" textId="55"><synonyms/></textIdModel>',
                                        '<textIdModel id="215" textId="54"><synonyms/></textIdModel>',
-                                       '<raBoolModel id="441"/>', '<textIdModel id="442" textId="69"><synonyms/></textIdModel>'] + pv)
+                                       '<raBoolModel id="441"/>', '<textIdModel id="442" textId="69"><synonyms/></textIdModel>',
+                                       '<raBoolModel id="451"/>', '<textIdModel id="452" textId="103"><synonyms/></textIdModel>'] + pv)
     put(r'<checkbox action="207"', ['<button action="211" id="214" model="215" previewModel="435" text=""/>'])
     i = s.index('<hmiState id="20"')
     e = s.index('</hmiState>', i) + len('</hmiState>')
@@ -51,6 +52,7 @@ def main(src, dst):
     step = '  '
     st = ['<hmiState id="212" text="Tests" textModel="213">', step + '<components>',
           step * 2 + '<checkbox action="440" id="443" model="441" previewModel="447" text="" textModel="442"/>',
+          step * 2 + '<checkbox action="450" id="453" model="451" previewModel="457" text="" textModel="452"/>',
           step + '</components>', '</hmiState>']
     for comp, i, tid in desc:
         st += ['<hmiState id="%d" text="" textModel="%d">' % (i, i + 2), step + '<components>',
@@ -58,7 +60,7 @@ def main(src, dst):
                '<property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>'
                % (i + 1, i + 2), step + '</components>', '</hmiState>']
     s = s[:e] + '\n' + '\n'.join(ind + l for l in st) + s[e:]
-    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: bitmap HUD (v1.9.12; v1.9.16: swaps and the unit) -->', 1)
+    s = s.replace(' -->', '\n      212   Tests (the owner\'s menu only, tools/tests_menu.py): Test: picture swap (row 440; v1.9.12-18: Test: bitmap HUD), Test: sample screens (row 450, v2.0) -->', 1)
     open(dst, 'w').write(s)
 
 

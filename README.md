@@ -234,14 +234,12 @@ grep -e "personal build" -e "v1.3:" -e "v1.5:" -e "cluster layout" /var/iap/rgho
 
 ## 설치
 
-[릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases)에서 최신 zip을 받아 풉니다. 자세한 순서는 [설치 안내서](docs/install/INSTALL.md)에 있습니다.
+**[설치 안내서](docs/install/INSTALL.md)** 하나만 따라 하시면 됩니다.
 
-- **v1.5 이상이 설치된 차:** 압축 푼 `CPA_own_v…` 폴더를 USB 맨 위에 넣고 메뉴의 **Install update from USB** → 성공하면 헤드유닛이 스스로 다시 시작합니다(v1.9.09부터; 그 전 버전이 깔린 차는 체크 표시가 뜨면 **Restart head unit**). SSH도 컴퓨터도 필요 없습니다.
-- **처음 설치하거나 v1.4 이하에서 올라올 때:** SSH로 한 번 설치합니다. 필요한 것은 **ENET 케이블**(OBD ↔ 이더넷), 시동 ON, 그리고 **헤드유닛 SSH가 열려 있어야** 합니다. SSH는 [Bavarian SSH 클라이언트](https://ssh.bavarian-aa.uk/)(Windows·Android·macOS·Linux, 무료)로 엽니다. 이 SSH는 헤드유닛을 다시 켜면 닫히므로 설치할 때마다 엽니다.
-  - **컴퓨터(Mac, Linux)에서 설치 스크립트로:** 컴퓨터를 ENET 케이블로 차에 연결하고 스크립트를 실행합니다.
-  - **USB + SSH로 (휴대폰 SSH 앱 또는 Windows):** 압축 푼 폴더를 USB에 넣어 차에 꽂고, SSH로 접속해 헤드유닛에서 직접 설치합니다. Windows는 기본으로 들어 있는 SSH(PowerShell)로 됩니다.
+- 이미 설치된 차(v1.5 이상): USB로 업데이트, 컴퓨터 필요 없음
+- 처음 설치: Windows 노트북 + ENET 케이블 (Mac·Linux는 [따로](docs/install/INSTALL-mac-linux.md))
 
-설치 앱(ghackt의 CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다. 되돌리려면 원본이나 이전 버전을 같은 방법으로 다시 설치하면 됩니다. 설치 중에 실패하면 설치 프로그램이 이전 파일을 자동으로 되돌려 놓습니다.
+설치 앱(ghackt의 CarPlay Advanced Installer)으로 설치하면 이 수정판이 아니라 ghackt 버전이 설치됩니다.
 
 ### 차종 고르기
 
@@ -575,7 +573,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 
 **Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster with a HUD **BMW 6WB cluster + HUD**, without a HUD **BMW 6WB cluster**; a 6WA (analogue) cluster **BMW 6WA cluster**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; a G series with the Ethernet cluster (e.g. a G30) **BMW G series (Ethernet cluster)**; any other car, or when unsure, **Other (automatic)** (the last row). From v2.0 "Automatic" is called **Other (automatic)**, at the bottom; an Automatic setting stays as it was, and a cluster it finds to be a 6WB gets all "BMW 6WB cluster" does (still, pick the 6WB row on a 6WB: it does not find a HUD). **A 6WA needs BMW 6WA cluster** for the time left, the departure and the screen without a route (untried on a 6WA); **a G series needs BMW G series** for 대구ll오사방's fixes. **MINI:** this build was never tried in a MINI; **[MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뮈헴 / shinjy0720**, made and kept up in a MINI, is recommended. This build's "MINI" row carries his MINI build's fixes, with his permission.
 
-**Install.** With v1.5 or later on the car: the unzipped `CPA_own_v…` folder at the top of a USB stick, menu row *Install update from USB* (from v1.9.09 the head unit restarts by itself when it succeeded; on an older build press *Restart head unit* after the tick). The first time (or from v1.4 and older) once over SSH: an ENET cable, the ignition on and the head unit's SSH open ([Bavarian SSH client](https://ssh.bavarian-aa.uk/), free; SSH closes again when the head unit restarts); then from a computer (Mac, Linux) with the installer script, or from a USB stick over SSH (an SSH app on a phone, or Windows' built-in SSH in PowerShell): [docs/install/INSTALL.md](docs/install/INSTALL.md#english). A failed install puts the previous files back by itself. ghackt's installer app installs ghackt's build, not this one.
+**Install.** Follow the one **[install guide](docs/install/INSTALL.md#english)**: with v1.5 or later on the car, a USB update with no computer; the first time, a Windows laptop and an ENET cable (Mac or Linux: [its own guide](docs/install/INSTALL-mac-linux.md#english)). ghackt's installer app installs ghackt's build, not this one.
 
 **Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *HUD bitmap guidance* (on); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 

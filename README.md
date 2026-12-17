@@ -34,6 +34,8 @@
 
 6WB 계기판 + HUD 차에서 HUD 길 안내를 순정 내비처럼 풀컬러 그림 한 장(184×89)으로 보여 줍니다(v2.0부터 기본 켬). 계기판은 그대로입니다. 끄려면 Setup > **HUD bitmap guidance**.
 
+> **겹치는 차량 주의**: 일부 차량(주로 2012~2014년식 F01·F06·F10 등)에서는 길 안내 중에 이 그림이 순정 HUD 글자와 겹칩니다. 순정 글자 자리가 차마다 달라서 이런 차량은 비트맵 화면을 쓸 수 없습니다. Setup > **HUD bitmap guidance**를 끄면 v1.9와 같은 HUD 화면으로 씁니다.
+
 - **왼쪽**: 회전 화살표. 회전 직전(약 90 m)에는 하늘색입니다.
 - **오른쪽**: 회전이 멀면 **남은 시간 / 남은 거리**(Setup에서 남은 시간 대신 **도착 시각**도 고를 수 있음), 가까우면(약 600 m) **그다음 회전과 그 거리**, 회전교차로는 **출구 번호**. 10 km부터는 소수점 없이 보여 줍니다.
 - **아래**: 차선. 앱이 보낸 그대로 추천 차선 하늘색, 갈 수 있는 차선 흰색, 못 가는 차선 회색. 한 차선의 여러 방향도, 8차선까지 모두 그립니다.
@@ -436,6 +438,9 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 ![The HUD bitmap guidance's screens](docs/design/v2.0-hud-screens.png)
 
 On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour picture (184 x 89), as the built-in navigation does (on by default from v2.0; the cluster stays as it is; Setup > **HUD bitmap guidance** turns it off).
+
+> **If it overlaps**: on some cars (mostly 2012–2014 F01, F06, F10 and similar) this picture overlaps the HUD's own texts during guidance. The built-in texts sit in different places on different cars, so the bitmap screen cannot be used there. Turn Setup > **HUD bitmap guidance** off to get the same HUD screen as v1.9.
+
 - **Left**: the turn arrow, sky blue right at the turn (about 90 m).
 - **Right**: far from the turn the **time left / distance left** (or the **arrival time**, a Setup option), near it (about 600 m) **the turn after and its distance**, at a roundabout the **exit number**. From 10 km without tenths.
 - **Bottom**: the lanes as the app sends them: recommended sky blue, possible white, not grey; several ways a lane, up to 8 lanes.

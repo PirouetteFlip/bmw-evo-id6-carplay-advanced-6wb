@@ -161,6 +161,9 @@ void bgHide(bool frame);
 bool bgNoDistText();
 bool bgArriving();  // v1.9.18: the HUD's arrival screen (hudbg.h)
 const char *calText();  // v2.0 (hudbg.h)
+void calLook();  // v2.1 (hudbg.h): also without the bitmap
+bool calOn();
+extern volatile int g_calDay;
 void bgTripEnd();
 void bgIgnitionOn();
 // the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
@@ -1351,6 +1354,7 @@ bool dsiOpen() {
 #include "hudartpx.h"  // v1.6: the same pictures drawn at a terminal's own pixels
 #include "probeart.h"  // v1.7.09: the tips as runs, for Test: lane probe
 #include "hudcompass.h"  // v1.8.02: the compass without a route (tools/art/compass_px.py)
+#include "hudday.h"      // v2.1: the day screen's pictures without the bitmap (generated)
 #include "hudbmtest.h"  // v1.9.12: Test: bitmap's pictures (tools/art/bm_test.py)
 #include "hudbm14.h"  // v1.9.14: the bitmap tests' pieces (tools/art/bm14.py)
 #include "hudbm16.h"  // v1.9.16: the HUD bitmap guidance's pieces (tools/art/bm16.py)
@@ -1783,7 +1787,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.0 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.1 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2751,9 +2755,21 @@ void tSend(u8 inst, u16 fkt, const u8 *d, u32 k);
 // first picture and the position's first showing still do their own c07 and texts again (v1.7.14, v1.8.01), as before.
 bool g_shiftFixed;
 u32 g_textAstral;  // v1.8.02 Test only: a code point beyond U+FFFF goes as a UTF-16 pair (otherwise a space, as always)
+// v2.1 (the owner, 2026-12-18): while the USB rows run (usbStep), the street line shows their progress; what the rest of hud.h
+// writes there meanwhile is kept in g_streetReal and written back when it is over
+volatile bool g_usbOn;
+char g_usbText[40], g_streetReal[96];
 bool setText(u16 h, const char *s) {
   if (!h)
     return true;
+  if (h == hStreet && s != g_usbText) {
+    u32 i = 0;
+    for (; s[i] && i + 1 < sizeof g_streetReal; i++)
+      g_streetReal[i] = s[i];
+    g_streetReal[i] = 0;
+    if (g_usbOn)
+      s = g_usbText;
+  }
   if (!g_shiftFixed && (h == hDist || h == hUnit || h == hStreet) && fixedHandles() && g_mirror && g_hostOf[1] && !held()) {
     g_shiftFixed = true;
     u8 c7[5] = {0x00, 0x26, 0x00, 0x17, 0x02};
@@ -5007,8 +5023,60 @@ __attribute__((noinline)) u32 div60000(u32 v) {
 void driveText(char *o, u32 cap) {
   hmText(div60000(nowMs() - g_driveBase), o, cap);  // v1.8.03: from the ignition's last "on" (ignSeen)
 }
+// v2.1: the day screen without the bitmap (6WB): the day's picture in place of the arrow without a route, in the arrow's cells
+// (cluster 158 px at x 31, HUD 72 px at x 24), for calOn()'s time; the street line has calText() meanwhile (addrStep's song)
+bool g_dayShown;
+u32 dayCell(u8 inst, u16 h, int cell, int day, int ox) {
+  const daypic::Day &D = daypic::kDay[cell][day];
+  int cur = -1;
+  u32 sent = 0;
+  for (u32 i = 0; i < D.n; i++) {
+    const daypic::Piece &P = daypic::kPiece[D.at + i];
+    if (P.col != cur)
+      lcFill(inst, h, (u8)(cur = P.col));
+    lcPoly(inst, h, (u16)(i + 1), daypic::kPts + 2 * P.at, P.n, ox, 0, false, 0);
+    sent++;
+  }
+  return sent;
+}
+// true while the day's picture is up (the compass waits)
+bool dayStep() {
+  if (g_bgOn || !g_6wb || miniHud())
+    return false;
+  if (g_calDay == -1)
+    calLook();
+  int day = g_calDay;
+  if (!calOn() || day < 0 || day >= daypic::kDays) {
+    if (g_dayShown) {
+      g_dayShown = false;
+      g_cmpDir = g_optCompass ? -1 : 0;  // the arrow again, or the picture taken away (cmpStepOpt)
+      logT("CarPlayMenu: HUD: v2.1 day screen over");
+    }
+    return false;
+  }
+  if (g_dayShown || held())
+    return true;
+  u32 sent = 0;
+  u16 hidden = otherBuf(g_visible);
+  for (int sl = 0; sl < 2; sl++) {
+    if (!g_hostOf[sl] || (sl != slotOf(g_inst) && !g_mirror))
+      continue;
+    u8 inst = instOf(sl);
+    u16 hh = sl == slotOf(g_inst) ? hidden : mirrorHandle(hidden);
+    tHB(inst, kRemoveAll, hh, 0);
+    sent += dayCell(inst, hh, sl ? 1 : 0, day, sl ? 24 : 31);
+  }
+  showBuf(g_visible, hidden);
+  callH(kRemoveAll, g_visible);
+  g_visible = hidden;
+  g_dayShown = true;
+  logf1("CarPlayMenu: HUD: v2.1 day screen: %u polygons", sent);
+  return true;
+}
 // v1.8.03: the compass only with Setup > Compass (off navi) (hud_compass_off: off); switched off, it is taken away at once
 void cmpStepOpt(bool force) {
+  if (dayStep())  // v2.1
+    return;
   if (g_optCompass) {
     compassStep(force);
     return;
@@ -5148,7 +5216,7 @@ bool optOff(const char *name) {
   close(f);
   return true;
 }
-bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v1.9.18: on unless hud_bitmap_off; v1.9.16-17: hud_bitmap, present = on)
+bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v2.1: "(beta)", hud_bitmap_beta, off by default; v1.9.18-v2.0: on unless hud_bitmap_off)
 int optNum(const char *name, int def) {
   char p[96];
   copyS(p, sizeof p, kOptDir);
@@ -5163,7 +5231,7 @@ int optNum(const char *name, int def) {
 }
 void optRead() {
   static bool said;
-  bool bmp = !optOff("hud_bitmap_off"), eta = optOff("hud_eta");  // v1.9.18: the bitmap on by default; the arrival time instead
+  bool bmp = optOff("hud_bitmap_beta"), eta = optOff("hud_eta");  // v2.1: the bitmap only with the file (optOff: it is there); the arrival time instead
   if (bmp != g_optBitmap || eta != g_optEta || !said) {
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 options: bitmap guidance %s, the HUD shows the %s", bmp ? "on" : "off",
@@ -9782,6 +9850,100 @@ void napFor(u32 us, bool kombi) {
     return;
   }
 }
+// v2.1 (the owner, 2026-12-18): "Copy logs to USB" / "Install update from USB" / "Restart head unit" on the street line of the
+// cluster and the HUD, in English capitals kept short (the cluster shows about 17 capitals whole: findings/hud-texts.md): usb.sh
+// writes kUsbShow, "R <text>" while it runs ("COPY 5/14", "INSTALL", "REBOOTING"), "D <text>" when done ("COPY OK 14", "INSTALL OK",
+// "COPY FAIL NO USB"). A run's line gets the seconds since it was first seen ("COPY 5/14 12s"), so a number that stops going up
+// means it stopped; a done line stays kUsbDoneMs, then the street line goes back to what it was. A done line already there when
+// this process starts is not shown; a run's line that has not changed for kUsbStaleMs is taken as left over (usb.sh killed).
+#ifndef HUD_USB_SHOW
+#define HUD_USB_SHOW "/dev/shmem/carplaymenu-usb.show"
+#endif
+const u32 kUsbDoneMs = 10000, kUsbStaleMs = 600000;
+void usbStep() {
+  static char last[40];
+  static bool started, framed;
+  static u32 runFrom, doneFrom, changedAt;
+  char b[40];
+  u32 n = 0;
+  int fd = open(HUD_USB_SHOW, 0);
+  if (fd >= 0) {
+    long r = read(fd, b, sizeof b - 1);
+    close(fd);
+    n = r > 0 ? (u32)r : 0;
+  }
+  b[n] = 0;
+  for (u32 i = 0; i < n; i++)
+    if (b[i] == '\n' || b[i] == '\r')
+      b[i] = 0;
+  u32 now = nowMs() | 1u;
+  bool changed = !sameS(b, last);
+  if (changed) {
+    copyS(last, sizeof last, b);
+    changedAt = now;
+  }
+  char kind = (b[0] == 'R' || b[0] == 'D') && b[1] == ' ' ? b[0] : 0;
+  const char *txt = kind ? b + 2 : "";
+  if (!started) {  // this process's first look: a done line is an old one
+    started = true;
+    if (kind == 'D')
+      return;
+  }
+  bool show = false;
+  char want[40];
+  want[0] = 0;
+  if (kind == 'R' && now - changedAt < kUsbStaleMs) {
+    if (!runFrom)
+      runFrom = now;
+    doneFrom = 0;
+    u32 sec = (now - runFrom) / 1000u;
+    snprintf(want, sizeof want, "%s %us", txt, sec);
+    show = true;
+  } else if (kind == 'D' && (changed || doneFrom)) {
+    if (changed || !doneFrom)
+      doneFrom = now;
+    runFrom = 0;
+    if (now - doneFrom < kUsbDoneMs) {
+      copyS(want, sizeof want, txt);
+      show = true;
+    }
+  } else
+    runFrom = 0;
+  if (show) {
+    if (!g_usbOn) {
+      g_usbOn = true;
+      framed = !g_shown && !g_addrShown && !g_songPanel;  // nothing on the panel: shown for this, hidden again after it
+      if (framed) {
+        callHB(kSetVisibility, hFrame, 1);
+        callHB(kSetVisibility, hStreet, 1);
+      }
+      logT("CarPlayMenu: HUD: v2.1 USB progress on the street line");
+    }
+    if (!sameS(want, g_usbText)) {
+      copyS(g_usbText, sizeof g_usbText, want);
+      setText(hStreet, g_usbText);
+      if (verbose() || kind == 'D') {
+        char m[80];
+        snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.1 USB: %s", want);
+        logT(m);
+      }
+    }
+    return;
+  }
+  if (!g_usbOn)
+    return;
+  g_usbOn = false;
+  g_usbText[0] = 0;
+  doneFrom = 0;
+  framed = framed && !g_shown && !g_addrShown && !g_songPanel;  // something of ours came meanwhile: its street line back
+  setText(hStreet, framed ? "" : g_streetReal);
+  if (framed) {
+    callHB(kSetVisibility, hStreet, 0);
+    callHB(kSetVisibility, hFrame, 0);
+  }
+  framed = false;
+  logT("CarPlayMenu: HUD: v2.1 USB progress over: the street line as it was");
+}
 void *worker(void *) {
   u32 lastLog = 0;
   bool probed = false;
@@ -9932,6 +10094,7 @@ void *worker(void *) {
     if (navLogged && g_log && navLogs <= 20)
       logT("CarPlayMenu: HUD: BMW navigation stopped drawing: CarPlay guidance draws again");
     navLogged = false;
+    usbStep();  // v2.1
     if (rebuildStep(nowMs()))  // v1.6: the BMW navigation builds its HUD layout again: ours waits, then draws everything
       continue;
     if (!held() && coverStep(nowMs()))  // another client's drawing over our picture (a speed camera warning): ours waits (1.4.5)

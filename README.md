@@ -12,8 +12,8 @@
 
 원본(ghackt)과 비교해 운전할 때 달라지는 점입니다. 누르면 그림과 설명으로 갑니다.
 
-- [**HUD 길 안내가 풀컬러 그림 한 장이에요.**](#hud-비트맵-길-안내) 회전 화살표, 남은 시간·거리 또는 그다음 회전, 차선을 한 장에. 출발·도착 화면도 있어요. (v2.0, 6WB + HUD)
-- [**경로가 없어도 계기판과 HUD가 쉬지 않아요.**](#경로가-없을-때-동도로주행-시간나침반) 지금 달리는 동·도로, 주행 시간, 나침반과 방위띠를 보여 줘요. 방위띠는 22.5°마다 딱 맞춰 돌아요. (v1.9, v2.0)
+- [**HUD 길 안내를 풀컬러 그림 한 장으로도 볼 수 있어요.**](#hud-비트맵-길-안내) 회전 화살표, 남은 시간·거리 또는 그다음 회전, 차선을 한 장에. 출발·도착 화면도 있어요. (v2.0, v2.1부터 beta로 기본 꺼짐, 6WB + HUD)
+- [**경로가 없어도 계기판과 HUD가 쉬지 않아요.**](#경로가-없을-때-동도로주행-시간나침반) 지금 달리는 동·도로, 주행 시간, 진행 방향 화살표와 방위띠를 보여 줘요. 방위띠는 22.5°마다 딱 맞춰 돌아요. (v1.9, v2.0, v2.1)
 - [**출발할 때 목적지와 남은 시간·거리를 알려 줘요.**](#길-이름-줄-출발-안내노래-제목) 경로를 새로 시작하면 10초 보여 줘요. (v1.9, v2.0)
 - [**곡이 바뀌면 노래 제목이 잠깐 떠요.**](#길-이름-줄-출발-안내노래-제목) "♬ 제목 - 가수"를 5초 보여 줘요. (v1.9)
 - [**이런 것은 Setup에서 하나씩 켜고 끌 수 있어요.**](#setup에서-켜고-끄기) 바꾸면 5초 안에 적용돼요. (v1.9)
@@ -32,17 +32,17 @@
 
 ![HUD 비트맵 길 안내의 여러 화면](docs/design/v2.0-hud-screens-ko.png)
 
-6WB 계기판 + HUD 차에서 HUD 길 안내를 순정 내비처럼 풀컬러 그림 한 장(184×89)으로 보여 줍니다(v2.0부터 기본 켬). 계기판은 그대로입니다. 끄려면 Setup > **HUD bitmap guidance**.
+6WB 계기판 + HUD 차에서 HUD 길 안내를 순정 내비처럼 풀컬러 그림 한 장(184×89)으로 보여 줍니다. 계기판은 그대로입니다. v2.1부터는 시험 기능(beta)이라 처음에는 꺼져 있고, Setup > **(beta) HUD bitmap guidance**로 켭니다. 차마다 HUD 칸 위치가 달라 순정 표시와 겹칠 수 있습니다.
 
-> **겹치는 차량 주의**: 일부 차량(주로 2012~2014년식 F01·F06·F10 등)에서는 길 안내 중에 이 그림이 순정 HUD 글자와 겹칩니다. 순정 글자 자리가 차마다 달라서 이런 차량은 비트맵 화면을 쓸 수 없습니다. Setup > **HUD bitmap guidance**를 끄면 v1.9와 같은 HUD 화면으로 씁니다.
+> **겹치는 차량 주의**: 일부 차량(주로 2012~2014년식 F01·F06·F10 등)에서는 길 안내 중에 이 그림이 순정 HUD 글자와 겹칩니다. 순정 글자 자리가 차마다 달라서 이런 차량은 비트맵 화면을 쓸 수 없습니다. 이런 차는 Setup > **(beta) HUD bitmap guidance**를 켜지 말고 기본(폴리곤) HUD 화면으로 쓰세요.
 
-- **왼쪽**: 회전 화살표. 회전 직전(약 90 m)에는 하늘색입니다.
+- **왼쪽**: 회전 화살표. 회전 직전(약 90 m)에는 초록입니다(v2.0은 하늘색).
 - **오른쪽**: 회전이 멀면 **남은 시간 / 남은 거리**(Setup에서 남은 시간 대신 **도착 시각**도 고를 수 있음), 가까우면(약 600 m) **그다음 회전과 그 거리**, 회전교차로는 **출구 번호**. 10 km부터는 소수점 없이 보여 줍니다.
-- **아래**: 차선. 앱이 보낸 그대로 추천 차선 하늘색, 갈 수 있는 차선 흰색, 못 가는 차선 회색. 한 차선의 여러 방향도, 8차선까지 모두 그립니다.
+- **아래**: 차선. 앱이 보낸 그대로 추천 차선 초록, 갈 수 있는 차선 흰색, 못 가는 차선 회색. 한 차선의 여러 방향도, 8차선까지 모두 그립니다.
 - **출발 화면**: 길 안내를 시작하면 10초 동안(GPS를 잡기 전이면 첫 회전이 올 때까지) 남은 시간과 거리.
 - **도착 화면**: 목적지에 닿으면 30초 동안 걸린 시간과 달린 거리.
 - **경로가 없을 때**: 북쪽을 가리키는 화살표, 운행 시간과 운행 거리, 방위띠(아래 "경로가 없을 때").
-- 밤(전조등 켜짐)에는 주황 + 하늘색입니다. 단속카메라 경고나 순정 내비 안내 때는 숨겼다가 끝나면 다시 그립니다.
+- 밤(전조등 켜짐)에는 주황 + 초록입니다. 단속카메라 경고나 순정 내비 안내 때는 숨겼다가 끝나면 다시 그립니다.
 
 ### 경로가 없을 때: 동·도로·주행 시간·나침반
 
@@ -54,8 +54,8 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 - **길 이름 칸**: 지금 달리는 곳의 "동 · 도로". 순정 내비가 동이나 도로가 바뀔 때 보내는 위치를 씁니다. 도로가 없으면 동만 보여 줍니다.
 - **거리 칸**: 주행 시간("0:05"). 헤드유닛이 켜진 채 시동만 껐다 켜면 0:00부터 다시 셉니다.
-- **그림 칸과 차선 칸**: 진행 방향이 위로 오는 나침반판과 방위띠. 순정 GPS의 진행 방향으로 16방위(22.5°마다)를 그리고, 칸 경계를 3° 넘어야 바뀌며 시속 5 km 미만에서는 방향을 바꾸지 않습니다. 계기판과 HUD가 같은 순간에 바뀝니다. GPS가 끊기면 회색으로 멈춥니다.
-- **HUD 비트맵 길 안내가 켜져 있으면**(기본) HUD는 한 장 그림입니다: 왼쪽에 북쪽을 가리키는 화살표, 오른쪽에 운행 시간과 운행 거리, 아래에 방위띠(N E S W 글자와 45°·22.5° 막대, N은 빨강).
+- **그림 칸과 차선 칸**: 진행 방향 화살표와 방위띠. v2.1부터 그림 칸은 나침반판 대신, 북쪽을 위로 둔 채 차가 가는 방향을 가리키는 화살표입니다(계기판 약 95 px, 폴리곤 HUD도 같게). 동서남북은 방위띠에서 볼 수 있고, 북쪽이 위인 지도를 보듯 화살표로 그리면 차가 향하는 방향을 더 쉽게 알아볼 수 있어서 바꿨습니다. 순정 GPS의 진행 방향으로 16방위(22.5°마다)를 그리고, 칸 경계를 3° 넘어야 바뀌며 시속 5 km 미만에서는 방향을 바꾸지 않습니다. 계기판과 HUD가 같은 순간에 바뀝니다. GPS가 끊기면 회색으로 멈춥니다.
+- **HUD 비트맵 길 안내가 켜져 있으면** HUD는 한 장 그림입니다: 왼쪽에 진행 방향 화살표, 오른쪽에 운행 시간과 운행 거리, 아래에 방위띠(N E S W 글자와 45°·22.5° 막대, N은 빨강).
 - 길 안내가 시작되면 길 안내 화면으로 바뀌고, 끝나면 다시 돌아옵니다. 단속카메라 경고 때는 HUD가 경고에 양보합니다.
 
 ![경로 없을 때 나침반: 낮, 밤(v1.8.03까지), 밤(v1.9)](docs/design/v1.9-compass-ko.png)
@@ -76,14 +76,14 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 ![Setup 메뉴 예시](docs/design/menu-setup-v2.0-ko.png)
 
-Media/Radio → CarPlay Advanced Settings → Setup의 줄입니다. 처음 설치하면 맨 위 줄만 꺼져 있고 나머지는 켜져 있습니다. 바꾸면 5초 안에 적용됩니다.
+Media/Radio → CarPlay Advanced Settings → Setup의 줄입니다. 처음 설치하면 위의 두 줄은 꺼져 있고 나머지는 켜져 있습니다. 바꾸면 5초 안에 적용됩니다.
 
 | 옵션 | 켜면 | 끄면 |
 | --- | --- | --- |
 | HUD: arrival time instead of time left | HUD 그림에 도착 시각 "14:32" | 남은 시간 "0:12" (기본) |
-| HUD bitmap guidance | HUD에 풀컬러 그림 한 장 (기본) | v1.9처럼 계기판과 같은 그림 |
+| (beta) HUD bitmap guidance | HUD에 풀컬러 그림 한 장 | 계기판과 같은 폴리곤 그림 (기본) |
 | Street name and drive time (off navi) | 경로 없을 때 "동 · 도로"와 주행 시간 | 글자 칸을 비움 |
-| Compass (off navi) | 경로 없을 때 나침반판과 방위띠 | 그림 칸·차선 칸을 비움 |
+| Compass (off navi) | 경로 없을 때 진행 방향 화살표와 방위띠 | 그림 칸·차선 칸을 비움 |
 | Song title on change | 곡이 바뀌면 "♬ 제목 - 가수" 5초 | 띄우지 않음 |
 
 경로 없을 때 길 이름과 나침반은 따로 켜고 끌 수 있습니다. 둘 다 끄면 경로가 없을 때 v1.8처럼 화면을 비웁니다.
@@ -273,9 +273,9 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 | &nbsp;&nbsp;> Car and HUD type | 계기판·HUD 종류. 내 차에 맞는 줄을 직접 고릅니다 ([차종 고르기](#차종-고르기)) |
 | &nbsp;&nbsp;Debug log | 문제를 찾을 때 켜는 자세한 로그 (처음 설치하면 켜짐) |
 | &nbsp;&nbsp;HUD: arrival time instead of time left | HUD 그림에 남은 시간 대신 도착 시각 (기본 꺼짐) |
-| &nbsp;&nbsp;HUD bitmap guidance | HUD 길 안내를 풀컬러 그림 한 장으로 (기본 켜짐, 6WB + HUD) |
+| &nbsp;&nbsp;(beta) HUD bitmap guidance | HUD 길 안내를 풀컬러 그림 한 장으로 (기본 꺼짐, 6WB + HUD) |
 | &nbsp;&nbsp;Street name and drive time (off navi) | 경로가 없을 때 "동 · 도로"와 주행 시간 (기본 켜짐) |
-| &nbsp;&nbsp;Compass (off navi) | 경로가 없을 때 나침반과 방위띠 (기본 켜짐). v1.8.04: 위 줄과 따로 동작하고, 이것만 켜면 글자 칸은 비웁니다. 밤에는 N이 흰색 |
+| &nbsp;&nbsp;Compass (off navi) | 경로가 없을 때 진행 방향 화살표와 방위띠 (기본 켜짐). v1.8.04: 위 줄과 따로 동작하고, 이것만 켜면 글자 칸은 비웁니다. 밤에는 N이 흰색 |
 | &nbsp;&nbsp;Song title on change | 곡이 바뀌면 도로 이름 칸에 "♬ 제목 - 가수" 5초 (기본 켜짐) |
 | Copy logs to USB | 로그를 꽂아 둔 USB 맨 위에 복사 |
 | Install update from USB | USB 맨 위의 `CPA_own_v…` 폴더 중 가장 높은 버전 설치 |
@@ -417,8 +417,8 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
 **What's better than upstream (ghackt).** Click for pictures and details.
-- [**The HUD's guidance as one full-colour picture.**](#hud-bitmap-guidance) The turn, the time and distance left or the turn after, and the lanes in one picture; departure and arrival screens (v2.0, 6WB + HUD).
-- [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, a compass and a heading tape that turns in whole 22.5-degree steps (v1.9, v2.0).
+- [**The HUD's guidance as one full-colour picture, if you like.**](#hud-bitmap-guidance) The turn, the time and distance left or the turn after, and the lanes in one picture; departure and arrival screens (v2.0; a beta, off by default from v2.1; 6WB + HUD).
+- [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, an arrow of your heading and a heading tape that turns in whole 22.5-degree steps (v1.9, v2.0, v2.1).
 - [**A departure line**](#the-street-line-departure-song) with the destination for 10 s when a route starts (v1.9, v2.0).
 - [**A new song's title for 5 s.**](#the-street-line-departure-song) "♬ title - artist" (v1.9).
 - [**These switch in Setup**](#setup-options), applied within 5 s (v1.9).
@@ -437,17 +437,17 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 ![The HUD bitmap guidance's screens](docs/design/v2.0-hud-screens.png)
 
-On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour picture (184 x 89), as the built-in navigation does (on by default from v2.0; the cluster stays as it is; Setup > **HUD bitmap guidance** turns it off).
+On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour picture (184 x 89), as the built-in navigation does (the cluster stays as it is). From v2.1 it is a beta, off at first: Setup > **(beta) HUD bitmap guidance** switches it on. The HUD's cells differ from car to car and can overlap the built-in displays.
 
-> **If it overlaps**: on some cars (mostly 2012–2014 F01, F06, F10 and similar) this picture overlaps the HUD's own texts during guidance. The built-in texts sit in different places on different cars, so the bitmap screen cannot be used there. Turn Setup > **HUD bitmap guidance** off to get the same HUD screen as v1.9.
+> **If it overlaps**: on some cars (mostly 2012–2014 F01, F06, F10 and similar) this picture overlaps the HUD's own texts during guidance. The built-in texts sit in different places on different cars, so the bitmap screen cannot be used there. Leave Setup > **(beta) HUD bitmap guidance** off on those cars (the default polygon HUD).
 
-- **Left**: the turn arrow, sky blue right at the turn (about 90 m).
+- **Left**: the turn arrow, green right at the turn (about 90 m; sky blue in v2.0).
 - **Right**: far from the turn the **time left / distance left** (or the **arrival time**, a Setup option), near it (about 600 m) **the turn after and its distance**, at a roundabout the **exit number**. From 10 km without tenths.
-- **Bottom**: the lanes as the app sends them: recommended sky blue, possible white, not grey; several ways a lane, up to 8 lanes.
+- **Bottom**: the lanes as the app sends them: recommended green, possible white, not grey; several ways a lane, up to 8 lanes.
 - **Departure screen**: the time and distance left for 10 s after a route starts (before a GPS fix: until its first turn).
 - **Arrival screen**: the trip's time and distance for 30 s at the destination.
 - **Without a route**: an arrow pointing north, the drive's time and distance, a heading tape (below).
-- Orange and sky blue at night (headlights on). Hidden during a speed-camera warning or the built-in navigation's guidance, drawn again after.
+- Orange and green at night (headlights on). Hidden during a speed-camera warning or the built-in navigation's guidance, drawn again after.
 
 ### Without a route: district, road, driving time, compass
 
@@ -458,8 +458,8 @@ On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour pictu
 Without CarPlay directions (just driving) the cluster's and the HUD's guidance places are used too.
 - **Street line**: "district · road" where you are, from the position the built-in navigation sends when either changes; the district alone without a road.
 - **Distance cell**: the driving time ("0:05"). Switching the engine off and on with the head unit still on starts it again from 0:00.
-- **Picture and lane cells**: a compass card with your heading up, and a heading tape. 16 points (22.5 degrees) from the built-in GPS's heading, changed 3 degrees past a step's edge and never below 5 km/h, the cluster and the HUD at the same moment; grey when the GPS is lost.
-- **With the HUD bitmap guidance** (the default) the HUD has one picture: an arrow pointing north, the drive's time and distance, the heading tape (N E S W, bars at 45 and 22.5 degrees, N red).
+- **Picture and lane cells**: an arrow of your heading and a heading tape. From v2.1 the picture cell has, instead of the compass card, an arrow pointing the way the car goes with north up (about 95 px on the cluster; the polygon HUD the same): north, east, south and west are on the tape, and an arrow on a north-up picture, as on a north-up map, shows more easily where the car is pointing. 16 points (22.5 degrees) from the built-in GPS's heading, changed 3 degrees past a step's edge and never below 5 km/h, the cluster and the HUD at the same moment; grey when the GPS is lost.
+- **With the HUD bitmap guidance** the HUD has one picture: an arrow of your heading, the drive's time and distance, the heading tape (N E S W, bars at 45 and 22.5 degrees, N red).
 - A route switches to the guidance screen and back at its end. During a speed-camera warning the HUD gives way.
 
 ![The compass without a route: day, night up to v1.8.03, night v1.9](docs/design/v1.9-compass.png)
@@ -479,14 +479,14 @@ A new song's photo is under "Without a route" above.
 
 ![The Setup menu, an illustration](docs/design/menu-setup-v2.0.png)
 
-The rows of Media/Radio -> CarPlay Advanced Settings -> Setup: after the install all on but the first, applied within 5 s of a change.
+The rows of Media/Radio -> CarPlay Advanced Settings -> Setup: after the install all on but the first two, applied within 5 s of a change.
 
 | Option | On | Off |
 | --- | --- | --- |
 | HUD: arrival time instead of time left | the arrival time "14:32" in the HUD picture | the time left "0:12" (default) |
-| HUD bitmap guidance | the HUD's one full-colour picture (default) | the cluster's pictures on the HUD, as v1.9 |
+| (beta) HUD bitmap guidance | the HUD's one full-colour picture | the cluster's polygon pictures on the HUD (default) |
 | Street name and drive time (off navi) | "district · road" and the driving time without a route | the text cells empty |
-| Compass (off navi) | the compass card and tape without a route | the picture and lane cells empty |
+| Compass (off navi) | the heading arrow and tape without a route | the picture and lane cells empty |
 | Song title on change | "♬ title - artist" for 5 s on a new song | not shown |
 
 The street and the compass without a route switch apart; both off clears the screens without a route, as v1.8 did.
@@ -580,7 +580,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 
 **Install.** Follow the one **[install guide](docs/install/INSTALL.md#english)**: with v1.5 or later on the car, a USB update with no computer; the first time, a Windows laptop and an ENET cable (Mac or Linux: [its own guide](docs/install/INSTALL-mac-linux.md#english)). ghackt's installer app installs ghackt's build, not this one.
 
-**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *HUD bitmap guidance* (on); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
+**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *(beta) HUD bitmap guidance* (v2.1: off); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 
 **Only one navigation app shows nothing?** Check that app's own setting for CarPlay cluster / HUD guidance first: switched off, the iPhone sends that app's directions to no car, and there is nothing to show (a 2026-12 case: X6 F16, only Naver Map missing, its CarPlay HUD setting was off).
 

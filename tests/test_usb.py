@@ -170,17 +170,17 @@ class Usb(unittest.TestCase):
             self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.10.09 installed: restarting the head unit')
             # v1.6.09: after a good install only its own copy stays; a failed one removes nothing
             dest = r / 'fs/sda1/opt/cpa-own'
-            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09'])
+            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09', 'installed'])
             (dest / 'keep.txt').write_text('x')                                          # not a CPA_own_v folder: left
             f = r / 'mnt/umassT' / 'CPA_own_v1.11'
             (f / 'plugin').mkdir(parents=True)
             (f / 'VERSION.txt').write_text('x')
             (f / 'carplay-advanced.sh').write_text('echo "args $*"; exit 1\n')
             self.assertTrue(self.run_usb(r, 'update').startswith('fail CPA_own_v1.11 not installed'))
-            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09', 'CPA_own_v1.11', 'keep.txt'])
+            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.10.09', 'CPA_own_v1.11', 'installed', 'keep.txt'])
             (f / 'carplay-advanced.sh').write_text('echo "args $*"; echo SUCCESS: install completed\n')
             self.assertEqual(self.run_usb(r, 'update'), 'ok CPA_own_v1.11 installed: restarting the head unit')
-            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.11', 'keep.txt'])
+            self.assertEqual(sorted(os.listdir(dest)), ['CPA_own_v1.11', 'installed', 'keep.txt'])
             self.assertIn('update: 1 earlier copies removed', (r / 'dev/shmem/carplaymenu-usb.log').read_text())
 
     def test_v19_named_by_the_start(self):

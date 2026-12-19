@@ -1,11 +1,12 @@
 // ---- CPA_own v1.9.16: the HUD's guidance as one bitmap (the owner, 2026-12-14 15:05-18:55; the project's hud-184x89-ideas,
 // lane-rules, bitmap-apply-plan, hud-compass-ideas, hud-more-info-ideas) ----
 // Included by hud.h inside namespace hud, after the bitmap tests (it uses their cell coding: g_cv, cvPix, cvCode).
-// With Setup > "HUD bitmap guidance" (v1.9.18: on by default, switch file hud_bitmap_off; v1.9.16-17: hud_bitmap, off by default) on
+// With Setup > "(beta) HUD bitmap guidance" (v2.1: off by default, switch file hud_bitmap_beta; v1.9.18-v2.0: on unless
+// hud_bitmap_off; v1.9.16-17: hud_bitmap) on
 // a 6WB with copies to the HUD (82/02), the HUD
 // gets no copies of our picture and lane cells (31/32, 35/36: call()'s copies and the lane-cell loops skip them, bgPolyOff) and
 // shows instead one picture of 184 x 89 in its junction-view cell 44/45 (frame 38; car 2026-12-14, v1.9.15), in full colour:
-//   main screen (x 31..90, rows 0..59): the turn, 60 px; sky blue at the turn ("now")
+//   main screen (x 31..90, rows 0..59): the turn, 60 px; green at the turn ("now")
 //   side screen (x 99..183, centre 141): far from the turn the time left (Setup > HUD: arrival time instead of time left, hud_eta:
 //     the arrival time) over the distance left to the destination; near it the turn after it (36 px) over its distance (22 px: the
 //     stock distance's digit height); at a roundabout with an exit number that number. v1.9.18 (the owner, 2026-12-14 21:48-22:43):
@@ -13,7 +14,7 @@
 //     left-aligned, centred on the divider (3 px, 94..96, rows 6..53). The departure screen (a route loaded here: the start marker
 //     until the first turn, else the turn, for kDepartMs) has the time and distance left whatever the stage; the arrival screen
 //     (the destination flag at the route's end, kBgArriveMs) the trip's time and distance since the route started
-//   bottom (rows 63..88): the lanes, 26 rows (7 lanes 25, 8 lanes 22), as the app sends them: recommended sky blue, can white,
+//   bottom (rows 63..88): the lanes, 26 rows (7 lanes 25, 8 lanes 22), as the app sends them: recommended green, can white,
 //     not grey, a lane's other ways grey (lane-rules, 17:08)
 //   the top left (x 0..30, rows 0..29) stays empty: the distance text's unit comes into the cell there (v1.9.15 R1: "m" x 2..15)
 // Stages by the app's maneuver state (0x5201 field 2; Naver's logs: prepare from about 600 m, execute from about 80..90 m): 0 / 1
@@ -22,7 +23,7 @@
 // (the drive's metres by the GPS speed, from the ignition, kept over CarPlay reconnections in /dev/shmem/carplaymenu-odo) in the
 // right half, the divider on column 92 under the tape's pointer, and the compass tape in the lanes' rows (16 points, 1.4 px a
 // degree, N E S W / NE SE SW NW in the tick row between 3 x 16 px ticks); the HUD's distance text is empty then (the cluster keeps
-// the driving time). Colours by day and at night orange with sky blue for now / recommended (v1.9.18: the night colours' choice
+// the driving time). Colours by day and at night orange with green for now / recommended (v1.9.18: the night colours' choice
 // is gone, this was its default).
 // A picture goes when what it shows changes: into the hidden cell (RemoveAll, then its C05 calls, each answered), then shown
 // without waiting (the old one hidden first, swapped, the new one shown: v1.9.16-plan B3, before its test says otherwise). During a
@@ -66,41 +67,41 @@ struct BgRgb {
 const BgRgb kBgPal[2][cBgN] = {
   // day
   { { 250, 250, 250 },
-    { 70, 185, 255 },
+    { 70, 230, 140 },
     { 120, 135, 155 },
     { 215, 215, 215 },
     { 165, 165, 165 },
     { 250, 250, 250 },
     { 250, 250, 250 },  // v1.9.18: the units as the numbers (165 before)
     { 165, 165, 165 },  // v1.9.18: the divider brighter (70 before: hardly seen)
-    { 70, 185, 255 },
+    { 70, 230, 140 },
     { 250, 250, 250 },
     { 95, 95, 95 },
     { 250, 250, 250 },
     { 165, 165, 165 },
     { 130, 130, 130 },
-    { 70, 185, 255 },
-    { 70, 185, 255 },
+    { 70, 230, 140 },
+    { 70, 230, 140 },
     { 255, 25, 25 },  // v2.0: a vivid red, day and night (the owner 10:29; 240, 70, 50 before: at night too near the orange)
     { 165, 165, 165 },
     { 95, 95, 95 } },
-  // night: orange, sky blue for now and the recommended lanes (v1.9.16's night 3)
+  // night: orange, green for now and the recommended lanes (v2.1: the accent green by day and at night, green before)
   { { 251, 116, 59 },
-    { 60, 160, 240 },
+    { 70, 230, 140 },
     { 149, 39, 27 },
     { 220, 100, 50 },
     { 190, 90, 45 },
     { 251, 116, 59 },
     { 251, 116, 59 },
     { 190, 90, 45 },
-    { 60, 160, 240 },
+    { 70, 230, 140 },
     { 251, 116, 59 },
     { 149, 39, 27 },
     { 251, 116, 59 },
     { 190, 90, 45 },
     { 150, 60, 35 },
-    { 60, 160, 240 },
-    { 60, 160, 240 },
+    { 70, 230, 140 },
+    { 70, 230, 140 },
     { 255, 25, 25 },
     { 190, 90, 45 },  // v2.0: as the cluster's tape at night (the owner 10:27, "A")
     { 149, 39, 27 } },
@@ -303,9 +304,13 @@ bool g_bgMsSeen;  // the app has sent a maneuver state of 2 or 3 this session
 u32 bgStage(const Guide &g) {
   if (g.ms >= 3)
     g_bgMsSeen = true;
+  // v2.1: over 600 m it is far, whatever the app says (TMAP says "prepare" from a step's start, kilometres out: the exit number
+  // and the near screen's redraws came that early)
+  if (g.dist > 600)
+    return 0;
   if (g_bgMsSeen)
     return g.ms == 4 ? 2 : g.ms == 3 ? 1 : 0;
-  return g.dist <= 90 ? 2 : g.dist <= 600 ? 1 : 0;
+  return g.dist <= 90 ? 2 : 1;
 }
 bool bgRbType(u32 t) {
   return t == 6 || t == 7 || t == 19 || (t >= 28 && t <= 46);
@@ -758,7 +763,7 @@ bool g_calFirst;
 bool calKoDay(int d) {  // the days for Korean alone
   return d == 1 || d == 3 || d == 4 || d == 5;
 }
-// once a connection, with the bitmap on: today's day? Shown 20 s on the day's first connection (whatever the speed), 10 s on the
+// once a connection (v2.1: with the bitmap or without it, hud.h dayStep): today's day? Shown 20 s on the day's first connection (whatever the speed), 10 s on the
 // others (over above 5 km/h); hud_day keeps the day it was first shown
 void calLook() {
   u32 now = nowMs();
@@ -808,7 +813,7 @@ void calLook() {
   g_calLen = g_calFirst ? 20000 : 10000;
   g_calNext = 0;
   g_calFrame = 0;
-  logf1("CarPlayMenu: HUD: v2.0 bitmap guidance: day screen %u s", g_calLen / 1000);
+  logf1("CarPlayMenu: HUD: v2.0 day screen %u s", g_calLen / 1000);
 }
 bool calOn() {
   int d = g_calDay;
@@ -860,7 +865,7 @@ u32 calPut(char *o, u32 k, u32 cap, u32 c) {  // a code point as UTF-8
 const char *calText() {
   static char line[96];
   int d = g_calDay;
-  if (d < 0 || !g_bgOn)
+  if (d < 0)  // v2.1: without the bitmap too (hud.h dayStep)
     return 0;
   u32 now = nowMs(), which = ((now - g_calAt) / 2500u) & 1u;
   const unsigned short *t = (g_lang == -1 || g_lang == 1 ? cal::kKo : cal::kEn)[d][which];

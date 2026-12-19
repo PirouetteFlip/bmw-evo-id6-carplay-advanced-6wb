@@ -14,7 +14,7 @@ car, answers a C05 on every cell (not with type 4):
 v1.9.16 (hudbg.h; the owner 2026-12-14): the HUD test is now B1..B4 (four ways to swap two different pictures) and U (the distance's
 unit over a ruler); the bitmap guidance: on only with hud_bitmap, the HUD's picture and lane cells hidden and never copied while it
 is on, its picture in 44/45 (frame 38 shown, its texts emptied) by stage (far: ARRIVAL and DISTANCE, near: THEN and the next turn,
-now: the arrow sky blue, a roundabout's exit: EXIT n), lanes by the app's status (recommended sky blue, can white, not grey), the
+now: the arrow green, a roundabout's exit: EXIT n), lanes by the app's status (recommended green, can white, not grey), the
 fall-back by distance when the app sends no maneuver state; without a route DRIVE TIME, DISTANCE and the tape, the HUD's distance
 text empty; nothing again while nothing changed; hidden during a warning; night colours 1..3; the cluster's lanes: a lane that can
 be taken bright with a recommended one."""
@@ -266,6 +266,9 @@ int main() {
       printf("DEMO %d %s\n", demoScene(), d ? "made-up" : "real");
       if (d) { static Guide g; readGuide(g); printf("DEMOG active %d type %u dist %u ms %u nl %u road %s rem %s\n", g.active ? 1 : 0,
                  g.type, g.dist, g.ms, g.nl, g.road, g.remS); }
+    } else if (!strcmp(cmd, "cmpopt")) {  // v2.1: the no-route arrow's step (the day's picture first, without the bitmap)
+      cmpStepOpt(false);
+      printf("CMPOPT day %d dir %d\n", g_dayShown ? 1 : 0, g_cmpDir);
     } else if (!strcmp(cmd, "caltext")) {  // v2.0: the street line of the day's picture
       const char *t = calText();
       printf("CALTEXT %s\n", t ? t : "-");
@@ -485,8 +488,8 @@ class HudV1916Guide(HudV1915Bitmap):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
-        if not bitmap:
-            (self.dir / 'hud_bitmap_off').write_text('1')  # v1.9.18: on by default (v1.9.16-17: hud_bitmap, off by default)
+        if bitmap:
+            (self.dir / 'hud_bitmap_beta').write_text('1')  # v2.1: off by default (v1.9.18-v2.0: on unless hud_bitmap_off)
         if night_col:
             (self.dir / 'hud_night_col').write_text(str(night_col))  # v1.9.18: not read any more
         rg = self.dir / 'routeguidance'
@@ -534,11 +537,11 @@ class HudV1916Guide(HudV1915Bitmap):
         im = self.image(p[0])
         self.assertEqual(im.size, (184, 89))
         self.assertGreater(self.count(im, (31, 0, 91, 60), (250, 250, 250)), 300)   # the arrow white (far)
-        self.assertEqual(self.count(im, (31, 0, 91, 60), (70, 185, 255)), 0)
+        self.assertEqual(self.count(im, (31, 0, 91, 60), (70, 230, 140)), 0)
         self.assertGreater(self.count(im, (99, 0, 184, 60), (250, 250, 250), 60), 40)  # ARRIVAL hh:mm, DISTANCE 12.3 km
         self.assertEqual(self.count(im, (0, 0, 30, 30), (250, 250, 250), 255), 0)     # the unit's corner empty
-        # lanes: not grey, can white, recommended sky blue
-        self.assertGreater(self.count(im, (60, 63, 184, 89), (70, 185, 255)), 30)
+        # lanes: not grey, can white, recommended green
+        self.assertGreater(self.count(im, (60, 63, 184, 89), (70, 230, 140)), 30)
         self.assertGreater(self.count(im, (60, 63, 184, 89), (250, 250, 250)), 30)
         self.assertGreater(self.count(im, (0, 63, 184, 89), (95, 95, 95), 20), 30)
         sent = self.sent(out)
@@ -553,20 +556,20 @@ class HudV1916Guide(HudV1915Bitmap):
         self.assertGreater(self.count(near, (99, 0, 184, 60), (215, 215, 215), 30), 40)  # THEN, the small arrow
         self.assertGreater(self.count(near, (31, 0, 91, 60), (250, 250, 250)), 300)
         now = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=3, dist=80)))[0])
-        self.assertGreater(self.count(now, (31, 0, 91, 60), (70, 185, 255)), 300)      # the arrow sky blue now
+        self.assertGreater(self.count(now, (31, 0, 91, 60), (70, 230, 140)), 300)      # the arrow green now
         rb = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=2, dist=300, type=30)))[0])
-        self.assertGreater(self.count(rb, (110, 15, 175, 55), (70, 185, 255)), 60)     # EXIT 3 in sky blue
+        self.assertGreater(self.count(rb, (110, 15, 175, 55), (70, 230, 140)), 60)     # EXIT 3 in green
         # an app without a maneuver state: by distance
         nd = self.image(self.pics(self.run_g('bgon\nbgroute', route=dict(ms=0, dist=60)))[0])
-        self.assertGreater(self.count(nd, (31, 0, 91, 60), (70, 185, 255)), 300)
+        self.assertGreater(self.count(nd, (31, 0, 91, 60), (70, 230, 140)), 300)
 
     def test_night_colours(self):
         n3 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}))[0])
         self.assertGreater(self.count(n3, (31, 0, 91, 60), (251, 116, 59)), 300)        # orange arrow
-        self.assertGreater(self.count(n3, (60, 63, 184, 89), (60, 160, 240)), 30)       # recommended sky blue
-        # v1.9.18: the night colours' choice is gone (orange and sky blue, its default); an old hud_night_col changes nothing
+        self.assertGreater(self.count(n3, (60, 63, 184, 89), (70, 230, 140)), 30)       # recommended green
+        # v1.9.18: the night colours' choice is gone (orange and green, its default); an old hud_night_col changes nothing
         n2 = self.image(self.pics(self.run_g('night 1\nbgon\nbgroute', route={}, night_col=2))[0])
-        self.assertGreater(self.count(n2, (60, 63, 184, 89), (60, 160, 240)), 30)
+        self.assertGreater(self.count(n2, (60, 63, 184, 89), (70, 230, 140)), 30)
         self.assertGreater(self.count(n2, (31, 0, 91, 60), (251, 116, 59)), 300)
 
     def test_no_copies_of_our_polygons(self):
@@ -584,7 +587,7 @@ class HudV1916Guide(HudV1915Bitmap):
         im = self.image(p[0])
         self.assertGreater(self.count(im, (0, 0, 184, 50), (250, 250, 250), 60), 100)   # DRIVE TIME, DISTANCE, the numbers
         self.assertGreater(self.count(im, (0, 70, 184, 89), (200, 200, 200), 60), 15)   # the tape's letters
-        self.assertGreater(self.count(im, (85, 57, 100, 66), (70, 185, 255)), 10)      # its pointer
+        self.assertGreater(self.count(im, (85, 57, 100, 66), (70, 230, 140)), 10)      # its pointer
         sent = self.sent(out)
         # the distance text: the cluster gets the driving time, the HUD an empty text
         d0 = [l for l in sent if l.split()[1:6] == ['82', '00', '210', '00', '1b']]
@@ -593,7 +596,7 @@ class HudV1916Guide(HudV1915Bitmap):
         self.assertNotEqual(d0[-1].split()[6:], d2[-1].split()[6:])
         self.assertEqual(d2[-1].split()[7:], ['00'] if d2[-1].split()[6] != '00' else ['00', '00'])
         lost = self.image(self.pics(self.run_g('bgon\nbgoff 0 1'))[0])                  # no GPS: grey, no blue pointer
-        self.assertEqual(self.count(lost, (85, 57, 100, 66), (70, 185, 255)), 0)
+        self.assertEqual(self.count(lost, (85, 57, 100, 66), (70, 230, 140)), 0)
 
     def test_warning_hides(self):
         out = self.run_g('bgon\nbgroute\nhold 1\nbgroute\nhold 0\nbgroute', route={})

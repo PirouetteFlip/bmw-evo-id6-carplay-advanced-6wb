@@ -3,6 +3,8 @@
 
     python3 tools/art/compass_px.py src/hudcompass.h [sheet.png]
 
+v2.1 (the owner, 2026-12-18): cells 0 and 2 are the HUD bitmap's arrow instead of the card: north up, pointing the way the
+car goes, about 95 px long as seen on the cluster, 40 px on the HUD (heading_arrow); the card (rose) stays for cell 4 and the description below.
 Four cells, drawn for each of the 16 headings (0, 22.5, .. 337.5 degrees; the owner's design of 2026-12-09):
   0 the cluster's picture cell, the 158 x 158 box (x 31..188 of its 221): a card that turns (N E S W upright, N in colour 8, the others
     4), ticks every 22.5 degrees (N E S W and 45 degrees colour 2, 22.5 degrees 3), a fixed pointer at the top (4); v1.8.03: the
@@ -144,10 +146,38 @@ def tape(W, H, h, hud):
     return C, (lambda x, y: x)
 
 
+NEEDLE = ((0, -27), (-17, 22), (0, 13), (17, 22))   # bm16.py's navigation arrow (v1.9.18), 49 px long, from its centre
+
+
+def heading_arrow(S, h, L):
+    """v2.1 (the owner, 2026-12-18): the HUD bitmap's arrow without a route, as polygons: north up, the arrow pointing the way
+    the car goes (h degrees clockwise from north), L px long as drawn (the rounded tip and back corners make it about 7/8 of that
+    as seen), centred on the box; tip rounded 2 px and back corners 3 px at 49 px
+    (bm16.py's needle), scaled with it; colour 4, grey (3) while the GPS is lost (hud.h cmpCell)"""
+    from scipy.ndimage import distance_transform_edt as edt
+    k, Z = L / 49.0, S * SS
+    c = S / 2.0
+    im = Image.new('L', (Z, Z), 0)
+    ImageDraw.Draw(im).polygon([((c + x * k) * SS, (c + y * k) * SS) for x, y in NEEDLE], fill=255)
+    m = np.array(im) > 0
+
+    def opened(r):
+        inner = edt(m) > r
+        return edt(~inner) <= r
+    base, tip = opened(3 * k * SS), opened(2 * k * SS)
+    cut = int((c - 10 * k) * SS)   # the tip's part: above the back corners
+    base[:cut] = base[:cut] | tip[:cut]
+    big = Image.fromarray((base * 255).astype(np.uint8)).rotate(-h, resample=Image.BICUBIC, center=(c * SS, c * SS))
+    a = np.array(big, dtype=np.float32).reshape(S, SS, S, SS).mean(axis=(1, 3))
+    C = Cell(S, S)
+    C.lab[a >= 127.5] = 4
+    return C, (lambda x, y: math.atan2(x - c, -(y - c)) % (2 * math.pi))
+
+
 CELLS = [  # (name, W, H, drawing)
-    ('cluster card', 158, 158, lambda h: rose(158, h, False)),
+    ('cluster arrow', 158, 158, lambda h: heading_arrow(158, h, 112)),  # v2.1: was rose(158, h, False)
     ('cluster tape', 283, 40, lambda h: tape(283, 40, h, False)),
-    ('HUD card', 72, 72, lambda h: rose(72, h, True)),
+    ('HUD arrow', 72, 72, lambda h: heading_arrow(72, h, 46)),          # v2.1: was rose(72, h, True)
     ('HUD tape', 184, 17, lambda h: tape(184, 17, h, True)),
     ('6WA card', 100, 100, lambda h: rose(100, h, False, 13)),  # v1.9.04
 ]

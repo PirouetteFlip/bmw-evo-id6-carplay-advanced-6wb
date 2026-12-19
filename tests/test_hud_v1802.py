@@ -244,15 +244,17 @@ class HudV1802(unittest.TestCase):
         self.assertIn('GPS lost', '\n'.join(out))
         self.assertEqual(sc[2], [])  # lost: kept where it was, nothing drawn again
         # the pointer left out: fewer pieces than with it
-        self.assertLess(len(polys(sc[1], 0, BUFA) + polys(sc[1], 0, BUFB)), len(polys(sc[0], 0, BUFA) + polys(sc[0], 0, BUFB)))
+        # v2.1: the arrow has no pointer to leave out: the same pieces, grey
+        self.assertLessEqual(len(polys(sc[1], 0, BUFA) + polys(sc[1], 0, BUFB)), len(polys(sc[0], 0, BUFA) + polys(sc[0], 0, BUFB)))
 
     def test_compass_night_hud(self):
         """the HUD at night: the N in colour 6; a day / night change draws it again (v1.8.04: the cluster's N white at night too,
         card and tape, the owner: an 8 was not told apart at night)"""
         pos = 'pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로')
         sc, _ = self.scenes(pos, c17(0, 30), 'addr', 'night 1', 'clock 21000', c17(0, 30), 'addr')
-        self.assertIn(8, fills(sc[0], 2, BUFA) + fills(sc[0], 2, BUFB))
-        hud = fills(sc[1], 2, BUFA) + fills(sc[1], 2, BUFB)
+        # v2.1: the N is on the tape alone (the pictures are the heading arrow), so the lane cells too
+        self.assertIn(8, fills(sc[0], 2, BUFA) + fills(sc[0], 2, BUFB) + fills(sc[0], 2, LA) + fills(sc[0], 2, LB))
+        hud = fills(sc[1], 2, BUFA) + fills(sc[1], 2, BUFB) + fills(sc[1], 2, LA) + fills(sc[1], 2, LB)
         self.assertIn(6, hud)
         self.assertNotIn(8, hud)
         kombi = fills(sc[1], 0, BUFA) + fills(sc[1], 0, BUFB) + fills(sc[1], 0, LA) + fills(sc[1], 0, LB)
@@ -295,7 +297,11 @@ class HudV1802(unittest.TestCase):
                     for j in range(cn):
                         x, y = pts[2 * (cat + j)], pts[2 * (cat + j) + 1]
                         self.assertTrue(0 <= x < size[c][0] and 0 <= y < size[c][1], (c, k, x, y))
-            self.assertTrue(any(f == 1 for col, f, cn, cat in pcs[int(dirs[c * 16][0]):int(dirs[c * 16][0]) + int(dirs[c * 16][1])]) or c in (1, 3))  # v1.8.03: no pointer on the tapes
+            first = pcs[int(dirs[c * 16][0]):int(dirs[c * 16][0]) + int(dirs[c * 16][1])]
+            if c in (0, 2):  # v2.1: the heading arrow, colour 4 only, no pointer or N
+                self.assertEqual({(col, f) for col, f, cn, cat in first}, {(4, 0)})
+            else:  # v1.8.03: no pointer on the tapes; the 6WA card keeps it
+                self.assertTrue(any(f == 1 for col, f, cn, cat in first) or c in (1, 3))
 
     # ---- Test: v1.8.02 (v1802test) was replaced in v1.9.06 by Test: separators (tests/test_hud_v1906.py) ----
 

@@ -47,6 +47,15 @@ KEEP=/var/opt/hmi/data/rw/carplaymenu/logs
 [ -d $KEEP ] || mkdir -p $KEEP 2>/dev/null
 log() { echo "usb.sh ($WHO): $*" >> $LOG; echo "usb.sh ($WHO): $*" >> $KEEP/carplaymenu-usb.log 2>/dev/null; }
 result() { echo "$*" > $RES; log "$*"; }
+# v2.1 (the owner, 2026-12-18): the progress for the cluster's and the HUD's street line (hud.h usbStep): "R <text>" while it runs
+# (hud.h adds the seconds), "D <text>" when done; short English capitals (the cluster shows about 17 whole)
+SHOW=/dev/shmem/carplaymenu-usb.show
+show() { { echo "$*" > $SHOW; } 2>/dev/null; }
+show_end() {  # at the exit: a progress line still running becomes "<what> FAIL" after a failed result, else "<what> END"
+  case "$(cat $SHOW 2>/dev/null)" in
+    R*) case "$(cat $RES 2>/dev/null)" in fail*) show "D $1 FAIL" ;; *) show "D $1 END" ;; esac ;;
+  esac
+}
 
 # one at a time: the lock is a file holding the running script's pid, made only if it is not there (noclobber); v1.4's lock was a
 # folder, which /dev/shmem cannot hold. If the shell or /dev/shmem cannot do that, the run goes on without the lock (the menu and
@@ -73,6 +82,7 @@ if [ -z "$locked" ]; then
   if [ -n "$op" ] && [ "$ACT" = reboot ]; then
     log "reboot: another run ($op) is going on: waiting for it (2 minutes at most)"
     echo "run reboot (waiting for $op)" > $RES  # the menu sees it was taken (else it starts usb.sh itself after 3 s)
+    show "R REBOOT WAIT"
     size0=$(logsize)
     w=0
     while [ -n "$op" ] && [ $w -lt ${USB_WAIT_S:-120} ]; do  # USB_WAIT_S: tests only
@@ -88,6 +98,7 @@ if [ -z "$locked" ]; then
         stuck=1
       else
         echo "fail another run ($op) still going on after 2 minutes: no reboot" > $RES
+        show "D REBOOT BUSY"
         log "reboot: another run ($op) still going on after 2 minutes: no reboot"
         exit 0
       fi
@@ -98,11 +109,14 @@ if [ -z "$locked" ]; then
   elif [ -n "$op" ]; then
     log "$ACT: another run ($op) is going on"
     echo "fail another run ($op) is going on" > $RES
+    [ "$ACT" = update ] && show "D INSTALL BUSY"
     exit 0
   fi
   [ -n "$locked" ] || [ -n "$stuck$beside" ] || take_lock || log "$ACT: no lock ($LOCK cannot be made): going on without it"
 fi
-[ -n "$stuck$beside" ] || trap 'rm -f $LOCK' 0
+# v2.1: a run that ends without its done line (a shell error) still ends the street line's progress
+case "$ACT" in copy) SHOWN=COPY ;; update) SHOWN=INSTALL ;; *) SHOWN=REBOOT ;; esac
+if [ -n "$stuck$beside" ]; then trap 'show_end $SHOWN' 0; else trap 'rm -f $LOCK; show_end $SHOWN' 0; fi
 result "run $ACT"
 
 usb_dirs() {  # the mounted sticks: /mnt/umass... (one folder per partition)
@@ -198,13 +212,26 @@ copy_logs() {
   n=0
   same=0
   grown=0
+  show "R COPY"
+  # v1.5.02: and the kept ones (this boot's and the four before); rghook.log: five CarPlay sessions (names: log_name)
+  LOGS="/var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /var/iap/rghook.log.3 /var/iap/rghook.log.4 \
+        /dev/shmem/carplaymenu.log $ULOG $LOG \
+        $KEEP/carplaymenu.log $KEEP/carplaymenu.log.1 $KEEP/carplaymenu.log.2 $KEEP/carplaymenu.log.3 $KEEP/carplaymenu.log.4 \
+        $KEEP/carplaymenu-usb.log $KEEP/carplaymenu-usb.log.1 $KEEP/carplaymenu-usb.log.2 \
+        $KEEP/carplaymenu-usb.log.3 $KEEP/carplaymenu-usb.log.4 \
+        $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2 \
+        $KEEP/carplaymenu-update.log.3 $KEEP/carplaymenu-update.log.4"
+  all=0  # v2.1: the logs there are, for "COPY 5/14"
+  for f in $LOGS; do
+    [ -f "$f" ] && all=$((all + 1))
+  done
   for u in $(usb_dirs); do
     if ! (: > "$u/.cpa_test") 2>/dev/null; then  # v1.5: no touch on hu-omap
       log "copy: $u cannot be written"
       continue
     fi
     rm -f "$u/.cpa_test"
-    # v1.5.02: and the kept ones (this boot's and the four before); rghook.log: five CarPlay sessions (names: log_name)
+    k=0
     for f in /var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /var/iap/rghook.log.3 /var/iap/rghook.log.4 \
              /dev/shmem/carplaymenu.log $ULOG $LOG \
              $KEEP/carplaymenu.log $KEEP/carplaymenu.log.1 $KEEP/carplaymenu.log.2 $KEEP/carplaymenu.log.3 $KEEP/carplaymenu.log.4 \
@@ -213,6 +240,8 @@ copy_logs() {
              $KEEP/carplaymenu-update.log $KEEP/carplaymenu-update.log.1 $KEEP/carplaymenu-update.log.2 \
              $KEEP/carplaymenu-update.log.3 $KEEP/carplaymenu-update.log.4; do
       [ -f "$f" ] || continue
+      k=$((k + 1))
+      show "R COPY $k/$all"
       ft=$(file_stamp "$f")
       if [ -n "$ft" ]; then
         # v1.9: the date of the last write, the time of the start (start_clock) where the log has one
@@ -253,10 +282,16 @@ copy_logs() {
     done
     g=
     [ "$grown" -gt 0 ] && g=" ($grown longer than the copy there, replaced)"
-    [ "$n" -gt 0 ] && { result "ok $n files to $u$g, $same already there"; return 0; }
-    [ "$same" -gt 0 ] && { result "ok 0 files to $u, all $same already there"; return 0; }
+    [ "$n" -gt 0 ] && { show "D COPY OK $((n + same))"; result "ok $n files to $u$g, $same already there"; return 0; }
+    [ "$same" -gt 0 ] && { show "D COPY OK $same"; result "ok 0 files to $u, all $same already there"; return 0; }
   done
-  [ -n "$(usb_dirs)" ] && result "fail no log copied (the stick cannot be written?)" || result "fail no USB stick (/mnt/umass*)"
+  if [ -n "$(usb_dirs)" ]; then
+    show "D COPY FAIL WRITE"
+    result "fail no log copied (the stick cannot be written?)"
+  else
+    show "D COPY FAIL NO USB"
+    result "fail no USB stick (/mnt/umass*)"
+  fi
   return 1
 }
 
@@ -274,7 +309,8 @@ vkey() {  # CPA_own_v1.4.2 -> 1004002 (the version's three numbers, for comparin
 }
 
 update() {
-  [ -f $PLUGIN/hud_only ] || { result "fail not a HUD-only install: the full plugin is installed from a computer"; return 1; }
+  show "R INSTALL"
+  [ -f $PLUGIN/hud_only ] || { show "D INSTALL FAIL"; result "fail not a HUD-only install: the full plugin is installed from a computer"; return 1; }
   best= bestk=-1
   for u in $(usb_dirs); do
     for d in "$u"/CPA_own_v* "$u"/CPA_own_v*/CPA_own_v*; do
@@ -284,7 +320,7 @@ update() {
       if [ "$k" -gt "$bestk" ]; then best=$d; bestk=$k; fi
     done
   done
-  [ -n "$best" ] || { result "fail no CPA_own_v... folder with plugin/, VERSION.txt and carplay-advanced.sh on the stick"; return 1; }
+  [ -n "$best" ] || { show "D INSTALL NO FILES"; result "fail no CPA_own_v... folder with plugin/, VERSION.txt and carplay-advanced.sh on the stick"; return 1; }
   name=${best##*/}
   # v1.5: an installer lock left by a run that died (its pid gone) is removed, as by hand over SSH; a live run is left alone
   IL=/var/opt/carplay-advanced.lock
@@ -296,13 +332,32 @@ update() {
     fi
     rm -rf $IL && log "update: the installer's stale lock removed (pid ${ip:-none}, not running)"
   fi
+  # v2.1 (the owner, 2026-12-19): the version installed now is not installed again; a higher or a lower one is
+  if [ "$(cat $DEST/installed 2>/dev/null)" = "$name" ]; then
+    show "D SAME VERSION"
+    result "ok $name is installed already: nothing installed"
+    return 0
+  fi
   mkdir -p $DEST || { result "fail cannot make $DEST"; return 1; }
   rm -rf "$DEST/$name"
   cp -r "$best" "$DEST/" || { result "fail cannot copy $best to $DEST"; return 1; }
   log "update: installing $name"
   rm -f $ULOG.kept
   echo "=== $(date 2>/dev/null) $name from $best ($WHO)" > $ULOG
-  ( unset LD_PRELOAD; cd "$DEST/$name" && sh carplay-advanced.sh install --payload "$DEST/$name/plugin" --kind id6 --mode hud --yes ) >> $ULOG 2>&1
+  ( unset LD_PRELOAD; cd "$DEST/$name" && sh carplay-advanced.sh install --payload "$DEST/$name/plugin" --kind id6 --mode hud --yes ) \
+    >> $ULOG 2>&1 < /dev/null &
+  ip=$!
+  while kill -0 $ip 2>/dev/null; do  # v2.1: "INSTALL 3/6": the installer's steps seen in its output so far
+    k=0 i=0
+    for m in 'Backups first' 'Backups written' 'Plugin files staged' 'wrapper (mm-ipod + librghook) staged' \
+             'Links for the switched-on options' 'SUCCESS'; do
+      i=$((i + 1))
+      grep -q "$m" $ULOG 2>/dev/null && k=$i
+    done
+    show "R INSTALL $k/6"
+    sleep 1
+  done
+  wait $ip
   rc=$?
   [ -d $KEEP ] || mkdir -p $KEEP 2>/dev/null  # the install may have made the settings folder anew
   [ -s $ULOG ] && cat $ULOG >> $KEEP/carplaymenu-update.log 2>/dev/null  # never an empty file (the phone app's backup copy)
@@ -311,6 +366,7 @@ update() {
   u=${best%%/CPA_own_v*}
   cp $ULOG "$u/cpa_${ts}_update.log" 2>/dev/null
   if [ $rc -eq 0 ] && grep -q 'SUCCESS' $ULOG; then
+    echo "$name" > $DEST/installed 2>/dev/null  # v2.1: the version installed now
     # v1.6.09: the copies of earlier versions go (each about 2.4 MB, nothing removed them); only after a good install, only folders
     # named CPA_own_v* in $DEST, never the one just installed
     gone=0
@@ -328,13 +384,17 @@ update() {
     # v1.9.09 (the owner, 2026-12-13): the head unit restarts by itself, at once, after a good install: the installer has ended and
     # the logs are copied (reboot_unit syncs first). After a failed one it does not, so the log on the stick can be read and the
     # unit keeps the version it had. USB_NO_REBOOT: tests only.
+    show "D INSTALL OK"
     result "ok $name installed: restarting the head unit"
+    REBOOT_TXT="INSTALL OK"  # v2.1: "INSTALL OK 2s" counting until the head unit goes down
+    SHOWN=REBOOT
     if [ -z "$USB_NO_REBOOT" ]; then
       log "update: restarting the head unit now"
       reboot_unit
     fi
     return 0
   fi
+  show "D INSTALL FAIL"
   result "fail $name not installed (exit $rc): see cpa_${ts}_update.log on the stick"
   return 1
 }
@@ -365,6 +425,7 @@ reboot_unit() {
     log "reboot: the unfinished update's log is kept"
   fi
   log "reboot: the logs are kept in $KEEP (boot.sh keeps them as .1 .. .4)"
+  show "R ${REBOOT_TXT:-REBOOTING}"
   result "ok rebooting (${onoff_on:+on -f $onoff_on }${onoff:-$lib})"
   sync 2>/dev/null
   if [ -n "$onoff" ]; then

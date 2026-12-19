@@ -190,7 +190,9 @@ class HudV1803(unittest.TestCase):
         self.assertIn('const int kCells = 5, kDirs = 16;', h)
         rows = re.findall(r'^  \{(\{.*)\},$', h.split('kDir[kCells][kDirs]')[1], re.M)
         self.assertEqual(len(rows), 5)
-        self.assertTrue(rows[4].startswith('{782, '))
+        # v2.1: cells 0 and 2 are the heading arrow now; cell 4 (the card) follows the first four cells' pieces
+        firsts = [[tuple(int(v) for v in d) for d in re.findall(r'\{(\d+), (\d+)\}', r)] for r in rows]
+        self.assertEqual(firsts[4][0][0], firsts[3][15][0] + firsts[3][15][1])
 
     def test_source_6wa(self):
         s = (ROOT / 'src' / 'hud.h').read_text(encoding='utf-8')
@@ -367,7 +369,17 @@ class HudV1803(unittest.TestCase):
         at, n = dirs[0]
         for col, flag, cn, cat in pcs[at:at + n]:
             ys += [pts[2 * (cat + j) + 1] for j in range(cn)]
-        self.assertEqual((min(ys), max(ys)), (0, 157))  # the pointer's tip at row 0, the ring's last row 157
+        # v2.1 (the owner, 2026-12-18): the heading arrow, north up, about 95 px long as seen, centred in the box (was the card, rows 0..157)
+        xs = []
+        for col, flag, cn, cat in pcs[at:at + n]:
+            xs += [pts[2 * (cat + j)] for j in range(cn)]
+        self.assertTrue(93 <= max(ys) - min(ys) + 1 <= 97, (min(ys), max(ys)))
+        self.assertTrue(abs((min(xs) + max(xs)) / 2 - 79) <= 2, (min(xs), max(xs)))
+        at4, n4 = dirs[4]  # heading 90: pointing right
+        xs4 = [pts[2 * (cat + j)] for col, flag, cn, cat in pcs[at4:at4 + n4] for j in range(cn)]
+        ys4 = [pts[2 * (cat + j) + 1] for col, flag, cn, cat in pcs[at4:at4 + n4] for j in range(cn)]
+        self.assertGreater(max(xs4) - min(xs4), max(ys4) - min(ys4))
+        at, n = dirs[0]
         for k in range(16):  # the tape: no pointer, colours 2 / 3 / 4 / 8 only
             at, n = dirs[16 + k]
             self.assertFalse([1 for col, flag, cn, cat in pcs[at:at + n] if flag == 1])

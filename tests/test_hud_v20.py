@@ -44,10 +44,12 @@ def cal_pics():
 
 
 class HudV20(B.HudV1916Guide):
-    def run_k(self, cmds, keep=None, route=None):
+    def run_k(self, cmds, keep=None, route=None, bitmap=True):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
+        if bitmap:
+            (self.dir / 'hud_bitmap_beta').write_text('1')  # v2.1: off by default
         for k, v in (keep or {}).items():
             (self.dir / k).write_text(v)
         rg = self.dir / 'routeguidance'
@@ -68,7 +70,7 @@ class HudV20(B.HudV1916Guide):
         t = utc_of(2026, 12, 25)
         out = self.run_k('tz 21c\nutc %x\nbgon\ngps 0 4\nbgoff 1 1\ncaltext\nclock 101500\nbgoff 1 1\nclock 102700\nbgoff 1 1\n'
                          'clock 103900\nbgoff 1 1\nclock 104000\ncaltext\nclock 121000\nbgoff 1 1' % t)
-        self.assertIn('v2.0 bitmap guidance: day screen 20 s', out)
+        self.assertIn('v2.0 day screen 20 s', out)
         pics = self.pics20(out)
         self.assertEqual(pics[:4], [P[6][0], P[6][1], P[6][2], P[6][0]])  # in turn, a second each
         self.assertEqual(len(pics), 5)

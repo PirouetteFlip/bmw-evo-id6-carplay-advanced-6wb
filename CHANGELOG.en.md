@@ -22,6 +22,39 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v2.1 (2026-12-19)
+
+A small update that fixes v2.0's bugs.
+
+**Without a route, the cluster shows an arrow of the way the car goes** (6WB; the polygon HUD the same)
+- North stays up and the arrow points the way the car is heading. It was a compass card before.
+- Why:
+  1. North, east, south and west are already on the heading tape below.
+  2. A compass points north, which made it harder to see which way the car is going.
+  3. An arrow of the heading on a north-up picture, as on a north-up map, shows at a glance where the car is pointing.
+
+**The HUD is polygons again by default (v1.9's look)**
+- v2.0's full-colour HUD picture moved to **Setup > (beta) HUD bitmap guidance**, off at first. The HUD's cells differ from car to car and can overlap the built-in displays, so it stays a beta.
+- If you used the full-colour picture in v2.0, switch this row on again after the update.
+- The full-colour picture's accent (the arrow at the turn, the lanes to take, exit numbers) is **green** instead of sky blue.
+
+**USB tasks show their progress**
+- Copy logs to USB, Install update from USB and Restart head unit show their progress in English on the street line of the cluster and the HUD (e.g. COPY 5/14 12s, INSTALL 3/6 20s, INSTALL OK). The seconds count up, so you can see it has not stopped.
+- The version already installed is not installed again (SAME VERSION); a higher or lower version installs as before.
+
+**Fixed**
+- TMAP: it sends "turn soon" even when the next turn is far, so the at-the-turn look showed kilometres ahead. Over 600 m it now counts as far.
+
+**Thanks**
+- **서울ll메이디치**: reported the TMAP problem.
+
+<details><summary>Details</summary>
+
+- Switch file: the full-colour picture is on only with `hud_bitmap_beta`. v2.0's `hud_bitmap_off` is no longer read.
+- `plugin/usb.sh` writes its progress to `/dev/shmem/carplaymenu-usb.show`; the HUD side shows it on the street line. The installed version is kept in the `installed` file.
+
+</details>
+
 ## v2.0 (2026-12-15)
 
 The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.

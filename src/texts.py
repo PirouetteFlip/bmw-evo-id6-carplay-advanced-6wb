@@ -110,8 +110,8 @@ TEXTS = {
     104: 'The README screens on the cluster and HUD for photos: 0 s no route, 15 s song, 25 s departure, 37 s far, 49 s near, 61 s now, 73 s roundabout, 88 s arrival. Parked, no route.',
     105: 'Test: headlights (2 min)',  # v1.9.14
     106: 'Polygon and bitmap lanes by day and night, then the HUD off and on. Parked, no route; film the HUD and follow the street line.',
-    107: 'HUD bitmap guidance',  # v1.9.16
-    108: 'The HUD shows the guidance as one full-colour picture: the turn, the turn after it or the time and distance left, and the lanes. The cluster stays as it is.',  # v1.9.16
+    107: '(beta) HUD bitmap guidance',  # v1.9.16; v2.1: beta, off by default
+    108: 'Beta. The HUD shows the guidance as one full-colour picture: the turn, the turn after it or the time and distance left, and the lanes. On some cars it overlaps the HUD\'s own texts: then leave it off. The cluster stays as it is. Changes show within 5 s.',  # v1.9.16; v2.1: beta
     109: 'HUD night colours',  # v1.9.16
     110: '> HUD night colours',  # v1.9.16
     111: 'The colours of the HUD bitmap at night (headlights on). Changes show within 5 s.',  # v1.9.16
@@ -219,8 +219,8 @@ KO = {
     104: 'README 사진용 화면을 계기판·HUD에 띄웁니다: 0초 경로 없음, 15초 노래, 25초 출발, 37초 먼 단계, 49초 가까운 단계, 61초 지금 단계, 73초 회전교차로, 88초 도착. 주차 중, 경로 없이.',
     105: '시험: 전조등 (2분)',
     106: '도형 차선과 비트맵 차선을 밤낮으로, 그다음 HUD 껐다 켜기. 주차 중, 경로 없이, HUD 촬영, 길 이름 줄 안내대로.',
-    107: 'HUD 비트맵 길 안내',
-    108: 'HUD에 길 안내를 풀컬러 그림 한 장으로 보여 줍니다: 회전, 그다음 회전 또는 남은 시간과 거리, 차선. 계기판은 그대로입니다.',
+    107: '(beta) HUD 비트맵 길 안내',
+    108: '시험 기능(beta). HUD에 길 안내를 풀컬러 그림 한 장으로 보여 줍니다: 회전, 그다음 회전 또는 남은 시간과 거리, 차선. 차에 따라 HUD 순정 글자와 겹칠 수 있으니 그때는 꺼 두세요. 계기판은 그대로입니다. 5초 안에 바뀝니다.',
     109: 'HUD 밤 색',
     110: '> HUD 밤 색',
     111: '밤(전조등 켜짐)에 HUD 비트맵의 색입니다. 바꾸면 5초 안에 보입니다.',
@@ -312,8 +312,8 @@ ZH = {
     95: '轻点触控板即选择，如同按下旋钮。',
     96: '每次滑动移动的距离。',
     97: '双指轻点返回。',
-    107: 'HUD 位图导航',
-    108: 'HUD 以一张全彩图片显示导航：转弯、下一个转弯或剩余时间和距离，以及车道。仪表不变。',
+    107: '(beta) HUD 位图导航',
+    108: '测试功能(beta)。HUD 以一张全彩图片显示导航：转弯、下一个转弯或剩余时间和距离，以及车道。部分车辆会与 HUD 原厂文字重叠，此时请关闭。仪表不变。5 秒内生效。',
 }
 ZH[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']

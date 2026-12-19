@@ -88,18 +88,18 @@
 
    `umass`로 시작하는 이름이 USB입니다. (예: `umass01200t12`)
 
-3. 아래 세 줄의 `umass01200t12`를 내 USB 이름으로, `CPA_own_v2.0`을 받은 버전으로 바꿔서 한 줄씩 실행합니다.
+3. 아래 세 줄의 `umass01200t12`를 내 USB 이름으로, `CPA_own_v2.1`을 받은 버전으로 바꿔서 한 줄씩 실행합니다.
 
    ```
    mkdir -p /fs/sda1/opt/cpa-own
-   cp -r /mnt/umass01200t12/CPA_own_v2.0 /fs/sda1/opt/cpa-own/
-   cd /fs/sda1/opt/cpa-own/CPA_own_v2.0
+   cp -r /mnt/umass01200t12/CPA_own_v2.1 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v2.1
    ```
 
 4. 설치합니다.
 
    ```
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v2.0/plugin --kind id6 --mode hud
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v2.1/plugin --kind id6 --mode hud
    ```
 
    `Proceed?`가 나오면 `y` 입력 후 Enter.
@@ -143,11 +143,11 @@
 ## 지우기 (순정으로)
 
 1. B의 2~4단계처럼 접속합니다.
-2. 한 줄씩 실행합니다. (`CPA_own_v2.0`은 깔린 버전으로)
+2. 한 줄씩 실행합니다. (`CPA_own_v2.1`은 깔린 버전으로)
 
    ```
    on -f /net/hu-omap /bin/sh
-   cd /fs/sda1/opt/cpa-own/CPA_own_v2.0
+   cd /fs/sda1/opt/cpa-own/CPA_own_v2.1
    sh carplay-advanced.sh uninstall
    ```
 
@@ -247,18 +247,18 @@ Paste the commands **one line at a time** and press Enter.
 
    The name starting with `umass` is the stick (for example `umass01200t12`).
 
-3. In the three lines below, change `umass01200t12` to your stick's name and `CPA_own_v2.0` to your version, then run them one by one.
+3. In the three lines below, change `umass01200t12` to your stick's name and `CPA_own_v2.1` to your version, then run them one by one.
 
    ```
    mkdir -p /fs/sda1/opt/cpa-own
-   cp -r /mnt/umass01200t12/CPA_own_v2.0 /fs/sda1/opt/cpa-own/
-   cd /fs/sda1/opt/cpa-own/CPA_own_v2.0
+   cp -r /mnt/umass01200t12/CPA_own_v2.1 /fs/sda1/opt/cpa-own/
+   cd /fs/sda1/opt/cpa-own/CPA_own_v2.1
    ```
 
 4. Install.
 
    ```
-   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v2.0/plugin --kind id6 --mode hud
+   sh carplay-advanced.sh install --payload /fs/sda1/opt/cpa-own/CPA_own_v2.1/plugin --kind id6 --mode hud
    ```
 
    At `Proceed?` type `y` and press Enter.
@@ -302,11 +302,11 @@ Still stuck? Use **Copy logs to USB** in the menu and post the logs in an [issue
 ## Uninstall (back to stock)
 
 1. Log in as in steps B 2–4.
-2. Run one line at a time (`CPA_own_v2.0` = your installed version):
+2. Run one line at a time (`CPA_own_v2.1` = your installed version):
 
    ```
    on -f /net/hu-omap /bin/sh
-   cd /fs/sda1/opt/cpa-own/CPA_own_v2.0
+   cd /fs/sda1/opt/cpa-own/CPA_own_v2.1
    sh carplay-advanced.sh uninstall
    ```
 

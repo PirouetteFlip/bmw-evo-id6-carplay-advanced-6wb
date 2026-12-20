@@ -297,6 +297,8 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 
 **한 내비 앱만 안 나올 때**: 그 앱의 설정에서 CarPlay 계기판·HUD 안내가 켜져 있는지 먼저 보십시오. 꺼져 있으면 아이폰이 그 앱의 길 안내를 차에 보내지 않아서 이 프로그램이 띄울 수 없습니다(2026-12 카페 사례: X6 F16, 네이버지도만 안 나옴 → 네이버지도 설정의 CarPlay HUD가 꺼져 있었음).
 
+**순정 방지턱 알림이 뜰 때 HUD 그림이 겹칠 때**: 순정 내비의 방지턱 알림이 HUD에 뜨는 동안 이 프로그램의 방위띠나 그림이 그 위에 겹쳐 그려질 수 있습니다(2026-12 카페 사례, 로그로 확인). 순정 방지턱 알림은 거리 막대 없이 시작 신호만 보내서 끝나는 때를 알 수 없고, 그래서 한동안 겹침이 이어집니다. **BMW 내비게이션 > 설정 > 경로 안내 설정 > 일반 경고**를 끄고 쓰시기를 권합니다. 끄면 순정 방지턱 알림이 나오지 않아 겹치지 않습니다.
+
 1. 메뉴의 **Copy logs to USB**로 로그를 USB에 받습니다. 이전 시동 4번 분량까지 함께 들어 있으니, 문제가 생긴 뒤 재시작했어도 괜찮습니다. USB는 **FAT32**로 포맷해 주세요. NTFS USB에는 설치는 되지만 로그가 복사되지 않았습니다.
 2. [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)에 차종, 계기판(6WA / 6WB / MINI), HUD 여부, 내비 앱, 무엇이 어떻게 보였는지(사진이 있으면 좋습니다)와 로그를 올려 주세요.
 
@@ -583,6 +585,8 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 **Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *(beta) HUD bitmap guidance* (v2.1: off); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 
 **Only one navigation app shows nothing?** Check that app's own setting for CarPlay cluster / HUD guidance first: switched off, the iPhone sends that app's directions to no car, and there is nothing to show (a 2026-12 case: X6 F16, only Naver Map missing, its CarPlay HUD setting was off).
+
+**If the HUD picture overlaps while the built-in speed bump alert shows**: while the navigation's own speed bump alert is on the HUD, this plugin's heading tape or picture can be drawn over it (a forum report in 2026-12, seen in the logs). The built-in bump alert sends only a start signal, no distance bar, so the end cannot be known and the overlap lasts a while. We recommend turning it off: **BMW navigation > Settings > Route guidance settings > General warnings** (off). With it off the built-in bump alert does not appear, so nothing overlaps.
 
 **When something goes wrong.** Copy the logs to USB with the menu row (the four previous starts are kept too; use a **FAT32** stick: an NTFS stick installed but took no logs) and open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with the car, the cluster (6WA / 6WB / MINI), HUD or not, the navigation app, what you saw (a photo helps) and the logs.
 

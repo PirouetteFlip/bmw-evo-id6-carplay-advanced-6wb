@@ -1,8 +1,8 @@
 // ---- CPA_own v1.9.16: the HUD's guidance as one bitmap (the owner, 2026-12-14 15:05-18:55; the project's hud-184x89-ideas,
 // lane-rules, bitmap-apply-plan, hud-compass-ideas, hud-more-info-ideas) ----
 // Included by hud.h inside namespace hud, after the bitmap tests (it uses their cell coding: g_cv, cvPix, cvCode).
-// With Setup > "(beta) HUD bitmap guidance" (v2.1: off by default, switch file hud_bitmap_beta; v1.9.18-v2.0: on unless
-// hud_bitmap_off; v1.9.16-17: hud_bitmap) on
+// With Setup > "HUD bitmap guidance" (v2.3: on unless the switch file hud_polygon; v2.1-v2.2: "(beta)", off by default, switch
+// file hud_bitmap_beta; v1.9.18-v2.0: on unless hud_bitmap_off; v1.9.16-17: hud_bitmap) on
 // a 6WB with copies to the HUD (82/02), the HUD
 // gets no copies of our picture and lane cells (31/32, 35/36: call()'s copies and the lane-cell loops skip them, bgPolyOff) and
 // shows instead one picture of 184 x 89 in its junction-view cell 44/45 (frame 38; car 2026-12-14, v1.9.15), in full colour:
@@ -38,7 +38,20 @@ volatile u32 g_bgFailRow, g_bgRetryAt;
 volatile bool g_bgGaveUp;
 const u32 kBgRetryMs = 10000, kBgGiveUp = 3;
 const u16 kBgFrame = 0x26, kBgA = 0x2c, kBgB = 0x2d;
-u8 g_bgPic[24576];
+u8 g_bgPic[65536];  // v2.3: room for the large cells' picture (24 KB before)
+// ---- v2.3 (issue #13 by Dragonhaptic, an F10 LCI's HUD: cells 44 and 45 answered 286 x 115 and the HUD's own distance came over
+// our arrow; the layout and sizes are the ones tried there): the HUD is asked the size of 44 / 45 when the bitmap turns on. 184 x 89 or
+// no answer: as before. Both 286 x 115, or both at most 256 x 116 and not under 184 x 89: the picture is drawn at 184 x 89 in the
+// large cells' layout (the distance under the arrow, the right column centred), scaled as large as fits with its proportions kept,
+// and put at the bottom centre of the cell by the C05 position; the HUD's own distance and unit are emptied while it shows. A cell
+// smaller than 184 x 89: no bitmap (the polygons). A large picture not taken: 184 x 89 for this connection.
+const u32 kBigMaxW = 286, kBigMaxH = 116;
+u8 g_cvBig[kBigMaxW * kBigMaxH * 4];
+u32 g_bgSw, g_bgSh, g_bgX0, g_bgY0;
+bool g_bgSmallCell;  // a cell answered less than 184 x 89
+bool bgBigHidesDist() {
+  return g_bgOn && g_bgBig && g_bgShown;
+}
 enum {
   cArrow,
   cNow,
@@ -172,10 +185,27 @@ void bgValueAt(int x, int y, const char *s, int z, int unit, int uz, const BgRgb
 void bgValue(int cx, int y, const char *s, int z, int unit, int uz, const BgRgb &cv, const BgRgb &cu) {  // centred on cx
   bgValueAt(cx - (bgValW(s, z, unit, uz) >> 1), y, s, z, unit, uz, cv, cu);
 }
+// v2.3 (issue #13's layout for large cells): a value with its unit centred on cx, the largest of five sizes that is at most 84 px
+void bgFitValue(int cx, int baseline, const char *s, int unit, int pal) {
+  if (!s[0])
+    return;
+  static const int kSz[5][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 3, 1 } };
+  for (int i = 0; i < 5; i++)
+    if (bgValW(s, kSz[i][0], unit, kSz[i][1]) <= 84 || i == 4) {
+      bgValue(cx, baseline, s, kSz[i][0], unit, kSz[i][1], bgC(pal, cValue), bgC(pal, cUnit));
+      return;
+    }
+}
 // v1.9.18: two 28 px lines (a and b, each with its unit or -1), left-aligned, the block centred on cx; baselines 27 and 55: the
 // digits on rows 5..54, centred on the divider's rows 6..53 (the owner 22:18)
 // v1.9.19: two lines left-aligned at a fixed gap (8 px) after the divider (91..93): the far stage, departure, arrival, no route
+// v2.3: large cells: each line centred on cx (bgFitValue)
 void bgTwoLines(int cx, const char *a, int ua, const char *b, int ub, int pal) {
+  if (g_bgBig) {
+    bgFitValue(cx, 27, a, ua, pal);
+    bgFitValue(cx, 55, b, ub, pal);
+    return;
+  }
   bgValueAt(102, 27, a, 0, ua, 0, bgC(pal, cValue), bgC(pal, cUnit));
   bgValueAt(102, 55, b, 0, ub, 0, bgC(pal, cValue), bgC(pal, cUnit));
 }
@@ -235,6 +265,10 @@ void bgLanes(const Guide &g, int pal) {
   if (!nl)
     return;
   int z = nl <= 6 ? 0 : nl == 7 ? 1 : 2, gap = nl <= 6 ? 3 : 2;
+  if (g_bgBig) {  // v2.3 (issue #13): few lanes spread wider, eight with room at both ends
+    static const int kGap[9] = { 0, 0, 30, 20, 16, 11, 5, 2, 2 };
+    gap = kGap[nl];
+  }
   int w = bg::kLaneW[z], h = bg::kLaneH[z];
   int span = (int)nl * w + ((int)nl - 1) * gap, x0 = (184 - span) >> 1;
   bool lht = g.side == 1;
@@ -390,11 +424,31 @@ void bgRemText(const Guide &g, char *o, u32 cap) {  // the distance left without
 void bgRouteCv(const Guide &g, u32 stage, bool dep) {
   int pal = bgPalOf();
   memset(g_cv, 0, sizeof g_cv);
-  bgTurn(g, g.type, g.angle, g.side, 0, 29, 0, bgC(pal, stage == 2 ? cNow : cArrow), bgC(pal, cSide), true);
-  bgRect(91, 6, 93, 53, bgC(pal, cLine));
-  const int cx = 139;
   bool arrive = g.index == 0xfffeu;
-  bool exitNo = !dep && !arrive && bgRbType(g.type) && g.type >= 28 && stage >= 1;
+  // v2.3 (issue #13's layout for large cells): the turn in the left half's centre (x 45) with its distance under it (the HUD's own is
+  // emptied); with lanes the arrow 36 px and the distance's baseline 60, without them 60 px and 86 (the divider down to row 80);
+  // the start marker and the arrival as before, centred on x 45
+  bool bigTurn = g_bgBig && !arrive && g.type != 11, tall = bigTurn && !g.nl;
+  const BgRgb &route = bgC(pal, stage == 2 ? cNow : cArrow);
+  if (bigTurn) {
+    int z = tall ? 0 : 1;
+    bgTurn(g, g.type, g.angle, g.side, z, 45 - (bg::kArrowPx[z] >> 1), 0, route, bgC(pal, cSide), false);
+    char dn[9], du[8], ds[24], v[16];
+    splitDist(g, dn, du);
+    snprintf(ds, sizeof ds, "%s %s", dn, du);
+    int u = bgSplit(ds, v, sizeof v);
+    if (u < 0 || !v[0]) {  // no unit or a localised text: from the metres sent
+      if (g.dist >= 1000)
+        bgKm(g.dist, v, sizeof v), u = 0;
+      else
+        snprintf(v, sizeof v, "%u", g.dist), u = 2;
+    }
+    bgFitValue(45, tall ? 86 : 60, v, u, pal);
+  } else
+    bgTurn(g, g.type, g.angle, g.side, 0, g_bgBig ? 15 : 29, 0, route, bgC(pal, cSide), true);
+  bgRect(91, 6, 93, tall ? 80 : 53, bgC(pal, cLine));
+  const int cx = 139;
+  bool exitNo = !arrive && bgRbType(g.type) && g.type >= 28 && (bigTurn || (!dep && stage >= 1));  // v2.3: large cells at any stage
   if (arrive) {  // the trip: its time over its distance (nothing when its start was not seen)
     if (!g_bgArrKnown)
       return;
@@ -407,10 +461,13 @@ void bgRouteCv(const Guide &g, u32 stage, bool dep) {
     snprintf(nb, sizeof nb, "%u", g.type - 27);
     bgValue(cx, 43, nb, 2, -1, 0, bgC(pal, cExit), bgC(pal, cExit));
   } else if (!dep && stage >= 1 && g.hasNext && !bgPin(g.type) && !bgPin(g.nType)) {  // the turn after: 36 px over its distance
-    bgTurn(g, g.nType, g.nAngle, g.nSide, 1, cx - (bg::kArrowPx[1] >> 1), 1, bgC(pal, cSmall), bgC(pal, cSide), false);
+    bgTurn(g, g.nType, g.nAngle, g.nSide, 1, cx - (bg::kArrowPx[1] >> 1), tall ? 12 : 1, bgC(pal, cSmall), bgC(pal, cSide), false);
     char nb[16];
     int u = bgSplit(g.nStr, nb, sizeof nb);
-    bgValue(cx, 55, nb, 1, u, 1, bgC(pal, cValue), bgC(pal, cUnit));
+    if (g_bgBig)
+      bgFitValue(cx, tall ? 86 : 60, nb, u, pal);
+    else
+      bgValue(cx, 55, nb, 1, u, 1, bgC(pal, cValue), bgC(pal, cUnit));
   } else if (dep || (g.type != 10 && g.type != 12 && g.type != 24 && g.type != 25 && g.type != 27)) {
     char t[12], rn[16];
     bgTimeText(g, t, sizeof t);
@@ -597,10 +654,10 @@ bool bgBusy() {  // a speed camera warning, or the BMW navigation drawing (navSe
 // within 8 of the one before in each of a, b, g, r becomes that one (one run then), and the soft edges' alpha goes to 8 levels
 // (no-route picture 15.7 -> 8.6 KB; about 0.5 s less a picture by the 12-15 drive's times, a guess). The merge first: 8 levels
 // alone split near-equal edges (176 / 174 / 173 -> 191 / 159: two notches over the tape's E, seen by the owner)
-void cvShrink() {
-  for (u32 j = 0; j < kCvH; j++) {
-    u8 *row = g_cv + j * kCvW * 4, *prev = 0;
-    for (u32 i = 0; i < kCvW; i++) {
+void cvShrinkOf(u8 *cv, u32 W, u32 H) {
+  for (u32 j = 0; j < H; j++) {
+    u8 *row = cv + j * W * 4, *prev = 0;
+    for (u32 i = 0; i < W; i++) {
       u8 *t = row + i * 4;
       if (!t[0]) {
         prev = 0;
@@ -616,7 +673,7 @@ void cvShrink() {
       else
         prev = t;
     }
-    for (u32 i = 0; i < kCvW; i++) {
+    for (u32 i = 0; i < W; i++) {
       u8 *t = row + i * 4;
       if (!t[0] || t[0] == 255)
         continue;
@@ -631,6 +688,9 @@ void cvShrink() {
 // the coded picture g_bgPic (len) into cell `cell`; first its cell emptied: rm 2 (RemoveAll, its answer waited: the way of every
 // picture so far), 1 (RemoveAll sent, not waited), 0 (none) (1 and 0: v2.0 Test: picture swap). 1 taken, else the failing C05's result
 int bgUpload(u16 cell, u32 len, int rm) {
+  // v2.3: the large picture at its place in the cell (C05's x and y, as issue #13's); else at (0, 0)
+  bool big = g_bgBig && len > 4 && ((u32)g_bgPic[0] << 8 | g_bgPic[1]) == g_bgSw && ((u32)g_bgPic[2] << 8 | g_bgPic[3]) == g_bgSh;
+  u32 px = big ? g_bgX0 : 0, py = big ? g_bgY0 : 0;
   u8 rmd[2] = { (u8)(cell >> 8), (u8)cell };
   if (rm)
     bgCall(kRemoveAll, rmd, 2, rm == 2 ? 1500 : 0);
@@ -641,7 +701,7 @@ int bgUpload(u16 cell, u32 len, int rm) {
   for (u32 k = 0, o = 0; k < segs; k++, o += seg) {
     u32 part = len - o < seg ? len - o : seg;
     u8 *m = g_bmMsg;
-    m[0] = (u8)(cell >> 8), m[1] = (u8)cell, m[2] = m[3] = m[4] = m[5] = 0;
+    m[0] = (u8)(cell >> 8), m[1] = (u8)cell, m[2] = (u8)(px >> 8), m[3] = (u8)px, m[4] = (u8)(py >> 8), m[5] = (u8)py;
     m[6] = 0x81, m[7] = (u8)(k + 1), m[8] = (u8)segs, m[9] = 0;
     memcpy(m + 10, g_bgPic + o, part);
     int r = bgCall(0xC05, m, 10 + part, 3000);
@@ -650,8 +710,123 @@ int bgUpload(u16 cell, u32 len, int rm) {
   }
   return 1;
 }
+void cvShrink() {
+  cvShrinkOf(g_cv, kCvW, kCvH);
+}
+// v2.3: the 184 x 89 canvas into the large one, bilinear on alpha-weighted colours (fixed point, no division by a variable but
+// udiv's); a pixel whose four neighbours are the same is copied
+void bgScale() {
+  memset(g_cvBig, 0, g_bgSw * g_bgSh * 4);
+  int stx = udiv(184 << 16, (int)g_bgSw), sty = udiv(89 << 16, (int)g_bgSh);
+  for (u32 oy = 0; oy < g_bgSh; oy++) {
+    int fy = (((int)oy * 2 + 1) * sty >> 1) - 32768;
+    if (fy < 0)
+      fy = 0;
+    int y0 = fy >> 16, wy = (fy >> 10) & 63, y1 = y0 + 1 < (int)kCvH ? y0 + 1 : y0;
+    u8 *orow = g_cvBig + oy * g_bgSw * 4;
+    for (u32 ox = 0; ox < g_bgSw; ox++) {
+      int fx = (((int)ox * 2 + 1) * stx >> 1) - 32768;
+      if (fx < 0)
+        fx = 0;
+      int x0 = fx >> 16, wx = (fx >> 10) & 63, x1 = x0 + 1 < (int)kCvW ? x0 + 1 : x0;
+      const u8 *p[4] = { g_cv + ((u32)y0 * kCvW + (u32)x0) * 4, g_cv + ((u32)y0 * kCvW + (u32)x1) * 4,
+                         g_cv + ((u32)y1 * kCvW + (u32)x0) * 4, g_cv + ((u32)y1 * kCvW + (u32)x1) * 4 };
+      u8 *o = orow + ox * 4;
+      if (pixEq(p[0], p[1]) && pixEq(p[0], p[2]) && pixEq(p[0], p[3])) {
+        o[0] = p[0][0], o[1] = p[0][1], o[2] = p[0][2], o[3] = p[0][3];
+        continue;
+      }
+      int w[4] = { (64 - wx) * (64 - wy), wx * (64 - wy), (64 - wx) * wy, wx * wy };
+      int sa = 0, sc[3] = { 0, 0, 0 };
+      for (int k = 0; k < 4; k++) {
+        int wa = w[k] * p[k][0];  // up to 4096 * 255
+        sa += wa;
+        for (int c = 0; c < 3; c++)
+          sc[c] += (wa >> 8) * p[k][c + 1];
+      }
+      int a = (sa + 2048) >> 12;
+      if (a <= 0)
+        continue;
+      o[0] = (u8)(a > 255 ? 255 : a);
+      int d = sa >> 8;
+      for (int c = 0; c < 3; c++) {
+        int v = d ? udiv(sc[c] + (d >> 1), d) : 0;
+        o[c + 1] = (u8)(v > 255 ? 255 : v);
+      }
+    }
+  }
+}
+// v2.3: the HUD's sizes of cells 44 / 45 (worker, when the bitmap turns on; up to 1.5 s): g_bgBig and the scaled size and place
+void bgAskCells() {
+  g_bgBig = false;
+  g_bgDistBlank = false;
+  u16 host = g_hostOf[1];
+  if (!host)
+    return;
+  g_bgCellW[0] = g_bgCellH[0] = g_bgCellW[1] = g_bgCellH[1] = 0;
+  for (u32 tx = 0; tx <= 4; tx += 4)
+    for (u16 c = kBgA; c <= kBgB; c++) {
+      u8 a[3] = { (u8)(c >> 8), (u8)c, 1 };
+      send(host, kFBlock, 2, 0xC04, kOpStartResultAck, a, 3, tx);
+    }
+  for (int i = 0; i < 30 && !(g_bgCellW[0] && g_bgCellW[1]); i++)
+    usleep(50000);
+  u32 aw = g_bgCellW[0], ah = g_bgCellH[0], bw = g_bgCellW[1], bh = g_bgCellH[1];
+  g_bgSmallCell = (aw && (aw < 184 || ah < 89)) || (bw && (bw < 184 || bh < 89));
+  u32 w = aw < bw ? aw : bw, h = ah < bh ? ah : bh;  // what both cells take
+  bool exact = aw == 286 && ah == 115 && bw == 286 && bh == 115;
+  const char *why = !aw || !bw ? "not both answered" : g_bgSmallCell ? "a cell under 184 x 89: no bitmap"
+                    : w == 184 && h == 89 ? "as drawn"
+                    : !exact && (aw > 256 || bw > 256 || ah > 116 || bh > 116) ? "outside the sizes used" : 0;
+  if (!why) {
+    int s16 = udiv((int)w << 16, 184), sy16 = udiv((int)h << 16, 89);
+    if (sy16 < s16)
+      s16 = sy16;
+    g_bgSw = (184u * (u32)s16 + 32768u) >> 16;
+    g_bgSh = (89u * (u32)s16 + 32768u) >> 16;
+    if (g_bgSw > w)
+      g_bgSw = w;
+    if (g_bgSh > h)
+      g_bgSh = h;
+    g_bgX0 = (w - g_bgSw) >> 1, g_bgY0 = h - g_bgSh;
+    g_bgBig = true;
+  }
+  char m[200];
+  if (g_bgBig)
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.3 bitmap guidance: cells 44/45 are %u x %u / %u x %u: the picture %u x %u at "
+             "(%u,%u), the distance in it, the HUD's own distance and unit empty", aw, ah, bw, bh, g_bgSw, g_bgSh, g_bgX0, g_bgY0);
+  else
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.3 bitmap guidance: cells 44/45 %u x %u / %u x %u (%s): the picture 184 x 89",
+             aw, ah, bw, bh, why);
+  logT(m);
+}
+// back to 184 x 89 for this connection; the HUD's distance and unit written again
+void bgBigOff(const char *why) {
+  if (!g_bgBig)
+    return;
+  g_bgBig = false;
+  memset(g_lastNum, 0xff, sizeof g_lastNum);
+  memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+  if (g_log) {
+    char m[160];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.3 bitmap guidance: %s: the picture 184 x 89 from now on", why);
+    logT(m);
+  }
+}
 bool bgSendCoded(const char *what, u32 len);
 bool bgSend(const char *what) {
+  if (g_bgBig) {
+    bgScale();
+    cvShrinkOf(g_cvBig, g_bgSw, g_bgSh);
+    BmEnc e;
+    encBegin(e, g_bgPic, sizeof g_bgPic, g_bgSw, g_bgSh);
+    for (u32 j = 0; j < g_bgSh; j++)
+      encRow(e, g_cvBig + j * g_bgSw * 4, g_bgSw);
+    u32 len = encEnd(e);
+    if (len)
+      return bgSendCoded(what, len);
+    bgBigOff("the large picture too big to code");
+  }
   cvShrink();
   u32 len = cvCode(g_bgPic, sizeof g_bgPic);
   return bgSendCoded(what, len);
@@ -667,6 +842,12 @@ bool bgSendCoded(const char *what, u32 len) {
   u16 next = g_bgShown == kBgA ? kBgB : kBgA, old = g_bgShown;
   int r = bgUpload(next, len, 2);
   if (r <= 0) {
+    bool big = g_bgBig && len > 4 && ((u32)g_bgPic[0] << 8 | g_bgPic[1]) == g_bgSw;
+    if (big) {  // v2.3: the large picture not taken: 184 x 89 again, at once (not counted)
+      bgBigOff(r < 0 ? "the large picture was refused" : "the large picture had no answer");
+      g_bgDirty = true;
+      return false;
+    }
     g_bgFails++;
     g_bgFailRow++;
     g_bgRetryAt = (nowMs() + kBgRetryMs) | 1;
@@ -710,6 +891,11 @@ bool bgSendCoded(const char *what, u32 len) {
   }
   tHB(2, kSetVisibility, next, 1);
   g_bgShown = next;
+  if (g_bgBig && !g_bgDistBlank && g_onScreen) {  // v2.3: the HUD's own distance and unit away under the large picture
+    bgText(mirrorHandle(hDist), "");
+    bgText(mirrorHandle(hUnit), "");
+    g_bgDistBlank = true;
+  }
   g_bgSentMs = nowMs() ? nowMs() : 1;
   g_bgPics++;
   if ((g_bgPics <= 40 || verbose()) && g_log) {
@@ -933,6 +1119,15 @@ void bgRoute(const Guide &g) {
       h = bgMix(h, (u32)(L.ang[j] + 2000));
   }
   h = bgMix(h, g.nl);
+  if (g_bgBig) {  // v2.3: the distance under the arrow
+    char dn[9], du[8];
+    splitDist(g, dn, du);
+    h = bgMix(h, 77), h = bgMix(h, dn[0] ? 0 : g.dist);  // the metres only when there is no text (a picture a text change)
+    for (const char *q = dn; *q; q++)
+      h = bgMix(h, (u8)*q);
+    for (const char *q = du; *q; q++)
+      h = bgMix(h, (u8)*q);
+  }
   if (arrive)
     h = bgArrKey();  // v2.0: as bgOffRoute's
   if (!h)
@@ -1022,7 +1217,7 @@ void bgOffRoute(bool trip, bool tape) {
 }
 // worker, every tick: the switch (optRead), the HUD there; on <-> off
 bool bgWanted() {
-  return g_optBitmap && !g_bgGaveUp && g_6wb && g_mirror && g_hostOf[1] && !miniHud() && fixedHandles();
+  return g_optBitmap && !g_bgGaveUp && !g_bgSmallCell && g_6wb && g_mirror && g_hostOf[1] && !miniHud() && fixedHandles();
 }
 void bgCheck() {
   bool want = bgWanted();
@@ -1031,10 +1226,16 @@ void bgCheck() {
   g_bgOn = want;
   if (want) {
     logT("CarPlayMenu: HUD: v1.9.16 bitmap guidance on: the HUD shows cell 44/45 (frame 38), our polygons only on the cluster");
+    bgAskCells();  // v2.3
+    if (g_bgSmallCell) {  // the polygons stay
+      g_bgOn = false;
+      return;
+    }
     bgPolyOff();
     g_bgFrameOk = false;
     g_bgDirty = true;
   } else {
+    bgBigOff("the bitmap is off");  // v2.3
     bgHide(true);
     tHB(2, kRemoveAll, kBgA, 0);
     tHB(2, kRemoveAll, kBgB, 0);

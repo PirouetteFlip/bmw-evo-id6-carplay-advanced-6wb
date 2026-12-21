@@ -289,9 +289,9 @@ Option g_options[OPT_N] = {
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
-  // v2.1: "(beta)", off by default (on some cars the picture overlaps the HUD's own texts); hud_bitmap_off (v1.9.18-v2.0: on
-  // unless it) and hud_bitmap (v1.9.16-17) not read any more and not used again
-  { "hud_bitmap_beta", 470, 471, "(beta) HUD bitmap guidance", false },
+  // v2.3: on by default again (the picture fits cells of other sizes, issue #13): hud_polygon turns it off. hud_bitmap_beta
+  // (v2.1-v2.2), hud_bitmap_off (v1.9.18-v2.0) and hud_bitmap (v1.9.16-17) not read any more and not used again
+  { "hud_polygon", 470, 471, "HUD bitmap guidance", true, true },
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 

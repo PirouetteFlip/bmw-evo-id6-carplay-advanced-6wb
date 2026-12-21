@@ -55,6 +55,7 @@ extern "C" int usleep(unsigned us) {
   return 0;
 }
 static unsigned g_id;
+static int g_bigCells, g_refuseBig;  // v2.3: the HUD's 44/45 answer 286 x 115 (1) or 120 x 72 (2); a C05 picture not 184 wide refused
 unsigned char g_lastTxt[64]; unsigned g_lastTxtN;
 unsigned g_c05, g_c05Max;
 // 1 an F54-like terminal: answers with 0 (sizes in the [h] form: 120 x 72 for 5..8), refuses 4 with code 41
@@ -122,11 +123,16 @@ static void sWrite(void *, const void *pv, unsigned n) {
     if (fkt == 0xC04 && dn == 3) {
       unsigned w = 0, ht = 0;
       if (h == 0x1f || h == 0x20) w = inst ? 120 : 221, ht = inst ? 72 : 158;
-      if (inst && (h == 0x2c || h == 0x2d)) w = 184, ht = 89;
+      if (inst && (h == 0x2c || h == 0x2d)) w = g_bigCells == 1 ? 286 : g_bigCells == 2 ? 120 : 184, ht = g_bigCells == 1 ? 115 : g_bigCells == 2 ? 72 : 89;
       if (h == 0x23 || h == 0x24) w = inst ? 184 : 283, ht = inst ? 17 : 40;
       if (!inst && (h == 0x18 || h == 0x19)) w = 305, ht = 44;
       const unsigned char a[7] = { d[0], d[1], 1, (unsigned char)(w >> 8), (unsigned char)w, (unsigned char)(ht >> 8), (unsigned char)ht };
       inject(0, 0x82, inst, dst, g_self, fkt, 0xD, a, 7);
+      return;
+    }
+    if (fkt == 0xC05 && g_refuseBig && dn > 14 && (d[10] << 8 | d[11]) != 184) {  // v2.3: only 184 x 89 taken
+      const unsigned char e[3] = { d[0], d[1], 0x0c };
+      inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
       return;
     }
     if (fkt == 0xC05 && tx == 4) {
@@ -180,6 +186,9 @@ int main() {
     if (!strcmp(cmd, "clock")) g_fakeMs = (unsigned)strtoul(line + 6, 0, 10);
     else if (!strcmp(cmd, "model")) g_model = (int)a;
     else if (!strcmp(cmd, "noecho")) g_noEcho = 1;
+    else if (!strcmp(cmd, "bigcells")) g_bigCells = (int)a;  // v2.3
+    else if (!strcmp(cmd, "refusebig")) g_refuseBig = 1;
+    else if (!strcmp(cmd, "dtext")) { setText(hDist, "300"); setText(hUnit, "m"); }  // v2.3: the distance written while the picture shows
     else if (!strcmp(cmd, "debug")) g_hudDebug = 1;
     else if (!strcmp(cmd, "registry")) { registry((unsigned short)a, (unsigned short)b); state(); }
     else if (!strcmp(cmd, "switches")) { chooseBox(); state(); }
@@ -488,8 +497,8 @@ class HudV1916Guide(HudV1915Bitmap):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
-        if bitmap:
-            (self.dir / 'hud_bitmap_beta').write_text('1')  # v2.1: off by default (v1.9.18-v2.0: on unless hud_bitmap_off)
+        if not bitmap:
+            (self.dir / 'hud_polygon').write_text('1')  # v2.3: on unless hud_polygon (v2.1-v2.2: only with hud_bitmap_beta)
         if night_col:
             (self.dir / 'hud_night_col').write_text(str(night_col))  # v1.9.18: not read any more
         rg = self.dir / 'routeguidance'

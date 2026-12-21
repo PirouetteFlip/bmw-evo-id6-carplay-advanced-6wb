@@ -12,7 +12,7 @@
 
 원본(ghackt)과 비교해 운전할 때 달라지는 점입니다. 누르면 그림과 설명으로 갑니다.
 
-- [**HUD 길 안내를 풀컬러 그림 한 장으로도 볼 수 있어요.**](#hud-비트맵-길-안내) 회전 화살표, 남은 시간·거리 또는 그다음 회전, 차선을 한 장에. 출발·도착 화면도 있어요. (v2.0, v2.1부터 beta로 기본 꺼짐, 6WB + HUD)
+- [**HUD 길 안내를 풀컬러 그림 한 장으로도 볼 수 있어요.**](#hud-비트맵-길-안내) 회전 화살표, 남은 시간·거리 또는 그다음 회전, 차선을 한 장에. 출발·도착 화면도 있어요. (v2.0, v2.3부터 다시 기본 켬, 6WB + HUD)
 - [**경로가 없어도 계기판과 HUD가 쉬지 않아요.**](#경로가-없을-때-동도로주행-시간나침반) 지금 달리는 동·도로, 주행 시간, 진행 방향 화살표와 방위띠를 보여 줘요. 방위띠는 22.5°마다 딱 맞춰 돌아요. (v1.9, v2.0, v2.1)
 - [**출발할 때 목적지와 남은 시간·거리를 알려 줘요.**](#길-이름-줄-출발-안내노래-제목) 경로를 새로 시작하면 10초 보여 줘요. (v1.9, v2.0)
 - [**곡이 바뀌면 노래 제목이 잠깐 떠요.**](#길-이름-줄-출발-안내노래-제목) "♬ 제목 - 가수"를 5초 보여 줘요. (v1.9)
@@ -32,9 +32,9 @@
 
 ![HUD 비트맵 길 안내의 여러 화면](docs/design/v2.0-hud-screens-ko.png)
 
-6WB 계기판 + HUD 차에서 HUD 길 안내를 순정 내비처럼 풀컬러 그림 한 장(184×89)으로 보여 줍니다. 계기판은 그대로입니다. v2.1부터는 시험 기능(beta)이라 처음에는 꺼져 있고, Setup > **(beta) HUD bitmap guidance**로 켭니다. 차마다 HUD 칸 위치가 달라 순정 표시와 겹칠 수 있습니다.
+6WB 계기판 + HUD 차에서 HUD 길 안내를 순정 내비처럼 풀컬러 그림 한 장(184×89)으로 보여 줍니다. 계기판은 그대로입니다. v2.3부터 다시 기본으로 켜져 있고, Setup > **HUD bitmap guidance**로 끌 수 있습니다.
 
-> **겹치는 차량 주의**: 일부 차량(주로 2012~2014년식 F01·F06·F10, 그리고 F15 등)에서는 길 안내 중에 이 그림이 순정 HUD 글자와 겹칩니다. 차마다 비트맵을 그리는 칸의 위치가 달라서 생기는 문제입니다. 이미 겹치는 순정 글자는 옮길 수 없어서 해결이 어렵습니다. 이런 차는 Setup > **(beta) HUD bitmap guidance**를 켜지 말고 기본(폴리곤) HUD 화면으로 쓰세요. 향후 개선해 보겠습니다.
+> **그림 칸이 큰 차 (v2.3)**: 일부 차량(주로 2012~2014년식 F01·F06·F10)은 HUD 그림 칸이 커서, v2.1까지는 길 안내 중에 순정 거리 글자가 화살표와 겹쳤습니다. v2.3부터는 HUD에 칸 크기를 물어, 칸이 크면 그림을 칸에 맞게 키우고 거리를 그림 안 화살표 아래에 넣고 순정 거리 글자는 비웁니다. Dragonhaptic 님이 F10 LCI에서 찾아 알려 주신 방법입니다([이슈 #13](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/13)). 그래도 차에서 이상하게 보이면 Setup > **HUD bitmap guidance**를 끄세요. 계기판과 같은 그림으로 돌아갑니다.
 
 - **왼쪽**: 회전 화살표. 회전 직전(약 90 m)에는 초록입니다(v2.0은 하늘색).
 - **오른쪽**: 회전이 멀면 **남은 시간 / 남은 거리**(Setup에서 남은 시간 대신 **도착 시각**도 고를 수 있음), 가까우면(약 600 m) **그다음 회전과 그 거리**, 회전교차로는 **출구 번호**. 10 km부터는 소수점 없이 보여 줍니다.
@@ -81,7 +81,7 @@ Media/Radio → CarPlay Advanced Settings → Setup의 줄입니다. 처음 설�
 | 옵션 | 켜면 | 끄면 |
 | --- | --- | --- |
 | HUD: arrival time instead of time left | HUD 그림에 도착 시각 "14:32" | 남은 시간 "0:12" (기본) |
-| (beta) HUD bitmap guidance | HUD에 풀컬러 그림 한 장 | 계기판과 같은 폴리곤 그림 (기본) |
+| HUD bitmap guidance | HUD에 풀컬러 그림 한 장 (기본) | 계기판과 같은 폴리곤 그림 |
 | Street name and drive time (off navi) | 경로 없을 때 "동 · 도로"와 주행 시간 | 글자 칸을 비움 |
 | Compass (off navi) | 경로 없을 때 진행 방향 화살표와 방위띠 | 그림 칸·차선 칸을 비움 |
 | Song title on change | 곡이 바뀌면 "♬ 제목 - 가수" 5초 | 띄우지 않음 |
@@ -273,7 +273,7 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 | &nbsp;&nbsp;> Car and HUD type | 계기판·HUD 종류. 내 차에 맞는 줄을 직접 고릅니다 ([차종 고르기](#차종-고르기)) |
 | &nbsp;&nbsp;Debug log | 문제를 찾을 때 켜는 자세한 로그 (처음 설치하면 켜짐) |
 | &nbsp;&nbsp;HUD: arrival time instead of time left | HUD 그림에 남은 시간 대신 도착 시각 (기본 꺼짐) |
-| &nbsp;&nbsp;(beta) HUD bitmap guidance | HUD 길 안내를 풀컬러 그림 한 장으로 (기본 꺼짐, 6WB + HUD) |
+| &nbsp;&nbsp;HUD bitmap guidance | HUD 길 안내를 풀컬러 그림 한 장으로 (기본 켬, 6WB + HUD) |
 | &nbsp;&nbsp;Street name and drive time (off navi) | 경로가 없을 때 "동 · 도로"와 주행 시간 (기본 켜짐) |
 | &nbsp;&nbsp;Compass (off navi) | 경로가 없을 때 진행 방향 화살표와 방위띠 (기본 켜짐). v1.8.04: 위 줄과 따로 동작하고, 이것만 켜면 글자 칸은 비웁니다. 밤에는 N이 흰색 |
 | &nbsp;&nbsp;Song title on change | 곡이 바뀌면 도로 이름 칸에 "♬ 제목 - 가수" 5초 (기본 켜짐) |
@@ -419,7 +419,7 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
 **What's better than upstream (ghackt).** Click for pictures and details.
-- [**The HUD's guidance as one full-colour picture, if you like.**](#hud-bitmap-guidance) The turn, the time and distance left or the turn after, and the lanes in one picture; departure and arrival screens (v2.0; a beta, off by default from v2.1; 6WB + HUD).
+- [**The HUD's guidance as one full-colour picture, if you like.**](#hud-bitmap-guidance) The turn, the time and distance left or the turn after, and the lanes in one picture; departure and arrival screens (v2.0; on by default again from v2.3; 6WB + HUD).
 - [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, an arrow of your heading and a heading tape that turns in whole 22.5-degree steps (v1.9, v2.0, v2.1).
 - [**A departure line**](#the-street-line-departure-song) with the destination for 10 s when a route starts (v1.9, v2.0).
 - [**A new song's title for 5 s.**](#the-street-line-departure-song) "♬ title - artist" (v1.9).
@@ -439,9 +439,9 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 ![The HUD bitmap guidance's screens](docs/design/v2.0-hud-screens.png)
 
-On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour picture (184 x 89), as the built-in navigation does (the cluster stays as it is). From v2.1 it is a beta, off at first: Setup > **(beta) HUD bitmap guidance** switches it on. The HUD's cells differ from car to car and can overlap the built-in displays.
+On a 6WB cluster with a HUD, the HUD shows the guidance as one full-colour picture (184 x 89), as the built-in navigation does (the cluster stays as it is). From v2.3 it is on by default again; Setup > **HUD bitmap guidance** switches it off.
 
-> **If it overlaps**: on some cars (mostly 2012–2014 F01, F06, F10, and also F15) this picture overlaps the HUD's own texts during guidance. The HUD's display areas differ from car to car, and the car's own text cannot be moved, so this is hard to fix. Leave Setup > **(beta) HUD bitmap guidance** off on those cars (the default polygon HUD). I will try to improve it in the future.
+> **Cars with a larger picture cell (v2.3)**: on some cars (mostly 2012–2014 F01, F06, F10) the HUD's picture cell is larger, and up to v2.1 the HUD's own distance came over the arrow during guidance. From v2.3 the HUD is asked its cell size; in a larger cell the picture is scaled to fit, the distance is drawn in it under the arrow, and the HUD's own distance is emptied. Dragonhaptic found this in an F10 LCI ([issue #13](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/13)). If it still does not look right in your car, switch off Setup > **HUD bitmap guidance**: the HUD goes back to the cluster's pictures.
 
 - **Left**: the turn arrow, green right at the turn (about 90 m; sky blue in v2.0).
 - **Right**: far from the turn the **time left / distance left** (or the **arrival time**, a Setup option), near it (about 600 m) **the turn after and its distance**, at a roundabout the **exit number**. From 10 km without tenths.
@@ -486,7 +486,7 @@ The rows of Media/Radio -> CarPlay Advanced Settings -> Setup: after the install
 | Option | On | Off |
 | --- | --- | --- |
 | HUD: arrival time instead of time left | the arrival time "14:32" in the HUD picture | the time left "0:12" (default) |
-| (beta) HUD bitmap guidance | the HUD's one full-colour picture | the cluster's polygon pictures on the HUD (default) |
+| HUD bitmap guidance | the HUD's one full-colour picture (default) | the cluster's polygon pictures on the HUD |
 | Street name and drive time (off navi) | "district · road" and the driving time without a route | the text cells empty |
 | Compass (off navi) | the heading arrow and tape without a route | the picture and lane cells empty |
 | Song title on change | "♬ title - artist" for 5 s on a new song | not shown |
@@ -582,7 +582,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 
 **Install.** Follow the one **[install guide](docs/install/INSTALL.md#english)**: with v1.5 or later on the car, a USB update with no computer; the first time, a Windows laptop and an ENET cable (Mac or Linux: [its own guide](docs/install/INSTALL-mac-linux.md#english)). ghackt's installer app installs ghackt's build, not this one.
 
-**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *(beta) HUD bitmap guidance* (v2.1: off); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
+**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *HUD bitmap guidance* (v2.1-v2.2: "(beta)", off; v2.3: on, switch file `hud_polygon` turns it off); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 
 **Only one navigation app shows nothing?** Check that app's own setting for CarPlay cluster / HUD guidance first: switched off, the iPhone sends that app's directions to no car, and there is nothing to show (a 2026-12 case: X6 F16, only Naver Map missing, its CarPlay HUD setting was off).
 

@@ -156,6 +156,11 @@ volatile int g_layoutGuess;
 volatile u32 g_picTaken, g_picRefused;
 volatile u32 g_bmZ, g_bmOn, g_bmAck, g_bmErr, g_bmErrCode, g_bmErrFkt, g_bmStop;  // v1.9.12 Test: bitmap (bmThread)
 volatile bool g_bgOn, g_bgDirty, g_bgFrameOk;  // v1.9.16: the HUD bitmap guidance (hudbg.h)
+// v2.3 (issue #13): the HUD's answers for the sizes of cells 44 / 45 (0 none), whether our picture is scaled to them, and the
+// HUD's own distance and unit emptied since
+volatile u16 g_bgCellW[2], g_bgCellH[2];
+volatile bool g_bgBig, g_bgDistBlank;
+bool bgBigHidesDist();
 volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the answers to C05 (ImageAddBitmap) alone, for the bitmap guidance
 void bgHide(bool frame);
 bool bgNoDistText();
@@ -1848,7 +1853,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.2 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.3 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2502,6 +2507,10 @@ void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len) {
 void mirrorAnswer(u16 h, u16 w, u16 ht) {
   if (h == mirrorHandle(hBufA))
     mirrorSize(w, ht);
+  if (h == 0x2c || h == 0x2d) {  // v2.3: the bitmap's cells (hudbg.h bgAskCells)
+    g_bgCellW[h - 0x2c] = w;
+    g_bgCellH[h - 0x2c] = ht;
+  }
 }
 // the other terminal's host while it gets copies (g_mirror), else 0
 // v1.3: copies to a second terminal (a 6WB with its windscreen HUD on 82/02), whatever the camera warning says
@@ -2616,6 +2625,15 @@ copies:
       mn = m[2] == 0 ? 5 : 4;
       m[3] = 0;
       m[4] = 0;
+    }
+    // v2.3 (issue #13): with large cells the picture has the distance: the HUD's own distance and unit stay empty while it shows
+    if (fkt == kSetText && (h0 == hDist || h0 == hUnit) && n >= 3) {
+      if (bgBigHidesDist()) {
+        mn = m[2] == 0 ? 5 : 4;
+        m[3] = 0;
+        m[4] = 0;
+      } else if (n > (m[2] == 0 ? 5u : 4u))
+        g_bgDistBlank = false;
     }
     if (fkt == kAddPolygonFkt && g_6wb && n >= 6 && (h0 == hBufA || h0 == hBufB)) {
       u32 pxn = 0;  // v1.6
@@ -5277,7 +5295,7 @@ bool optOff(const char *name) {
   close(f);
   return true;
 }
-bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v2.1: "(beta)", hud_bitmap_beta, off by default; v1.9.18-v2.0: on unless hud_bitmap_off)
+bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v2.3: on unless hud_polygon; v2.1-v2.2: "(beta)", hud_bitmap_beta, off by default; v1.9.18-v2.0: on unless hud_bitmap_off)
 int optNum(const char *name, int def) {
   char p[96];
   copyS(p, sizeof p, kOptDir);
@@ -5292,7 +5310,7 @@ int optNum(const char *name, int def) {
 }
 void optRead() {
   static bool said;
-  bool bmp = optOff("hud_bitmap_beta"), eta = optOff("hud_eta");  // v2.1: the bitmap only with the file (optOff: it is there); the arrival time instead
+  bool bmp = !optOff("hud_polygon"), eta = optOff("hud_eta");  // v2.3: the bitmap unless the file (optOff: it is there); the arrival time instead
   if (bmp != g_optBitmap || eta != g_optEta || !said) {
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 options: bitmap guidance %s, the HUD shows the %s", bmp ? "on" : "off",

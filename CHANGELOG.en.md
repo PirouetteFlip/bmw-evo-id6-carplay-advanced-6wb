@@ -22,6 +22,16 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v2.3 (2026-12-21)
+
+The HUD's full-colour guidance picture is on by default again.
+
+- **The HUD picture no longer overlaps the HUD's own texts.** On some cars (mostly 2012–2014 F10, F06, F01) the HUD's picture cell is larger, and the HUD's own distance came over the arrow. Now the HUD is asked its cell size; in a larger cell the picture is scaled to fit, the distance is drawn in the picture under the arrow, and the HUD's own distance is emptied. ([issue #13](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/13))
+- **Dragonhaptic found and fixed this in an F10 LCI and shared it. Thank you.**
+- **So the HUD picture is on by default again.** "(beta)" is gone from the menu. It is on after the update.
+- **If it does not look right in your car**, switch off Setup > **HUD bitmap guidance**. The HUD goes back to the cluster's pictures.
+- Cars whose picture cell is 184 x 89 (F33 LCI and others) look as before. A cell smaller than that uses the cluster's pictures by itself.
+
 ## v2.2 (2026-12-21)
 
 Fixes for things found while using v2.1.

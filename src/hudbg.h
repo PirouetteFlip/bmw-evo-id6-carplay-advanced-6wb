@@ -507,8 +507,8 @@ void bgOffCv(bool trip, bool tape) {
   bool lost;
   u32 hdg = bgHdg16(lost);
   if (tape)
-    // v2.2 (the owner): the way the car is heading on a map with north up, as the cluster's and the polygon HUD's arrow (v2.1
-    // pointed north on the bitmap: the opposite turn); from the test builds' v2.0.18
+    // v2.2: the way the car is heading on a map with north up, as the cluster's and the polygon HUD's arrow (v2.1 turned the
+    // other way)
     bgPut(bg::kNeedle[bgNeedleOf((3600u - hdg % 3600u) % 3600u)], 46, 30, bgC(pal, lost ? cNot : cValue));
   if (trip) {
     char t[12], d[16];
@@ -939,8 +939,7 @@ void bgRoute(const Guide &g) {
     h = 1;
   if (h == g_bgKey && !g_bgDirty)
     return;
-  // a change of the far screen's numbers alone (time, remaining distance) waits 0.5 s after the last picture (v2.2, from the test
-  // builds' v2.1.13: was 5 s; the iPhone sends them about once a second)
+  // a change of the far screen's numbers alone (time, remaining distance) waits 0.5 s after the last picture (v2.2; was 5 s)
   static u32 farKey;
   u32 fk = bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep);
   if (!g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 500)

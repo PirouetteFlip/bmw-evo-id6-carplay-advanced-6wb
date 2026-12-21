@@ -498,7 +498,7 @@ struct rgs_man {
   u32 angle_src; /* exit_angle: 0 the iPhone's (field 11), 1 the description's clock direction, 2 the exit number on the junction */
   s16 ang[8];
   char road[128], desc[128], exit[16];
-  char step_s[16];      /* v2.1.13: the iPhone's own text of the step length (0x5202 field 6: "88", "1.1") */
+  char step_s[16];      /* v2.2: the iPhone's own text of the step length (0x5202 field 6: "88", "1.1") */
   u32 step_units, has_step_units; /* its units (field 7: 0 km, 1 mi, 2 m, 3 yd, 4 ft) */
 };
 struct rgs_lanes {
@@ -696,9 +696,8 @@ static void fmt_dist(char *o, u32 cap, u32 m, u32 units) {
     snprintf(o, cap, "%u.%u km", t / 10, t % 10);
   }
 }
-/* v2.1.13 (the owner, 12-20: the next turn showed 1000 m where Naver showed 990 m, our 50 m rounding): a maneuver's step length
-   as the iPhone writes it (0x5202 field 6, with its units, field 7: "990 m", "1.1 km"); our rounding (fmt_dist) only when the
-   iPhone sent no text. Units without field 7: the current distance's (field 12). */
+/* v2.2: a maneuver's step length as the iPhone writes it (0x5202 field 6, with its units, field 7: "990 m", "1.1 km");
+   our rounding (fmt_dist) only when the iPhone sent no text. Units without field 7: the current distance's (field 12). */
 static void step_text(char *o, u32 cap, const struct rgs_man *M) {
   static const char *const kU[5] = { "km", "mi", "m", "yd", "ft" };
   u32 u = M->has_step_units ? M->step_units : st.dist_units;
@@ -709,9 +708,8 @@ static void step_text(char *o, u32 cap, const struct rgs_man *M) {
   else
     o[0] = 0;
 }
-/* v2.1.13 (the owner, 12-20: "near 0 m the arrow changes first and the distance later"; the log: Naver moves its current maneuver
-   (0x5201 field 13) on and sends the old maneuver's distance (fields 10/11, 0-22 m) about 2 more times, about 1 s, 22 of 22
-   changes): when the current maneuver changes and the distance does not, the new maneuver's step length (the distance from the
+/* v2.2: some apps (Naver) move the current maneuver on first and send the old maneuver's distance a moment longer: when the
+   current maneuver changes and the distance does not, the new maneuver's step length (the distance from the
    old one to it, the car being at the old one) is shown until the iPhone's distance changes (at most kStaleMs). Not for the G
    series (its own rules in rg_view_get). */
 #define kStaleMs 3000
@@ -747,7 +745,7 @@ static u32 cur_view(u32 *dist, char *ds, u32 cap) {
   u32 m = N->dist;
   if (m) {
     *dist = m;
-    step_text(ds, cap, N); /* v2.1.13: the iPhone's text, not our rounding */
+    step_text(ds, cap, N); /* v2.2: the iPhone's text, not our rounding */
   }
   static u32 logged = 0xffffffff;
   if (rg_debug_log() && logged != (st.cur_idx << 16 | st.next_idx)) {
@@ -912,7 +910,7 @@ static void publish(void) {
     if (nx != cur && N->used && N->type != 11 && k < (int)sizeof b - 200) {
       char ns[24];
       ns[0] = 0; /* not "= \"\"": that zeroes the array with __aeabi_memclr8, which QNX's libc.so.3 lacks */
-      step_text(ns, sizeof ns, N); /* v2.1.13: the iPhone's own text ("990 m"), not our 50 m rounding */
+      step_text(ns, sizeof ns, N); /* v2.2: the iPhone's own text ("990 m"), not our 50 m rounding */
       k += snprintf(
           b + k, sizeof b - k,
           "next_maneuver_index:n:%u\nnext_maneuver_type:n:%u\nnext_maneuver_exit_angle:n:%d\nnext_maneuver_driving_side:n:%u\n"
@@ -1170,7 +1168,7 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   char b[600];
   int k = snprintf(b, sizeof b, "RG 0x%04X", mid);
   u32 idx = 0xffffffff;
-  u32 sd_old_cur = st.cur_idx, sd_had_cur = st.has_cur, sd_old_dist = st.dist; /* v2.1.13 stale distance (stale_view) */
+  u32 sd_old_cur = st.cur_idx, sd_had_cur = st.has_cur, sd_old_dist = st.dist; /* v2.2 stale distance (stale_view) */
   u32 i = 0;
   while (i + 4 <= n) {
     u32 ln = be16(p + i), id = be16(p + i + 2);
@@ -1604,7 +1602,7 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     }
   }
 #endif
-  /* v2.1.13: the current maneuver moved on and the distance stayed: the old maneuver's (stale_view) */
+  /* v2.2: the current maneuver moved on and the distance stayed: the old maneuver's (stale_view) */
   if (mid == 0x5201 && st.has_cur) {
     if (sd_had_cur && sd_old_cur != st.cur_idx && st.dist == sd_old_dist && st.route_state == 1 && !rg_g_series() &&
         man_get(st.cur_idx)->used && man_get(st.cur_idx)->dist > st.dist) {

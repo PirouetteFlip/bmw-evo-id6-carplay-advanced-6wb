@@ -861,7 +861,7 @@ inline bool gpsLive() {  // a c17 in the last 3 s
   u32 t = g_gpsMs;
   return t && nowMs() - t < 3000;
 }
-// v2.2 (the owner, 2026-12-20; from the test builds' v2.1.12): where the GPS has no fix (a car park, a tunnel) the distance comes
+// v2.2: where the GPS has no fix (a car park, a tunnel) the distance comes
 // from the car's speed: MOST Vehicle 05/00 fkt 621 (CarSpeed2), its status about every 0.5 s without asking, u16 big-endian in
 // 1/64 km/h (against the EGS's DA1C / 16 1.001, against the GPS 1.020). g_odoCm is one count for both: g_odoMs is the time up to
 // which it holds, so a stretch is never counted twice. The GPS counts while it is good (a c17 in the last 1.5 s with fix 3 or 4),
@@ -984,7 +984,7 @@ void rangeSeen(const u8 *d, u32 n) {  // e0/00 fkt 504 (byte 3 about the range i
 }
 // v1.8.03 (the owner, 2026-12-09): the ignition, e0/00 fkt 543 op c, its second byte 00 off, 01 on (car 2026-12-09 15:52: 03 00 when
 // the engine was switched off at a stop, 03 01 six seconds later when it was started; 03 00 at every drive's end in the other
-// logs). v2.2 (the owner, 2026-12-21): the driving time and the drive's distance count from the head unit's start, not from the
+// logs). v2.2: the driving time and the drive's distance count from the head unit's start, not from the
 // ignition: the engine's idle stop (start-stop) switches the ignition off and on at every red light and reset both. g_driveBase
 // stays 0 (nowMs() is the monotonic clock, from the head unit's boot); the ignition is only logged.
 volatile u32 g_driveBase;
@@ -10403,7 +10403,7 @@ void *worker(void *) {
         flagAt = 0;
         if (g_enabled && !g_onScreen && addrOn() && (g_optAddr || g_optCompass)) {  // v1.8.01; v1.8.04: either option
           g_songPanel = false;
-          bgOffRoute(g_optAddr, g_optCompass);  // v1.9.16; v2.2: the HUD first, then the cluster (the owner)
+          bgOffRoute(g_optAddr, g_optCompass);  // v1.9.16; v2.2: the HUD first, then the cluster
           addrStep(song);
         } else {
           bgOffRoute(false, false);

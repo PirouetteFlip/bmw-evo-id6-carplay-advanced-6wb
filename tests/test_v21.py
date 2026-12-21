@@ -55,7 +55,7 @@ class UsbShow(unittest.TestCase):
             total = seen[0].split('/')[1]
             # a cp at each new copy (a log already on the stick is counted but not copied)
             self.assertEqual([l.split()[2] for l in seen], ['%d/%s' % (i + 1, total) for i in range(len(seen))])
-            self.assertEqual(self.show(r), 'D COPY OK')  # v2.1.12: done without a number (the owner, 2026-12-20 18:11)
+            self.assertEqual(self.show(r), 'D COPY OK')  # v2.2: done without a number
             # copied again (only the usb.sh log grew): OK
             self.assertTrue(u.run_usb(r, 'copy').startswith('ok '))
             self.assertEqual(self.show(r), 'D COPY OK')

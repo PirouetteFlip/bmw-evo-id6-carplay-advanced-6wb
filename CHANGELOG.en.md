@@ -24,38 +24,16 @@ Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, N
 
 ## v2.2 (2026-12-21)
 
-A small update that fixes things found while using v2.1 in the car.
+Fixes for things found while using v2.1.
 
-**The "CarPlay Advanced Settings" row now has a gear in front of it** (issue #12)
-- Easier to find in the Media/Radio list. Only this row has a picture.
-- From this version the install files include one more file, `CarPlayMenu_ALL_Images.zip`.
-
-**The distance to the next turn is shown exactly as the iPhone sends it**
-- If the iPhone says "990 m", the cluster and HUD show "990 m". No rounding of our own for each navigation app.
-- When only the kind of turn changes and the distance stays the same, the old distance was left on screen. The new turn's distance is now shown first, for up to 3 seconds.
-
-**The distance keeps counting without a GPS fix**
-- In an underground car park or a tunnel the distance driven is counted from the car's own speed (MOST). Reverse is not counted.
-
-**The HUD's far screen updates more often**
-- While the turn is far away, the distance is refreshed every 0.5 s instead of every 5 s.
-
-**The driving time and distance count from the head unit's start**
-- With the engine's idle stop (start-stop), the ignition looked like it went off and on at every stop and both numbers went back to zero. They now go on from the time the head unit started, whatever the ignition does.
-
-**Without a route, the arrow of the HUD's colour picture (beta) points the right way**
-- The cluster pointed where the car was going but the HUD's colour picture always pointed north. Both now point where the car is going.
-
-**After "Copy logs to USB" only `COPY OK` is shown** (the file count is shown while copying, as `COPY 5/14`)
-
-<details><summary>Details</summary>
-
-- Menu: the entry row's `imageModel` 478 -> image 56001 (`src/menu_icon.png`, 63 x 54, drawn by `tools/menu_icon.py`). One `ImageDBFile` line in `CarPlayMenu.manifest`. `CarPlayMenu_ALL_Images.zip` added to the installer's file lists (FILES_FULL, FILES_HUD).
-- Distance: `rghook.c` `step_text` (0x5202 fields 6 and 7), `stale_view`. MOST 05/00 fkt 621 (1/64 km/h) turned into cm/s and added to `g_odoCm` when there is no GPS fix; not added while 05/00 fkt 228 is 2 (reverse).
-- Driving time: `ignSeen` only logs and no longer sets the base (`g_driveBase`). The base is the head unit's start (monotonic clock).
-- The call gap stays at 20 ms as in v2.1.
-
-</details>
+- **The menu row has a gear picture.** It is easier to find "CarPlay Advanced Settings" in the Media/Radio list. (issue #12) One more install file: `CarPlayMenu_ALL_Images.zip`
+- **The distance to the next turn is shown as the iPhone sends it.** If the iPhone says "990 m", you see "990 m".
+- **The old distance no longer stays when the turn changes.** The new turn's distance is shown first.
+- **The distance keeps counting without GPS.** In a car park or tunnel it is counted from the car's speed. Reverse is not counted.
+- **The HUD's far screen updates more often.** Every 0.5 s instead of every 5 s.
+- **Driving time and distance count from when the head unit started.** They no longer go back to zero at the engine's idle stop.
+- **Without a route, the arrow of the HUD colour picture (beta) points where the car is going.** It used to point north.
+- **After "Copy logs to USB" only `COPY OK` is shown.** While copying you see the progress, like `COPY 5/14`.
 
 ## v2.1 (2026-12-19)
 

@@ -20,7 +20,7 @@
 // Stages by the app's maneuver state (0x5201 field 2; Naver's logs: prepare from about 600 m, execute from about 80..90 m): 0 / 1
 // far, 2 near, 3 now; an app that never sends 2 or 3: 600 m / 90 m. Without a route (Setup's position / compass options), v1.9.18:
 // the north mark (a navigation arrow pointing to the north, 32 directions) in the left half, the drive's time over its distance
-// (the drive's metres by the GPS speed, from the ignition, kept over CarPlay reconnections in /dev/shmem/carplaymenu-odo) in the
+// (the drive's metres by the GPS speed, from the head unit's start, kept over CarPlay reconnections in /dev/shmem/carplaymenu-odo) in the
 // right half, the divider on column 92 under the tape's pointer, and the compass tape in the lanes' rows (16 points, 1.4 px a
 // degree, N E S W / NE SE SW NW in the tick row between 3 x 16 px ticks); the HUD's distance text is empty then (the cluster keeps
 // the driving time). Colours by day and at night orange with green for now / recommended (v1.9.18: the night colours' choice
@@ -463,7 +463,7 @@ u32 bgNeedleOf(u32 hdg10) {  // the north mark's direction: clockwise from up, 0
   u32 h = hdg10 % 3600u, rel = (3600u - h) % 3600u;
   return ((rel * (u32)bg::kNeedleN + 1800u) / 3600u) % (u32)bg::kNeedleN;
 }
-// the drive's metres: the GPS speed summed (g_odoCm) from the ignition; kept in /dev/shmem over a CarPlay reconnection
+// the drive's metres: the GPS speed summed (g_odoCm) from the head unit's start; kept in /dev/shmem over a CarPlay reconnection
 #define HUD_ODO "/dev/shmem/carplaymenu-odo"
 volatile u32 g_bgOdoBase, g_bgOdoAdd;
 volatile bool g_bgOdoRead;
@@ -499,13 +499,7 @@ void bgOdoSave() {
     close(fd);
   }
 }
-void bgIgnitionOn() {  // ignSeen: the driving time starts again, and so does the distance
-  g_bgOdoAdd = 0;
-  g_bgOdoBase = div100(g_odoCm);
-  g_bgOdoRead = true;
-  bgOdoSave();
-}
-// v1.9.18: without a route: the north mark (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
+// v1.9.18: without a route: the heading arrow (v2.2; v1.9.18-v2.1 the north mark) (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
 // centred on 139), the divider on column 92 (the tape's pointer), the tape in the lanes' rows
 void bgOffCv(bool trip, bool tape) {
   int pal = bgPalOf();
@@ -513,7 +507,9 @@ void bgOffCv(bool trip, bool tape) {
   bool lost;
   u32 hdg = bgHdg16(lost);
   if (tape)
-    bgPut(bg::kNeedle[bgNeedleOf(hdg)], 46, 30, bgC(pal, lost ? cNot : cValue));
+    // v2.2 (the owner): the way the car is heading on a map with north up, as the cluster's and the polygon HUD's arrow (v2.1
+    // pointed north on the bitmap: the opposite turn); from the test builds' v2.0.18
+    bgPut(bg::kNeedle[bgNeedleOf((3600u - hdg % 3600u) % 3600u)], 46, 30, bgC(pal, lost ? cNot : cValue));
   if (trip) {
     char t[12], d[16];
     driveText(t, sizeof t);
@@ -820,7 +816,7 @@ bool calOn() {
   if (d < 0)
     return false;
   u32 now = nowMs();
-  bool fast = gpsLive() && g_gpsSpd > 139;  // 5 km/h
+  bool fast = spdNow() > 139;  // 5 km/h; v2.2: the car's speed without a GPS fix (a car park)
   if (now - g_calAt >= g_calLen || (!g_calFirst && fast)) {
     g_calDay = -2;
     g_bgKey = 0;
@@ -943,10 +939,11 @@ void bgRoute(const Guide &g) {
     h = 1;
   if (h == g_bgKey && !g_bgDirty)
     return;
-  // a change of the far screen's numbers alone (time, remaining distance) waits 5 s after the last picture
+  // a change of the far screen's numbers alone (time, remaining distance) waits 0.5 s after the last picture (v2.2, from the test
+  // builds' v2.1.13: was 5 s; the iPhone sends them about once a second)
   static u32 farKey;
   u32 fk = bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep);
-  if (!g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 5000)
+  if (!g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 500)
     return;
   bgRouteCv(g, st, dep);
   char m[120];

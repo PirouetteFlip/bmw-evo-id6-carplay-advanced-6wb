@@ -3,6 +3,7 @@
      (focus ID 8195 of ST_Ent_Selection, state 20) with the HMI's "entry button everywhere": applicationType Custom + insertStateID
      + insertAfterFocusID. Options are checkboxes (raAction + raBoolModel), submenus are buttons with an hmiAction, the sensitivity
      levels radio buttons (raBoolModel, set by the plugin). Texts in CarPlayMenu_ALL_Texts.zip (src/texts.py).
+       (v2.2: the entry row has a gear in front: imageModel 478 -> imageId 56001, from CarPlayMenu_ALL_Images.zip (src/menu_icon.png))
        20 CarPlay Advanced Settings: Full-screen CarPlay, CarPlay directions in HUD, > Setup, Copy logs to USB, Install update from USB,
           Restart head unit (v1.5; v1.6: also leaves safe mode), > iDrive control
           (v1.6: "Restart to apply", action 9 / button 25 / model 16 / text 6, taken out; the ids stay unused)
@@ -18,7 +19,7 @@
        50       Touchpad sensitivity: Low, Medium, High -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
-    <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>
+    <entryButton action="2" id="1" imageModel="478" model="10" text="CarPlay Advanced Settings"/>
     <actions>
       <combinedAction id="2">
         <actions>
@@ -67,6 +68,7 @@
       <raAction id="207"/>
     </actions>
     <models>
+      <imageIdModel id="478" imageId="56001"/>
       <textIdModel id="10" textId="1"><synonyms/></textIdModel>
       <textIdModel id="11" textId="2"><synonyms/></textIdModel>
       <raBoolModel id="12"/>

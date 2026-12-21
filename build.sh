@@ -78,7 +78,7 @@ for st in list(states):
 for st in list(states):
     if int(st.get('id')) not in reach:
         states.remove(st)
-used = {int(app.find('entryButton').get('action')), int(app.find('entryButton').get('model'))}
+used = {int(app.find('entryButton').get(k)) for k in ('action', 'model', 'imageModel') if app.find('entryButton').get(k)}  # v2.2: imageModel = the gear
 for st in states:
     used.add(int(st.get('textModel')))
     for c in st.find('components'):
@@ -143,4 +143,13 @@ for v in kombi most both; do
 done
 # menu texts
 python3 src/texts.py $OUT/CarPlayMenu_ALL_Texts.zip
+# v2.2: the menu row's gear (src/menu_icon.png, drawn by tools/menu_icon.py): image 56001 of the plugin's image database (manifest ImageDBFile);
+# the same picture under both names a database may look it up by, fixed times in the zip so the build is repeatable
+python3 - $OUT/CarPlayMenu_ALL_Images.zip src/menu_icon.png <<'IMGZIP'
+import sys, zipfile
+png = open(sys.argv[2], 'rb').read()
+with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_STORED) as z:
+    for name in ('56001.png', '56001'):
+        z.writestr(zipfile.ZipInfo(name, (2026, 12, 21, 0, 0, 0)), png)
+IMGZIP
 ls -l $OUT

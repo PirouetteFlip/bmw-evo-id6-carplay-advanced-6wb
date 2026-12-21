@@ -165,7 +165,6 @@ void calLook();  // v2.1 (hudbg.h): also without the bitmap
 bool calOn();
 extern volatile int g_calDay;
 void bgTripEnd();
-void bgIgnitionOn();
 // the picture buffer's size (measureBox): the handle asked, its answer (w, h) and the answers / refusals counted; g_askErr41 the
 // refusals with code 41 (1.5.2); g_askTx the transmission type field of the answer (the DSI message's first word)
 volatile u16 g_askH, g_askW, g_askHt;
@@ -862,6 +861,31 @@ inline bool gpsLive() {  // a c17 in the last 3 s
   u32 t = g_gpsMs;
   return t && nowMs() - t < 3000;
 }
+// v2.2 (the owner, 2026-12-20; from the test builds' v2.1.12): where the GPS has no fix (a car park, a tunnel) the distance comes
+// from the car's speed: MOST Vehicle 05/00 fkt 621 (CarSpeed2), its status about every 0.5 s without asking, u16 big-endian in
+// 1/64 km/h (against the EGS's DA1C / 16 1.001, against the GPS 1.020). g_odoCm is one count for both: g_odoMs is the time up to
+// which it holds, so a stretch is never counted twice. The GPS counts while it is good (a c17 in the last 1.5 s with fix 3 or 4),
+// the car's speed otherwise; reversing (05/00 228 = 2) is not counted. A car without 621 counts by the GPS alone, as before.
+volatile u32 g_carSpd, g_carMs;  // 621 in cm/s; when it came (0: never)
+volatile u32 g_odoMs;            // g_odoCm holds up to this time (0: not started)
+volatile u32 g_carOdoLines;
+volatile u32 g_gearRaw, g_gearMs;  // 05/00 228's first byte (2 = reverse), when it came (0: never)
+inline bool gpsGood() {
+  u32 t = g_gpsMs;
+  return t && nowMs() - t < 1500 && (g_gpsFix == 3 || g_gpsFix == 4);
+}
+inline bool carSpdLive() {  // a 621 in the last 2 s
+  u32 t = g_carMs;
+  return t && nowMs() - t < 2000;
+}
+inline bool distLive() {  // metres can be counted now: a good GPS, or the car's speed
+  return gpsLive() || carSpdLive();
+}
+inline u32 spdNow() {  // cm/s: the GPS's while it is good, else the car's (0: none)
+  if (gpsGood())
+    return g_gpsSpd;
+  return carSpdLive() ? g_carSpd : gpsLive() ? g_gpsSpd : 0;
+}
 bool sameS(const char *a, const char *b) {
   while (*a && *a == *b)
     a++, b++;
@@ -890,11 +914,15 @@ void gpsSeen(const u8 *d, u32 n) {
   u32 spd = (u32)(d[12] << 8 | d[13]), raw = (u32)(d[14] << 8 | d[15]);
   u32 hdg = mod3600(3600 - ((raw * 3600u) >> 16));
   u32 last = g_gpsMs;
-  if (last) {
-    u32 dt = now - last;
-    if (dt <= 3000)  // a longer gap is not counted (no c17 meanwhile: unknown)
+  bool good = d[8] == 3 || d[8] == 4, wasGood = g_gpsFix == 3 || g_gpsFix == 4;
+  if (last && ((good && wasGood) || !carSpdLive())) {  // v2.2: without a fix the car's speed counts (if it comes)
+    u32 from = g_odoMs && (int)(g_odoMs - last) > 0 ? g_odoMs : last;  // not what the car's speed counted already
+    u32 dt = (int)(now - from) > 0 ? now - from : 0;
+    if (now - last <= 3000 && dt)  // a longer gap is not counted (no c17 meanwhile: unknown)
       g_odoCm += div2000((g_gpsSpd + spd) * dt);
   }
+  if (good || !carSpdLive())
+    g_odoMs = now;
   g_gpsSpd = spd;
   g_gpsHdg = hdg;
   g_gpsFix = d[8];
@@ -909,6 +937,34 @@ void gpsSeen(const u8 *d, u32 n) {
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.8.02 gps fix %02x %u.%u km/h heading %u.%u odo %u m at %d.%06d %d.%06d", d[8], kmh10 / 10, kmh10 % 10,
              hdg / 10, hdg % 10, div100(g_odoCm), la6 / 1000000, (la6 < 0 ? -la6 : la6) % 1000000, lo6 / 1000000,
              (lo6 < 0 ? -lo6 : lo6) % 1000000);
+    logT(m);
+  }
+}
+void carSpeedSeen(const u8 *d, u32 n) {  // v2.2: 05/00 621's status
+  if (n < 2)
+    return;
+  u32 now = nowMs() ? nowMs() : 1;
+  u32 spd = (((u32)d[0] << 8 | d[1]) * 125u + 144u) / 288u;  // 1/64 km/h -> cm/s: x 100000 / 3600 / 64 = x 125 / 288 (a constant division)
+  u32 last = g_carMs, prev = g_carSpd;
+  g_carSpd = spd;
+  g_carMs = now;
+  bool rev = g_gearMs && now - g_gearMs < 3000 && g_gearRaw == 2;
+  if (gpsGood() || !last || now - last > 3000 || rev) {
+    if (!gpsGood())
+      g_odoMs = now;  // reversing or a long gap: from here on
+    return;
+  }
+  u32 from = g_odoMs && (int)(g_odoMs - last) > 0 ? g_odoMs : last;
+  u32 dt = (int)(now - from) > 0 ? now - from : 0;
+  u32 add = div2000((prev + spd) * dt);
+  g_odoCm += add;
+  g_odoMs = now;
+  if (g_carOdoLines < 400 && add && g_log && !g_listenOnly) {  // the first stretches of a session: how much the car's speed added
+    g_carOdoLines++;
+    char m[160];
+    u32 k10 = div100(spd * 36u);
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.2 no GPS fix: %u.%u km/h from the car (05/00 621), %u cm added, odo %u m", k10 / 10,
+             k10 % 10, add, div100(g_odoCm));
     logT(m);
   }
 }
@@ -928,8 +984,9 @@ void rangeSeen(const u8 *d, u32 n) {  // e0/00 fkt 504 (byte 3 about the range i
 }
 // v1.8.03 (the owner, 2026-12-09): the ignition, e0/00 fkt 543 op c, its second byte 00 off, 01 on (car 2026-12-09 15:52: 03 00 when
 // the engine was switched off at a stop, 03 01 six seconds later when it was started; 03 00 at every drive's end in the other
-// logs). The head unit stays on about 15 minutes after the ignition goes off: an "on" after an "off" seen here starts the driving
-// time again (driveText); the head unit starting starts it anyway (its clock).
+// logs). v2.2 (the owner, 2026-12-21): the driving time and the drive's distance count from the head unit's start, not from the
+// ignition: the engine's idle stop (start-stop) switches the ignition off and on at every red light and reset both. g_driveBase
+// stays 0 (nowMs() is the monotonic clock, from the head unit's boot); the ignition is only logged.
 volatile u32 g_driveBase;
 u8 g_ignWas = 0xff;
 // v1.9 (car 2026-12-10, v1.8.05 and v1.8.06): with the engine off the cluster stays on, its cells wiped, CarPlay goes on (music)
@@ -940,9 +997,7 @@ void ignSeen(const u8 *d, u32 n) {
     return;
   u8 on = d[1];
   if (on == 1 && g_ignWas == 0) {
-    g_driveBase = nowMs();
-    bgIgnitionOn();  // v1.9.16: the drive's distance too
-    logT("CarPlayMenu: HUD: v1.8.03 ignition on again (e0/00 543): the driving time starts again");
+    logT("CarPlayMenu: HUD: v2.2 ignition on again (e0/00 543): the driving time and distance go on (from the head unit's start)");
   } else if (on == 0 && g_ignWas != 0) {
     logT("CarPlayMenu: HUD: v1.8.03 ignition off (e0/00 543)");
   }
@@ -1020,6 +1075,12 @@ void onData(void *, void *is) {
       an = 0;
     if (fb == 0x82 && inst == 0x00 && fkt == 0xC01 && op == 0xC && an >= 1 && src != g_self)
       hudShownSeen(p[32]);  // v1.9.15
+    if (fb == 0x05 && fkt == 0x621 && op == 0xC && src != g_self)  // v2.2: the car's speed (the distance without a GPS fix)
+      carSpeedSeen(p + 32, an);
+    if (fb == 0x05 && fkt == 0x228 && op == 0xC && an >= 1 && src != g_self) {  // v2.2: the gear, only to leave reversing out
+      g_gearRaw = p[32];
+      g_gearMs = nowMs() | 1u;
+    }
     // day / night, for the effect colour (see g_night): the HMI tells Connectivity CarPlay's night mode (a method: sender handle, then
     // the value, last byte non-zero = night; read from the HMI's MOST map, not seen in a car yet). The first sightings are logged.
     if ((fb == 0x24 && inst == 0x70 && fkt == 0xCD7) || (fb == 0x05 && fkt == 0xC31)) {
@@ -1787,7 +1848,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.1 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.2 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -5021,7 +5082,7 @@ __attribute__((noinline)) u32 div60000(u32 v) {
   return v / 60000u;
 }
 void driveText(char *o, u32 cap) {
-  hmText(div60000(nowMs() - g_driveBase), o, cap);  // v1.8.03: from the ignition's last "on" (ignSeen)
+  hmText(div60000(nowMs() - g_driveBase), o, cap);  // v2.2: from the head unit's start (the ignition's idle stops do not reset it)
 }
 // v2.1: the day screen without the bitmap (6WB): the day's picture in place of the arrow without a route, in the arrow's cells
 // (cluster 158 px at x 31, HUD 72 px at x 24), for calOn()'s time; the street line has calText() meanwhile (addrStep's song)
@@ -9773,13 +9834,13 @@ int barGps(bool newBar) {
     gOk = false;
     turnAt = 0;
   }
-  if (!gOk && gpsLive()) {  // the place, heading and road at the bar's last value
+  if (!gOk && distLive()) {  // the place, heading and road at the bar's last value (v2.2: or the car's speed without a GPS)
     gOk = true;
     gOdo = g_odoCm;
     gHdg = g_gpsHdg;
     roadNow(gRoad);
   }
-  if (!gOk || !gpsLive())
+  if (!gOk || !distLive())
     return -1;
   u32 gone = g_odoCm - gOdo, turnDeg = angDiff10(g_gpsHdg, gHdg);
   if (turnDeg >= kBarTurnDeg10) {
@@ -10175,11 +10236,11 @@ void *worker(void *) {
         tlFrom = g_tailFrom;
         tlAcc = 0;
         tlDist = ~0u;
-        tlGps = gpsLive();
+        tlGps = distLive();  // v2.2: the car's speed counts without a GPS
         tlOdo = g_odoCm;
       }
       Guide tg;
-      if (g_tailMoveM && tlGps && gpsLive()) {
+      if (g_tailMoveM && tlGps && distLive()) {
         if (g_odoCm - tlOdo >= g_tailMoveM * 100) {
           g_tailBy = g_tailFrom;
           g_tailFrom = 0;
@@ -10342,8 +10403,8 @@ void *worker(void *) {
         flagAt = 0;
         if (g_enabled && !g_onScreen && addrOn() && (g_optAddr || g_optCompass)) {  // v1.8.01; v1.8.04: either option
           g_songPanel = false;
+          bgOffRoute(g_optAddr, g_optCompass);  // v1.9.16; v2.2: the HUD first, then the cluster (the owner)
           addrStep(song);
-          bgOffRoute(g_optAddr, g_optCompass);  // v1.9.16
         } else {
           bgOffRoute(false, false);
           if (g_addrShown)

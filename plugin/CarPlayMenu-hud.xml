@@ -8,7 +8,7 @@
        every row: a description on the right (previewModel -> raPreviewModel -> a page with one label; v1.9.09) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
-  <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings" />
+  <entryButton action="2" id="1" imageModel="478" model="10" text="CarPlay Advanced Settings" />
   <actions>
     <combinedAction id="2">
       <actions>
@@ -38,6 +38,7 @@
     <raAction id="207" />
   </actions>
   <models>
+    <imageIdModel id="478" imageId="56001" />
     <textIdModel id="10" textId="1">
       <synonyms />
     </textIdModel>

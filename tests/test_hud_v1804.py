@@ -179,10 +179,10 @@ class HudV1804(unittest.TestCase):
 
     # ---- v1.9: the engine off: nothing of ours drawn (the v1.8.05/v1.8.06 try out: the cluster answered, never showed it) ----
     def test_engine_off_draws_nothing(self):
-        """the ignition's "off" only logged; the driving time goes on counting and starts again at the next 'on'"""
+        """the ignition's "off" only logged; the driving time goes on counting (v2.2: it does not start again at the next 'on')"""
         out = self.run_h('clock 20000', 'clock 1520000', 'ign 0', 'clock 1525000', 'drive', 'ign 1', 'drive')
         self.assertIn('v1.8.03 ignition off (e0/00 543)', '\n'.join(out))
-        self.assertEqual([l for l in out if l.startswith('DRIVE')], ['DRIVE [0:25]', 'DRIVE [0:00]'])
+        self.assertEqual([l for l in out if l.startswith('DRIVE')], ['DRIVE [0:25]', 'DRIVE [0:25]'])
         src = (ROOT / 'src' / 'hud.h').read_text()
         for gone in ('parkStep', 'parkText', 'g_parkMs', 'v1.9 engine off'):
             self.assertNotIn(gone, src)

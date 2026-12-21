@@ -9,7 +9,7 @@
       212   Tests (the owner's menu only, tools/tests_menu.py): Test: picture swap (row 440; v1.9.12-18: Test: bitmap HUD), Test: sample screens (row 450, v2.0) -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
-  <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings" />
+  <entryButton action="2" id="1" imageModel="478" model="10" text="CarPlay Advanced Settings" />
   <actions>
     <combinedAction id="2">
       <actions>
@@ -42,6 +42,7 @@
     <raAction id="207" />
   </actions>
   <models>
+    <imageIdModel id="478" imageId="56001" />
     <textIdModel id="10" textId="1">
       <synonyms />
     </textIdModel>

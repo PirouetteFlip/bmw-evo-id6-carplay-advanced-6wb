@@ -282,8 +282,8 @@ copy_logs() {
     done
     g=
     [ "$grown" -gt 0 ] && g=" ($grown longer than the copy there, replaced)"
-    [ "$n" -gt 0 ] && { show "D COPY OK $((n + same))"; result "ok $n files to $u$g, $same already there"; return 0; }
-    [ "$same" -gt 0 ] && { show "D COPY OK $same"; result "ok 0 files to $u, all $same already there"; return 0; }
+    [ "$n" -gt 0 ] && { show "D COPY OK"; result "ok $n files to $u$g, $same already there"; return 0; }
+    [ "$same" -gt 0 ] && { show "D COPY OK"; result "ok 0 files to $u, all $same already there"; return 0; }
   done
   if [ -n "$(usb_dirs)" ]; then
     show "D COPY FAIL WRITE"

@@ -1,6 +1,6 @@
 """v1.8.03 (CPA_own): the departure screen (hud.h routeScreen, departText: only for a route loaded in this session), the time left
 rounded down, Setup's four options (optRead: hud_time_off, hud_offnavi_off, hud_compass_off, hud_song_off), the song's title
-(songStep, songPanelStep; rghook.c on_np / rg_song), the ignition starting the driving time again (ignSeen), the compass's new
+(songStep, songPanelStep; rghook.c on_np / rg_song), the ignition only logged, the driving time from the head unit's start (ignSeen), the compass's new
 cluster card and tape (src/hudcompass.h), and the worker's rules (a stopped route cleared after 1 s, the route's end no longer ending
 a speed camera warning, one redraw without a route after a warning); on test_hud_6wb_path.py's fake cluster."""
 import importlib.util
@@ -342,12 +342,13 @@ class HudV1803(unittest.TestCase):
         self.assertIn((0, 0x204, bytes([0, F, 0])), [(i, f, d[:3]) for i, f, d in sc[1]])
 
     # ---- the ignition ----
-    def test_ignition_restarts_the_driving_time(self):
+    def test_ignition_does_not_restart_the_driving_time(self):
+        """v2.2: the idle stop switches the ignition off and on at a red light; the driving time counts from the head unit's start"""
         out = self.run_h('clock 200000', 'drive', 'ign 1', 'drive', 'ign 0', 'clock 260000', 'ign 1', 'clock 330000', 'drive',
                          'ign 1', 'clock 400000', 'drive')
         d = [l for l in out if l.startswith('DRIVE')]
-        self.assertEqual(d, ['DRIVE [0:03]', 'DRIVE [0:03]', 'DRIVE [0:01]', 'DRIVE [0:02]'])  # an "on" alone (first, or again): kept
-        self.assertEqual(len([l for l in out if 'v1.8.03 ignition on again' in l]), 1)
+        self.assertEqual(d, ['DRIVE [0:03]', 'DRIVE [0:03]', 'DRIVE [0:05]', 'DRIVE [0:06]'])  # h:mm, never restarted (v2.1: 0:03 0:03 0:01 0:02)
+        self.assertEqual(len([l for l in out if 'v2.2 ignition on again' in l]), 1)
         self.assertEqual(len([l for l in out if 'v1.8.03 ignition off' in l]), 1)
 
     # ---- the texts once more after a warning ----

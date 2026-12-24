@@ -442,7 +442,7 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 **What's better than upstream (ghackt).** Click for pictures and details.
 - [**The HUD's guidance as one large full-colour picture.**](#hud-bitmap-guidance) The turn with its distance and a distance bar, the turn after or the time and distance left, and the lanes; the arrow turns green from 150 m. One of three pictures to choose (v2.4; 6WB + HUD).
-- [**CarPlay's home screen with one press.**](#carplay-home) A "CarPlay Home" row in the media list; stored on a number button as a favourite it is very convenient (v2.4).
+- [**CarPlay's home screen with one press.**](#carplay-home) A "CarPlay Home" row in the media list; stored as a favourite on one of the BMW's number buttons it is very convenient (v2.4).
 - [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, an arrow of your heading and a heading tape that turns in whole 22.5-degree steps (v1.9, v2.0, v2.1).
 - [**A departure line**](#the-street-line-departure-song) with the destination for 10 s when a route starts (v1.9, v2.0).
 - [**A new song's title for 5 s.**](#the-street-line-departure-song) "♬ title - artist" (v1.9).
@@ -490,7 +490,7 @@ What the extended bitmap shows:
 
 The Media/Radio list has a **CarPlay Home** row with a house in front (v2.4). It opens CarPlay's home screen; BACK comes back.
 
-**Stored as a favourite on one of the number buttons it is very convenient**: put the cursor on "CarPlay Home" in the list and hold a number button to store it; from then on one press of that button opens CarPlay's home screen from anywhere.
+**Stored as a favourite on one of the BMW's number buttons it is very convenient**: put the cursor on "CarPlay Home" in the list and hold a number button to store it; from then on one press of that button opens CarPlay's home screen from anywhere.
 
 It works with the menu's **CarPlay directions in HUD** on and an iPhone connected with CarPlay.
 

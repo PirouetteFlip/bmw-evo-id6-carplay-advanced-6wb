@@ -1002,7 +1002,12 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
     wrappers; the menu only saves switches) until Restart to apply, which deletes `safe_mode`.
   - **3 more in safe mode -> the plugin is disabled** (its manifest renamed to `CarPlayMenu.manifest.disabled`).
   - One failed boot alone changes nothing. `boot.sh` run while HmiMain3D is up (the installer's relink) leaves the guard alone.
-  - Test hooks: `CPM_DIR`, `CPM_PLUGIN_DIR`, `CPM_LOG`.
+  - **v2.5: HUD-only installs too** (`hud_only`; before, `boot.sh` skipped the guard there, because the HMI never starts the menu of a car
+    not coded for apps). `boot.sh` starts `watch` in the background: every 5 s it reads HmiMain3D's process id (`pidin -p`) and deletes
+    `boot_pending` once the HMI ran 60 s with the same one. pidin that never lists the HMI: good after 180 s of running (the guard must
+    not stop a car it cannot read). An HMI that starts again and again for 15 min leaves the boot marked. In safe mode the HUD-only
+    menu applies nothing either. `usb.sh reboot` deletes `boot_pending` as well (the restart after a USB update).
+  - Test hooks: `CPM_DIR`, `CPM_PLUGIN_DIR`, `CPM_LOG`, `CPM_*_S`, `CPM_SLEEP`.
 - **Restart to apply** (no menu row since v1.6; *Restart head unit* unlinks `boot_pending` and `safe_mode` before `usb.sh reboot`): `restart.sh` runs in a process of its own (`spawnl P_NOWAITO`). With the launcher (`/dev/starter`) it reboots
   the unit with `libcpreboot.so` (`LD_PRELOAD=libcpreboot.so /bin/cat`: `fdatasync` the switch files, `sync`, `sysmgr_reboot()`).
   Without the launcher it stops the HMI with the flag `/dev/shmem/carplaymenu-restart`.
@@ -1058,8 +1063,8 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
     `CarPlayMenu-hud.xml` (build.sh cuts it from `CarPlayMenu.xml`: states 20 with the HUD row and HUD effects, 81, 93), staged as
     `libCarPlayMenu.so` / `CarPlayMenu.xml`, plus the marker `hud_only`. That menu patches nothing and hooks nothing; its toggles
     write the switch files (and link or unlink the mm-ipod wrapper for "CarPlay directions in HUD"), read by mm-ipod at the next
-    CarPlay connection. `boot.sh` skips the bootloop guard when `hud_only` is there (an uncoded car never starts the menu, which would
-    otherwise count every boot as failed and end in safe mode, taking the HUD down with it). `check_menu.py --hud` checks that XML.
+    CarPlay connection. With `hud_only` `boot.sh` finds a good boot itself (v2.5, "Bootloop guard" above: an uncoded car never starts the
+    menu, which would otherwise count every boot as failed). `check_menu.py --hud` checks that XML.
     The entry point (state 20 after focus 8195 in Media/Radio) rendered on iDrive 6 in IDEmu (g30-bmw, A4A coded) with the full menu;
     the HUD-only menu itself is not tried on iDrive 6 yet.
     **1.4.9** (ghackt issue #13: 2018 F30 320i, 6WB with factory HUD, HUD-only 1.4.7, "BMW 6WB cluster + HUD", nothing on cluster or
@@ -1215,7 +1220,8 @@ built and checked against the package's layouts only, **untested in a car** (nor
 | Test | Covers |
 |---|---|
 | `test_installer.py` | the installer under `sh` and `ksh` in a fake file tree: computer and head-unit halves, checks, backups (since 1.3.3: no empty file in them, after a turn-by-turn update, a full update or an uninstall; a turn-by-turn update keeps the HUD settings), rollback, hooks, the HUD-only wrapper, the cluster choice and variants; `check` (read only: nothing uploaded or written there, iDrive 5 scanned / iDrive 6 / known build, layouts, report, issue link); the HMI scan on made-up HmiMain3D files built from its own patterns (`synth_hmi`; "pressed" in r8 and in r7, issue #9), the scanned install; with `CPA_HMI_1903` the scan of 1903-490 Build 41 against the owner's values and its `supported_table` scan row; with `CPA_HMI_006` / `CPA_HMI_1703` (the plain HmiMain3D of both builds) the scan of the real builds against `--expect` and the `scan` rows; `check` on a 1607-format layout (fixed and widened); 1.5.3: the flush through `libcpprobe.so` without `sync` (`FlushTest`) |
-| `test_carplay_bootguard.py` | the real `boot.sh` guard: strikes, safe mode, disable, Restart to apply, a run while the HMI is up |
+| `test_carplay_bootguard.py` | the real `boot.sh` guard: strikes, safe mode, disable, Restart to apply, a run while the HMI is up; v2.5: HUD-only installs |
+| `test_v25.py` | v2.5: the HUD's distance bar shown for a camera warning (`hudBarStep`), a distance is no street (`distOnly`), the yd in cell 39 |
 | `test_hud_shapes.py` | every maneuver picture: convex pieces inside the box, roundabout details, mirroring, lanes; with `MAPBOX_STYLEKIT` set, that `hudglyphs.h` is what the generator makes |
 | `test_hud_handles.py` | `hudhandles.h`: the F54's own set-up gives 1..6 and bar 0x16, another numbering its own, frames 11-13, the kept file's text |
 | `test_hud_init.py` | `hud.h` built for the Mac with the DSI stream stubbed: handles learnt per terminal and drawn on, copies to 82/02 with its handles, the bar hidden, `hud_hide` and C04 on one terminal only, the box fitted to `ImageGetSize` answers, the comma and typographic characters in texts, day / night and `hud_colour_day` |

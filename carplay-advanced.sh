@@ -2091,8 +2091,8 @@ if [ "$ACTION" = install ]; then
     chmod 755 "$BACKUP/staged-plugin"
     for item in $LIBS; do chmod 755 "$BACKUP/staged-plugin/$item"; done
     if [ "$MODE" = hud ]; then
-        # the HUD-only menu under the plugin's names; hud_only: boot.sh skips its bootloop guard (the HMI may never start this menu,
-        # on a car not coded for apps, and it patches nothing)
+        # the HUD-only menu under the plugin's names; hud_only: boot.sh's bootloop guard finds a good boot itself (the HMI may never
+        # start this menu, on a car not coded for apps)
         mv "$BACKUP/staged-plugin/libCarPlayMenu-hud.so" "$BACKUP/staged-plugin/libCarPlayMenu.so" || die 'Cannot stage the HUD-only menu.'
         mv "$BACKUP/staged-plugin/CarPlayMenu-hud.xml" "$BACKUP/staged-plugin/CarPlayMenu.xml" || die 'Cannot stage the HUD-only menu.'
         echo 1 > "$BACKUP/staged-plugin/hud_only" || die 'Cannot stage the HUD-only marker.'

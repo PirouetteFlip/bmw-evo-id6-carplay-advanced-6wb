@@ -32,7 +32,8 @@ log "start, switches in $D:${on:- none}"
 # (kStableS in cpm.cpp), and "Restart to apply" deletes it before its reboot. Still there at the next boot = that boot failed (an HMI
 # crash and watchdog reset, or a power cut within the first minute). $D/boot_strikes counts failed boots in a row:
 #   * 3 in a row: SAFE MODE ($D/safe_mode): no links from here, and the plugin applies none of its switches (no code patches, no
-#     hooks); the menu still works. It stays until "Restart to apply" (the plugin deletes safe_mode) or `rm $D/safe_mode`.
+#     hooks); the menu still works. It stays until the menu's "Restart head unit" (the plugin deletes safe_mode), an install over it
+#     (turn-by-turn only) or `rm $D/safe_mode`.
 #   * 3 more in a row while in safe mode (the plugin itself is the problem): the plugin is disabled, its manifest renamed to
 #     CarPlayMenu.manifest.disabled. Rename it back to enable it again.
 # One failed boot alone changes nothing (before, it disabled the plugin at once).
@@ -43,7 +44,7 @@ guard() {
   if [ -f $D/boot_pending ]; then n=$((n + 1)); log "the last boot did not run a minute with the plugin (failed boots in a row: $n)"; else n=0; fi
   if [ $n -ge 3 ]; then
     if [ ! -f $D/safe_mode ]; then
-      echo 1 > $D/safe_mode && log "SAFE MODE: $n failed boots in a row; the switches are not applied until Restart to apply"
+      echo 1 > $D/safe_mode && log "SAFE MODE: $n failed boots in a row; the switches are not applied until Restart head unit"
     elif [ -f $PL/CarPlayMenu.manifest ]; then
       mv $PL/CarPlayMenu.manifest $PL/CarPlayMenu.manifest.disabled && log "PLUGIN DISABLED: $n failed boots in a row in safe mode"
     fi
@@ -53,13 +54,36 @@ guard() {
   rm -f $D/boot_pending
   [ -f $PL/CarPlayMenu.manifest ] && echo 1 > $D/boot_pending
 }
-if [ -f $PL/hud_only ]; then
-  # the HUD-only menu (turn-by-turn-only install) patches nothing and may never be started (a car not coded for apps): no guard
-  rm -f $D/boot_pending $D/boot_strikes
-elif [ -z "$BOOT" ]; then
+# v2.5: the turn-by-turn-only install (hud_only) is guarded too. Its menu may never be started (a car not coded for apps), so this script
+# finds a good boot itself, in the background: the HMI ran $GOOD s with the same process id. An HMI that starts again and again for
+# $GIVEUP s leaves the boot marked. When pidin never lists the HMI (or says nothing here), the head unit having run $NOHMI s is enough:
+# the guard must not stop a car it cannot read. The menu's own minute (cpm.cpp) may come first. No pipes, one file in $W.
+GOOD=${CPM_GOOD_S:-60} STEP=${CPM_STEP_S:-5} NOHMI=${CPM_NOHMI_S:-180} GIVEUP=${CPM_GIVEUP_S:-900}   # CPM_*_S, CPM_SLEEP: tests only
+W=${LOG%/*}/carplaymenu-guard
+hmi() {  # the HMI's process id in $P, empty when it is not listed
+  P=
+  pidin -p HmiMain3D > $W 2>/dev/null
+  while read -r a b c; do case "$c" in *HmiMain3D*) P=$a; break ;; esac; done < $W
+}
+watch() {
+  last= met= good= ran=0 up=0
+  while [ -f $D/boot_pending ] && [ $up -lt $GIVEUP ]; do
+    sleep ${CPM_SLEEP:-$STEP}
+    up=$((up + STEP))
+    hmi
+    if [ -z "$P" ]; then ran=0 last=; [ -z "$met" ] && [ $up -ge $NOHMI ] && good=1
+    elif [ "$P" = "$last" ]; then ran=$((ran + STEP)); [ $ran -ge $GOOD ] && good=1
+    else ran=0 last=$P met=1; fi
+    if [ -n "$good" ] && [ -f $D/boot_pending ]; then rm -f $D/boot_pending; log "boot guard: this boot counts as good after $up s"; fi
+  done
+  [ -f $D/boot_pending ] && log "boot guard: the HMI did not run $GOOD s in one go: this boot stays marked"
+  rm -f $W
+}
+if [ -z "$BOOT" ]; then
   log "HMI running: not a boot, bootloop guard left as it is"
 else
   guard
+  if [ -f $PL/hud_only ] && [ -f $D/boot_pending ]; then watch < /dev/null > /dev/null 2>&1 & fi
 fi
 if [ -f $D/safe_mode ]; then log "safe mode: no links"; exit 0; fi
 

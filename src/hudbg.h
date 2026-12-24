@@ -924,17 +924,17 @@ bool bgxNum() {
   }
   static u8 keep[kXNumW * kXNumH * 4];
   u32 w = g_cvW, h = g_cvH;
-  int ox = g_cvOx, oy = g_cvOy, y0 = g_xNum.y - kXNumH;
+  int ox = g_cvOx, oy = g_cvOy, bot = bgxNumBot(), y0 = bot - kXNumH;
   memcpy(keep, g_cv, sizeof keep);
   cvSize(kXNumW, kXNumH, kXNumX, y0);
-  bgxVal(kXNumX, true, g_xNum.y, g_xNum.s, g_xNum.unit, 42, 104, g_xNum.pal);
+  bgxVal(kXNumX, true, g_xNum.y, g_xNum.s, g_xNum.unit, g_xNum.unit == 3 ? 36 : 42, 104, g_xNum.pal);
   cvShrink();
   u32 len = cvCode(g_bgPic, sizeof g_bgPic), sum = bgSumOf(g_bgPic, len);
   g_cvW = w, g_cvH = h, g_cvOx = ox, g_cvOy = oy;
   memcpy(g_cv, keep, sizeof keep);
-  if (g_xNumShown && !g_bgDirty && sum == g_xNumSum && g_xNumY == g_xNum.y)
+  if (g_xNumShown && !g_bgDirty && sum == g_xNumSum && g_xNumY == bot)
     return true;
-  bool moved = !g_xNumShown || g_xNumY != g_xNum.y;  // another row: the old number's place emptied first
+  bool moved = !g_xNumShown || g_xNumY != bot;  // another row: the old number's place emptied first
   if (moved && g_xNumShown) {
     tHB(2, kSetVisibility, kXNum, 0);
     g_xNumShown = false;
@@ -950,7 +950,8 @@ bool bgxNum() {
     return false;
   }
   g_xNumSum = sum;
-  g_xNumY = g_xNum.y;
+  g_xNumY = bot;
+  g_xNumBase = g_xNum.y;
   if (!bgBusy() && !g_xNumShown && g_xHalves) {
     tHB(2, kSetVisibility, kXNum, 1);
     g_xNumShown = true;
@@ -1372,7 +1373,7 @@ void bgRoute(const Guide &g) {
   if (!big || early) {  // v2.4: only the distance's number changed (or the picture has to wait): the number alone
     if (nk != g_xNumKey && !arrive && g_xHalves && bgxNumApart() && !bgBusy()) {
       bgRouteCv(g, st, dep);
-      if (g_xNum.y == g_xNumY && bgxNum())
+      if (g_xNum.y == g_xNumBase && bgxNum())
         g_xNumKey = nk;
     }
     return;
@@ -1467,6 +1468,7 @@ void bgCheck() {
       bgxOn();
     if (g_xBarOff && g_bgExt && !bgBusy()) {
       tHB(2, kSetVisibility, 0x35, 0);
+      g_hudBarOff = true;  // v2.5
       g_xBarOff = false;
     }
     return;

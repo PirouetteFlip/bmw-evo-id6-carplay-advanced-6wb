@@ -19,11 +19,17 @@ bool g_xNumOk;       // cell 39 answered 250 x 31 and takes the number
 bool g_xHalves;      // the two parts are on show
 bool g_xNumShown;
 u32 g_xSum[2], g_xNumSum, g_xNumKey, g_xFails;
-int g_xNumY;         // the number's baseline in cell 39 now
+int g_xNumY;         // the last row of the number's picture in cell 39 now (bgxNumBot)
+int g_xNumBase;      // v2.5: and its baseline
 struct XNum {        // the number kept out of the picture for cell 39 ("" none)
   char s[16];
   int y, unit, pal;
 } g_xNum;
+// v2.5: the last row of cell 39's picture: the baseline, or 4 rows below it with yd, whose y goes under the baseline and was cut there
+const int kXYdDrop = 4;
+int bgxNumBot() {
+  return g_xNum.y + (g_xNum.unit == 3 ? kXYdDrop : 0);
+}
 
 // sizes for a value, the largest first: the digits' size in bg::kNum, their height, the unit's size in bg::kUnit
 const u8 kXFit[16][3] = { { 4, 56, 2 }, { 5, 42, 2 }, { 6, 38, 3 }, { 2, 36, 3 }, { 7, 34, 3 }, { 8, 32, 4 }, { 9, 30, 0 }, { 0, 28, 0 },

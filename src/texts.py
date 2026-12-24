@@ -120,7 +120,7 @@ TEXTS = {
     175: 'The full-colour picture used up to now, smaller: the turn, the turn after it or the time and distance left, and the lanes.',
     176: 'The same shapes as on the cluster, without the time and distance left.',
     161: 'CarPlay Home',  # the media list's second row (the second pluginApp, action 702)
-    162: 'Opening the CarPlay home screen. Press BACK to come back here. Tip: store "CarPlay Home" from the media list on one of the number buttons (favourites): one press then opens CarPlay\'s home screen, which is very convenient.',
+    162: 'Opening the CarPlay home screen. Press BACK to come back here. Tip: store "CarPlay Home" from the media list on one of the BMW\'s number buttons (favourites): one press then opens CarPlay\'s home screen, which is very convenient.',
     109: 'HUD night colours',  # v1.9.16
     110: '> HUD night colours',  # v1.9.16
     111: 'The colours of the HUD bitmap at night (headlights on). Changes show within 5 s.',  # v1.9.16
@@ -238,7 +238,7 @@ KO = {
     175: '지금까지 쓰던 작은 풀컬러 그림입니다: 회전, 그다음 회전 또는 남은 시간과 거리, 차선.',
     176: '계기판과 같은 모양의 그림입니다. 남은 시간과 거리는 나오지 않습니다.',
     161: 'CarPlay 홈',
-    162: 'CarPlay 홈 화면을 여는 중입니다. 돌아오려면 BACK을 누르세요. 도움말: 미디어 목록의 "CarPlay 홈"을 숫자 버튼에 즐겨찾기로 등록해 두면 버튼 한 번으로 CarPlay 홈이 열려 아주 편리합니다.',
+    162: 'CarPlay 홈 화면을 여는 중입니다. 돌아오려면 BACK을 누르세요. 도움말: 미디어 목록의 "CarPlay 홈"을 BMW 차량 숫자 버튼에 즐겨찾기로 등록해 두면 버튼 한 번으로 CarPlay 홈이 열려 아주 편리합니다.',
     109: 'HUD 밤 색',
     110: '> HUD 밤 색',
     111: '밤(전조등 켜짐)에 HUD 비트맵의 색입니다. 바꾸면 5초 안에 보입니다.',
@@ -340,7 +340,7 @@ ZH = {
     175: '此前使用的较小全彩图片：转弯、下一个转弯或剩余时间和距离，以及车道。',
     176: '与仪表相同的图形，不显示剩余时间和距离。',
     161: 'CarPlay 主页',
-    162: '正在打开 CarPlay 主页。按 BACK 返回此处。提示：将媒体列表中的“CarPlay 主页”存到数字收藏键上，按一下即可打开 CarPlay 主页，非常方便。',
+    162: '正在打开 CarPlay 主页。按 BACK 返回此处。提示：将媒体列表中的“CarPlay 主页”存到 BMW 车上的数字收藏键上，按一下即可打开 CarPlay 主页，非常方便。',
 }
 ZH[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']

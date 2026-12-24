@@ -426,6 +426,7 @@ reboot_unit() {
   fi
   log "reboot: the logs are kept in $KEEP (boot.sh keeps them as .1 .. .4)"
   show "R ${REBOOT_TXT:-REBOOTING}"
+  rm -f ${PLUGIN%/Plugins/*}/carplaymenu/boot_pending 2>/dev/null  # v2.5: a restart asked for is no failed boot (boot.sh)
   result "ok rebooting (${onoff_on:+on -f $onoff_on }${onoff:-$lib})"
   sync 2>/dev/null
   if [ -n "$onoff" ]; then

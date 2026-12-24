@@ -1765,7 +1765,7 @@ void startStableTimer() {
 // with only "CarPlay directions in HUD", "HUD effects" and "Effect colour" in its menu (plugin/CarPlayMenu-hud.xml). It patches no HMI
 // code and installs no hook, so any build will do. The directions are drawn from mm-ipod (librghook-most / -kombi, which read the same
 // switch files when a CarPlay session starts), so every row applies at the next CarPlay connection. On iDrive 6 it shows only with the
-// car coded for apps (A4A); without that the HMI never starts it and nothing else changes (boot.sh skips its bootloop guard: hud_only).
+// car coded for apps (A4A); without that the HMI never starts it and nothing else changes (v2.5: boot.sh itself then finds the boot good).
 const bool kHudOnly = true;
 #else
 const bool kHudOnly = false;
@@ -1777,6 +1777,10 @@ inline bool inHudMenu(int i) {
 
 void applyAtStart() {
   char b[200];
+  if (kHudOnly && g_safe) {  // v2.5: boot.sh made no mm-ipod link either
+    logLine("CarPlayMenu: SAFE MODE (boot.sh: 3 failed boots in a row): no CarPlay directions; Restart head unit leaves safe mode");
+    return;
+  }
   if (kHudOnly) {
     snprintf(b, sizeof b, "CarPlayMenu: start (HUD-only menu): hud=%d fill=%d blink=%d colour=%u", g_options[OPT_HUD].on,
              g_options[OPT_FILL].on, g_options[OPT_BLINK].on, flagNum(kHudColour, 5, 0, 31));

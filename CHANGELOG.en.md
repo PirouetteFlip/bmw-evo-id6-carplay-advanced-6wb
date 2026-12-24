@@ -20,7 +20,19 @@ Words used here:
 
 Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in since v1.5 (README: [upstream versions](README.md#english)). Upstream's earlier history: [docs/upstream/CHANGELOG-1.5.0.md](docs/upstream/CHANGELOG-1.5.0.md).
 
-Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
+The maker's test car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Other cars are fixed from what their owners report.
+
+## v2.5 (2026-12-24)
+
+A small bug-fix release on top of v2.4: no new screens or menu rows. The large changes are in v2.4 right below.
+
+- **This plugin steps aside when the head unit keeps failing to start.** After three failed starts in a row it shows no directions and the car starts as stock. "Restart head unit" in the menu ends that. Until now cars with only the directions installed did not have this. (After the method in st1ng's build)
+- **The HUD's distance bar no longer goes missing in the built-in speed-camera warning.**
+- **A distance such as "325m" no longer shows as the street name.** Some navigation apps send one when the road has no name. (From the notes of 서울ll뭐햅)
+- **The lower part of "yd" is no longer cut off.**
+- **The first install is easier.** 서울ll뭐햅 made a [Windows installer](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/blob/main/docs/install/INSTALL.md#b-first-install-with-the-installer) for it: buttons instead of commands. Thank you.
+- **For a MINI**, his [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) is recommended.
+- The README matches the current version again.
 
 ## v2.4 (2026-12-24)
 
@@ -117,7 +129,7 @@ The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.
 **More cars**
 - **G series (Ethernet cluster)**: 대구ll오사방's work, made and tested on his G30: steadier and quicker lanes, no frozen arrow when the cluster rejects a route, and Naver Map's lanes no longer missing. Pick **BMW G series** as the car type.
 - **6WA cluster**: with the car type **BMW 6WA cluster**, the time left, the departure line and the screen without a route (not tried on a 6WA yet).
-- **MINI**: fixes from 서울ll뮈헴's (shinjy0720) MINI build, with his permission. For a MINI his build, [MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer), is recommended.
+- **MINI**: fixes from 서울ll뭐햅's (shinjy0720) MINI build, with his permission. For a MINI his build, [MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer), is recommended.
 - The car type "Automatic" is called **Other (automatic)** now; the setting stays as it was.
 
 **Menu**
@@ -126,7 +138,7 @@ The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.
 
 **Thank you**
 - **대구ll오사방**: built and tested the G series support on his G30, many times over.
-- **서울ll뮈헴** (shinjy0720): allowed his MINI build's fixes in.
+- **서울ll뭐햅** (shinjy0720): allowed his MINI build's fixes in.
 - **울산ll푸른산**: showed how to draw in the HUD's lane cell.
 - The cafe members who sent logs and photos (4딸라, the G30 and G32 owners), and the GitHub issue authors who sent the Chinese words.
 - st1ng, ghackt, bugfinderx, NBT-AAD (nanaisu), JayJay3071 and Mapbox, whose work all this stands on.
@@ -334,7 +346,7 @@ The public build after v1.9, with everything of the test builds v1.9.01-v1.9.18.
 
 **In one line: a new turn, distance or street is drawn at once; a street name or song title too long for the cluster's street cell scrolls; the ticks of Install update from USB and Copy logs to USB stay.**
 
-- **Drawn at once**: while our guidance shows, the guidance file is looked at every 0.1 s and anything new (maneuver, lanes, distance, unit, street) is drawn at once (it waited for a look every 0.5 s: 0.25 s late on average). Nothing more is sent, only sooner. As in the MINI build (v1.6.47) of 서울II뮈헴. Setup > Quick redraw on a new turn turns it off. Not for the G series (Ethernet cluster).
+- **Drawn at once**: while our guidance shows, the guidance file is looked at every 0.1 s and anything new (maneuver, lanes, distance, unit, street) is drawn at once (it waited for a look every 0.5 s: 0.25 s late on average). Nothing more is sent, only sooner. As in the MINI build (v1.6.47) of 서울ll뭐햅. Setup > Quick redraw on a new turn turns it off. Not for the G series (Ethernet cluster).
 - **Long texts scroll (6WB)**: a line wider than the street cell (the cluster's about 10 Hangul characters, measured 2026-12-09) stays 2 s, moves one character every 0.5 s, stays 1.5 s at its end, then starts again. A short head such as "0:14 · " or "가나동 · " stays where it is. The HUD gets the same line. A long song title stays until it has scrolled through once (20 s at most). Setup > Scroll long street names turns it off. Not on a 6WA (its cell not measured).
 - **Ticks**: Install update from USB and Copy logs to USB keep their tick on success (off at the next press, on again when it succeeds; gone with a restart). The copy ticks 1 s after the copy. Restart head unit: 5 s as before.
 - Setup has two more rows (on by default): Quick redraw on a new turn, Scroll long street names.

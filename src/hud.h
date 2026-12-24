@@ -162,6 +162,8 @@ volatile u16 g_bgCellW[3], g_bgCellH[3];  // v2.4: [2] cell 39's
 volatile bool g_bgBig, g_bgDistBlank;
 volatile int g_bgExt;  // v2.4: the extended bitmap in use (hudbgx.h): 0 no, 1 for cells of 184 x 89, 2 for 286 x 115
 bool bgBigHidesDist();
+bool g_hudBarOff, g_hudBarLent;  // v2.5: the HUD's distance bar (cell 53) hidden by us; shown for the running camera warning (hudBarStep)
+void hudBarStep();
 volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the answers to C05 (ImageAddBitmap) alone, for the bitmap guidance
 void bgHide(bool frame);
 bool bgNoDistText();
@@ -1859,7 +1861,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.4 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.5 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2636,6 +2638,8 @@ copies:
       usleep(20000);
       return ok;
     }
+    if (fkt == kSetVisibility && h0 == 0x35 && n >= 3)
+      g_hudBarOff = !m[2];  // v2.5
     if (g_bgOn && fkt == kSetText && h0 == hDist && n >= 3 && bgNoDistText()) {
       mn = m[2] == 0 ? 5 : 4;
       m[3] = 0;
@@ -3386,6 +3390,33 @@ const char *demoGuide() {
                             : "");
   return b;
 }
+// v2.5: a "name" that is only a distance ("325m", "1.5 km"): some apps send one in the maneuver's texts when the road has no name. It is
+// no street, and the distance shows in its own place.
+bool distOnly(const char *s) {
+  while (*s == ' ')
+    s++;
+  if (*s < '0' || *s > '9')
+    return false;
+  while ((*s >= '0' && *s <= '9') || *s == '.' || *s == ',')
+    s++;
+  while (*s == ' ')
+    s++;
+  static const char *const kU[] = { "km", "m", "mi", "ft", "yd", "\xeb\xaf\xb8\xed\x84\xb0" /* 미터 */,
+                                    "\xed\x82\xac\xeb\xa1\x9c\xeb\xaf\xb8\xed\x84\xb0" /* 킬로미터 */, "\xe7\xb1\xb3" /* 米 */,
+                                    "\xe5\x85\xac\xe9\x87\x8c" /* 公里 */ };
+  for (u32 i = 0; i < sizeof kU / sizeof kU[0]; i++) {
+    const char *a = s, *b = kU[i];
+    while (*b && *a == *b)
+      a++, b++;
+    if (*b)
+      continue;
+    while (*a == ' ')
+      a++;
+    if (!*a)
+      return true;
+  }
+  return false;
+}
 bool readGuide(Guide &g) {
   memset(&g, 0, sizeof g);
   char b[2048];
@@ -3543,6 +3574,12 @@ bool readGuide(Guide &g) {
     l = sv ? e + 1 : e;
   }
   roundaboutFromText(g, desc);  // v1.4
+  if (distOnly(g.road))  // v2.5
+    g.road[0] = 0;
+  if (distOnly(cur))
+    cur[0] = 0;
+  if (distOnly(desc))
+    desc[0] = 0;
   g.roadFrom = 0;
   if (!g.road[0]) {
     copyS(g.road, sizeof g.road, cur);
@@ -4803,6 +4840,28 @@ void rangeAnswer(u8 inst, u8 op, const u8 *d, u32 n) {
     g_rgOk = 0;
     g_rgVar = var + 1;
     g_rgRetry = 1;
+  }
+}
+// v2.5: a speed camera warning counts down on the HUD's distance bar, but the BMW navigation sends only the bar's values, never its
+// visibility: hidden by us before (the turn further than 500 m, or the extended bitmap, which has a bar of its own) it stayed away for
+// the whole warning. So it is shown when the warning's first value comes and hidden again after it; the next distance (routeBar) shows
+// ours if it is time for it. Worker, every tick.
+void hudBarStep() {
+  if (!g_6wb || !g_mirror || !g_hostOf[1] || !fixedHandles() || miniHud()) {
+    g_hudBarLent = false;
+    return;
+  }
+  if (barHold() && g_hudBarOff) {
+    tHB(2, kSetVisibility, 0x35, 1);
+    g_hudBarOff = false;
+    g_hudBarLent = true;
+    if (g_log)
+      logT("CarPlayMenu: HUD: v2.5 the HUD's distance bar shown for the camera warning");
+  } else if (g_hudBarLent && !held()) {
+    tHB(2, kSetVisibility, 0x35, 0);
+    g_hudBarOff = true;
+    g_hudBarLent = false;
+    g_rbShown = false;
   }
 }
 void routeBarHide() {
@@ -10213,6 +10272,7 @@ void *worker(void *) {
     bootFixStep();  // v1.8.04
     hudBackStep();  // v1.9.15
     bgCheck();      // v1.9.16
+    hudBarStep();   // v2.5
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
       if (!navLogged && navLogs < 20 && g_log) {  // each wait said once, without debug_log too (1.3.2)

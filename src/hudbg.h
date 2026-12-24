@@ -427,9 +427,15 @@ void bgRemText(const Guide &g, char *o, u32 cap) {  // the distance left without
 }
 void bgxRouteCv(const Guide &g, u32 stage, bool dep);  // v2.4 (hudbgx.h)
 void bgxOffCv(bool trip, bool tape);
+void waRouteCv(const Guide &g, u32 stage, bool dep);  // v2.6 (hudwa.h)
+void waOffCv(bool trip, bool tape);
 bool bgxGreen(const Guide &g, bool dep);
 // the route's picture (stage: 0 far, 1 near, 2 now; dep: the departure screen)
 void bgRouteCv(const Guide &g, u32 stage, bool dep) {
+  if (g_bgWa) {
+    waRouteCv(g, stage, dep);
+    return;
+  }
   if (g_bgExt) {
     bgxRouteCv(g, stage, dep);
     return;
@@ -571,6 +577,10 @@ void bgOdoSave() {
 // v1.9.18: without a route: the heading arrow (v2.2; v1.9.18-v2.1 the north mark) (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
 // centred on 139), the divider on column 92 (the tape's pointer), the tape in the lanes' rows
 void bgOffCv(bool trip, bool tape) {
+  if (g_bgWa) {
+    waOffCv(trip, tape);
+    return;
+  }
   if (g_bgExt) {
     bgxOffCv(trip, tape);
     return;
@@ -599,21 +609,24 @@ void bgArriveCv() {
   bgRouteCv(g_bgArrG, 0, false);
 }
 #include "hudbgx.h"  // v2.4: the extended layouts
+int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs = 1500);
+bool bgBusy();
+#include "hudwa.h"  // v2.6: the 6WA's colour bitmap
 // ---- sending ----
 // to the HUD, waited for: 1 taken, -1 refused, 0 no answer. v1.9.17: C05 goes as type 1 (MOST High), in one call, as the bitmap
 // tests that showed (v1.9.13: type 1 at once the fastest; the control channel, type 0, takes about 200 bytes a call). v1.9.16 sent it
 // with the drawing's type 0: the HUD refused every picture (0c 02, then 0c 01 for each of its parts) and, sent again each tick, the
 // refusals filled the MOST control channel (2026-12-14: CarPlay's sound broke, the head unit's screen went to "no signal"). C05 is
 // judged by C05's own answers (g_c05Ack / g_c05Err), the other calls by any answer of the HUD as before.
-int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs = 1500) {
-  u16 host = g_hostOf[1];
+int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs) {
+  u16 host = g_bgWa ? g_host : g_hostOf[1];  // v2.6: a 6WA's one terminal
   if (!host)
     return 0;
   bool pic = fkt == 0xC05;
   volatile u32 *ack = pic ? &g_c05Ack : &g_bmAck, *err = pic ? &g_c05Err : &g_bmErr;
   u32 a0 = *ack, e0 = *err, t0 = nowMs();
   noteSent(fkt, d, n);
-  if (!send(host, kFBlock, 2, fkt, kOpStartResultAck, d, n, pic ? 1 : g_tx))
+  if (!send(host, kFBlock, g_bgWa ? g_inst : (u8)2, fkt, kOpStartResultAck, d, n, pic && !g_bgWa ? 1 : g_tx))
     return 0;
   while (nowMs() - t0 < waitMs) {
     if (*ack != a0)
@@ -653,6 +666,10 @@ void bgPolyOff() {
 // v1.9.18: hidden only, not emptied (RemoveAll): the BMW navigation's own camera picture may use cell 44/45 (a guess, the v1.9.14
 // plan); the next picture empties its cell before it goes in anyway (bgSend)
 void bgHide(bool frame) {
+  if (g_bgWa) {
+    waHide();
+    return;
+  }
   if (g_xHalves) {  // v2.4: the extended layout's two parts and its number
     tHB(2, kSetVisibility, kBgA, 0);
     tHB(2, kSetVisibility, kBgB, 0);
@@ -1030,6 +1047,8 @@ bool bgxSendHalves(const char *what) {
 }
 bool bgSendCoded(const char *what, u32 len);
 bool bgSend(const char *what) {
+  if (g_bgWa)
+    return waSend(what);
   if (g_bgExt == 1)
     return bgxSendHalves(what);
   if (g_bgBig && !g_bgExt) {
@@ -1236,6 +1255,8 @@ bool calOn() {
 }
 // bgRoute / bgOffRoute: the day's picture while on (true: the step is done)
 bool calStep() {
+  if (g_bgWa)  // v2.6: the day's pictures are the 6WB's
+    return false;
   if (g_calDay == -1)
     calLook();
   if (!calOn())
@@ -1343,8 +1364,8 @@ void bgRoute(const Guide &g) {
   }
   h = bgMix(h, g.nl);
   h = bgMix(h, bgxGreen(g, dep));  // v2.4: green from 150 m
-  u32 nk = 1;
-  if (g_bgBig || g_bgExt) {  // v2.3: the distance under the arrow (v2.4: beside it); its own key while its number goes apart
+  u32 nk = 1, h0 = h;
+  if (g_bgBig || g_bgExt || g_bgWa) {  // v2.3: the distance under the arrow (v2.4: beside it); its own key while its number goes apart
     char dn[9], du[8];
     splitDist(g, dn, du);
     u32 k = bgMix(bgMix(2166136261u, 77), dn[0] ? 0 : g.dist);  // the metres only when there is no text (a picture a text change)
@@ -1357,7 +1378,7 @@ void bgRoute(const Guide &g) {
     else
       h = bgMix(h, k);
   }
-  if (g_bgExt)
+  if (g_bgExt || g_bgWa)
     h = bgMix(h, !bgxHasBar(g, dep) ? 0u : bgxNumApart() ? bgxBarM(g.dist) : 1u);
   if (arrive)
     h = bgArrKey();  // v2.0: as bgOffRoute's
@@ -1366,6 +1387,8 @@ void bgRoute(const Guide &g) {
   bool big = h != g_bgKey || g_bgDirty;
   if (!big && nk == g_xNumKey)
     return;
+  if (g_bgWa && !g_bgDirty && !arrive && h0 == g_waKey0 && g_bgSentMs && nowMs() - g_bgSentMs < 900)
+    return;  // v2.6: a 6WA: only the distance changed: at most a picture a second
   // a change of the far screen's numbers alone (time, remaining distance) waits 0.5 s after the last picture (v2.2; was 5 s)
   static u32 farKey;
   u32 fk = bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep);
@@ -1390,6 +1413,7 @@ void bgRoute(const Guide &g) {
   if (bgSend(m)) {
     g_bgKey = h;
     g_xNumKey = nk;
+    g_waKey0 = h0;
     farKey = fk;
     g_bgDirty = false;
   }
@@ -1460,6 +1484,8 @@ bool bgWanted() {
   return g_optBitmap && !g_bgGaveUp && !g_bgSmallCell && g_6wb && g_mirror && g_hostOf[1] && !miniHud() && fixedHandles();
 }
 void bgCheck() {
+  if (waCheck())  // v2.6
+    return;
   bool want = bgWanted();
   if (want == g_bgOn) {
     if (want && !g_optExt && g_bgExt)  // v2.4: the menu's choice changed

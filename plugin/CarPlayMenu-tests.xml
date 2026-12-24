@@ -12,8 +12,10 @@
       159   Setup (v1.5): Car and HUD type >, Debug logs >, HUD: arrival time instead of time left (v1.9.18; Time left before street name until v1.9.17), Street name and drive time (off navi),
             Compass (off navi), Song title on change (v1.8.03; v1.9.05's two rows 250-257 out again in v1.9.06; Show the next turn 167-170 and Shorten long street names 171-174,
             v1.5 .. v1.8.02, taken out: never to be reused; v1.9.16-v1.9.17's HUD night colours page 481 (ids 480-513) taken out in v1.9.18: never to be reused;
-            ids 520-729 but 700-708: not to be used), v2.4: HUD guidance picture > in place of HUD bitmap guidance (470, 471, 473: not to be used again)
-      731     HUD guidance picture (v2.4): (beta) Extended bitmap, Standard bitmap, Polygon (ids 730-757
+            ids 520-729 but 700-708: not to be used), v2.4: HUD guidance picture > in place of HUD bitmap guidance (470, 471, 473: not to be used again);
+            v2.6: the picture by car, a page for each kind that has a choice: 6WB cluster + HUD > (HUD guidance picture until v2.5), 6WA cluster + HUD >
+      731     6WB cluster + HUD (v2.4): (beta) Extended bitmap, Standard bitmap, Polygon (ids 730-757)
+      759     6WA cluster + HUD (v2.6): (beta) Colour bitmap, Original arrows (ids 758-783)
       121     Car and HUD type: BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic) (v1.9.06: "Automatic" renamed and last)
        81     Debug logs (v1.3; "HUD effects" until v1.2): CarPlay debug log, HUD debug log (v1.1; the Effect colour page is gone, its actions and models stay defined, unused)
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
@@ -70,6 +72,9 @@
       <raAction id="734"/>
       <raAction id="735"/>
       <raAction id="736"/>
+      <hmiAction id="758" target="759"/>
+      <raAction id="767"/>
+      <raAction id="775"/>
       <raAction id="196"/>
       <hmiAction id="211" target="212"/>
       <raAction id="440"/>
@@ -159,6 +164,18 @@
       <textIdModel id="742" textId="173"><synonyms/></textIdModel>
       <textIdModel id="756" textId="176"><synonyms/></textIdModel>
       <raPreviewModel id="757" modelType="StatePreview" previewState="754"/>
+      <textIdModel id="761" textId="178"><synonyms/></textIdModel>
+      <textIdModel id="762" textId="177"><synonyms/></textIdModel>
+      <textIdModel id="766" textId="179"><synonyms/></textIdModel>
+      <raPreviewModel id="763" modelType="StatePreview" previewState="764"/>
+      <raBoolModel id="769"/>
+      <textIdModel id="770" textId="180"><synonyms/></textIdModel>
+      <textIdModel id="774" textId="182"><synonyms/></textIdModel>
+      <raPreviewModel id="771" modelType="StatePreview" previewState="772"/>
+      <raBoolModel id="777"/>
+      <textIdModel id="778" textId="181"><synonyms/></textIdModel>
+      <textIdModel id="782" textId="183"><synonyms/></textIdModel>
+      <raPreviewModel id="779" modelType="StatePreview" previewState="780"/>
       <textIdModel id="472" textId="107"><synonyms/></textIdModel>
       <textIdModel id="477" textId="108"><synonyms/></textIdModel>
       <raPreviewModel id="474" modelType="StatePreview" previewState="475"/>
@@ -303,7 +320,9 @@
           <checkbox action="234" id="237" model="235" text="" textModel="236" previewModel="348"/>
           <checkbox action="238" id="241" model="239" text="" textModel="240" previewModel="352"/>
           <checkbox action="242" id="245" model="243" text="" textModel="244" previewModel="356"/>
+          <separator id="783"/>
           <button action="730" id="732" model="733" text="" previewModel="474"/>
+          <button action="758" id="760" model="761" text="" previewModel="763"/>
           <separator id="302"/>
           <checkbox action="147" id="150" model="148" text="" textModel="149" previewModel="360"/>
         </components>
@@ -319,11 +338,17 @@
           <radiobutton action="124" id="139" model="129" text="" textModel="134" previewModel="388"/>
         </components>
       </hmiState>
-      <hmiState id="731" text="HUD guidance picture" textModel="472">
+      <hmiState id="731" text="6WB cluster + HUD" textModel="472">
         <components>
           <radiobutton action="734" id="743" model="737" text="" textModel="740" previewModel="749"/>
           <radiobutton action="735" id="744" model="738" text="" textModel="741" previewModel="753"/>
           <radiobutton action="736" id="745" model="739" text="" textModel="742" previewModel="757"/>
+        </components>
+      </hmiState>
+      <hmiState id="759" text="6WA cluster + HUD" textModel="762">
+        <components>
+          <radiobutton action="767" id="768" model="769" text="" textModel="770" previewModel="771"/>
+          <radiobutton action="775" id="776" model="777" text="" textModel="778" previewModel="779"/>
         </components>
       </hmiState>
       <hmiState id="50" text="Touchpad sensitivity" textModel="51">
@@ -491,6 +516,21 @@
       <hmiState id="754" text="" textModel="756">
         <components>
           <label id="755" model="756" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="764" text="" textModel="766">
+        <components>
+          <label id="765" model="766" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="772" text="" textModel="774">
+        <components>
+          <label id="773" model="774" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="780" text="" textModel="782">
+        <components>
+          <label id="781" model="782" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
     </hmiStates>

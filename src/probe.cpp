@@ -141,6 +141,7 @@ void clearMost(const char *pid) {
       usleep(100000);  // 8 s for the client and the registry
     if (hud::g_registered && hud::g_host) {
       hud::drawClear();
+      hud::waLeft();  // v2.6: a 6WA's colour bitmap
       usleep(1000000);  // the cluster's answers
       ok = true;
       unlink(RG_MOST_MARKER);

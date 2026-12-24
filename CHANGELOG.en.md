@@ -22,6 +22,17 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 The maker's test car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Other cars are fixed from what their owners report.
 
+## v2.6 (2026-12-24)
+
+Cars with a 6WA cluster and a HUD get the colour picture too. On a 6WB the screens are v2.5's.
+
+- **A full-colour picture on the HUD of cars with a 6WA cluster. (beta)** The turn, its distance and a distance bar, the turn after it or the time and distance left, and the lanes in one picture. Without a route: a compass and the drive's time.
+- **It shows with the car type "BMW 6WA cluster" in the menu.** It is on from the start.
+- **It has not been checked in a real car yet.** If it does not look right, choose **Original arrows** in Setup > **6WA cluster + HUD**: they are back within 5 s. If you drive a car with a 6WA cluster and a HUD, please tell how it looks in an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues).
+- **Without a HUD, or with it switched off**, the original arrows show by themselves.
+- **Setup has a folder for each kind of car.** "HUD guidance picture" is now **6WB cluster + HUD**, and **6WA cluster + HUD** is new below it. Your settings stay as they are.
+- The picture format used on the 6WA follows what 서울ll뭐햅 found in a MINI and published. Thank you.
+
 ## v2.5 (2026-12-24)
 
 A small bug-fix release on top of v2.4: no new screens or menu rows. The large changes are in v2.4 right below.

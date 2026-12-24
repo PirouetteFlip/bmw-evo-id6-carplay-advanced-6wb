@@ -160,6 +160,11 @@ volatile bool g_bgOn, g_bgDirty, g_bgFrameOk;  // v1.9.16: the HUD bitmap guidan
 // HUD's own distance and unit emptied since
 volatile u16 g_bgCellW[3], g_bgCellH[3];  // v2.4: [2] cell 39's
 volatile bool g_bgBig, g_bgDistBlank;
+volatile bool g_bgWa;  // v2.6: the bitmap guidance is the 6WA's (hudwa.h)
+bool g_optWa = true;   // v2.6: Setup > 6WA cluster + HUD: the colour bitmap (unless the switch file hud_6wa_arrows)
+bool waSkips(u16 fkt, const u8 *d, u32 n);
+void measureBox();
+void waSized(u16 h, u16 w, u16 ht);
 volatile int g_bgExt;  // v2.4: the extended bitmap in use (hudbgx.h): 0 no, 1 for cells of 184 x 89, 2 for 286 x 115
 bool bgBigHidesDist();
 bool g_hudBarOff, g_hudBarLent;  // v2.5: the HUD's distance bar (cell 53) hidden by us; shown for the running camera warning (hudBarStep)
@@ -1146,7 +1151,7 @@ void onData(void *, void *is) {
     u32 varTag = rd32(p + 4), varVal = rd32(p + 8);
     // v1.9.12 Test: bitmap: the answers to its calls on the terminal it tests (bmCall waits for them one by one)
     // v1.9.16: and the bitmap guidance's (hudbg.h bgCall, the HUD) while no test runs
-    if ((g_bmOn || g_bgOn) && dst == g_self && src != g_self && inst == ((g_bmOn ? g_bmZ : 1) ? 2 : 0) && varTag == 2 &&
+    if ((g_bmOn || g_bgOn) && dst == g_self && src != g_self && inst == (g_bmOn ? (g_bmZ ? 2 : 0) : g_bgWa ? g_inst : 2) && varTag == 2 &&
         !(varVal >= 4 && varVal <= 9)) {
       if (op == kOpResultAck) {
         g_bmAck++;
@@ -1169,6 +1174,7 @@ void onData(void *, void *is) {
       if (op == kOpResultAck && (an == 6 || an == 7)) {
         const u8 *a = p + 32 + (an == 7 ? 3 : 2);
         u16 h = (u16)(p[32] << 8 | p[33]), w = (u16)(a[0] << 8 | a[1]), ht = (u16)(a[2] << 8 | a[3]);
+        waSized(h, w, ht);  // v2.6
         if (w && ht && h == 5)
           g_size5 = 1;
         if (w && ht && h == 0x1f) {
@@ -1861,7 +1867,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.5 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.6 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2534,6 +2540,10 @@ bool hasCopies() {
 bool waitAll(bool heldNow) {
   if (!heldNow || hasCopies())
     return false;
+  if (g_bgWa) {  // v2.6: the 6WA's bitmap out of the warning's way, drawn again after it
+    bgHide(false);
+    g_bgDirty = true;
+  }
   static u32 saidOne;
   if (saidOne != g_barSince && g_log) {
     saidOne = g_barSince;
@@ -2578,6 +2588,8 @@ const u32 kTxInUse = ~0u;
 bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = kTxInUse) {
   if (!g_registered || !g_host)
     return false;
+  if (waSkips(fkt, d, n))  // v2.6: the 6WA's bitmap has it
+    return true;
   if (tx == kTxInUse)
     tx = g_tx;
   const u8 *pd = d;  // what this terminal gets: the cluster's own box (hud_box_1, 6WB) moves its picture's points (1.4.7)
@@ -5410,7 +5422,7 @@ bool optOff(const char *name) {
   close(f);
   return true;
 }
-bool g_optExt;     // v2.4: Setup > HUD guidance picture: the extended bitmap (neither hud_bitmap_basic nor hud_polygon there)
+bool g_optExt;     // v2.4: Setup > 6WB cluster + HUD (HUD guidance picture until v2.5): the extended bitmap (neither hud_bitmap_basic nor hud_polygon there)
 bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v2.3: on unless hud_polygon; v2.1-v2.2: "(beta)", hud_bitmap_beta, off by default; v1.9.18-v2.0: on unless hud_bitmap_off)
 int optNum(const char *name, int def) {
   char p[96];
@@ -5428,6 +5440,10 @@ void optRead() {
   static bool said;
   bool bmp = !optOff("hud_polygon"), eta = optOff("hud_eta");  // v2.3: the bitmap unless the file (optOff: it is there); the arrival time instead
   bool ext = bmp && !optOff("hud_bitmap_basic");  // v2.4
+  bool wa = !optOff("hud_6wa_arrows");  // v2.6
+  if (wa != g_optWa && g_log)
+    logT(wa ? "CarPlayMenu: HUD: v2.6 option: a 6WA's HUD: the colour bitmap" : "CarPlayMenu: HUD: v2.6 option: a 6WA's HUD: the original arrows");
+  g_optWa = wa;
   if (bmp != g_optBitmap || ext != g_optExt || eta != g_optEta || !said) {
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.4 options: the HUD's picture %s, the HUD shows the %s",
@@ -9848,6 +9864,8 @@ bool coverStep(u32 now) {
         logT("CarPlayMenu: HUD: another client drew over the CarPlay picture (a warning?): CarPlay waits until it is done");
       }
       redrawSoon();  // nothing of ours until then, the whole picture after
+      if (g_bgWa)
+        bgHide(false);  // v2.6
     } else if (now - g_coverFrom > kCoverMaxMs) {
       g_coverOff = true;
       if (g_log)

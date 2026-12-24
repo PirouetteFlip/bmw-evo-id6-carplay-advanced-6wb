@@ -32,7 +32,10 @@
 //       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
 //       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
 //       730 > HUD guidance picture (v2.4)                 734-736 / 737-739: (beta) Extended bitmap (the default, no file), Standard
-//                                                         bitmap (hud_bitmap_basic), Polygon (hud_polygon)
+//                                                         bitmap (hud_bitmap_basic), Polygon (hud_polygon); v2.6: the page is
+//                                                         called "6WB cluster + HUD", and beside it
+//       758 > 6WA cluster + HUD (v2.6)                    767 / 769 (beta) Colour bitmap (the default, no file), 775 / 777 Original
+//                                                         arrows (hud_6wa_arrows)
 //       v1.9.05 had two more rows (250-257, texts 64 / 65: Quick redraw on a new turn, Scroll long street names); v1.9.06 takes
 //       both out (the quick redraw is always on, the switch file hud_fast_off still stops it; the scroll is gone). Not used again.
 //       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
@@ -349,7 +352,7 @@ const CarType kCars[kNCars] = { { 124, 129, "auto", "Other (automatic)" },
                                 { 246, 247, "g_series", "BMW G series (Ethernet cluster)" } };
 // clang-format on
 const char *const kHudCar = "/var/opt/hmi/data/rw/carplaymenu/hud_car";
-// v2.4: "HUD guidance picture": the HUD's picture (hud.h optRead, every 5 s), one of three; the word is the switch file that chooses it,
+// v2.4 "HUD guidance picture", v2.6 "6WB cluster + HUD": the 6WB HUD's picture (hud.h optRead, every 5 s), one of three; the word is the switch file that chooses it,
 // the first (the default) has none. hud_polygon is v2.3's "HUD bitmap guidance" switched off, so such a car stays on the polygons
 struct HudPic {
   unsigned action, model;
@@ -358,6 +361,13 @@ struct HudPic {
 const HudPic kHudPics[3] = { { 734, 737, "none", "(beta) Extended bitmap" },
                              { 735, 738, "hud_bitmap_basic", "Standard bitmap" },
                              { 736, 739, "hud_polygon", "Polygon" } };
+// v2.6: the same for a 6WA's HUD (hud.h optRead g_optWa)
+const HudPic kWaPics[2] = { { 767, 769, "none", "(beta) Colour bitmap" }, { 775, 777, "hud_6wa_arrows", "Original arrows" } };
+int waPicLevel() {
+  char p[128];
+  snprintf(p, sizeof p, "%s/%s", kCfgDir, kWaPics[1].word);
+  return flagGet(p) ? 1 : 0;
+}
 int hudPicLevel() {
   char p[128];
   for (int k = 2; k > 0; k--) {
@@ -2049,9 +2059,27 @@ bool setHudPic(int k) {  // v2.4
   for (int j = 0; j < 3; j++)
     g_app->updateModel(kHudPics[j].model, j == k);
   char b[160];
-  snprintf(b, sizeof b, "CarPlayMenu: HUD guidance picture -> %s (applies within 5 s)", kHudPics[k].label);
+  snprintf(b, sizeof b, "CarPlayMenu: 6WB cluster + HUD -> %s (applies within 5 s)", kHudPics[k].label);
   logLine(b);
   return true;
+}
+bool setWaPic(int k) {  // v2.6
+  char p[128];
+  mkdir(kCfgDir, 0777);
+  snprintf(p, sizeof p, "%s/%s", kCfgDir, kWaPics[1].word);
+  flagSet(p, k == 1);
+  for (int j = 0; j < 2; j++)
+    g_app->updateModel(kWaPics[j].model, j == k);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: 6WA cluster + HUD -> %s (applies within 5 s)", kWaPics[k].label);
+  logLine(b);
+  return true;
+}
+bool onWaPic0(void *, const bmw::Parcel &) {
+  return setWaPic(0);
+}
+bool onWaPic1(void *, const bmw::Parcel &) {
+  return setWaPic(1);
 }
 bool onHudPic0(void *, const bmw::Parcel &) {
   return setHudPic(0);
@@ -2422,6 +2450,13 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = pics[k];
     self->addHandler(kHudPics[k].action, d);
   }
+  static const Stub waPics[2] = { onWaPic0, onWaPic1 };  // v2.6: both menus
+  for (int k = 0; k < 2; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = waPics[k];
+    self->addHandler(kWaPics[k].action, d);
+  }
   {  // v1.4: both menus
     bmw::ActionDelegate d;
     d.object = self;
@@ -2458,6 +2493,9 @@ bool appOnInit(bmw::PluginApp *self) {
   int hp = hudPicLevel();
   for (int k = 0; k < 3; k++)
     self->updateModel(kHudPics[k].model, k == hp);
+  int wp = waPicLevel();
+  for (int k = 0; k < 2; k++)
+    self->updateModel(kWaPics[k].model, k == wp);
   self->updateModel(usb::kModelReboot, false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);

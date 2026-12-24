@@ -432,7 +432,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', '730', None, '147'], x)  # v2.4: 730 HUD guidance picture; v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap; v1.9.18: no night colours
+            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', None, '730', '758', None, '147'], x)  # v2.6: 730, 758 the picture by car; v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap; v1.9.18: no night colours
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

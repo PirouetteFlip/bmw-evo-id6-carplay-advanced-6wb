@@ -63,7 +63,7 @@ UNIT_X = (19, 17, 15)                 # v2.4: sizes 2..4
 DIRS = ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')
 NEEDLE = ((0, -27), (-17, 22), (0, 13), (17, 22))   # v1.9.18: in the 60 px square, from its centre
 NEEDLE_N = 32
-NEEDLE_X = (66, 78)                   # v2.4: 16 directions
+NEEDLE_X = (66, 78, 54)               # v2.4: 16 directions (v2.6: 54 px for the 6WA's)
 
 
 def lane_cells():
@@ -358,7 +358,7 @@ def header(B):
     w.append('const unsigned short kNeedle[%d] = {%s};' % (NEEDLE_N, ', '.join(map(str, B['ndl']))))
     w.append('// v2.4: the extended layouts: N E S W at 29 px, the pointer 17 x 10, the heading arrow in 16 directions at %s px' % ' and '.join(map(str, NEEDLE_X)))
     w.append('const unsigned short kDirX[4] = {%s}, kPointerX = %d;' % (', '.join(map(str, B['dirsx'])), B['ptrx']))
-    w.append('const unsigned short kNeedleX[2][16] = {%s};' % ', '.join('{' + ', '.join(map(str, n)) + '}' for n in B['ndlx']))
+    w.append('const unsigned short kNeedleX[3][16] = {%s};' % ', '.join('{' + ', '.join(map(str, n)) + '}' for n in B['ndlx']))
     w += ['}  // namespace bg', '}  // namespace hud', '']
     return '\n'.join(w)
 

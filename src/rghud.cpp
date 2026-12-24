@@ -72,7 +72,7 @@ void *markThread(void *) {
   bool was = false;
   for (;;) {
     usleep(500000);
-    bool shown = hud::g_shown;
+    bool shown = hud::g_shown || hud::waShown();  // v2.6: a 6WA's colour bitmap without a route too
     if (shown && !was) {
       rg_file_write(RG_MOST_MARKER, mine);
       rg_watch_once();

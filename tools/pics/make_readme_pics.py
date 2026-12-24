@@ -16,7 +16,7 @@ The README's (v1.9):
 screens9    v1.9-screens.png                the cluster and the HUD while guiding, at a departure, on a new song, at a route's end and
                                             without a route (cells from the code, texts in a stand-in font cut at each screen's width)
 compass9    v1.9-compass.png                the compass without a route: by day, at night up to v1.8.03 and from v1.8.04
-menu9       menu-setup-v2.0.png             an illustration of Setup's rows (v2.0; v1.9: menu-setup-v1.9.png, four options)
+menu9       menu-setup-v2.6.png             an illustration of Setup's rows (v2.0; v1.9: menu-setup-v1.9.png, four options)
 (v1.9-no-route-cluster-hud.jpg is a car photo with the street line blurred, not made here.)
 Older (English only, linked from the changelog): lanes (v1.5-lanes.png), roundabout (roundabout-straight-v1.5.png), menu
 (menu-v1.5.png).
@@ -635,17 +635,53 @@ def screens24():
 
 
 
-def menu9():  # v2.4: the HUD's picture is a page of three; v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
-    W, H = 760, 860
+_t26 = None
+
+
+def screens26():
+    """v2.6: the 6WA's colour bitmap, its screens"""
+    global _t26
+    if _t26 is None:
+        sys.path.insert(0, str(ROOT / 'tests'))
+        import test_v26_6wa
+        test_v26_6wa.V26Wa.setUpClass()
+        _t26 = test_v26_6wa.V26Wa('test_no_hud')
+    off = 'clock 1580000\ngps e1 4\nodo 4a38\nbgoff 1 1'
+    arr = 'odo 0\nbgroute\nclock 960000\nodo 2af8\nbgarrive'
+    scenes = [(T('Far: time and distance left', '먼 단계: 남은 시간·거리'), 'bgroute', dict(ms=0, dist=1200)),
+              (T('Near: the bar and the turn after', '가까운 단계: 거리 막대, 그다음 회전'), 'bgroute', dict()),
+              (T('From 150 m: green', '150 m부터: 초록'), 'bgroute', dict(dist=140)),
+              (T('Eight lanes', '8차선'), 'bgroute', dict(lanes=L24_8)),
+              (T('Roundabout: the exit', '회전교차로: 출구 번호'), 'bgroute', dict(dist=200, type=30)),
+              (T('No lanes', '차선 정보가 없을 때'), 'bgroute', dict(dist=400, lanes='')),
+              (T('Arrival: the trip', '도착: 걸린 시간·달린 거리'), arr, dict()),
+              (T('No route: heading, drive, tape', '경로 없음: 가는 방향·운행 시간·거리'), off, dict()),
+              (T('Night', '밤 (전조등 켜짐)'), 'night 1\nbgroute', dict())]
+    pad, cw, ch = 24, 248 * 2 + 22, 77 * 2 + 50
+    S = Image.new('RGB', (pad * 2 + 3 * cw - 22, 20 + 3 * ch + 50), BG)
+    d = ImageDraw.Draw(S)
+    for k, (n, c, r) in enumerate(scenes):
+        im = _t26.shot('utc 693e80b4\n' + c, dict(dict(lanes=L24), **r))
+        x, y = pad + (k % 3) * cw, 20 + (k // 3) * ch
+        d.text((x, y), n, font=f(19, True), fill=SUB)
+        S.paste(up(im, 2), (x, y + 28))
+    d.text((pad, S.height - 40), T('Drawn by this build\'s own code, enlarged twice. On the HUD the black is transparent.', '이 수정판의 코드가 그린 그림 그대로, 2배 확대. 실제 HUD는 검은 곳이 투명합니다.'),
+           font=f(18), fill=SUB)
+    save(S, 'v2.6-6wa-screens.png')
+
+
+def menu9():  # v2.6: the HUD's picture by car; v2.4: the HUD's picture is a page of three; v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
+    W, H = 760, 944
     S = Image.new('RGB', (W, H), (22, 26, 32))
     d = ImageDraw.Draw(S)
     d.text((30, 20), 'Setup', font=f(30, True), fill=(255, 255, 255))
-    rows = [('> Car and HUD type', None, None), ('Debug log', True, T('for bug reports (on after the first install)', '문제 보고용 (처음 설치하면 켜짐)')),
+    rows = [('> Car and HUD type', None, None),
             ('HUD: arrival time instead of time left', False, T('14:32 instead of 0:12 (off)', '0:12 대신 14:32 (꺼짐)')),
-            ('> HUD guidance picture', None, None),
             ('Street name and drive time (off navi)', True, T('district · road, 0:05', '동 · 도로, 0:05')),
             ('Compass (off navi)', True, T('compass and tape', '나침반과 방위띠')),
-            ('Song title on change', True, T('♬ title - artist, 5 s', '♬ 제목 - 가수, 5초'))]
+            ('Song title on change', True, T('♬ title - artist, 5 s', '♬ 제목 - 가수, 5초')),
+            ('> 6WB cluster + HUD', None, None), ('> 6WA cluster + HUD', None, None),
+            ('Debug log', True, T('for bug reports (on after the first install)', '문제 보고용 (처음 설치하면 켜짐)'))]
     for i, (r, box, note) in enumerate(rows):
         y = 80 + i * 92
         d.rounded_rectangle((25, y, W - 25, y + 76), 8, fill=(45, 60, 85) if box else (36, 40, 48))
@@ -661,12 +697,12 @@ def menu9():  # v2.4: the HUD's picture is a page of three; v2.0: Setup's rows (
                          '체크된 줄: 처음부터 켜져 있고, 바꾸면 5초 안에 적용됩니다.'), font=f(19), fill=(220, 220, 220))
     d.text((30, H - 42), T('Illustration (the car looks different). Media/Radio -> CarPlay Advanced Settings -> Setup',
                          '예시 그림 (실제 화면과 다름). Media/Radio → CarPlay Advanced Settings → Setup'), font=f(18), fill=(180, 180, 180))
-    save(S, 'menu-setup-v2.4.png')
+    save(S, 'menu-setup-v2.6.png')
 
 
 JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu, 'lanes8': lanes8, 'arrows8': arrows8,
         'menu8': menu8, 'colours': colours, 'lanearrows8': lane_glyphs8,
-        'screens9': screens9, 'compass9': compass9, 'menu9': menu9, 'hud24': hud24, 'screens24': screens24}
+        'screens9': screens9, 'compass9': compass9, 'menu9': menu9, 'hud24': hud24, 'screens24': screens24, 'screens26': screens26}
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]

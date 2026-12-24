@@ -79,7 +79,7 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
                          ['8', '161', None, '151', '155', None, '196', '207'])  # v1.5: Restart head unit in both menus, no Tests
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
-                         ['120', None, '230', '234', '238', '242', '730', None, '147'])  # v2.4: 730;  # v1.8.03: the four options; v1.9.09: header, Debug log; v1.9.16; v1.9.18: no night colours
+                         ['120', None, '230', '234', '238', '242', None, '730', '758', None, '147'])  # v2.4: 730;  # v1.8.03: the four options; v1.9.09: header, Debug log; v1.9.16; v1.9.18: no night colours
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('onRestartCarPlay', cpm)
         self.assertNotIn('kModelRestartCarPlay', cpm)
@@ -145,7 +145,8 @@ class MenuCarType(unittest.TestCase):
             rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
             self.assertEqual(rows, [('button', '120', '205'), ('label', None, '304'), ('checkbox', '230', '231'),
                                     ('checkbox', '234', '235'), ('checkbox', '238', '239'), ('checkbox', '242', '243'),
-                                    ('button', '730', '733'),  # v2.4: HUD guidance picture;  # v1.9.16; v1.9.18: the night colours' button 480 out
+                                    ('separator', None, None), ('button', '730', '733'), ('button', '758', '761'),  # v2.6: the picture by car
+                                     # v2.4: HUD guidance picture;  # v1.9.16; v1.9.18: the night colours' button 480 out
                                     ('separator', None, None), ('checkbox', '147', '148')],
                              f)  # v1.8.03: the four options; v1.9.09: the "Display" header, one Debug log row
 

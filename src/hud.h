@@ -158,8 +158,9 @@ volatile u32 g_bmZ, g_bmOn, g_bmAck, g_bmErr, g_bmErrCode, g_bmErrFkt, g_bmStop;
 volatile bool g_bgOn, g_bgDirty, g_bgFrameOk;  // v1.9.16: the HUD bitmap guidance (hudbg.h)
 // v2.3 (issue #13): the HUD's answers for the sizes of cells 44 / 45 (0 none), whether our picture is scaled to them, and the
 // HUD's own distance and unit emptied since
-volatile u16 g_bgCellW[2], g_bgCellH[2];
+volatile u16 g_bgCellW[3], g_bgCellH[3];  // v2.4: [2] cell 39's
 volatile bool g_bgBig, g_bgDistBlank;
+volatile int g_bgExt;  // v2.4: the extended bitmap in use (hudbgx.h): 0 no, 1 for cells of 184 x 89, 2 for 286 x 115
 bool bgBigHidesDist();
 volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the answers to C05 (ImageAddBitmap) alone, for the bitmap guidance
 void bgHide(bool frame);
@@ -663,6 +664,7 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
 }
 
 bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx);  // below
+#include "cphome.h"  // v2.4: the media list's "CarPlay Home"
 // ---- v1.8.01: the BMW navigation's position texts (52/00 fkt 27b) ----
 // Found in the car logs (2026-12-08/09): the BMW navigation (52/00, device 200d) sends the HMI (2022) its position as a status
 // (op c) of fkt 27b whenever the road or the district changes, with or without a route of its own, while driving: 02 (the UTF-8
@@ -1057,6 +1059,8 @@ void onData(void *, void *is) {
         am = rd16(p + 4 + i * 4);
       if (key == 0x5200)  // v1.8.01: the BMW navigation (posAsk)
         g_navDev = rd16(p + 4 + i * 4);
+      if (key == 0x2470 && !g_cpDev)  // v2.4: CarPlay's AuxiliaryInput (cphome.h)
+        g_cpDev = rd16(p + 4 + i * 4);
     }
     g_hostOf[0] = t0;
     g_hostOf[1] = t2;
@@ -1086,6 +1090,8 @@ void onData(void *, void *is) {
       g_gearRaw = p[32];
       g_gearMs = nowMs() | 1u;
     }
+    if (fb == 0x24 && inst == 0x70)
+      cpHomeSeen(src, fkt, p + 32, an);  // v2.4
     // day / night, for the effect colour (see g_night): the HMI tells Connectivity CarPlay's night mode (a method: sender handle, then
     // the value, last byte non-zero = night; read from the HMI's MOST map, not seen in a car yet). The first sightings are logged.
     if ((fb == 0x24 && inst == 0x70 && fkt == 0xCD7) || (fb == 0x05 && fkt == 0xC31)) {
@@ -1853,7 +1859,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.3 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.4 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2511,6 +2517,10 @@ void mirrorAnswer(u16 h, u16 w, u16 ht) {
     g_bgCellW[h - 0x2c] = w;
     g_bgCellH[h - 0x2c] = ht;
   }
+  if (h == 0x27) {  // v2.4
+    g_bgCellW[2] = w;
+    g_bgCellH[2] = ht;
+  }
 }
 // the other terminal's host while it gets copies (g_mirror), else 0
 // v1.3: copies to a second terminal (a 6WB with its windscreen HUD on 82/02), whatever the camera warning says
@@ -2621,6 +2631,11 @@ copies:
       usleep(20000);
       return ok;
     }
+    // v2.4: the extended bitmap has a distance bar of its own: the HUD's stays off
+    if (g_bgOn && g_bgExt && h0 == 0x35 && (fkt == 0x227 || fkt == 0x229 || fkt == kSetVisibility)) {
+      usleep(20000);
+      return ok;
+    }
     if (g_bgOn && fkt == kSetText && h0 == hDist && n >= 3 && bgNoDistText()) {
       mn = m[2] == 0 ? 5 : 4;
       m[3] = 0;
@@ -2722,6 +2737,7 @@ enum { kEncWide16 = 0, kEncWide8 = 1, kEncLatin = 2 };
 // without the sound changes between syllables; each word capitalised: 강남대로 -> Gangnamdaero). hud_text_enc "roman" always.
 volatile int g_roman;        // Hangul romanized
 volatile u32 g_hangulMs;     // when the last text with Hangul went out unromanized
+volatile u32 g_hangulFrom;   // v2.4: the first one since the last refusal (hangulCar)
 // one Hangul syllable (U+AC00..U+D7A3) in Latin letters, into o (at least 8 bytes); its length. Divisions by constants only.
 u32 romanSyllable(u32 c, char *o) {
   static const char *const kL[19] = { "g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h" };
@@ -2783,7 +2799,7 @@ void readTextEnc() {
 void textRefused(u32 now) {
   if (!g_roman && g_hangulMs && now - g_hangulMs <= 3000) {  // 1.3.11: a text with Hangul refused: romanized next
     g_roman = 1;
-    g_hangulMs = 0;
+    g_hangulMs = g_hangulFrom = 0;
     g_wideMs = 0;
     g_textRedo = 1;
     if (g_log)
@@ -2838,9 +2854,46 @@ u32 g_textAstral;  // v1.8.02 Test only: a code point beyond U+FFFF goes as a UT
 // writes there meanwhile is kept in g_streetReal and written back when it is over
 volatile bool g_usbOn;
 char g_usbText[40], g_streetReal[96];
+// v2.4 (issue #16, an F30's 6WB): the cluster's (and the HUD's) street line has two road sign cells before it (24, 25). While one of
+// them is visible, as some clusters have them from the start, the line's room is short and its text right-aligned: a long name loses
+// its first letters. We draw no road signs: both hidden before the first street text and again after the BMW navigation drew
+// (the whole line then shows at once; nothing changes where they were hidden already)
+bool g_signsOff;
+void signsOff() {
+  static u32 navAt;
+  if (!g_6wb || hStreet != 0x1a || (g_signsOff && g_navMs == navAt))
+    return;
+  navAt = g_navMs;
+  callHB(kSetVisibility, 0x18, 0);
+  callHB(kSetVisibility, 0x19, 0);
+  g_signsOff = !held();  // during a camera warning the HUD gets nothing: again with the next text
+}
+// v2.4: whether this car's font has Hangul (then it has the note sign too): a text with Hangul was sent and not refused for 3 s; kept in
+// hud_hangul
+int g_hangulCar = -1;  // -1 not read yet
+bool hangulCar() {
+  if (g_hangulCar < 0) {
+    int fd = open(HUD_SWITCHES "hud_hangul", 0);
+    g_hangulCar = fd >= 0;
+    if (fd >= 0)
+      close(fd);
+  }
+  if (!g_hangulCar && g_hangulFrom && !g_roman && nowMs() - g_hangulFrom > 3000) {
+    g_hangulCar = 1;
+    int fd = open(HUD_SWITCHES "hud_hangul", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+    if (fd >= 0) {
+      long w = write(fd, "1\n", 2);
+      (void)w;
+      close(fd);
+    }
+  }
+  return g_hangulCar == 1 && !g_roman;
+}
 bool setText(u16 h, const char *s) {
   if (!h)
     return true;
+  if (h == hStreet && s[0])
+    signsOff();
   if (h == hStreet && s != g_usbText) {
     u32 i = 0;
     for (; s[i] && i + 1 < sizeof g_streetReal; i++)
@@ -2878,7 +2931,7 @@ bool setText(u16 h, const char *s) {
     }
     for (; more && (*q & 0xc0) == 0x80; more--)
       c = c << 6 | (*q++ & 0x3f);
-    c = more ? ' ' : g_textAstral && c > 0xffff && c < 0x110000 ? c : textChar(c, h == hDist);
+    c = more ? ' ' : g_textAstral && c > 0xffff && c < 0x110000 ? c : c == 0xbb && !k && *q == ' ' ? c : textChar(c, h == hDist);  // v2.4: the song's mark
     if (!c)
       continue;
     if (c > 0xff && c != 0x20ac)
@@ -2915,8 +2968,11 @@ bool setText(u16 h, const char *s) {
     }
     hangul = false;
   }
-  if (hangul)
+  if (hangul) {
     g_hangulMs = nowMs() ? nowMs() : 1;
+    if (!g_hangulFrom)
+      g_hangulFrom = g_hangulMs;
+  }
   int enc = g_encTest >= 0 && (h == hDist || g_encTestAll) ? g_encTest : !g_6wb ? kEncWide16 : latin ? kEncLatin : g_encFixed >= 0 ? g_encFixed : g_encStep;
   u8 d[2 + 1 + 32 * 3 + 2];
   u32 n = 0;
@@ -5295,6 +5351,7 @@ bool optOff(const char *name) {
   close(f);
   return true;
 }
+bool g_optExt;     // v2.4: Setup > HUD guidance picture: the extended bitmap (neither hud_bitmap_basic nor hud_polygon there)
 bool g_optBitmap;  // v1.9.16: Setup > HUD bitmap guidance (v2.3: on unless hud_polygon; v2.1-v2.2: "(beta)", hud_bitmap_beta, off by default; v1.9.18-v2.0: on unless hud_bitmap_off)
 int optNum(const char *name, int def) {
   char p[96];
@@ -5311,14 +5368,17 @@ int optNum(const char *name, int def) {
 void optRead() {
   static bool said;
   bool bmp = !optOff("hud_polygon"), eta = optOff("hud_eta");  // v2.3: the bitmap unless the file (optOff: it is there); the arrival time instead
-  if (bmp != g_optBitmap || eta != g_optEta || !said) {
+  bool ext = bmp && !optOff("hud_bitmap_basic");  // v2.4
+  if (bmp != g_optBitmap || ext != g_optExt || eta != g_optEta || !said) {
     char m[160];
-    snprintf(m, sizeof m, "CarPlayMenu: HUD: v1.9.18 options: bitmap guidance %s, the HUD shows the %s", bmp ? "on" : "off",
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.4 options: the HUD's picture %s, the HUD shows the %s",
+             ext ? "extended bitmap" : bmp ? "standard bitmap" : "polygons",
              eta ? "arrival time (hud_eta)" : "time left");
     logT(m);
     if (eta != g_optEta)
       g_bgDirty = true;
     g_optBitmap = bmp;
+    g_optExt = ext;
     g_optEta = eta;
   }
   bool a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
@@ -5403,7 +5463,7 @@ const char *songStep() {
     char tt[96], aa[96];
     songTidy(t, tt, sizeof tt);
     songTidy(a, aa, sizeof aa);
-    copyS(line, sizeof line, "\xe2\x99\xac ");  // "♬ "
+    copyS(line, sizeof line, hangulCar() ? "\xe2\x99\xac " : "\xc2\xbb ");  // "♬ "; v2.4: "» " where the font has no notes
     catS(line, sizeof line, tt);
     if (aa[0]) {
       catS(line, sizeof line, " - ");
@@ -5493,6 +5553,7 @@ void hudBackStep() {
     return;
   g_hudBackAt = 0;
   g_bgFrameOk = false;  // v1.9.16: frame 38 comes back hidden (guess): shown again with the next picture
+  g_signsOff = false;   // v2.4
   if (held())
     return;
   redrawSoon();
@@ -7940,7 +8001,13 @@ void bmLogRes(const char *what, const BmRes &r) {
 // (bm14.py put's rule: alpha 0 nothing; onto an empty pixel or at alpha 255 copied; else each colour (old * (255 - a) + new * a) *
 // 257 + 32768 >> 16, the alpha the larger), bmEnc codes rows again with bm_test.py rle32's runs (the same bytes for the same picture).
 const u32 kCvW = 184, kCvH = 89;
-u8 g_cv[kCvW * kCvH * 4];
+u8 g_cv[286 * 116 * 4];  // v2.4: room for the extended bitmap (hudbgx.h); g_cvW x g_cvH in use, its first column and row g_cvOx, g_cvOy
+u32 g_cvW = kCvW, g_cvH = kCvH;
+int g_cvOx, g_cvOy;
+void cvSize(u32 w, u32 h, int ox, int oy) {  // an empty canvas of w x h
+  g_cvW = w, g_cvH = h, g_cvOx = ox, g_cvOy = oy;
+  memset(g_cv, 0, w * h * 4);
+}
 u8 g_bmRow[512 * 4];
 u8 g_bmPicB[16384];  // the second picture of the swap step
 struct BmEnc {
@@ -7993,15 +8060,16 @@ u32 encEnd(BmEnc &e) {
 }
 u32 cvCode(u8 *out, u32 cap) {
   BmEnc e;
-  encBegin(e, out, cap, kCvW, kCvH);
-  for (u32 j = 0; j < kCvH; j++)
-    encRow(e, g_cv + j * kCvW * 4, kCvW);
+  encBegin(e, out, cap, g_cvW, g_cvH);
+  for (u32 j = 0; j < g_cvH; j++)
+    encRow(e, g_cv + j * g_cvW * 4, g_cvW);
   return encEnd(e);
 }
 void cvPix(int x, int y, const u8 *s) {
-  if (x < 0 || y < 0 || x >= (int)kCvW || y >= (int)kCvH || !s[0])
+  x -= g_cvOx, y -= g_cvOy;
+  if (x < 0 || y < 0 || x >= (int)g_cvW || y >= (int)g_cvH || !s[0])
     return;
-  u8 *t = g_cv + ((u32)y * kCvW + (u32)x) * 4;
+  u8 *t = g_cv + ((u32)y * g_cvW + (u32)x) * 4;
   u32 a = s[0];
   if (a == 255 || !t[0]) {
     t[0] = s[0], t[1] = s[1], t[2] = s[2], t[3] = s[3];
@@ -8052,7 +8120,7 @@ int bmLaneX(u32 i, u32 n) {  // bm14.py lane_x
   return 60 - 11 - 3 + (int)i * 22 - ((int)n - 1) * 11;
 }
 u32 bmScene(int k, int t, u8 *out, u32 cap) {
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   bmPut(kB14Arrow[k][t], 24, 0);
   const BmLaneW *L = k ? kBmSc1 : kBmSc0;
   u32 n = k ? 3 : 4;
@@ -8061,21 +8129,21 @@ u32 bmScene(int k, int t, u8 *out, u32 cap) {
   return cvCode(out, cap);
 }
 u32 bmCompass(u32 h8, u8 *out, u32 cap) {  // 0, 45 .. 315 degrees
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   bmPut(kB14Card[h8 & 7], 24, 0);
   bmPut(kB14Tape[h8 & 7], 0, 72);
   return cvCode(out, cap);
 }
 // the headlights test's lanes: left of nothing, three lanes (not, can, recommended) right of the arrow's box, rows 28..44
 u32 bmHlLanes(int t, u8 *out, u32 cap) {
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   for (u32 i = 0; i < 3; i++)
     bmPut(kB14Lane[t][i == 2 ? 2 : 0][i], 116 - 3 + (int)i * 22, 28);
   return cvCode(out, cap);
 }
 // the frame-rate counter: three digits; heavy: 8 rows of pixels that all differ (about 6 KB more), moved on with the counter
 u32 bmCounter(u32 v, bool heavy, u8 *out, u32 cap) {
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   u32 dg[3] = {0, 0, 0};
   while (v >= 1000)
     v -= 1000;
@@ -8568,7 +8636,7 @@ bool bmhSwap4() {
   return true;
 }
 u32 bmUnitRuler(u8 *out, u32 cap) {
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   const BgRgb w = {255, 255, 255}, sky = {70, 185, 255};
   for (int x = 0; x <= 48; x++) {
     int len = x % 10 == 0 ? 8 : x % 5 == 0 ? 5 : 2;
@@ -8778,7 +8846,7 @@ const u16 kBmClusterCells[18] = {0x21, 0x22, 0x1d, 0x1e, 0x23, 0x24, 0x30, 0x31,
 // orange in the hole or around the ring: the old picture shows through; nothing: the cell was emptied by the new picture.
 // a, b, c twice, about 70 s, parked, no route; film the HUD.
 void bgSwapPic(int mode) {  // mode -1: the orange block; 0..2: the ring and a / b / c
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   const BgRgb org = { 251, 116, 59 }, wht = { 250, 250, 250 }, sky = { 70, 185, 255 };
   if (mode < 0) {
     bgRect(0, 0, (int)kCvW - 1, (int)kCvH - 1, org);
@@ -10054,6 +10122,7 @@ void *worker(void *) {
       continue;
     }
     runCmds();
+    cpHomeStep();  // v2.4
     pxTestStep();  // v1.6
     barTestStep();  // v1.6.03
     barRangeStep();  // v1.6.07

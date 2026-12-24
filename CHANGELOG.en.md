@@ -22,6 +22,22 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 Tested on one car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Nothing else has been tried.
 
+## v2.4 (2026-12-24)
+
+The HUD's guidance picture is larger, with the distance and a bar in it. A row that opens CarPlay's home screen is new.
+
+- **Choose the HUD's guidance picture out of three.** Setup > **HUD guidance picture**
+  - **(beta) Extended bitmap** (the default): a large picture over all the room the HUD has. The distance and a distance bar are next to the arrow.
+  - **Standard bitmap**: the picture up to v2.3.
+  - **Polygon**: the cluster's pictures.
+- **If it does not look right, choose "Standard bitmap".** A car that does not take the large picture goes to the standard one by itself. A car with the colour picture switched off in v2.3 stays on the polygons.
+- **HUDs with a larger picture cell (F10 and others) use the whole cell.** ([issue #13](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/13))
+- **The arrow turns green 150 m before the turn.** The same in the standard bitmap.
+- **A "CarPlay Home" row in the media list.** It opens CarPlay's home screen. **Store it on one of the number buttons as a favourite: one press then opens it, which is very convenient.** "CarPlay directions in HUD" has to be on.
+- **Long street names no longer lose their first letters.** ([issue #16](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/16))
+- **Where the ♬ before a song title showed as a wrong character, it is now ».** Cars that show Hangul keep the ♬.
+- The gear in the menu row is smaller, like the built-in icons beside it.
+
 ## v2.3 (2026-12-21)
 
 The HUD's full-colour guidance picture is on by default again.

@@ -3,8 +3,9 @@
        20 CarPlay Advanced Settings: CarPlay directions in HUD, > Setup, (separator), Copy logs to USB,
           Install update from USB, (separator), Restart head unit, Version
       159   Setup: Car and HUD type >, # Display, HUD: arrival time instead of time left, Street name and drive time (off navi),
-            Compass (off navi), Song title on change, HUD bitmap guidance, (separator), Debug log
+            Compass (off navi), Song title on change, HUD guidance picture >, (separator), Debug log
       121     Car and HUD type: BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic)
+      731     HUD guidance picture: (beta) Extended bitmap, Standard bitmap, Polygon
        every row: a description on the right (previewModel -> raPreviewModel -> a page with one label; v1.9.09)
       212   Tests (the owner's menu only, tools/tests_menu.py): Test: picture swap (row 440; v1.9.12-18: Test: bitmap HUD), Test: sample screens (row 450, v2.0) -->
 <pluginApps>
@@ -34,7 +35,10 @@
     <raAction id="234" />
     <raAction id="238" />
     <raAction id="242" />
-    <raAction id="470" />
+    <hmiAction id="730" target="731" />
+    <raAction id="734" />
+    <raAction id="735" />
+    <raAction id="736" />
     <raAction id="196" />
     <hmiAction id="211" target="212"/>
     <raAction id="440"/>
@@ -112,7 +116,33 @@
     <textIdModel id="244" textId="62">
       <synonyms />
     </textIdModel>
-    <raBoolModel id="471" />
+    <textIdModel id="733" textId="170">
+      <synonyms />
+    </textIdModel>
+    <raBoolModel id="737" />
+    <textIdModel id="740" textId="171">
+      <synonyms />
+    </textIdModel>
+    <textIdModel id="748" textId="174">
+      <synonyms />
+    </textIdModel>
+    <raPreviewModel id="749" modelType="StatePreview" previewState="746" />
+    <raBoolModel id="738" />
+    <textIdModel id="741" textId="172">
+      <synonyms />
+    </textIdModel>
+    <textIdModel id="752" textId="175">
+      <synonyms />
+    </textIdModel>
+    <raPreviewModel id="753" modelType="StatePreview" previewState="750" />
+    <raBoolModel id="739" />
+    <textIdModel id="742" textId="173">
+      <synonyms />
+    </textIdModel>
+    <textIdModel id="756" textId="176">
+      <synonyms />
+    </textIdModel>
+    <raPreviewModel id="757" modelType="StatePreview" previewState="754" />
     <textIdModel id="472" textId="107">
       <synonyms />
     </textIdModel>
@@ -274,7 +304,7 @@
         <checkbox action="234" id="237" model="235" text="" textModel="236" previewModel="348" />
         <checkbox action="238" id="241" model="239" text="" textModel="240" previewModel="352" />
         <checkbox action="242" id="245" model="243" text="" textModel="244" previewModel="356" />
-        <checkbox action="470" id="473" model="471" text="" textModel="472" previewModel="474" />
+        <button action="730" id="732" model="733" text="" previewModel="474" />
         <separator id="302" />
         <checkbox action="147" id="150" model="148" text="" textModel="149" previewModel="360" />
       </components>
@@ -288,6 +318,13 @@
         <radiobutton action="163" id="166" model="164" text="" textModel="165" previewModel="380" />
         <radiobutton action="246" id="249" model="247" text="" textModel="248" previewModel="384" />
         <radiobutton action="124" id="139" model="129" text="" textModel="134" previewModel="388" />
+      </components>
+    </hmiState>
+    <hmiState id="731" text="HUD guidance picture" textModel="472">
+      <components>
+        <radiobutton action="734" id="743" model="737" text="" textModel="740" previewModel="749" />
+        <radiobutton action="735" id="744" model="738" text="" textModel="741" previewModel="753" />
+        <radiobutton action="736" id="745" model="739" text="" textModel="742" previewModel="757" />
       </components>
     </hmiState>
     <hmiState id="309" text="" textModel="311">
@@ -540,6 +577,80 @@
     <hmiState id="475" text="" textModel="477">
       <components>
         <label id="476" model="477" text="">
+          <properties>
+            <property id="2" value="false" />
+            <property id="9" value="560" />
+            <property id="10" value="620" />
+            <property id="20" value="0" />
+            <property id="21" value="0" />
+          </properties>
+        </label>
+      </components>
+    </hmiState>
+    <hmiState id="746" text="" textModel="748">
+      <components>
+        <label id="747" model="748" text="">
+          <properties>
+            <property id="2" value="false" />
+            <property id="9" value="560" />
+            <property id="10" value="620" />
+            <property id="20" value="0" />
+            <property id="21" value="0" />
+          </properties>
+        </label>
+      </components>
+    </hmiState>
+    <hmiState id="750" text="" textModel="752">
+      <components>
+        <label id="751" model="752" text="">
+          <properties>
+            <property id="2" value="false" />
+            <property id="9" value="560" />
+            <property id="10" value="620" />
+            <property id="20" value="0" />
+            <property id="21" value="0" />
+          </properties>
+        </label>
+      </components>
+    </hmiState>
+    <hmiState id="754" text="" textModel="756">
+      <components>
+        <label id="755" model="756" text="">
+          <properties>
+            <property id="2" value="false" />
+            <property id="9" value="560" />
+            <property id="10" value="620" />
+            <property id="20" value="0" />
+            <property id="21" value="0" />
+          </properties>
+        </label>
+      </components>
+    </hmiState>
+  </hmiStates>
+</pluginApp>
+  <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Home" textModel="704">
+  <entryButton action="701" id="700" imageModel="708" model="704" text="CarPlay Home" />
+  <actions>
+    <combinedAction id="701">
+      <actions>
+        <raAction id="702" />
+        <hmiAction id="703" target="705" />
+      </actions>
+    </combinedAction>
+  </actions>
+  <models>
+    <textIdModel id="704" textId="161">
+      <synonyms />
+    </textIdModel>
+    <textIdModel id="706" textId="162">
+      <synonyms />
+    </textIdModel>
+    <imageIdModel id="708" imageId="56002" />
+  </models>
+  <hmiStates>
+    <hmiState id="705" text="" textModel="704">
+      <components>
+        <label id="707" model="706" text="">
           <properties>
             <property id="2" value="false" />
             <property id="9" value="560" />

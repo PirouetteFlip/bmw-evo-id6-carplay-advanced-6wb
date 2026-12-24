@@ -31,6 +31,8 @@
 //       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
 //       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
 //       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
+//       730 > HUD guidance picture (v2.4)                 734-736 / 737-739: (beta) Extended bitmap (the default, no file), Standard
+//                                                         bitmap (hud_bitmap_basic), Polygon (hud_polygon)
 //       v1.9.05 had two more rows (250-257, texts 64 / 65: Quick redraw on a new turn, Scroll long street names); v1.9.06 takes
 //       both out (the quick redraw is always on, the switch file hud_fast_off still stops it; the scroll is gone). Not used again.
 //       (175 / 176 Lanes in cluster lane row, hud_lane_row: v1.5 test builds only, taken out with the lane row itself)
@@ -269,7 +271,6 @@ enum {
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
   OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
   OPT_SONG,     // v1.8.03: Setup > Song title on change
-  OPT_BITMAP,   // v1.9.16: Setup > HUD bitmap guidance
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -289,9 +290,7 @@ Option g_options[OPT_N] = {
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
   { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
   { "hud_song_off", 242, 243, "Song title on change", true, true },
-  // v2.3: on by default again (the picture fits cells of other sizes, issue #13): hud_polygon turns it off. hud_bitmap_beta
-  // (v2.1-v2.2), hud_bitmap_off (v1.9.18-v2.0) and hud_bitmap (v1.9.16-17) not read any more and not used again
-  { "hud_polygon", 470, 471, "HUD bitmap guidance", true, true },
+  // (470 / 471 hud_polygon "HUD bitmap guidance", v1.9.16-v2.3: now one of the three of kHudPics)
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
 
@@ -350,6 +349,24 @@ const CarType kCars[kNCars] = { { 124, 129, "auto", "Other (automatic)" },
                                 { 246, 247, "g_series", "BMW G series (Ethernet cluster)" } };
 // clang-format on
 const char *const kHudCar = "/var/opt/hmi/data/rw/carplaymenu/hud_car";
+// v2.4: "HUD guidance picture": the HUD's picture (hud.h optRead, every 5 s), one of three; the word is the switch file that chooses it,
+// the first (the default) has none. hud_polygon is v2.3's "HUD bitmap guidance" switched off, so such a car stays on the polygons
+struct HudPic {
+  unsigned action, model;
+  const char *word, *label;
+};
+const HudPic kHudPics[3] = { { 734, 737, "none", "(beta) Extended bitmap" },
+                             { 735, 738, "hud_bitmap_basic", "Standard bitmap" },
+                             { 736, 739, "hud_polygon", "Polygon" } };
+int hudPicLevel() {
+  char p[128];
+  for (int k = 2; k > 0; k--) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kHudPics[k].word);
+    if (flagGet(p))
+      return k;
+  }
+  return 0;
+}
 // the radio button for the word in hud_car (no file or a word it does not know: Automatic)
 int carLevel() {
   char w[16] = { 0 };
@@ -1754,8 +1771,7 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG ||
-         i == OPT_BITMAP;  // v1.1: fill, blink
+  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG;  // v1.1: fill, blink
                                                                                                                  // and colour left
 }
 
@@ -1835,7 +1851,7 @@ bool toggle(int i) {
     logLine(b);
     return true;
   }
-  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG || i == OPT_BITMAP) {  // v1.8.03: the HUD reads them every 5 s
+  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG) {  // v1.8.03: the HUD reads them every 5 s
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies within 5 s)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -2019,6 +2035,29 @@ bool onCar6(void *, const bmw::Parcel &) {
 bool onCar5(void *, const bmw::Parcel &) {
   return setCar(5);
 }
+bool setHudPic(int k) {  // v2.4
+  char p[128];
+  mkdir(kCfgDir, 0777);
+  for (int j = 1; j < 3; j++) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kHudPics[j].word);
+    flagSet(p, j == k);
+  }
+  for (int j = 0; j < 3; j++)
+    g_app->updateModel(kHudPics[j].model, j == k);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: HUD guidance picture -> %s (applies within 5 s)", kHudPics[k].label);
+  logLine(b);
+  return true;
+}
+bool onHudPic0(void *, const bmw::Parcel &) {
+  return setHudPic(0);
+}
+bool onHudPic1(void *, const bmw::Parcel &) {
+  return setHudPic(1);
+}
+bool onHudPic2(void *, const bmw::Parcel &) {
+  return setHudPic(2);
+}
 bool onFullscreen(void *, const bmw::Parcel &) {
   return toggle(OPT_FS);
 }
@@ -2063,9 +2102,6 @@ bool onCompass(void *, const bmw::Parcel &) {
 }
 bool onSong(void *, const bmw::Parcel &) {
   return toggle(OPT_SONG);
-}
-bool onBitmap(void *, const bmw::Parcel &) {  // v1.9.16
-  return toggle(OPT_BITMAP);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2304,6 +2340,23 @@ const unsigned kActTest7 = 460, kModelTest7 = 461;
 bool onTest7(void *, const bmw::Parcel &) {
   return askTest(kModelTest7, "bmtestn\n", "headlights (about 2 minutes, parked, no route, film the HUD, follow the street line)");
 }
+// v2.4: the media list's row "CarPlay Home" (the second pluginApp in CarPlayMenu.xml: its entry button's combinedAction 701 = raAction 702
+// + hmiAction 703 to page 705, whose text says that CarPlay's home screen is on its way and that the row makes a good favourite). The
+// HUD side does it (cphome.h: it is the MOST client): asked by a file it looks for every tick; it runs only with "CarPlay directions in
+// HUD" on.
+const unsigned kActCpHome = 702, kModelCpHome = 704;
+const char *const kCpHomeFile = "/dev/shmem/carplaymenu-cphome";
+bool onCpHome(void *, const bmw::Parcel &) {
+  if (!g_options[OPT_HUD].on || g_safe) {
+    logLine("CarPlayMenu: CarPlay Home: needs CarPlay directions in HUD on: nothing done");
+    return true;
+  }
+  int fd = open(kCpHomeFile, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd >= 0)
+    close(fd);
+  logLine(fd >= 0 ? "CarPlayMenu: CarPlay Home: asked" : "CarPlayMenu: CarPlay Home: the request could not be written");
+  return true;
+}
 bool onVersion(void *, const bmw::Parcel &) {  // v1.6: shows the version (the row's text); a press only logs it
   if (g_app)
     g_app->updateModel(kModelVersion, false);
@@ -2326,7 +2379,7 @@ bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
   static const Stub stubs[] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
                                 onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
-                                onCompass,    onSong, onBitmap };
+                                onCompass,    onSong };
   // v1.9.06: one handler for every row of g_options (v1.9.05 added two rows and no handlers: they did nothing in the car)
   static_assert(sizeof stubs / sizeof stubs[0] == OPT_N, "a handler for every option row");
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
@@ -2358,6 +2411,13 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cars[k];
     self->addHandler(kCars[k].action, d);
   }
+  static const Stub pics[3] = { onHudPic0, onHudPic1, onHudPic2 };  // v2.4: both menus
+  for (int k = 0; k < 3; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = pics[k];
+    self->addHandler(kHudPics[k].action, d);
+  }
   {  // v1.4: both menus
     bmw::ActionDelegate d;
     d.object = self;
@@ -2375,6 +2435,8 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActTest6, d);  // v1.9.13
     d.stub = usb::onTest7;
     self->addHandler(usb::kActTest7, d);  // v1.9.14
+    d.stub = usb::onCpHome;
+    self->addHandler(usb::kActCpHome, d);  // v2.4
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
   for (int i = 0; i < OPT_N; i++)
@@ -2389,6 +2451,9 @@ bool appOnInit(bmw::PluginApp *self) {
   int ct = carLevel();
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
+  int hp = hudPicLevel();
+  for (int k = 0; k < 3; k++)
+    self->updateModel(kHudPics[k].model, k == hp);
   self->updateModel(usb::kModelReboot, false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);

@@ -525,14 +525,124 @@ def compass9():
     save(S, 'v1.9-compass.png')
 
 
-def menu9():  # v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
+# v2.4: the HUD's three pictures and the extended bitmap's screens, as the program sends them (tests/test_v24.py's harness and
+# tests/hud_screen.py put its calls together); the street, the speed and the HUD's own distance are drawn here with a plain font
+L24, L24_8 = '0/1000/-90;1/1000/0;2/90/0,90', '0/1000/-90;0/1000/-90;0/1000/0;1/1000/0;1/1000/0;2/90/0,90;2/90/90;0/1000/90'
+_t24 = None
+
+
+def shot24(cmds, big=False, basic=False, **route):
+    global _t24
+    if _t24 is None:
+        sys.path.insert(0, str(ROOT / 'tests'))
+        import test_v24
+        test_v24.V24Ext.setUpClass()
+        _t24 = test_v24.V24Ext('test_three_choices')
+    import hud_screen
+    r = dict(ms=0, dist=1200, lanes=L24)
+    Path('/dev/shmem/carplaymenu-odo').unlink(missing_ok=True)
+    r.update(route)
+    out = _t24.run_g('noecho\n%sfull\nutc 693e80b4\nbgon\n%s' % ('bigcells 1\n' if big else '', cmds), route=r, ext=not basic)
+    return hud_screen.Screen(*((0, 0, 286, 115) if big else ())).feed(out).picture()
+
+
+def on24(im, sc=2):
+    o = Image.new('RGB', im.size, (0, 0, 0))
+    o.paste(im, (0, 0), im)
+    return up(o, sc)
+
+
+def hud24():
+    """the three choices at the same moment, about where a 184 x 89 HUD has them"""
+    W, H, sc = 350, 118, 3
+    kinds = [(T('(beta) Extended bitmap (default)', '(beta) 비트맵 확장 (처음 설정)'), 'x'),
+             (T('Standard bitmap', '기존 비트맵'), 'b'), (T('Polygon', '폴리곤'), 'p')]
+    cases = [(T('300 m before the turn', '회전 300 m 전'), dict(ms=2, dist=300)), (T('100 m before the turn', '회전 100 m 전'), dict(ms=2, dist=100))]
+    pad, gap = 30, 26
+    S = Image.new('RGB', (pad * 2 + W * 2 * len(cases) + gap, 96 + len(kinds) * (H * 2 + 56) + 50), BG)
+    d = ImageDraw.Draw(S)
+    for j, (name, _) in enumerate(cases):
+        d.text((pad + j * (W * 2 + gap), 24), name, font=f(26, True), fill=TXT)
+    for i, (name, kind) in enumerate(kinds):
+        for j, (_, r) in enumerate(cases):
+            o = Image.new('RGB', (W * sc, H * sc), (0, 0, 0))
+            q = ImageDraw.Draw(o)
+            w = (245, 245, 245)
+            q.text((172 * sc, 9 * sc), 'Main Street', font=f(17 * sc), fill=w, anchor='mm')
+            q.text((52 * sc, 98 * sc), '80', font=f(44 * sc, True), fill=w, anchor='ms')
+            m = r['dist']
+            if kind == 'x':
+                q.text((84 * sc, 98 * sc), 'km/h', font=f(11 * sc), fill=w, anchor='ls')
+                im = shot24('bgroute', **r)
+                o.paste(up(im.convert('RGB'), sc), (106 * sc, 22 * sc), im.resize((im.width * sc, im.height * sc), 0).getchannel('A'))
+            else:
+                q.text((187 * sc, 38 * sc), '%d m' % m, font=f(17 * sc), fill=w, anchor='rm')
+                q.rounded_rectangle((100 * sc, 52 * sc, 109 * sc, 100 * sc), 2 * sc, outline=(150, 165, 175), width=sc)
+                q.rectangle((102 * sc, (98 - 44 * m // 500) * sc, 107 * sc, 98 * sc), fill=w)
+                if kind == 'b':
+                    im = shot24('bgroute', basic=True, **r).crop((66, 0, 250, 89))
+                    o.paste(up(im.convert('RGB'), sc), (172 * sc, 22 * sc), im.resize((im.width * sc, im.height * sc), 0).getchannel('A'))
+                else:
+                    a = draw8('drawm 2 0 ' + L24, DAY)
+                    o.paste(up(a[2, 'pic'], sc), (204 * sc, 22 * sc))
+                    o.paste(up(a[2, 'lane'], sc), (172 * sc, 95 * sc))
+            x, y = pad + j * (W * 2 + gap), 76 + i * (H * 2 + 56)
+            d.text((x, y), name, font=f(21, True), fill=(120, 215, 160) if kind == 'x' else SUB)
+            S.paste(o.resize((W * 2, H * 2), Image.LANCZOS), (x, y + 32))
+    d.text((pad, S.height - 40), T('Expected look (not a photo). The guidance pictures are what the program sends; the street, the speed and the HUD\'s own distance are drawn for illustration.',
+                                  '예상 그림입니다(사진 아님). 길 안내 그림은 프로그램이 보내는 그대로이고, 길 이름·속도·순정 거리 글자는 보기로 그렸습니다.'),
+           font=f(18), fill=SUB)
+    save(S, 'v2.4-hud-choices.png')
+
+
+def screens24():
+    """the extended bitmap's screens, for both cell sizes"""
+    off = 'clock 1580000\ngps e1 4\nodo 4a38\nbgoff 1 1'
+    arr = 'odo 0\nbgroute\nclock 960000\nodo 2af8\nbgarrive'
+    scenes = [(T('Far: time and distance left', '먼 단계: 남은 시간·거리'), 'bgroute', dict()),
+              (T('Near: the bar and the turn after', '가까운 단계: 거리 막대, 그다음 회전'), 'bgroute', dict(ms=2, dist=300)),
+              (T('From 150 m: green', '150 m부터: 초록'), 'bgroute', dict(ms=2, dist=140)),
+              (T('Eight lanes', '8차선'), 'bgroute', dict(ms=2, dist=300, lanes=L24_8)),
+              (T('Roundabout: the exit', '회전교차로: 출구 번호'), 'bgroute', dict(ms=2, dist=200, type=30)),
+              (T('No lanes', '차선 정보가 없을 때'), 'bgroute', dict(ms=2, dist=400, lanes='')),
+              (T('Arrival: the trip', '도착: 걸린 시간·달린 거리'), arr, dict()),
+              (T('No route: heading, drive, tape', '경로 없음: 가는 방향·운행 시간·거리'), off, dict()),
+              (T('Night', '밤 (전조등 켜짐)'), 'night 1\nbgroute', dict(ms=2, dist=300))]
+    pad, cols = 24, 3
+    y = 20
+    blocks = []
+    for big, title in ((False, T('Most 6WB HUDs (picture cell 184 x 89, e.g. F33)', '대부분의 6WB HUD (그림 칸 184×89, 예: F33)')),
+                       (True, T('Larger HUDs (picture cell 286 x 115, e.g. F10)', '칸이 큰 HUD (그림 칸 286×115, 예: F10)'))):
+        blocks.append((title, [(n, on24(shot24(c, big, **r))) for n, c, r in scenes]))
+    cw = max(im.width for _, b in blocks for _, im in b) + 22
+    W = pad * 2 + cols * cw - 22
+    hh = sum(56 + 3 * (b[0][1].height + 50) for _, b in blocks) + 60
+    S = Image.new('RGB', (W, hh), BG)
+    d = ImageDraw.Draw(S)
+    for title, b in blocks:
+        d.text((pad, y), title, font=f(25, True), fill=TXT)
+        y += 48
+        for k, (n, im) in enumerate(b):
+            x = pad + (k % cols) * cw
+            d.text((x, y), n, font=f(19, True), fill=SUB)
+            S.paste(im, (x, y + 28))
+            if k % cols == cols - 1:
+                y += im.height + 50
+        y += 8
+    d.text((pad, hh - 40), T('Drawn by this build\'s own code, enlarged twice. On the HUD the black is transparent.', '이 수정판의 코드가 그린 그림 그대로, 2배 확대. 실제 HUD는 검은 곳이 투명합니다.'),
+           font=f(18), fill=SUB)
+    save(S, 'v2.4-hud-screens.png')
+
+
+
+def menu9():  # v2.4: the HUD's picture is a page of three; v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
     W, H = 760, 860
     S = Image.new('RGB', (W, H), (22, 26, 32))
     d = ImageDraw.Draw(S)
     d.text((30, 20), 'Setup', font=f(30, True), fill=(255, 255, 255))
     rows = [('> Car and HUD type', None, None), ('Debug log', True, T('for bug reports (on after the first install)', '문제 보고용 (처음 설치하면 켜짐)')),
             ('HUD: arrival time instead of time left', False, T('14:32 instead of 0:12 (off)', '0:12 대신 14:32 (꺼짐)')),
-            ('HUD bitmap guidance', True, T('one full-colour HUD picture', 'HUD에 풀컬러 그림 한 장')),
+            ('> HUD guidance picture', None, None),
             ('Street name and drive time (off navi)', True, T('district · road, 0:05', '동 · 도로, 0:05')),
             ('Compass (off navi)', True, T('compass and tape', '나침반과 방위띠')),
             ('Song title on change', True, T('♬ title - artist, 5 s', '♬ 제목 - 가수, 5초'))]
@@ -551,12 +661,12 @@ def menu9():  # v2.0: Setup's rows (the street line's time out, the HUD's two ro
                          '체크된 줄: 처음부터 켜져 있고, 바꾸면 5초 안에 적용됩니다.'), font=f(19), fill=(220, 220, 220))
     d.text((30, H - 42), T('Illustration (the car looks different). Media/Radio -> CarPlay Advanced Settings -> Setup',
                          '예시 그림 (실제 화면과 다름). Media/Radio → CarPlay Advanced Settings → Setup'), font=f(18), fill=(180, 180, 180))
-    save(S, 'menu-setup-v2.0.png')
+    save(S, 'menu-setup-v2.4.png')
 
 
 JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu, 'lanes8': lanes8, 'arrows8': arrows8,
         'menu8': menu8, 'colours': colours, 'lanearrows8': lane_glyphs8,
-        'screens9': screens9, 'compass9': compass9, 'menu9': menu9}
+        'screens9': screens9, 'compass9': compass9, 'menu9': menu9, 'hud24': hud24, 'screens24': screens24}
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]

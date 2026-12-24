@@ -55,6 +55,8 @@ extern "C" int usleep(unsigned us) {
   return 0;
 }
 static unsigned g_id;
+static int g_distNow = -1;
+static int g_full, g_noNum;  // v2.4: C05 calls printed whole; cell 39 refuses pictures (1) or has another size (2)
 static int g_bigCells, g_refuseBig;  // v2.3: the HUD's 44/45 answer 286 x 115 (1) or 120 x 72 (2); a C05 picture not 184 wide refused
 unsigned char g_lastTxt[64]; unsigned g_lastTxtN;
 unsigned g_c05, g_c05Max;
@@ -113,6 +115,11 @@ static void sWrite(void *, const void *pv, unsigned n) {
   printf("%u %02x %02x %03x", tx, fb, inst, fkt);
   for (unsigned i = 0; i < dn && i < 16 && 36 + i < n; i++) printf(" %02x", d[i]);
   printf("\n");
+  if (g_full && fkt == 0xC05) {  // v2.4: the whole call, for the tests' HUD
+    printf("C05F ");
+    for (unsigned i = 0; i < dn && 36 + i < n; i++) printf("%02x", d[i]);
+    printf("\n");
+  }
   if (fb != 0x82) return;
   if (!g_noEcho)
     inject(0, 0x82, inst, 0x2000, dst, fkt, 6, d, dn < 300 ? dn : 300);  // the call itself, back with the head unit's address
@@ -124,6 +131,7 @@ static void sWrite(void *, const void *pv, unsigned n) {
       unsigned w = 0, ht = 0;
       if (h == 0x1f || h == 0x20) w = inst ? 120 : 221, ht = inst ? 72 : 158;
       if (inst && (h == 0x2c || h == 0x2d)) w = g_bigCells == 1 ? 286 : g_bigCells == 2 ? 120 : 184, ht = g_bigCells == 1 ? 115 : g_bigCells == 2 ? 72 : 89;
+      if (inst && h == 0x27) w = g_bigCells == 1 ? 286 : g_noNum == 2 ? 200 : 250, ht = g_bigCells == 1 ? 42 : 31;  // v2.4
       if (h == 0x23 || h == 0x24) w = inst ? 184 : 283, ht = inst ? 17 : 40;
       if (!inst && (h == 0x18 || h == 0x19)) w = 305, ht = 44;
       const unsigned char a[7] = { d[0], d[1], 1, (unsigned char)(w >> 8), (unsigned char)w, (unsigned char)(ht >> 8), (unsigned char)ht };
@@ -131,6 +139,11 @@ static void sWrite(void *, const void *pv, unsigned n) {
       return;
     }
     if (fkt == 0xC05 && g_refuseBig && dn > 14 && (d[10] << 8 | d[11]) != 184) {  // v2.3: only 184 x 89 taken
+      const unsigned char e[3] = { d[0], d[1], 0x0c };
+      inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
+      return;
+    }
+    if (fkt == 0xC05 && g_noNum == 1 && h == 0x27) {
       const unsigned char e[3] = { d[0], d[1], 0x0c };
       inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
       return;
@@ -188,6 +201,11 @@ int main() {
     else if (!strcmp(cmd, "noecho")) g_noEcho = 1;
     else if (!strcmp(cmd, "bigcells")) g_bigCells = (int)a;  // v2.3
     else if (!strcmp(cmd, "refusebig")) g_refuseBig = 1;
+    else if (!strcmp(cmd, "full")) g_full = 1;  // v2.4
+    else if (!strcmp(cmd, "nonum")) g_noNum = (int)a;
+    else if (!strcmp(cmd, "dist")) {  // v2.4: another distance (decimal) in the route file's place
+      g_distNow = atoi(line + 5);
+    }
     else if (!strcmp(cmd, "dtext")) { setText(hDist, "300"); setText(hUnit, "m"); }  // v2.3: the distance written while the picture shows
     else if (!strcmp(cmd, "debug")) g_hudDebug = 1;
     else if (!strcmp(cmd, "registry")) { registry((unsigned short)a, (unsigned short)b); state(); }
@@ -249,6 +267,7 @@ int main() {
       if (cmd[2] == 'o') bgOffRoute(a != 0, b != 0);
       else {
         readGuide(g); g.active = true;
+        if (g_distNow >= 0) { g.dist = (unsigned)g_distNow; snprintf(g.distS, sizeof g.distS, "%d m", g_distNow); }  // v2.4
         if (cmd[2] == 's') routeFirst(g);                            // v1.9.18: the start marker before the first turn
         if (cmd[2] == 'd') g_departAt = g_fakeMs ? g_fakeMs : 1;     // v1.9.18: the first kDepartMs of a route loaded here
         if (cmd[2] == 'a') { g.type = 10; g.index = 0xfffeu; g.nl = 0; g.hasNext = false; }  // the destination flag
@@ -493,12 +512,14 @@ ROUTE = ('@routeguidance\nroute_state:n:1\nmaneuver_state:n:%(ms)d\ndist_to_mane
 class HudV1916Guide(HudV1915Bitmap):
     """v1.9.16: the HUD's bitmap guidance (hudbg.h)"""
 
-    def run_g(self, cmds, bitmap=True, route=None, night_col=None):
+    def run_g(self, cmds, bitmap=True, route=None, night_col=None, ext=False):
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text('6wb_hud')
         if not bitmap:
             (self.dir / 'hud_polygon').write_text('1')  # v2.3: on unless hud_polygon (v2.1-v2.2: only with hud_bitmap_beta)
+        elif not ext:
+            (self.dir / 'hud_bitmap_basic').write_text('1')  # v2.4: the standard picture; without it the extended one (test_v24.py)
         if night_col:
             (self.dir / 'hud_night_col').write_text(str(night_col))  # v1.9.18: not read any more
         rg = self.dir / 'routeguidance'

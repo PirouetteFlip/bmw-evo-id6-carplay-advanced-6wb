@@ -51,8 +51,9 @@ import re, sys
 import xml.etree.ElementTree as ET
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
-app = ET.fromstring(text[text.index('<pluginApps'):]).find('pluginApp')
-keep_states, keep_rows = {20, 121, 159}, {8, 151, 155, 161, 196, 207}  # (v1.9.16-17: 481 HUD night colours); state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
+apps = ET.fromstring(text[text.index('<pluginApps'):]).findall('pluginApp')
+app, extra = apps[0], apps[1:]  # v2.4: the second one, CarPlay Home, stays as it is
+keep_states, keep_rows = {20, 121, 159, 731}, {8, 151, 155, 161, 196, 207}  # (v1.9.16-17: 481 HUD night colours); state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
                                                           # "Restart CarPlay", 144), v1.4: "Copy logs to USB" (151), "Install update from USB" (155),
                                                           # v1.5: "Setup >" (161; Car and HUD type, the HUD options and, v1.9.09, Debug log)
                                                           # v1.5: "Restart head unit" (196), v1.6: the version row (207, last)
@@ -96,10 +97,13 @@ head = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- CarPlay Advanced Settings,
         'from CarPlayMenu.xml.\n       20 CarPlay Advanced Settings: CarPlay directions in HUD, > Setup, (separator), Copy logs to USB,'
         '\n          Install update from USB, (separator), Restart head unit, Version'
         '\n      159   Setup: Car and HUD type >, # Display, HUD: arrival time instead of time left, Street name and drive time (off navi),'
-        '\n            Compass (off navi), Song title on change, HUD bitmap guidance, (separator), Debug log\n'
+        '\n            Compass (off navi), Song title on change, HUD guidance picture >, (separator), Debug log\n'
         '      121     Car and HUD type: BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic)\n'
+        '      731     HUD guidance picture: (beta) Extended bitmap, Standard bitmap, Polygon\n'
         '       every row: a description on the right (previewModel -> raPreviewModel -> a page with one label; v1.9.09) -->\n')
-open(dst, 'w').write(head + '<pluginApps>\n  ' + ET.tostring(app, encoding='unicode').rstrip() + '\n</pluginApps>\n')
+for x in extra:
+    ET.indent(x, '  ')
+open(dst, 'w').write(head + '<pluginApps>\n  ' + '\n  '.join(ET.tostring(x, encoding='unicode').rstrip() for x in [app] + extra) + '\n</pluginApps>\n')
 HUDXML
 # v1.6: the owner's menus: the same two with the Tests folder; the installer uses one only where the owner's key matched
 # the owner's Tests folder: no test to run since v1.6.09 (v1.6.06-v1.6.08: Test: bar scale / bar range), so no folder; a new test
@@ -145,11 +149,12 @@ done
 python3 src/texts.py $OUT/CarPlayMenu_ALL_Texts.zip
 # v2.2: the menu row's gear (src/menu_icon.png, drawn by tools/menu_icon.py): image 56001 of the plugin's image database (manifest ImageDBFile);
 # the same picture under both names a database may look it up by, fixed times in the zip so the build is repeatable
-python3 - $OUT/CarPlayMenu_ALL_Images.zip src/menu_icon.png <<'IMGZIP'
+# v2.4: 56002, the house of "CarPlay Home" (src/menu_icon_home.png)
+python3 - $OUT/CarPlayMenu_ALL_Images.zip src/menu_icon.png src/menu_icon_home.png <<'IMGZIP'
 import sys, zipfile
-png = open(sys.argv[2], 'rb').read()
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_STORED) as z:
-    for name in ('56001.png', '56001'):
-        z.writestr(zipfile.ZipInfo(name, (2026, 12, 21, 0, 0, 0)), png)
+    for k, f in enumerate(sys.argv[2:]):
+        for name in ('%d.png' % (56001 + k), '%d' % (56001 + k)):
+            z.writestr(zipfile.ZipInfo(name, (2026, 12, 24, 0, 0, 0)), open(f, 'rb').read())
 IMGZIP
 ls -l $OUT

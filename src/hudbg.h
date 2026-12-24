@@ -1,6 +1,8 @@
 // ---- CPA_own v1.9.16: the HUD's guidance as one bitmap (the owner, 2026-12-14 15:05-18:55; the project's hud-184x89-ideas,
 // lane-rules, bitmap-apply-plan, hud-compass-ideas, hud-more-info-ideas) ----
 // Included by hud.h inside namespace hud, after the bitmap tests (it uses their cell coding: g_cv, cvPix, cvCode).
+// v2.4: Setup > "HUD guidance picture" has three choices: the extended bitmap (hudbgx.h, the default), this one ("Standard bitmap",
+// switch file hud_bitmap_basic) and the polygons (hud_polygon). The arrow is green from 150 m in both bitmaps.
 // With Setup > "HUD bitmap guidance" (v2.3: on unless the switch file hud_polygon; v2.1-v2.2: "(beta)", off by default, switch
 // file hud_bitmap_beta; v1.9.18-v2.0: on unless hud_bitmap_off; v1.9.16-17: hud_bitmap) on
 // a 6WB with copies to the HUD (82/02), the HUD
@@ -46,11 +48,14 @@ u8 g_bgPic[65536];  // v2.3: room for the large cells' picture (24 KB before)
 // and put at the bottom centre of the cell by the C05 position; the HUD's own distance and unit are emptied while it shows. A cell
 // smaller than 184 x 89: no bitmap (the polygons). A large picture not taken: 184 x 89 for this connection.
 const u32 kBigMaxW = 286, kBigMaxH = 116;
+// v2.4: the layout used: 0 the picture of 184 x 89 below ("Standard bitmap": the switch file hud_bitmap_basic, or cells of another
+// size), 1 the extended one for 184 x 89 cells, 2 for 286 x 115 (hudbgx.h)
+bool g_bgExtBad;  // the extended picture not taken: the standard one for this connection
 u8 g_cvBig[kBigMaxW * kBigMaxH * 4];
 u32 g_bgSw, g_bgSh, g_bgX0, g_bgY0;
 bool g_bgSmallCell;  // a cell answered less than 184 x 89
 bool bgBigHidesDist() {
-  return g_bgOn && g_bgBig && g_bgShown;
+  return g_bgOn && (g_bgBig || g_bgExt) && g_bgShown;
 }
 enum {
   cArrow,
@@ -240,11 +245,11 @@ void bgTurn(const Guide &g, u32 t, int a, u32 side, int z, int x, int y, const B
     int S = bg::kArrowPx[z];
     bgPut(bg::kRb[z][best][1], x, y, sideC, lht, S);
     bgPut(bg::kRb[z][best][0], x, y, route, lht, S);
-    if (number && z == 0 && t >= 28) {  // the exit number in the ring (never mirrored), 11 px
+    if (number && S >= 60 && t >= 28) {  // the exit number in the ring (never mirrored), 11 px (v2.4: 14 px from 72 px)
       char nb[4];
       snprintf(nb, sizeof nb, "%u", t - 27);
-      int cx = x + bg::kRbCentre[best][lht ? 2 : 0], cy = y + bg::kRbCentre[best][1];
-      bgValue(cx, cy + 4, nb, 3, -1, 0, route, route);
+      int cx = x + (bg::kRbCentre[best][lht ? 2 : 0] * S + 30) / 60, cy = y + (bg::kRbCentre[best][1] * S + 30) / 60;
+      bgValue(cx, cy + (S < 72 ? 4 : 5), nb, S < 72 ? 3 : 15, -1, 0, route, route);
     }
     return;
   }
@@ -420,16 +425,23 @@ void bgRemText(const Guide &g, char *o, u32 cap) {  // the distance left without
   o[k] = 0;
   bgNoTenths(o, cap);
 }
+void bgxRouteCv(const Guide &g, u32 stage, bool dep);  // v2.4 (hudbgx.h)
+void bgxOffCv(bool trip, bool tape);
+bool bgxGreen(const Guide &g, bool dep);
 // the route's picture (stage: 0 far, 1 near, 2 now; dep: the departure screen)
 void bgRouteCv(const Guide &g, u32 stage, bool dep) {
+  if (g_bgExt) {
+    bgxRouteCv(g, stage, dep);
+    return;
+  }
   int pal = bgPalOf();
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   bool arrive = g.index == 0xfffeu;
   // v2.3 (issue #13's layout for large cells): the turn in the left half's centre (x 45) with its distance under it (the HUD's own is
   // emptied); with lanes the arrow 36 px and the distance's baseline 60, without them 60 px and 86 (the divider down to row 80);
   // the start marker and the arrival as before, centred on x 45
   bool bigTurn = g_bgBig && !arrive && g.type != 11, tall = bigTurn && !g.nl;
-  const BgRgb &route = bgC(pal, stage == 2 ? cNow : cArrow);
+  const BgRgb &route = bgC(pal, bgxGreen(g, dep) ? cNow : cArrow);  // v2.4: green from 150 m, whatever stage the app says
   if (bigTurn) {
     int z = tall ? 0 : 1;
     bgTurn(g, g.type, g.angle, g.side, z, 45 - (bg::kArrowPx[z] >> 1), 0, route, bgC(pal, cSide), false);
@@ -559,8 +571,12 @@ void bgOdoSave() {
 // v1.9.18: without a route: the heading arrow (v2.2; v1.9.18-v2.1 the north mark) (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
 // centred on 139), the divider on column 92 (the tape's pointer), the tape in the lanes' rows
 void bgOffCv(bool trip, bool tape) {
+  if (g_bgExt) {
+    bgxOffCv(trip, tape);
+    return;
+  }
   int pal = bgPalOf();
-  memset(g_cv, 0, sizeof g_cv);
+  cvSize(kCvW, kCvH, 0, 0);
   bool lost;
   u32 hdg = bgHdg16(lost);
   if (tape)
@@ -582,6 +598,7 @@ void bgOffCv(bool trip, bool tape) {
 void bgArriveCv() {
   bgRouteCv(g_bgArrG, 0, false);
 }
+#include "hudbgx.h"  // v2.4: the extended layouts
 // ---- sending ----
 // to the HUD, waited for: 1 taken, -1 refused, 0 no answer. v1.9.17: C05 goes as type 1 (MOST High), in one call, as the bitmap
 // tests that showed (v1.9.13: type 1 at once the fastest; the control channel, type 0, takes about 200 bytes a call). v1.9.16 sent it
@@ -636,6 +653,14 @@ void bgPolyOff() {
 // v1.9.18: hidden only, not emptied (RemoveAll): the BMW navigation's own camera picture may use cell 44/45 (a guess, the v1.9.14
 // plan); the next picture empties its cell before it goes in anyway (bgSend)
 void bgHide(bool frame) {
+  if (g_xHalves) {  // v2.4: the extended layout's two parts and its number
+    tHB(2, kSetVisibility, kBgA, 0);
+    tHB(2, kSetVisibility, kBgB, 0);
+    if (g_xNumShown)
+      tHB(2, kSetVisibility, kXNum, 0);
+    g_xHalves = g_xNumShown = false;
+    g_bgShown = 0;
+  }
   if (g_bgShown) {
     tHB(2, kSetVisibility, g_bgShown, 0);
     g_bgShown = 0;
@@ -687,10 +712,9 @@ void cvShrinkOf(u8 *cv, u32 W, u32 H) {
 }
 // the coded picture g_bgPic (len) into cell `cell`; first its cell emptied: rm 2 (RemoveAll, its answer waited: the way of every
 // picture so far), 1 (RemoveAll sent, not waited), 0 (none) (1 and 0: v2.0 Test: picture swap). 1 taken, else the failing C05's result
-int bgUpload(u16 cell, u32 len, int rm) {
-  // v2.3: the large picture at its place in the cell (C05's x and y, as issue #13's); else at (0, 0)
-  bool big = g_bgBig && len > 4 && ((u32)g_bgPic[0] << 8 | g_bgPic[1]) == g_bgSw && ((u32)g_bgPic[2] << 8 | g_bgPic[3]) == g_bgSh;
-  u32 px = big ? g_bgX0 : 0, py = big ? g_bgY0 : 0;
+// v2.3: at (x, y) of the cell (C05's x and y, signed: v2.4's left part starts left of its cell)
+int bgUpload(u16 cell, u32 len, int rm, int x = 0, int y = 0) {
+  u32 px = (u32)x & 0xffff, py = (u32)y & 0xffff;
   u8 rmd[2] = { (u8)(cell >> 8), (u8)cell };
   if (rm)
     bgCall(kRemoveAll, rmd, 2, rm == 2 ? 1500 : 0);
@@ -711,7 +735,7 @@ int bgUpload(u16 cell, u32 len, int rm) {
   return 1;
 }
 void cvShrink() {
-  cvShrinkOf(g_cv, kCvW, kCvH);
+  cvShrinkOf(g_cv, g_cvW, g_cvH);
 }
 // v2.3: the 184 x 89 canvas into the large one, bilinear on alpha-weighted colours (fixed point, no division by a variable but
 // udiv's); a pixel whose four neighbours are the same is copied
@@ -763,14 +787,16 @@ void bgAskCells() {
   u16 host = g_hostOf[1];
   if (!host)
     return;
-  g_bgCellW[0] = g_bgCellH[0] = g_bgCellW[1] = g_bgCellH[1] = 0;
+  g_bgCellW[0] = g_bgCellH[0] = g_bgCellW[1] = g_bgCellH[1] = g_bgCellW[2] = g_bgCellH[2] = 0;
   for (u32 tx = 0; tx <= 4; tx += 4)
-    for (u16 c = kBgA; c <= kBgB; c++) {
+    for (u32 i = 0; i < 3; i++) {
+      u16 c = i == 2 ? kXNum : (u16)(kBgA + i);  // v2.4: and cell 39, for the distance's number
       u8 a[3] = { (u8)(c >> 8), (u8)c, 1 };
       send(host, kFBlock, 2, 0xC04, kOpStartResultAck, a, 3, tx);
     }
-  for (int i = 0; i < 30 && !(g_bgCellW[0] && g_bgCellW[1]); i++)
+  for (int i = 0; i < 30 && !(g_bgCellW[0] && g_bgCellW[1] && g_bgCellW[2]); i++)
     usleep(50000);
+  g_xNumOk = g_bgCellW[2] == 250 && g_bgCellH[2] == 31;
   u32 aw = g_bgCellW[0], ah = g_bgCellH[0], bw = g_bgCellW[1], bh = g_bgCellH[1];
   g_bgSmallCell = (aw && (aw < 184 || ah < 89)) || (bw && (bw < 184 || bh < 89));
   u32 w = aw < bw ? aw : bw, h = ah < bh ? ah : bh;  // what both cells take
@@ -800,6 +826,59 @@ void bgAskCells() {
              aw, ah, bw, bh, why);
   logT(m);
 }
+// v2.4: the extended layout for these cells, 0 none (another size, no answer, not chosen, or refused on this connection)
+int bgxFits() {
+  if (!g_optExt || g_bgExtBad)
+    return 0;
+  u32 aw = g_bgCellW[0], ah = g_bgCellH[0], bw = g_bgCellW[1], bh = g_bgCellH[1];
+  return aw == 184 && ah == 89 && bw == 184 && bh == 89 ? 1 : aw == 286 && ah == 115 && bw == 286 && bh == 115 ? 2 : 0;
+}
+bool g_xBarOff;  // the HUD's own distance bar still to be hidden (not during a camera warning, which uses it)
+void bgxOn() {
+  int e = bgxFits();
+  if (!e || g_bgExt)
+    return;
+  bgHide(false);
+  g_bgExt = e;
+  g_xBarOff = true;
+  g_xFails = 0;
+  g_bgDistBlank = false;
+  g_bgDirty = true;
+  if (g_log)
+    logT(e == 2 ? "CarPlayMenu: HUD: v2.4 extended bitmap: 286 x 115, one picture"
+         : g_xNumOk ? "CarPlayMenu: HUD: v2.4 extended bitmap: 250 x 89 in cells 45 and 44, the distance's number in cell 39"
+                    : "CarPlayMenu: HUD: v2.4 extended bitmap: 250 x 89 in cells 45 and 44, the distance's number in the picture");
+}
+// back to the standard picture; the HUD's own distance, unit and bar again (with large cells its picture has the distance)
+void bgxOff(const char *why) {
+  if (!g_bgExt)
+    return;
+  bgHide(false);
+  g_bgExt = 0;
+  g_xBarOff = false;
+  g_bgDistBlank = false;
+  g_bgDirty = true;
+  cvSize(kCvW, kCvH, 0, 0);
+  if (!g_bgBig) {
+    memset(g_lastNum, 0xff, sizeof g_lastNum);
+    memset(g_lastUnit, 0xff, sizeof g_lastUnit);
+  }
+  g_rbShown = false;  // set again on both at the next distance (routeBar)
+  if (g_log) {
+    char m[160];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.4 extended bitmap off: %s", why);
+    logT(m);
+  }
+}
+// an extended picture not taken: refused, or twice in a row without an answer: the standard one for this connection, at once
+void bgxFail(int r) {
+  g_bgDirty = true;
+  if (r < 0 || ++g_xFails >= 2) {
+    g_bgExtBad = true;
+    bgxOff(r < 0 ? "a picture was refused: the standard bitmap for this connection"
+                 : "two pictures without an answer: the standard bitmap for this connection");
+  }
+}
 // back to 184 x 89 for this connection; the HUD's distance and unit written again
 void bgBigOff(const char *why) {
   if (!g_bgBig)
@@ -813,9 +892,146 @@ void bgBigOff(const char *why) {
     logT(m);
   }
 }
+void bgDistOff() {  // v2.3: the HUD's own distance and unit away under the large picture
+  if ((g_bgBig || g_bgExt) && !g_bgDistBlank && g_onScreen) {
+    bgText(mirrorHandle(hDist), "");
+    bgText(mirrorHandle(hUnit), "");
+    g_bgDistBlank = true;
+  }
+}
+u32 bgSumOf(const u8 *d, u32 n) {
+  u32 h = 2166136261u ^ n;
+  for (u32 i = 0; i < n; i++)
+    h = (h ^ d[i]) * 16777619u;
+  return h ? h : 1;
+}
+// v2.4: columns x .. x + w - 1 of the canvas coded into g_bgPic
+u32 cvCodeCols(int x, u32 w) {
+  BmEnc e;
+  encBegin(e, g_bgPic, sizeof g_bgPic, w, g_cvH);
+  for (u32 j = 0; j < g_cvH; j++)
+    encRow(e, g_cv + (j * g_cvW + (u32)(x - g_cvOx)) * 4, w);
+  return encEnd(e);
+}
+// v2.4: the distance's number (bgxRouteCv kept it) into cell 39, if it changed; drawn in the canvas's first bytes, put back after.
+// false: not taken (the numbers go into the picture from now on)
+bool bgxNum() {
+  if (!g_xNum.s[0]) {
+    if (g_xNumShown)
+      tHB(2, kSetVisibility, kXNum, 0);
+    g_xNumShown = false;
+    return true;
+  }
+  static u8 keep[kXNumW * kXNumH * 4];
+  u32 w = g_cvW, h = g_cvH;
+  int ox = g_cvOx, oy = g_cvOy, y0 = g_xNum.y - kXNumH;
+  memcpy(keep, g_cv, sizeof keep);
+  cvSize(kXNumW, kXNumH, kXNumX, y0);
+  bgxVal(kXNumX, true, g_xNum.y, g_xNum.s, g_xNum.unit, 42, 104, g_xNum.pal);
+  cvShrink();
+  u32 len = cvCode(g_bgPic, sizeof g_bgPic), sum = bgSumOf(g_bgPic, len);
+  g_cvW = w, g_cvH = h, g_cvOx = ox, g_cvOy = oy;
+  memcpy(g_cv, keep, sizeof keep);
+  if (g_xNumShown && !g_bgDirty && sum == g_xNumSum && g_xNumY == g_xNum.y)
+    return true;
+  bool moved = !g_xNumShown || g_xNumY != g_xNum.y;  // another row: the old number's place emptied first
+  if (moved && g_xNumShown) {
+    tHB(2, kSetVisibility, kXNum, 0);
+    g_xNumShown = false;
+  }
+  int r = len ? bgUpload(kXNum, len, moved ? 2 : 0, kXNumX + kXNumDx, y0 + kXNumDy) : -1;
+  if (r <= 0) {
+    tHB(2, kSetVisibility, kXNum, 0);
+    g_xNumShown = false;
+    g_xNumOk = false;
+    g_bgDirty = true;
+    if (g_log)
+      logT("CarPlayMenu: HUD: v2.4 extended bitmap: cell 39 did not take the number: it goes into the picture");
+    return false;
+  }
+  g_xNumSum = sum;
+  g_xNumY = g_xNum.y;
+  if (!bgBusy() && !g_xNumShown && g_xHalves) {
+    tHB(2, kSetVisibility, kXNum, 1);
+    g_xNumShown = true;
+  }
+  return true;
+}
+// v2.4: the 250 x 89 picture: only the parts that changed, over the old ones; the first time (or after another picture) both, hidden,
+// then all shown together
+bool bgxSendHalves(const char *what) {
+  u32 t0 = nowMs(), lens[2] = { 0, 0 };
+  bool sent[2] = { false, false };
+  if (!g_xHalves && g_bgShown)  // a picture of the day in a cell
+    bgHide(false);
+  bool first = !g_xHalves;
+  cvShrink();
+  if (!first && !bgxNum())
+    return false;
+  int r = 1;
+  for (int k = 0; k < 2 && r > 0; k++) {
+    int x = k ? kXSplit : kXL;
+    u32 len = cvCodeCols(x, k ? (u32)(kXR + 1 - kXSplit) : (u32)(kXSplit - kXL));
+    lens[k] = len;
+    u32 sum = bgSumOf(g_bgPic, len);
+    if (!first && !g_bgDirty && sum == g_xSum[k])
+      continue;
+    r = len ? bgUpload(k ? kBgA : kBgB, len, first ? 2 : 0, x, 0) : -1;
+    g_xSum[k] = r > 0 ? sum : 0;
+    sent[k] = r > 0;
+  }
+  g_bgLen = lens[0] + lens[1];
+  if (r <= 0) {
+    g_bgFails++;
+    bgxFail(r);
+    return false;
+  }
+  g_xFails = 0;
+  if (first && !bgxNum())
+    return false;
+  if (bgBusy()) {  // as in bgSendCoded: not shown over a warning that began meanwhile
+    bgHide(false);
+    g_bgDirty = true;
+    if (g_log)
+      logT("CarPlayMenu: HUD: v2.4 extended bitmap: a camera warning or the BMW navigation came while the picture went in: not shown, "
+           "drawn again after it");
+    return false;
+  }
+  if (!g_bgFrameOk) {
+    bgText(0x29, "");
+    bgText(0x2a, "");
+    bgText(0x2b, "");
+    g_bgFrameOk = true;
+  }
+  tHB(2, kSetVisibility, kBgFrame, 1);
+  if (first || g_bgDirty) {  // g_bgDirty: something may have hidden them (the HUD off and on)
+    tHB(2, kSetVisibility, kBgB, 1);
+    tHB(2, kSetVisibility, kBgA, 1);
+    if (g_xNum.s[0]) {
+      tHB(2, kSetVisibility, kXNum, 1);
+      g_xNumShown = true;
+    }
+    g_xHalves = true;
+    g_bgShown = kBgA;
+  }
+  bgDistOff();
+  g_bgFailRow = 0;
+  g_bgRetryAt = 0;
+  g_bgSentMs = nowMs() ? nowMs() : 1;
+  g_bgPics++;
+  if ((g_bgPics <= 40 || verbose()) && g_log) {
+    char m[240];
+    snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.4 extended bitmap: %s: left %u bytes %s, right %u bytes %s, in %u ms", what, lens[0],
+             sent[0] ? "sent" : "the same", lens[1], sent[1] ? "sent" : "the same", nowMs() - t0);
+    logT(m);
+  }
+  return true;
+}
 bool bgSendCoded(const char *what, u32 len);
 bool bgSend(const char *what) {
-  if (g_bgBig) {
+  if (g_bgExt == 1)
+    return bgxSendHalves(what);
+  if (g_bgBig && !g_bgExt) {
     bgScale();
     cvShrinkOf(g_cvBig, g_bgSw, g_bgSh);
     BmEnc e;
@@ -839,11 +1055,19 @@ bool bgSendCoded(const char *what, u32 len) {
     return false;
   }
   u32 t0 = nowMs();
+  if (g_xHalves)  // v2.4: a picture of the day after the extended one's two parts
+    bgHide(false);
   u16 next = g_bgShown == kBgA ? kBgB : kBgA, old = g_bgShown;
-  int r = bgUpload(next, len, 2);
+  // the large picture at its place in the cell; v2.4: a picture of 184 x 89 in the middle of a 286 x 115 cell
+  u32 pw = (u32)g_bgPic[0] << 8 | g_bgPic[1], ph = (u32)g_bgPic[2] << 8 | g_bgPic[3];
+  bool ext = g_bgExt == 2 && pw == 286, scaled = !g_bgExt && g_bgBig && pw == g_bgSw && ph == g_bgSh;
+  int r = bgUpload(next, len, 2, scaled ? (int)g_bgX0 : g_bgExt == 2 && !ext ? 51 : 0, scaled ? (int)g_bgY0 : g_bgExt == 2 && !ext ? 13 : 0);
   if (r <= 0) {
-    bool big = g_bgBig && len > 4 && ((u32)g_bgPic[0] << 8 | g_bgPic[1]) == g_bgSw;
-    if (big) {  // v2.3: the large picture not taken: 184 x 89 again, at once (not counted)
+    if (ext) {  // v2.4: the standard picture at once (not counted)
+      bgxFail(r);
+      return false;
+    }
+    if (scaled) {  // v2.3: the large picture not taken: 184 x 89 again, at once (not counted)
       bgBigOff(r < 0 ? "the large picture was refused" : "the large picture had no answer");
       g_bgDirty = true;
       return false;
@@ -865,6 +1089,8 @@ bool bgSendCoded(const char *what, u32 len) {
   }
   g_bgFailRow = 0;
   g_bgRetryAt = 0;
+  if (ext)
+    g_xFails = 0;
   // v1.9.18 (the 2026-12-14 20:57 drive, 235 s: a camera warning began 0.1 s after a 14 KB picture started; its 1.5 s upload ended
   // in the warning and frame 38 and the picture were shown over it for about 1 s): a warning or the BMW navigation's guidance that
   // began while the picture went in: not shown, drawn again after (the worker hides ours then and draws it when it is over)
@@ -891,11 +1117,7 @@ bool bgSendCoded(const char *what, u32 len) {
   }
   tHB(2, kSetVisibility, next, 1);
   g_bgShown = next;
-  if (g_bgBig && !g_bgDistBlank && g_onScreen) {  // v2.3: the HUD's own distance and unit away under the large picture
-    bgText(mirrorHandle(hDist), "");
-    bgText(mirrorHandle(hUnit), "");
-    g_bgDistBlank = true;
-  }
+  bgDistOff();
   g_bgSentMs = nowMs() ? nowMs() : 1;
   g_bgPics++;
   if ((g_bgPics <= 40 || verbose()) && g_log) {
@@ -1119,26 +1341,42 @@ void bgRoute(const Guide &g) {
       h = bgMix(h, (u32)(L.ang[j] + 2000));
   }
   h = bgMix(h, g.nl);
-  if (g_bgBig) {  // v2.3: the distance under the arrow
+  h = bgMix(h, bgxGreen(g, dep));  // v2.4: green from 150 m
+  u32 nk = 1;
+  if (g_bgBig || g_bgExt) {  // v2.3: the distance under the arrow (v2.4: beside it); its own key while its number goes apart
     char dn[9], du[8];
     splitDist(g, dn, du);
-    h = bgMix(h, 77), h = bgMix(h, dn[0] ? 0 : g.dist);  // the metres only when there is no text (a picture a text change)
+    u32 k = bgMix(bgMix(2166136261u, 77), dn[0] ? 0 : g.dist);  // the metres only when there is no text (a picture a text change)
     for (const char *q = dn; *q; q++)
-      h = bgMix(h, (u8)*q);
+      k = bgMix(k, (u8)*q);
     for (const char *q = du; *q; q++)
-      h = bgMix(h, (u8)*q);
+      k = bgMix(k, (u8)*q);
+    if (bgxNumApart())
+      nk = k;
+    else
+      h = bgMix(h, k);
   }
+  if (g_bgExt)
+    h = bgMix(h, !bgxHasBar(g, dep) ? 0u : bgxNumApart() ? bgxBarM(g.dist) : 1u);
   if (arrive)
     h = bgArrKey();  // v2.0: as bgOffRoute's
   if (!h)
     h = 1;
-  if (h == g_bgKey && !g_bgDirty)
+  bool big = h != g_bgKey || g_bgDirty;
+  if (!big && nk == g_xNumKey)
     return;
   // a change of the far screen's numbers alone (time, remaining distance) waits 0.5 s after the last picture (v2.2; was 5 s)
   static u32 farKey;
   u32 fk = bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep);
-  if (!g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 500)
+  bool early = !g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 500;
+  if (!big || early) {  // v2.4: only the distance's number changed (or the picture has to wait): the number alone
+    if (nk != g_xNumKey && !arrive && g_xHalves && bgxNumApart() && !bgBusy()) {
+      bgRouteCv(g, st, dep);
+      if (g_xNum.y == g_xNumY && bgxNum())
+        g_xNumKey = nk;
+    }
     return;
+  }
   bgRouteCv(g, st, dep);
   char m[120];
   snprintf(m, sizeof m, "route, maneuver %u type %u, %s, %u lanes, %s", g.index, g.type,
@@ -1150,6 +1388,7 @@ void bgRoute(const Guide &g) {
            g.nl, bgPalOf() ? "night" : "day");
   if (bgSend(m)) {
     g_bgKey = h;
+    g_xNumKey = nk;
     farKey = fk;
     g_bgDirty = false;
   }
@@ -1221,8 +1460,17 @@ bool bgWanted() {
 }
 void bgCheck() {
   bool want = bgWanted();
-  if (want == g_bgOn)
+  if (want == g_bgOn) {
+    if (want && !g_optExt && g_bgExt)  // v2.4: the menu's choice changed
+      bgxOff("the standard bitmap chosen");
+    else if (want && !g_bgExt && bgxFits())
+      bgxOn();
+    if (g_xBarOff && g_bgExt && !bgBusy()) {
+      tHB(2, kSetVisibility, 0x35, 0);
+      g_xBarOff = false;
+    }
     return;
+  }
   g_bgOn = want;
   if (want) {
     logT("CarPlayMenu: HUD: v1.9.16 bitmap guidance on: the HUD shows cell 44/45 (frame 38), our polygons only on the cluster");
@@ -1234,11 +1482,16 @@ void bgCheck() {
     bgPolyOff();
     g_bgFrameOk = false;
     g_bgDirty = true;
+    bgxOn();  // v2.4
   } else {
+    bgxOff("the bitmap is off");    // v2.4
     bgBigOff("the bitmap is off");  // v2.3
     bgHide(true);
     tHB(2, kRemoveAll, kBgA, 0);
     tHB(2, kRemoveAll, kBgB, 0);
+    if (g_xNumY)
+      tHB(2, kRemoveAll, kXNum, 0);
+    g_xNumY = 0;
     logT(g_bgGaveUp ? "CarPlayMenu: HUD: v1.9.17 bitmap guidance off for this connection: 3 pictures in a row not taken; the HUD gets "
                       "our polygons again"
                     : "CarPlayMenu: HUD: v1.9.16 bitmap guidance off: the HUD gets our polygons again");

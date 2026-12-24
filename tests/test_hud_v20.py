@@ -50,6 +50,8 @@ class HudV20(B.HudV1916Guide):
         (self.dir / 'hud_car').write_text('6wb_hud')
         if not bitmap:
             (self.dir / 'hud_polygon').write_text('1')  # v2.3: on unless hud_polygon
+        else:
+            (self.dir / 'hud_bitmap_basic').write_text('1')  # v2.4: the standard picture
         for k, v in (keep or {}).items():
             (self.dir / k).write_text(v)
         rg = self.dir / 'routeguidance'

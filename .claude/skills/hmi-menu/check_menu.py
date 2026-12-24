@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def main():
     problems = []
     hud = '--hud' in sys.argv[1:]
-    app = ET.parse(ROOT / 'plugin' / ('CarPlayMenu-hud.xml' if hud else 'CarPlayMenu.xml')).getroot().find('pluginApp')
+    apps = ET.parse(ROOT / 'plugin' / ('CarPlayMenu-hud.xml' if hud else 'CarPlayMenu.xml')).getroot().findall('pluginApp')
     actions, models, states, ids = {}, {}, {}, {}
 
     def note(kind, el):
@@ -31,17 +31,18 @@ def main():
         ids[i] = kind
         return i
 
-    for el in app.find('actions').iter():
-        if el.tag in ('raAction', 'hmiAction', 'combinedAction'):
-            actions[note(el.tag, el)] = el
-    for el in app.find('models'):
-        models[note(el.tag, el)] = el
-    for st in app.find('hmiStates'):
-        states[note('hmiState', st)] = st
-        for c in st.find('components'):
-            note('%s in state %s' % (c.tag, st.get('id')), c)
-    entry = app.find('entryButton')
-    note('entryButton', entry)
+    for app in apps:  # CPA_own v2.4: a second one, CarPlay Home, in the same number space
+        for el in app.find('actions').iter():
+            if el.tag in ('raAction', 'hmiAction', 'combinedAction'):
+                actions[note(el.tag, el)] = el
+        for el in app.find('models'):
+            models[note(el.tag, el)] = el
+        for st in app.find('hmiStates'):
+            states[note('hmiState', st)] = st
+            for c in st.find('components'):
+                note('%s in state %s' % (c.tag, st.get('id')), c)
+        note('entryButton', app.find('entryButton'))
+    entries = [app.find('entryButton') for app in apps]
 
     src = (ROOT / 'src' / 'texts.py').read_text()
     texts = ast.literal_eval(re.search(r'TEXTS = (\{.*?\n\})', src, re.S).group(1))
@@ -102,12 +103,16 @@ def main():
         if m not in models or models[m].tag != 'raBoolModel':
             problems.append('cpm.cpp option %s: model %d is not an raBoolModel in the XML' % (f, m))
 
-    if int(entry.get('model')) not in models:
-        problems.append('entryButton model %s missing' % entry.get('model'))
     reach, todo = set(), []
-    ea = actions.get(int(entry.get('action')))
-    if ea is not None:
-        todo += [int(x.get('target')) for x in ea.iter() if x.tag == 'hmiAction']
+    for entry in entries:
+        if int(entry.get('model')) not in models:
+            problems.append('entryButton model %s missing' % entry.get('model'))
+        ea = actions.get(int(entry.get('action')))
+        if ea is not None:
+            todo += [int(x.get('target')) for x in ea.iter() if x.tag == 'hmiAction']
+    home = re.search(r'kActCpHome = (\d+), kModelCpHome = (\d+)', cpp)  # CPA_own v2.4: the CarPlay Home row's callback
+    if home and (int(home.group(1)) not in actions or int(home.group(2)) not in models):
+        problems.append('cpm.cpp kActCpHome / kModelCpHome not in the XML')
 
     tree = []
     previews = set()

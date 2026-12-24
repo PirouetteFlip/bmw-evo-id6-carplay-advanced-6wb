@@ -59,7 +59,7 @@ int fakeSong(char *t, char *a, unsigned cap, unsigned *seq) {
 """
 F, STREET, DIST, UNIT, BUFA, BUFB, LA, LB = 0x17, 0x1A, 0x1B, 0x1C, 0x1F, 0x20, 0x23, 0x24
 DOT = ' · '
-NOTE = '♬ '
+NOTE = '» '  # v2.4: until a text with Hangul was taken (then '♬ ': test_song_mark_by_the_font)
 NOW = 1000000000
 
 
@@ -299,6 +299,12 @@ class HudV1803(unittest.TestCase):
         self.assertEqual(s, ['SONG [-]', 'SONG [%s다라 - 사아]' % NOTE, 'SONG [%s다라 - 사아]' % NOTE, 'SONG [-]'])
         self.assertIn('v1.8.03 song title for 5 s', '\n'.join(out))
 
+    def test_song_mark_by_the_font(self):
+        """v2.4: "♬ " once a text with Hangul was sent and not refused for 3 s, "» " before"""
+        pos = 'pos ' + pos_bytes('가나', '가나구', '가나다동', '가나로')
+        sc, _ = self.scenes(pos, c17(0, 30), 'addr', 'song A|B', 'songstep', 'song C|D', 'clock 24000', 'addrs')
+        self.assertIn('♬ C - D', self.texts(sc[1], 2, STREET))
+
     def test_song_tidy(self):
         out = self.run_h('tidy 가나다라, 마바사 (Prod. 가나)', 'tidy (Live)', 'tidy A  (x)  B ', 'tidy 아자차카')
         self.assertEqual([l for l in out if l.startswith('TIDY')],
@@ -426,7 +432,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', '470', None, '147'], x)  # v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap; v1.9.18: no night colours
+            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', '730', None, '147'], x)  # v2.4: 730 HUD guidance picture; v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap; v1.9.18: no night colours
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

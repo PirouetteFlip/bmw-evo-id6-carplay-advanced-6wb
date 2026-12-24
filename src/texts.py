@@ -110,8 +110,17 @@ TEXTS = {
     104: 'The README screens on the cluster and HUD for photos: 0 s no route, 15 s song, 25 s departure, 37 s far, 49 s near, 61 s now, 73 s roundabout, 88 s arrival. Parked, no route.',
     105: 'Test: headlights (2 min)',  # v1.9.14
     106: 'Polygon and bitmap lanes by day and night, then the HUD off and on. Parked, no route; film the HUD and follow the street line.',
-    107: 'HUD bitmap guidance',  # v1.9.16; v2.1-v2.2: "(beta)", off by default; v2.3: on by default again
-    108: 'The HUD shows the guidance as one full-colour picture: the turn and its distance, the turn after it or the time and distance left, and the lanes. If it does not look right on your car, switch it off for the cluster\'s pictures. The cluster stays as it is. Changes show within 5 s.',  # v1.9.16; v2.3
+    107: 'HUD guidance picture',  # v2.4: the page of three choices (v1.9.16-v2.3: HUD bitmap guidance, on or off)
+    108: 'How the guidance looks on the head-up display: the extended bitmap (as set up), the standard bitmap, or the same shapes as the cluster. If the HUD does not look right on your car, choose another one. The cluster stays as it is. Changes show within 5 s.',  # v2.4
+    170: '> HUD guidance picture',
+    171: '(beta) Extended bitmap',
+    172: 'Standard bitmap',
+    173: 'Polygon',
+    174: 'A larger full-colour picture over all the room the HUD has: the turn with its distance and a distance bar, the turn after it or the time and distance left, and the lanes. On a car whose HUD does not take it, the standard bitmap shows by itself.',
+    175: 'The full-colour picture used up to now, smaller: the turn, the turn after it or the time and distance left, and the lanes.',
+    176: 'The same shapes as on the cluster, without the time and distance left.',
+    161: 'CarPlay Home',  # the media list's second row (the second pluginApp, action 702)
+    162: 'Opening the CarPlay home screen. Press BACK to come back here. Tip: store "CarPlay Home" from the media list on one of the number buttons (favourites): one press then opens CarPlay\'s home screen, which is very convenient.',
     109: 'HUD night colours',  # v1.9.16
     110: '> HUD night colours',  # v1.9.16
     111: 'The colours of the HUD bitmap at night (headlights on). Changes show within 5 s.',  # v1.9.16
@@ -219,8 +228,17 @@ KO = {
     104: 'README 사진용 화면을 계기판·HUD에 띄웁니다: 0초 경로 없음, 15초 노래, 25초 출발, 37초 먼 단계, 49초 가까운 단계, 61초 지금 단계, 73초 회전교차로, 88초 도착. 주차 중, 경로 없이.',
     105: '시험: 전조등 (2분)',
     106: '도형 차선과 비트맵 차선을 밤낮으로, 그다음 HUD 껐다 켜기. 주차 중, 경로 없이, HUD 촬영, 길 이름 줄 안내대로.',
-    107: 'HUD 비트맵 길 안내',
-    108: 'HUD에 길 안내를 풀컬러 그림 한 장으로 보여 줍니다: 회전과 거리, 그다음 회전 또는 남은 시간과 거리, 차선. 차에서 이상하게 보이면 끄세요. 계기판과 같은 그림으로 돌아갑니다. 계기판은 그대로입니다. 5초 안에 바뀝니다.',
+    107: 'HUD 길 안내 그림',
+    108: 'HUD에 길 안내를 어떤 모양으로 보여 줄지 고릅니다: 비트맵 확장(처음 설정), 기존 비트맵, 계기판과 같은 폴리곤. 차에서 이상하게 보이면 다른 것을 고르세요. 계기판은 그대로입니다. 5초 안에 바뀝니다.',
+    170: '> HUD 길 안내 그림',
+    171: '(beta) 비트맵 확장',
+    172: '기존 비트맵',
+    173: '폴리곤',
+    174: 'HUD의 빈자리까지 넓게 쓰는 큰 풀컬러 그림입니다: 회전과 남은 거리, 거리 막대, 그다음 회전 또는 남은 시간과 거리, 차선. HUD가 이 그림을 받지 못하면 저절로 기존 비트맵으로 보여 줍니다.',
+    175: '지금까지 쓰던 작은 풀컬러 그림입니다: 회전, 그다음 회전 또는 남은 시간과 거리, 차선.',
+    176: '계기판과 같은 모양의 그림입니다. 남은 시간과 거리는 나오지 않습니다.',
+    161: 'CarPlay 홈',
+    162: 'CarPlay 홈 화면을 여는 중입니다. 돌아오려면 BACK을 누르세요. 도움말: 미디어 목록의 "CarPlay 홈"을 숫자 버튼에 즐겨찾기로 등록해 두면 버튼 한 번으로 CarPlay 홈이 열려 아주 편리합니다.',
     109: 'HUD 밤 색',
     110: '> HUD 밤 색',
     111: '밤(전조등 켜짐)에 HUD 비트맵의 색입니다. 바꾸면 5초 안에 보입니다.',
@@ -312,8 +330,17 @@ ZH = {
     95: '轻点触控板即选择，如同按下旋钮。',
     96: '每次滑动移动的距离。',
     97: '双指轻点返回。',
-    107: 'HUD 位图导航',
-    108: 'HUD 以一张全彩图片显示导航：转弯及其距离、下一个转弯或剩余时间和距离，以及车道。如果在您的车上显示不正常，请关闭，改用与仪表相同的图形。仪表不变。5 秒内生效。',
+    107: 'HUD 导航图形',
+    108: '选择 HUD 上导航的显示方式：扩展位图（默认）、原有位图，或与仪表相同的多边形。如果在您的车上显示不正常，请选择其他方式。仪表不变。5 秒内生效。',
+    170: '> HUD 导航图形',
+    171: '(beta) 扩展位图',
+    172: '原有位图',
+    173: '多边形',
+    174: '使用 HUD 全部空间的大幅全彩图片：转弯及其距离、距离条、下一个转弯或剩余时间和距离，以及车道。如果 HUD 不接受该图片，会自动改用原有位图。',
+    175: '此前使用的较小全彩图片：转弯、下一个转弯或剩余时间和距离，以及车道。',
+    176: '与仪表相同的图形，不显示剩余时间和距离。',
+    161: 'CarPlay 主页',
+    162: '正在打开 CarPlay 主页。按 BACK 返回此处。提示：将媒体列表中的“CarPlay 主页”存到数字收藏键上，按一下即可打开 CarPlay 主页，非常方便。',
 }
 ZH[53] += ' v' + _VER
 LANGS = ['de', 'en-UK', 'en-US', 'es-ES', 'es-US', 'fr-CA', 'fr-FR', 'it', 'nl-NL', 'pt', 'ru']

@@ -146,7 +146,8 @@ class HudV1802(unittest.TestCase):
     def test_c07_before_the_first_text(self):
         """the session's first text to the HUD: a c07 first, once; not while the HUD yields to a warning"""
         out = self.run_h('clock 20000', 'car6', 'mark', 'street 가나로', 'street 다라로')
-        calls = [(i, f) for _, i, f, d in p6.Hud6wbPath.calls(out[out.index('MARK'):])]
+        # v2.4: before it the road sign cells 0x18 / 0x19 hidden (issue #16)
+        calls = [(i, f) for _, i, f, d in p6.Hud6wbPath.calls(out[out.index('MARK'):]) if not (f == 0x204 and d[1] in (0x18, 0x19))]
         self.assertEqual(calls[0], (2, 0xC07))
         self.assertEqual(calls.count((2, 0xC07)), 1)
         out = self.run_h('clock 20000', 'car6', 'hold', 'mark', 'street 가나로')

@@ -8,7 +8,7 @@
 
 [설치](#설치) · [메뉴](#메뉴) · **[찾은 것 모음 (findings)](findings/README.md)** · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
-> **최신 버전은 v2.6입니다.** [6WA 계기판 + HUD 차](#6wa-계기판--hud-컬러-비트맵)에도 풀컬러 길 안내 그림이 (beta)로 들어갔고, Setup 메뉴가 [차종별 폴더](#setup에서-켜고-끄기)로 나뉘었습니다. 6WB 차는 화면이 v2.5와 같습니다. 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
+> **지금은 [v2.5](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases/tag/v2.5)를 받아 주세요.** v2.6은 6WA 계기판 + HUD 차에서 컬러 그림이 깨져 보인다는 제보가 있어 잠시 내렸습니다. 이미 v2.6을 설치한 6WA 차는 설정 > **6WA 계기판 + HUD**에서 **기존 화살표**를 고르면 됩니다. 6WB 차는 v2.6을 그대로 쓰셔도 됩니다. 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
 
 ## 개선점과 특장점
 
@@ -494,7 +494,7 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
-> **The latest version is v2.6**: a full-colour guidance picture on the HUD of [cars with a 6WA cluster](#6wa-cluster--hud-the-colour-bitmap) too, as a (beta), and [a Setup folder for each kind of car](#setup-options). On a 6WB the screens are v2.5's. What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
+> **Please use [v2.5](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases/tag/v2.5) for now.** v2.6 is withdrawn for the moment: on a car with a 6WA cluster and a HUD the colour picture was reported to look garbled. If you already have v2.6 on a 6WA car, choose **Original arrows** in Setup > **6WA cluster + HUD**. On a 6WB car you can keep v2.6. What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 **What's better than upstream (ghackt).** Click for pictures and details.
 - [**The HUD's guidance as one large full-colour picture.**](#hud-bitmap-guidance) The turn with its distance and a distance bar, the turn after or the time and distance left, and the lanes; the arrow turns green from 150 m. One of three pictures to choose (v2.4; 6WB + HUD).

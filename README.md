@@ -471,7 +471,7 @@ v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 H
 - `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 소스에 이 수정판의 변경을 더한 것. 주로 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `plugin/usb.sh`, `build.sh`, `carplay-advanced.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`와 `tools/hud_art_fit.py`가 `tools/art`의 그림 코드로 만듦)와 화면별 화소 그림 `src/hudartpx.h`(`tools/hud_art_px.py`, v1.7)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.4` … `v2.6`)가 있습니다. v0.3은 `release-v0.3` 가지에 있습니다.
+- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.3` … `v2.6`)가 있습니다. v0.3은 main 기록 밖에 있어 태그로만 볼 수 있습니다.
 - `docs/install/`: 설치 안내서. `docs/design/`: README 그림(`tools/pics/make_readme_pics.py`로 만듦). `findings/`: 이 차에서 찾은 것 모음(칸 번호, 색 번호, 그리는 규칙).
 
 </details>
@@ -756,7 +756,7 @@ Cells, coordinates and the order: [findings/lane-cells.md](findings/lane-cells.m
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base), 1.5.1 (since v1.3), 1.5.2 to 1.5.6 (since v1.5: the transmission type 4 for clusters refusing with code 41, MINI + HUD, a crash on long Hangul text fixed, the next turn and street shortening, lanes kept until the turn with Naver Map, exit names on Ethernet KOMBIs). bugfinderx 1.5.7 to 1.6.4 checked, parts of 1.5.7 to 1.6.3 in (since v1.6; 1.6.4's lane set kept with its own turn is not: Naver Map changes the lanes before the maneuver, so the next turn's lanes could go): the street-only update and the picture log (1.5.9), the Restart CarPlay watcher removed (1.6.0), the polygon clean-up (1.6.2, old pictures only), a maneuver update without its type keeps the rest (1.6.3), the Ethernet KOMBI parts. Left out: 1.5.8 (upstream 1.5.0's features: menu ids clash, nothing for a 6WB + HUD), the pacing of 1.5.9 / 1.6.3, the lane-hold changes of 1.5.7 / 1.6.1, 1.6.0's new Restart to apply. bugfinderx 1.6.5 to 1.6.7 checked, nothing taken (G30 arrows after a warning, a lane rule that could drop Naver Map's lanes, miles on G series). st1ng 2.0.0-rc.1: its guard against a head unit that keeps failing to start, for turn-by-turn-only installs too, is in since v2.5 (written anew after its method); the HUD map and the rest are not. A version not listed is not in yet.
 
-**History.** One tag per version (`v0.4` … `v2.6`; v0.3 on the branch `release-v0.3`), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
+**History.** One tag per version (`v0.3` … `v2.6`; v0.3 is outside main's history, at its tag only), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 

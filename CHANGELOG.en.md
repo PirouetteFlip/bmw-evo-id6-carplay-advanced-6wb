@@ -1241,7 +1241,7 @@ Upstream let the warning and CarPlay overwrite each other on the HUD, so the dis
 
 - During a speed camera warning, CarPlay's distance texts and picture are not written (based on the stock nav's distance bar); when it is over, everything is drawn again
 - Debug log 600 -> 3000 lines; a "personal build v0.3" line when the debug log is on
-- Source on the branch release-v0.3 (main history starts at v0.4)
+- Source at the tag v0.3 (main history starts at v0.4)
 
 </details>
 

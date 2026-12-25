@@ -22,6 +22,18 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 The maker's test car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Other cars are fixed from what their owners report.
 
+## v2.7 (2026-12-25)
+
+The colour picture on cars with a 6WA cluster and a HUD is no longer garbled. On a 6WB the screens are v2.6's.
+
+- **The colour bitmap on the HUD of cars with a 6WA cluster no longer shows as stripes. (beta)** If you have v2.6 on a 6WA car, please update.
+- **The 6WA's "Original arrows" are larger.** On the HUD the arrow is about twice as large, with the lanes in a row of their own under it. If the colour bitmap does not look right, choose them in Setup > **6WA cluster + HUD**.
+- **With "Original arrows" the lanes keep changing during a speed-camera warning.** (6WA + HUD)
+- A 6WA without a HUD is as before.
+- **MINI: the HUD's distance bar could stay after the turn. Fixed.**
+- **sgh430 worked this out and checked it in an F30 (6WA + HUD) and shared it. Thank you.** ([issue #18](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/18))
+- The maker's own car has a 6WB, so this version has not been seen in a 6WA car by the maker. If something does not look right, please open an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with a photo.
+
 ## v2.6 (2026-12-24)
 
 Cars with a 6WA cluster and a HUD get the colour picture too. On a 6WB the screens are v2.5's.

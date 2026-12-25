@@ -66,6 +66,8 @@ Modifications in this repository (bmw-evo-id6-carplay-advanced-6wb)
   (https://github.com/shinjy0720/MINI-Custom-App-Installer), with his permission.
 * v2.6: src/hudwa.h (the colour picture on a 6WA's HUD) uses the picture format his MINI build showed to work; the code is this
   build's own.
+* v2.7: the order of the picture's bytes on a 6WA and the arrow and lane cells of its HUD were checked in a car (F30) by sgh430
+  (https://github.com/sgh430, issue #18); the code is this build's own.
 * Fonts drawn into pictures (src/hudbm16.h, src/hudcompass.h, src/hudcal.h): Inter Display (Rasmus Andersson) and Nanum Brush Script
   (NHN), both under the SIL Open Font License 1.1; only rendered glyph pictures are included, no font files.
 * docs/install/CPA_own_Installer_1.1.zip is the Windows installer by 서울ll뭐햅 (shinjy0720, https://github.com/shinjy0720), unchanged,

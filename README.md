@@ -8,7 +8,7 @@
 
 [설치](#설치) · [메뉴](#메뉴) · **[찾은 것 모음 (findings)](findings/README.md)** · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
-> **지금은 [v2.5](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases/tag/v2.5)를 받아 주세요.** v2.6은 6WA 계기판 + HUD 차에서 컬러 그림이 깨져 보인다는 제보가 있어 잠시 내렸습니다. 이미 v2.6을 설치한 6WA 차는 설정 > **6WA 계기판 + HUD**에서 **기존 화살표**를 고르면 됩니다. 6WB 차는 v2.6을 그대로 쓰셔도 됩니다. 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
+> **최신 버전은 v2.7입니다.** [6WA 계기판 + HUD 차](#6wa-계기판--hud-컬러-비트맵)에서 컬러 그림이 깨지던 것을 고쳤습니다. v2.6을 설치하신 6WA 차는 꼭 업데이트해 주세요. 6WB 차는 화면이 v2.6과 같습니다. 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
 
 ## 개선점과 특장점
 
@@ -69,12 +69,13 @@
 
 - 메뉴의 **Setup > Car and HUD type**에서 **BMW 6WA cluster**를 골라야 나옵니다.
 - 처음부터 켜져 있습니다. Setup > **6WA 계기판 + HUD**에서 **(beta) 컬러 비트맵**과 **기존 화살표** 중에 고릅니다.
+- **기존 화살표**는 HUD에 큰 화살표를 그리고 차선은 그 아래에 따로 보여 줍니다(v2.7).
 - HUD가 없거나 HUD를 꺼서 안내가 계기판에 나올 때는 저절로 기존 화살표로 보여 줍니다.
-- 단속카메라 경고나 순정 내비 안내 때는 숨겼다가 끝나면 다시 그립니다.
+- 단속카메라 경고나 순정 내비 안내 때는 숨겼다가 끝나면 다시 그립니다. "기존 화살표"일 때는 카메라 경고 중에도 차선이 계속 바뀝니다.
 
-> **아직 실제 차에서 확인하지 못했습니다.** 그래서 (beta)입니다. 그림이 안 나오거나 이상하게 보이면 **기존 화살표**를 골라 주세요. 5초 안에 바뀝니다. 6WA + HUD 차를 타신다면 어떻게 보이는지 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)로 알려 주시면 큰 도움이 됩니다.
+> 아직 **(beta)**입니다. 같은 그림 형식과 화살표는 sgh430 님이 F30에서 확인해 주셨지만, 만든 사람의 차는 6WB라 이 화면을 차에서 직접 보지는 못했습니다. 이상하게 보이면 **기존 화살표**를 골라 주세요. 5초 안에 바뀝니다. 어떻게 보이는지 사진과 함께 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues)로 알려 주시면 큰 도움이 됩니다.
 
-6WA에서 쓰는 그림 형식은 서울ll뭐햅 님(shinjy0720)이 MINI에서 확인해 공개하신 것을 참고했습니다. 감사합니다.
+6WA에서 쓰는 그림 형식은 서울ll뭐햅 님(shinjy0720)이 MINI에서 확인해 공개하신 것을 참고했고, 6WA에서 다른 점은 sgh430 님이 F30에서 확인해 알려 주셨습니다([이슈 #18](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/18)). 두 분께 감사드립니다.
 
 ### CarPlay 홈
 
@@ -160,7 +161,7 @@ v1.5부터는 다음 버전을 USB만으로 설치할 수 있습니다.
 
 이 수정판은 경고가 뜨면 **HUD에서는 CarPlay 그림을 숨기고 경고만** 보여 줍니다. 그동안 **계기판은 다음 회전과 남은 거리를 계속** 보여 줍니다. 경고가 끝나면(순정 내비가 그리기를 멈추거나 차가 100 m쯤 지나가면) HUD도 길 안내로 돌아옵니다.
 
-CarPlay는 차에 단속카메라 정보를 보내지 않으므로, 경고 자체는 순정 내비가 띄우는 것입니다. 안내 화면이 하나인 차(6WA, MINI, HUD 없는 6WB)는 경고 동안 CarPlay 그림 전체가 멈춥니다.
+CarPlay는 차에 단속카메라 정보를 보내지 않으므로, 경고 자체는 순정 내비가 띄우는 것입니다. 안내 화면이 하나인 차(6WA, MINI, HUD 없는 6WB)는 경고 동안 CarPlay 그림이 멈춥니다(6WA HUD의 "기존 화살표"는 차선만 계속 바뀝니다).
 
 경고 중에 회전 안내가 바뀌어도 **경고는 카메라를 지날 때까지 남습니다**(v1.8). HUD 그림이 비트맵이면 차선까지 그림째 숨겼다가 경고가 끝나면 다시 그리고, 폴리곤이면 경고 중에도 HUD 차선 칸은 바뀝니다.
 
@@ -212,7 +213,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 
 ## 원본과 차이
 
-**이 수정판 최신: v2.6** / **비교 기준: bugfinderx 1.6.4**. 6WB 계기판 + HUD 차에서 보이는 차이입니다. 원본의 그 뒤 버전은 아래 "원본 반영 버전"에 적었습니다.
+**이 수정판 최신: v2.7** / **비교 기준: bugfinderx 1.6.4**. 6WB 계기판 + HUD 차에서 보이는 차이입니다. 원본의 그 뒤 버전은 아래 "원본 반영 버전"에 적었습니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
@@ -243,7 +244,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | 항목 | bugfinderx 1.6.4 | 이 수정판 |
 | --- | --- | --- |
 | 단속카메라 경고 (6WB + HUD) | 순정 경고와 CarPlay 그림·글자가 HUD에서 번갈아 덮어씀 (거리 숫자가 카메라 거리와 번갈아 보임) | 경고 중 HUD는 순정 경고를 그대로 두고, 계기판은 CarPlay 안내를 계속 갱신. v1.8: HUD 차선은 보이는 칸에 다시 그리기만 함(칸 켜기 204·맞바꾸기 20e 없음. 이것이 경고를 일찍 지웠음) |
-| 단속카메라 경고 (6WA·MINI, HUD 없는 6WB) | 순정이 그리는 동안 잠깐 멈추고, 4초 조용하면 다시 그림 | 경고 중 CarPlay 그림 전체를 멈춤 (6WA 미확인) |
+| 단속카메라 경고 (6WA·MINI, HUD 없는 6WB) | 순정이 그리는 동안 잠깐 멈추고, 4초 조용하면 다시 그림 | 경고 중 CarPlay 그림을 멈춤 (6WA HUD의 기존 화살표는 차선만 계속 바뀜, v2.7) |
 | 경고가 끝난 뒤 | - | 막대 0 뒤 순정 글자가 3초 조용하거나 100 m를 가면 다시 그림. 막대 신호 없이 150 m를 가거나 경로가 끝나도 끝. 5초 뒤 한 번 더 전체를 그림 |
 | 길 안내 그림 | Mapbox 그림 (테두리 있음) | 네이버지도 비율로 새로 그린 54종, 테두리 없이 채우기만. 계기판·HUD 크기에 맞춰 화소 단위로 그린 그림 (v1.7: 화살표 105 / 48 px, v1.8: 그림 칸 가득 158 / 72 px, 계기판은 그림 칸 가운데; `hud_px` 0이면 예전처럼 줄여 그림) |
 | 차선 정보 | 화살표 아래 줄 (Mapbox 그림). 원본의 "큰 차선 화살표"(1.5.4)는 넣지 않음 | v1.8: 순정 차선 칸 35/36(계기판 283×40, HUD 184×17을 y 73–89로)에 최대 8칸, 숨은 칸에 그린 뒤 켜고 다른 칸 끔. 계기판 35가지(화살촉 23 px, 맨 윗줄 계단 덧그림), HUD는 차선마다 한 방향 |
@@ -271,7 +272,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | --- | --- |
 | 6WB 디지털 계기판 + HUD | 위 차이가 모두 적용됩니다 (만든 사람의 차, BMW F33 LCI) |
 | 6WB 디지털 계기판, HUD 없음 | 계기판 쪽은 모두 적용. 카메라 경고 중에는 CarPlay 그림이 잠시 멈춥니다 |
-| 6WA 계기판 + HUD | 메뉴에서 BMW 6WA cluster를 고르면 HUD에 [컬러 비트맵](#6wa-계기판--hud-컬러-비트맵) (v2.6, beta, 실제 차 확인 전) |
+| 6WA 계기판 + HUD | 메뉴에서 BMW 6WA cluster를 고르면 HUD에 [컬러 비트맵](#6wa-계기판--hud-컬러-비트맵) (beta) |
 | 6WA 계기판, HUD 없음 | 메뉴에서 BMW 6WA cluster를 고르면 출발 안내·경로 없을 때 화면까지. 화살표와 차선 그림은 원본 그대로 (확인 안 함) |
 | MINI | 서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)를 권장합니다 ([차종 고르기](#차종-고르기)). 이 수정판의 "MINI" 줄은 그분 판의 HUD 그리기를 옮긴 것 (확인 안 함) |
 | Ethernet KOMBI (G 시리즈 등) | 메뉴에서 BMW G series를 고르면 대구ll오사방 님 G30 수정(복합 차선, 차선 안정, 거절 처리). 화살표 그림은 계기판(KOMBI)이 그립니다 |
@@ -280,7 +281,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 
 <details><summary>새 그림이 나오지 않는 계기판 (자세히)</summary>
 
-- **6WA 계기판 화면, MINI 계기판.** (6WA의 HUD는 v2.6부터 컬러 비트맵입니다.) 6WB는 221×158 그림판(31, 32번)에 계기판 화소 그대로 그리는 방식이라, 새 그림을 그 화소에 맞춰 1/16 단위로 보낼 수 있습니다. 6WA와 MINI는 이보다 작은 그림 칸(5, 6번, 예: 120×72, 126×77)에 원본의 그림 좌표를 줄여서 그리는 다른 경로를 씁니다. 이 경로에는 새 그림을 연결하지 않았습니다. 시험할 차가 없어서, 잘못 그려져도 확인할 방법이 없기 때문입니다. 이 계기판에서는 원본과 같은 예전 그림이 나옵니다.
+- **6WA 계기판 화면, MINI 계기판.** (6WA의 HUD는 컬러 비트맵이고, "기존 화살표"를 골라도 v2.7부터 새 그림입니다.) 6WB는 221×158 그림판(31, 32번)에 계기판 화소 그대로 그리는 방식이라, 새 그림을 그 화소에 맞춰 1/16 단위로 보낼 수 있습니다. 6WA와 MINI는 이보다 작은 그림 칸(5, 6번, 예: 120×72, 126×77)에 원본의 그림 좌표를 줄여서 그리는 다른 경로를 씁니다. 이 경로에는 새 그림을 연결하지 않았습니다. 시험할 차가 없어서, 잘못 그려져도 확인할 방법이 없기 때문입니다. 이 계기판에서는 원본과 같은 예전 그림이 나옵니다.
 - **6WB인데 6WA 방식으로 그리는 계기판.** F30 일부 6WB처럼 221×158 그림판이 없는 계기판은 원본이 6WA 방식으로 바꿔 그립니다 (ghackt 이슈 #13). 이 경우도 위와 같이 예전 그림입니다. 로그에 `cluster layout 6WA after all`이 찍힙니다.
 - **9차선 이상.** 아이폰이 보내는 차선 정보는 8개까지라서 8칸까지 그립니다.
 
@@ -319,7 +320,7 @@ ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정�
 
 v2.0부터 "Automatic"은 이름이 **Other (automatic)**으로 바뀌어 목록 맨 아래에 있습니다. 이미 Automatic을 쓰던 분은 설정이 그대로입니다. 이 줄에서 계기판이 6WB로 판별되면 "BMW 6WB cluster"를 고른 것과 똑같이 동작합니다. 그래도 6WB 차는 6WB 줄을 직접 고르는 것이 확실합니다(HUD 유무는 판별하지 않음).
 
-**6WA 차는 BMW 6WA cluster를 직접 골라야** HUD 컬러 비트맵, 출발 안내, 경로 없을 때 동·도로·주행 시간·나침반이 나옵니다(6WA 실차 시험 전). **G 시리즈는 BMW G series 줄을 골라야** 오사방님 수정(복합 차선, 거절 처리 등)이 적용됩니다.
+**6WA 차는 BMW 6WA cluster를 직접 골라야** HUD 컬러 비트맵, 출발 안내, 경로 없을 때 동·도로·주행 시간·나침반이 나옵니다. **G 시리즈는 BMW G series 줄을 골라야** 오사방님 수정(복합 차선, 거절 처리 등)이 적용됩니다.
 
 **MINI 안내.** MINI는 이 수정판에서 시험해 본 적이 없습니다. MINI에는 **서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)로 설치하시길 권장합니다.** MINI 실차에서 만들고 계속 고치는 판으로, 안드로이드 앱과 Windows 프로그램이 있습니다. 회전, 거리, 차선, 카메라를 HUD에 크게 그리는 [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View)도 이 앱으로 설치합니다. 이 수정판의 "MINI" 줄은 그분 판의 실차 수정을 허락받아 옮긴 것입니다.
 
@@ -471,7 +472,7 @@ v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 H
 - `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 소스에 이 수정판의 변경을 더한 것. 주로 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `plugin/usb.sh`, `build.sh`, `carplay-advanced.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`와 `tools/hud_art_fit.py`가 `tools/art`의 그림 코드로 만듦)와 화면별 화소 그림 `src/hudartpx.h`(`tools/hud_art_px.py`, v1.7)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.3` … `v2.6`)가 있습니다. v0.3은 main 기록 밖에 있어 태그로만 볼 수 있습니다.
+- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.3` … `v2.7`)가 있습니다. v0.3은 main 기록 밖에 있어 태그로만 볼 수 있습니다.
 - `docs/install/`: 설치 안내서. `docs/design/`: README 그림(`tools/pics/make_readme_pics.py`로 만듦). `findings/`: 이 차에서 찾은 것 모음(칸 번호, 색 번호, 그리는 규칙).
 
 </details>
@@ -494,7 +495,7 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
-> **Please use [v2.5](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases/tag/v2.5) for now.** v2.6 is withdrawn for the moment: on a car with a 6WA cluster and a HUD the colour picture was reported to look garbled. If you already have v2.6 on a 6WA car, choose **Original arrows** in Setup > **6WA cluster + HUD**. On a 6WB car you can keep v2.6. What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
+> **The latest version is v2.7**: the colour picture on the HUD of [cars with a 6WA cluster](#6wa-cluster--hud-the-colour-bitmap) is no longer garbled. If you have v2.6 on a 6WA car, please update. On a 6WB the screens are v2.6's. What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 **What's better than upstream (ghackt).** Click for pictures and details.
 - [**The HUD's guidance as one large full-colour picture.**](#hud-bitmap-guidance) The turn with its distance and a distance bar, the turn after or the time and distance left, and the lanes; the arrow turns green from 150 m. One of three pictures to choose (v2.4; 6WB + HUD).
@@ -552,12 +553,13 @@ Cars with a **6WA cluster (analogue dials with a colour screen between them) and
 
 - It needs **BMW 6WA cluster** in **Setup > Car and HUD type**.
 - It is on from the start. Setup > **6WA cluster + HUD** has two choices: **(beta) Colour bitmap** and **Original arrows**.
+- **Original arrows** on the HUD: a large arrow, with the lanes in a row of their own under it (v2.7).
 - Without a HUD, or with the HUD switched off so that the guidance shows in the cluster, the original arrows show by themselves.
-- Hidden during a speed-camera warning or the built-in navigation's guidance, drawn again after.
+- Hidden during a speed-camera warning or the built-in navigation's guidance, drawn again after. With the original arrows the lanes keep changing during a camera warning.
 
-> **Not yet checked in a real car**, hence the "(beta)". If the picture is missing or does not look right, choose **Original arrows** (applied within 5 s). If you drive a car with a 6WA cluster and a HUD, an [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with how it looks helps a lot.
+> Still a **(beta)**. The same picture format and arrows were checked in an F30 by sgh430; the maker's own car has a 6WB, so these screens have not been seen in a car by the maker. If the picture does not look right, choose **Original arrows** (applied within 5 s). An [issue](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues) with a photo helps a lot.
 
-The picture format used on the 6WA follows what 서울ll뭐햅 (shinjy0720) found in a MINI and published. Thank you.
+The picture format used on the 6WA follows what 서울ll뭐햅 (shinjy0720) found in a MINI and published; what is different on a 6WA was checked and shared by sgh430 in an F30 ([issue #18](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/18)). Thank you both.
 
 ### CarPlay Home
 
@@ -687,7 +689,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 ![Lane arrows compared: the original's (ghackt) in the picture, v1.8's cluster lane row, v1.8's HUD lane cell](docs/design/compare-lane-arrows-v1.8.png)
 
 <a id="what-you-see-differently"></a>
-**What you see differently** (this build v2.6 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
+**What you see differently** (this build v2.7 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
 
 | Where | Upstream | This build |
 | --- | --- | --- |
@@ -711,7 +713,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 | The built-in navigation rebuilding the cluster's screen | The HUD may freeze, arrows and lanes may vanish | Drawn on the checked cells; waits, then draws everything again (v1.7) |
 | Distance to the next turn | The number | The number + the distance bar from 500 m (v1.7) |
 
-**Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA with a HUD: with the car type BMW 6WA cluster the [colour bitmap](#6wa-cluster--hud-the-colour-bitmap) on the HUD (v2.6, beta, not checked in a car yet). 6WA without a HUD: the departure and the screen without a route; upstream's arrows and lanes (untried). MINI: shinjy0720's MINI build is recommended (below). Ethernet KOMBI (G series): with the car type BMW G series, 대구ll오사방's G30 work (composite lanes, steadier lanes, rejections handled); the KOMBI draws the arrows itself. The maker's own test car is one: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map, wireless CarPlay; other cars (F30, F32, F10 and more) are fixed from what their owners report in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues?q=is%3Aissue). Use it on your own car, at your own risk, with no warranty.
+**Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA with a HUD: with the car type BMW 6WA cluster the [colour bitmap](#6wa-cluster--hud-the-colour-bitmap) on the HUD (beta). 6WA without a HUD: the departure and the screen without a route; upstream's arrows and lanes (untried). MINI: shinjy0720's MINI build is recommended (below). Ethernet KOMBI (G series): with the car type BMW G series, 대구ll오사방's G30 work (composite lanes, steadier lanes, rejections handled); the KOMBI draws the arrows itself. The maker's own test car is one: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map, wireless CarPlay; other cars (F30, F32, F10 and more) are fixed from what their owners report in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues?q=is%3Aissue). Use it on your own car, at your own risk, with no warranty.
 
 **Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster with a HUD **BMW 6WB cluster + HUD**, without a HUD **BMW 6WB cluster**; a 6WA (analogue) cluster **BMW 6WA cluster**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; a G series with the Ethernet cluster (e.g. a G30) **BMW G series (Ethernet cluster)**; any other car, or when unsure, **Other (automatic)** (the last row). From v2.0 "Automatic" is called **Other (automatic)**, at the bottom; an Automatic setting stays as it was, and a cluster it finds to be a 6WB gets all "BMW 6WB cluster" does (still, pick the 6WB row on a 6WB: it does not find a HUD). **A 6WA needs BMW 6WA cluster** for the HUD's colour bitmap, the departure and the screen without a route (untried on a 6WA); **a G series needs BMW G series** for 대구ll오사방's fixes. **MINI:** this build was never tried in a MINI; **[MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅 / shinjy0720**, made and kept up in a MINI, is recommended, with an Android app and a Windows program; it also installs his [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View), which draws the turn, distance, lanes and cameras large on the HUD. This build's "MINI" row carries his MINI build's fixes, with his permission.
 
@@ -750,13 +752,13 @@ Cells, coordinates and the order: [findings/lane-cells.md](findings/lane-cells.m
 
 **Removed switches** (ignored when the file is still there): `hud_time_off` (v1.9.18), `hud_lane_row`, `hud_lane_h` (v1.5), `hud_fill`, `hud_blink`, `hud_colour`, `hud_convex` (v1.3), `hud_lane_swap`, `hud_lane_box_1/2`, `hud_outline`, `hud_log_all`, `hud_log_after`, `hud_log_lines`, `hud_panel_fix`, `hud_hide_marker` (v1.2).
 
-**Clusters without the new pictures** (a 6WA's HUD has the colour bitmap since v2.6). A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on. They keep the old pictures; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.5:" -e "cluster layout" /var/iap/rghook.log`.
+**Clusters without the new pictures** (a 6WA's HUD has the colour bitmap, and since v2.7 the new pictures with "Original arrows" too). A 6WB draws on its 221 x 158 plane (cells 31/32) at the cluster's own pixels, so the new pictures go there in 1/16 units. The 6WA and the MINI draw on a smaller picture (cells 5/6, e.g. 120 x 72, 126 x 77) by scaling the old drawings' points, another path, which the new pictures are not wired into: there is no car to test it on. They keep the old pictures; so does a 6WB without the plane that upstream draws in the 6WA way (ghackt issue #13, `cluster layout 6WA after all` in the log). To see which pictures a car uses: `grep -e "personal build" -e "v1.3:" -e "v1.5:" -e "cluster layout" /var/iap/rghook.log`.
 
 </details>
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base), 1.5.1 (since v1.3), 1.5.2 to 1.5.6 (since v1.5: the transmission type 4 for clusters refusing with code 41, MINI + HUD, a crash on long Hangul text fixed, the next turn and street shortening, lanes kept until the turn with Naver Map, exit names on Ethernet KOMBIs). bugfinderx 1.5.7 to 1.6.4 checked, parts of 1.5.7 to 1.6.3 in (since v1.6; 1.6.4's lane set kept with its own turn is not: Naver Map changes the lanes before the maneuver, so the next turn's lanes could go): the street-only update and the picture log (1.5.9), the Restart CarPlay watcher removed (1.6.0), the polygon clean-up (1.6.2, old pictures only), a maneuver update without its type keeps the rest (1.6.3), the Ethernet KOMBI parts. Left out: 1.5.8 (upstream 1.5.0's features: menu ids clash, nothing for a 6WB + HUD), the pacing of 1.5.9 / 1.6.3, the lane-hold changes of 1.5.7 / 1.6.1, 1.6.0's new Restart to apply. bugfinderx 1.6.5 to 1.6.7 checked, nothing taken (G30 arrows after a warning, a lane rule that could drop Naver Map's lanes, miles on G series). st1ng 2.0.0-rc.1: its guard against a head unit that keeps failing to start, for turn-by-turn-only installs too, is in since v2.5 (written anew after its method); the HUD map and the rest are not. A version not listed is not in yet.
 
-**History.** One tag per version (`v0.3` … `v2.6`; v0.3 is outside main's history, at its tag only), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
+**History.** One tag per version (`v0.3` … `v2.7`; v0.3 is outside main's history, at its tag only), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 

@@ -1187,8 +1187,20 @@ bool g_calFirst;
 bool calKoDay(int d) {  // the days for Korean alone
   return d == 1 || d == 3 || d == 4 || d == 5;
 }
-// once a connection (v2.1: with the bitmap or without it, hud.h dayStep): today's day? Shown 20 s on the day's first connection (whatever the speed), 10 s on the
-// others (over above 5 km/h); hud_day keeps the day it was first shown
+// once a connection (v2.1: with the bitmap or without it, hud.h dayStep): today's day? Shown 20 s until it was once shown to its end that
+// day, then 10 s a connection, whatever the speed (v2.7); hud_day keeps the day it was shown to its end
+char g_calToday[16];
+void calKeep() {
+  int fd = open(HUD_SWITCHES "hud_day", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd < 0)
+    return;
+  u32 n = 0;
+  while (g_calToday[n])
+    n++;
+  long w = write(fd, g_calToday, n);
+  (void)w;
+  close(fd);
+}
 void calLook() {
   u32 now = nowMs();
   if (!g_calFirstLook)
@@ -1206,8 +1218,8 @@ void calLook() {
     g_calDay = -2;
     return;
   }
-  char was[16] = { 0 }, today[16];
-  snprintf(today, sizeof today, "%u%u", y, (u32)d);
+  char was[16] = { 0 }, *today = g_calToday;
+  snprintf(today, sizeof g_calToday, "%u%u", y, (u32)d);
   int fd = open(HUD_SWITCHES "hud_day", 0);
   if (fd >= 0) {
     long n = read(fd, was, sizeof was - 1);
@@ -1223,14 +1235,6 @@ void calLook() {
   for (u32 i = 0; i <= tl; i++)
     if (was[i] != today[i])
       g_calFirst = true;
-  if (g_calFirst) {
-    fd = open(HUD_SWITCHES "hud_day", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
-    if (fd >= 0) {
-      long w = write(fd, today, tl);
-      (void)w;
-      close(fd);
-    }
-  }
   g_calYear = y;
   g_calDay = d;
   g_calAt = now ? now : 1;
@@ -1244,8 +1248,9 @@ bool calOn() {
   if (d < 0)
     return false;
   u32 now = nowMs();
-  bool fast = spdNow() > 139;  // 5 km/h; v2.2: the car's speed without a GPS fix (a car park)
-  if (now - g_calAt >= g_calLen || (!g_calFirst && fast)) {
+  if (now - g_calAt >= g_calLen) {
+    if (g_calFirst)
+      calKeep();
     g_calDay = -2;
     g_bgKey = 0;
     g_bgDirty = true;

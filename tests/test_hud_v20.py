@@ -2,7 +2,7 @@
 names' language (hud.h langSeen / langArrived), on the v1.9.16 bitmap harness:
 - a day of hudcal.h's table (by the car's time; the lunar ones from its table) on the day's first connection: its pictures in turn
   in the HUD's cell, byte for byte hudcal.h's, for 20 s whatever the speed, its two lines in the street line every 2.5 s; hud_day
-  kept; a later connection that day: 10 s, over above 5 km/h; then the usual picture again;
+  kept once it was shown to its end; a later connection that day: 10 s; then the usual picture again;
 - another day: nothing; the car's time zone not seen yet: Korean time after 5 s;
 - the days for Korean alone not where the street names were in another language;
 - the lines' numbers and the year's sexagenary name, as hudcal.h's lines;
@@ -80,17 +80,18 @@ class HudV20(B.HudV1916Guide):
         lines = [l[8:] for l in out.splitlines() if l.startswith('CALTEXT ')]
         self.assertEqual(lines, [cal_line('kKo', 6, 0, 2026), cal_line('kKo', 6, 1, 2026)])
         self.assertEqual((self.dir / 'hud_day').read_text(), '20266')
-        # a later connection that day: 10 s, over at once above 5 km/h (spd in cm/s, hex)
-        out = self.run_k('tz 21c\nutc %x\nbgon\ngps 0 4\nspd 0\nbgoff 1 1\nclock 101100\nspd 100\nbgoff 1 1\ncaltext' % t,
+        # a later connection that day: 10 s, whatever the speed (spd in cm/s, hex)
+        out = self.run_k('tz 21c\nutc %x\nbgon\ngps 0 4\nspd 1000\nbgoff 1 1\nclock 109000\nbgoff 1 1\nclock 111100\nbgoff 1 1\ncaltext' % t,
                          keep={'hud_day': '20266'})
         self.assertIn('day screen 10 s', out)
         pics = self.pics20(out)
-        self.assertEqual(pics[0], P[6][0])
-        self.assertNotIn(pics[1], P[6])
+        self.assertEqual(pics[:2], [P[6][0], P[6][1]])
+        self.assertNotIn(pics[2], P[6])
         self.assertIn('CALTEXT -', out)
         # the first connection: whatever the speed
         out = self.run_k('tz 21c\nutc %x\nbgon\ngps 0 4\nspd 1000\nbgoff 1 1\nclock 101500\nbgoff 1 1' % t)
         self.assertEqual(self.pics20(out), [P[6][0], P[6][1]])
+        self.assertFalse((self.dir / 'hud_day').exists())  # the connection ended before its 20 s: the next one shows it whole again
 
     def test_another_day_and_the_zone(self):
         out = self.run_k('tz 21c\nutc %x\nbgon\ngps 0 4\nbgoff 1 1' % utc_of(2026, 12, 26))

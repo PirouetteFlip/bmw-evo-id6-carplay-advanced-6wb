@@ -164,6 +164,7 @@ volatile bool g_bgWa;  // v2.6: the bitmap guidance is the 6WA's (hudwa.h)
 bool g_optWa = true;   // v2.6: Setup > 6WA cluster + HUD: the colour bitmap (unless the switch file hud_6wa_arrows)
 bool waSkips(u16 fkt, const u8 *d, u32 n);
 void measureBox();
+bool askSize(u16 h);
 void waSized(u16 h, u16 w, u16 ht);
 volatile int g_bgExt;  // v2.4: the extended bitmap in use (hudbgx.h): 0 no, 1 for cells of 184 x 89, 2 for 286 x 115
 bool bgBigHidesDist();
@@ -1020,8 +1021,10 @@ void ignSeen(const u8 *d, u32 n) {
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
 void rebuildSeen(u16 fkt, u8 inst);  // v1.6, below
 bool miniHud();  // v1.9.10 (below)
+bool waCar();    // v2.6 (hudwa.h)
+bool waPoly();   // v2.7 (hudwa.h): the polygons on a 6WA's HUD
 extern u16 hStreet, hDist, hUnit;
-extern bool g_mbShown;
+extern bool g_mbRange;
 void onData(void *, void *is) {
   if (!is)
     return;
@@ -1325,7 +1328,7 @@ void onData(void *, void *is) {
       if (th && (th == hStreet || th == hDist || th == hUnit)) {
         u32 t = nowMs();
         g_coverMs = t ? t : 1;
-        g_mbShown = false;
+        g_mbRange = false;  // v2.7: not g_mbShown: a bar still on show was never hidden again
       }
     }
     if (fkt == 0xC07 && op == kOpResultAck && src != g_self && dst != g_self && normal && dn >= 5 && !isOurs(fkt, dd, dn) &&
@@ -1628,10 +1631,15 @@ bool carMini() {  // a MINI, with or without a HUD
 // (that build's notes: an analogue MINI with a HUD may not answer); only a size answered and not 120 x 72 keeps the old drawing.
 // Not tried on a MINI.
 u32 g_fitW, g_fitH;  // the picture buffer's size as fitBox saw it (0: no answer)
-bool g_mbShown;  // miniBar: the bar shown (its range set)
+bool g_mbShown;  // miniBar: the bar shown
+bool g_mbRange;  // v2.7: and its range set
 int g_mbVal;
 bool miniHud() {
   return g_car == kCarMini && (!g_fitW || (g_fitW == 120 && g_fitH == 72));
+}
+// v2.7: a HUD with a small picture buffer and lane cells under it: a MINI's (120 x 72) or a 6WA's (126 x 77, waPoly)
+bool smallHud() {
+  return miniHud() || waPoly();
 }
 const char *carName() {
   return g_car == kCar6wa ? "BMW 6WA cluster" : g_car == kCar6wb ? "BMW 6WB cluster" : g_car == kCar6wbHud ? "BMW 6WB cluster + HUD"
@@ -1867,7 +1875,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.6 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.7 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -4240,7 +4248,7 @@ bool drawArt(u16 buf, const Guide &g) {
 }
 bool miniPicture(u16 buf, const Guide &g);  // v1.9.10 (below)
 void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
-  if (miniPicture(buf, g))  // v1.9.10: a MINI's HUD, this build's pictures at its own pixels
+  if (miniPicture(buf, g))  // v1.9.10: a MINI's HUD (v2.7: and a 6WA's), this build's pictures at its own pixels
     return;
   if (artOn(g) && drawArt(buf, g))  // v1.1
     return;
@@ -4250,7 +4258,7 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
     allTone(s, 0, 2);
   else
     applyFill(s, level);
-  if (!miniHud())  // v1.9.10: a MINI's HUD has its lanes in the lane cells (miniLaneDraw)
+  if (!smallHud())  // v1.9.10: a MINI's HUD has its lanes in the lane cells (miniLaneDraw); v2.7: a 6WA's too
     addLanes(s, g.lanes, g.nl, g.side == 1);  // the iPhone's lanes under the arrow, while it shows them
   g_extraItem = kExtraItem0;  // v1.6 (bugfinderx 1.6.2): the split parts' items (sendSplit)
   callH(kRemoveAll, buf);
@@ -4602,15 +4610,15 @@ void miniCells() {
     g_mlA = (u16)v[0];
     g_mlB = (u16)v[1];
   }
-  logf1("CarPlayMenu: HUD: v1.9.10 MINI HUD: lane cells %u / %u", g_mlA, g_mlB);
+  logf1("CarPlayMenu: HUD: v1.9.10 MINI or 6WA HUD: lane cells %u / %u", g_mlA, g_mlB);
 }
 void miniLaneHide() {
   if (!g_mlShown)
     return;
   callH(kRemoveAll, g_mlA);
   callH(kRemoveAll, g_mlB);
-  callHB(kSetVisibility, g_mlA, 0);
-  callHB(kSetVisibility, g_mlB, 0);
+  callHB(kSetVisibility, g_mlA, waCar());  // v2.7: a 6WA's stay as a pair in use, one shown (empty) and one hidden: the BMW
+  callHB(kSetVisibility, g_mlB, 0);        // navigation may only swap them
   g_mlShown = 0;
 }
 // the other lane cell drawn and shown, then the one shown before hidden and emptied (as laneCellDraw); while a speed camera warning
@@ -4630,10 +4638,42 @@ void miniCellShow(u16 next) {
     callH(kRemoveAll, g_mlShown);
   g_mlShown = next;
 }
+u32 g_mlKey;  // v2.7: what the lane cell shows
+u32 miniLaneKey(const Guide &g, u32 nl) {
+  u32 h = 5381 + nl;
+  for (u32 i = 0; i < nl; i++) {
+    const Lane &L = g.lanes[i];
+    h = h * 33 + L.status;
+    h = h * 33 + (u32)(L.hl + 2000);
+    for (u32 j = 0; j < L.na && j < 4; j++)
+      h = h * 33 + (u32)(L.ang[j] + 2000);
+  }
+  return h * 33 + (u32)(g.angle + 2000) + g.side;
+}
+// v2.7: a 6WA's HUD while a speed camera warning holds the drawing (worker): the arrow and the texts wait, the lanes change in the
+// cell shown (as the 6WB HUD's since v1.7.14: no visibility call, no swap); with none shown they wait too
+void waLanesHeld(const Guide &g) {
+  u32 nl = g.nl > 8 ? 8 : g.nl, key = miniLaneKey(g, nl);
+  if (!g_mlShown || key == g_mlKey)
+    return;
+  g_mlKey = key;
+  callH(kRemoveAll, g_mlShown);
+  if (nl) {
+    g_lcSq = true;
+    lcHud(g_inst, g_mlShown, g, nl, g.side == 1);
+    g_lcSq = false;
+  }
+  static u32 said;
+  if (said < 20 && g_log) {
+    said++;
+    logf1("CarPlayMenu: HUD: v2.7 6WA HUD: %u lanes during a speed camera warning, in the lane cell shown", nl);
+  }
+}
 void miniLaneDraw(const Guide &g) {
-  if (!miniHud() || held())
+  if (!smallHud() || held())
     return;
   u32 nl = g.nl > 8 ? 8 : g.nl;
+  g_mlKey = miniLaneKey(g, nl);
   if (!nl) {
     miniLaneHide();
     return;
@@ -4648,10 +4688,10 @@ void miniLaneDraw(const Guide &g) {
   static u32 said;
   if (said < 20 && g_log) {
     said++;
-    logf1("CarPlayMenu: HUD: v1.9.10 MINI HUD: %u lanes in the lane cell", nl);
+    logf1(miniHud() ? "CarPlayMenu: HUD: v1.9.10 MINI HUD: %u lanes in the lane cell" : "CarPlayMenu: HUD: v2.7 6WA HUD: %u lanes in the lane cell", nl);
   }
 }
-// the turn picture at the HUD's own pixels (hudartpx.h, the 72 px set) in the middle of the 120 x 72 buffer; a roundabout's exit
+// the turn picture at the HUD's own pixels (hudartpx.h, the 72 px set) in the middle of the 120 x 72 buffer (v2.7: a 6WA's 126 x 77); a roundabout's exit
 // number at its ring's centre. 3 refused pictures (artAnswer) and the old drawing comes back for the session.
 void miniSlot(u16 buf, u16 idx, const short *pp, u32 k, int ox, int oy, bool mx, int ax, int ay) {
   static u8 d[kPolyMsg];
@@ -4670,7 +4710,7 @@ void miniSlot(u16 buf, u16 idx, const short *pp, u32 k, int ox, int oy, bool mx,
   call(kAddPolygon, d, 6 + 4 * k);
 }
 bool miniPicture(u16 buf, const Guide &g) {
-  if (!miniHud() || !g_artSwitch || g_artOff || g.type >= 54)
+  if (!smallHud() || !g_artSwitch || g_artOff || g.type >= 54)
     return false;
   art::Pic p, num;
   int cx = 0, cy = 0, rb = -1;
@@ -4681,7 +4721,7 @@ bool miniPicture(u16 buf, const Guide &g) {
   if (rb >= 0 && g.type >= 28 && g.type <= 46)
     pn = art::px::kNumber[g.type - 27];
   bool mir = artMirror(g);
-  const int ox = (120 - art::px::kSide[1]) >> 1;  // 24
+  const int ox = ((miniHud() ? 120 : (int)g_fitW) - art::px::kSide[1]) >> 1;  // 24; a 6WA: 27
   callH(kRemoveAll, buf);
   callHB(kSetLineWidth, buf, 0);
   u32 t = nowMs();
@@ -4710,7 +4750,8 @@ bool miniPicture(u16 buf, const Guide &g) {
   static u32 said;
   if (said < 10 && g_log) {
     said++;
-    logf1("CarPlayMenu: HUD: v1.9.10 MINI HUD: turn %u drawn at the HUD's own pixels", g.type);
+    logf1(miniHud() ? "CarPlayMenu: HUD: v1.9.10 MINI HUD: turn %u drawn at the HUD's own pixels"
+                    : "CarPlayMenu: HUD: v2.7 6WA HUD: turn %u drawn at the HUD's own pixels", g.type);
   }
   return true;
 }
@@ -4724,7 +4765,7 @@ void miniBarHide() {
   if (!g_mbShown)
     return;
   callHB(kSetVisibility, miniBarH(), 0);
-  g_mbShown = false;
+  g_mbShown = g_mbRange = false;
 }
 void miniBar(const Guide &g) {
   if (!miniHud())
@@ -4737,7 +4778,7 @@ void miniBar(const Guide &g) {
     return;
   }
   int val = (int)g.dist;
-  if (!g_mbShown) {
+  if (!g_mbShown || !g_mbRange) {
     callHB(kSetVisibility, h, 1);
     u8 r[18];
     memset(r, 0, 18);
@@ -4746,7 +4787,7 @@ void miniBar(const Guide &g) {
     r[11] = (u8)500;
     r[16] = 1;
     call(0x229, r, 18);
-    g_mbShown = true;
+    g_mbShown = g_mbRange = true;
     g_mbVal = -100;
   }
   int dv = val - g_mbVal;
@@ -10506,8 +10547,12 @@ void *worker(void *) {
     // v1.3: one terminal only (a 6WA, a MINI, a 6WB without copies to a HUD): the HUD shows what it shows, so the whole drawing
     // yields to the camera warning, as up to v1.0 (camera first); the warning's end draws it again (redrawSoon above). Untried on a
     // 6WA: it applies only if that car's navigation answers the distance bar (227) as the 6WB's does (the F54 has no bar).
-    if (waitAll(heldNow))
+    if (waitAll(heldNow)) {
+      static Guide hg;
+      if (waPoly() && g_enabled && g_onScreen && readGuide(hg) && hg.active)  // v2.7
+        waLanesHeld(hg);
       continue;
+    }
     Guide g;
     bool got = g_enabled && readGuide(g);
     if (got && g.active && g.road[0])

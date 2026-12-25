@@ -14,7 +14,7 @@ GREEN, WHITE, GREY = (70, 230, 140), (250, 250, 250), (95, 95, 95)
 EIGHT = '0/1000/-90;0/1000/-90;0/1000/0;1/1000/0;1/1000/0;2/90/0,90;2/90/90;0/1000/90'
 A = '    else if (!strcmp(cmd, "dtext"))'
 M = '  bool silent = (g_model == 5'
-HARNESS = B.HARNESS.replace('static int g_model = 1;', 'static int g_model = 1, g_waOnHud = 1, g_waRefuse, g_waMute;', 1).replace(M, r'''
+HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full) &&', 1).replace('static int g_model = 1;', 'static int g_model = 1, g_waOnHud = 1, g_waRefuse, g_waMute, g_waNoLanes;', 1).replace(M, r'''
   if (g_model == 8) {  // v2.6: a 6WA: one terminal, the size question with two bytes only, 0 x 0 while the guidance is not on the HUD
     if (fkt == 0xC04) {
       if (g_waMute) return;
@@ -26,6 +26,7 @@ HARNESS = B.HARNESS.replace('static int g_model = 1;', 'static int g_model = 1, 
       unsigned w = 0, ht = 0;
       if (h == 0x13 || h == 0x14) w = g_waOnHud ? 250 : 0, ht = g_waOnHud ? 116 : 0;
       if (h == 5 || h == 6) w = g_waOnHud ? 126 : 176, ht = g_waOnHud ? 77 : 126;
+      if (h == 9 || h == 10) w = g_waNoLanes ? 0 : 184, ht = g_waNoLanes ? 0 : 17;
       const unsigned char a[6] = { d[0], d[1], (unsigned char)(w >> 8), (unsigned char)w, (unsigned char)(ht >> 8), (unsigned char)ht };
       inject(0, 0x82, inst, dst, g_self, fkt, 0xD, a, 6);
       return;
@@ -46,6 +47,13 @@ HARNESS = B.HARNESS.replace('static int g_model = 1;', 'static int g_model = 1, 
     else if (!strcmp(cmd, "onhud")) g_waOnHud = (int)a;
     else if (!strcmp(cmd, "refuse")) g_waRefuse = (int)a;
     else if (!strcmp(cmd, "mute")) g_waMute = (int)a;
+    else if (!strcmp(cmd, "nolanes")) g_waNoLanes = 1;
+    else if (!strcmp(cmd, "newlanes")) {  // other lanes in the route file
+      static char f[4096]; FILE *h = fopen(HUD_PPS, "r"); size_t k = fread(f, 1, sizeof f - 1, h); fclose(h); f[k] = 0;
+      char *q = strstr(f, "lanes::"), *e = strchr(q, '\n');
+      h = fopen(HUD_PPS, "w"); fwrite(f, 1, q + 7 - f, h); fputs(strlen(line) > 9 ? line + 9 : "", h); fputs(e, h); fclose(h);
+    }
+    else if (!strcmp(cmd, "heldlanes")) { static Guide g; if (waPoly() && g_onScreen && readGuide(g)) { g.active = true; waLanesHeld(g); } }
     else if (!strcmp(cmd, "adds")) g_fakeMs += (unsigned)atoi(line + 5) * 1000;
     else if (!strcmp(cmd, "check")) { optRead(); bgCheck(); g_fakeMs += 10; bgCheck(); printf("WA %d ON %d SHOWN %d\n", g_bgWa ? 1 : 0, g_bgOn ? 1 : 0, g_shown ? 1 : 0); }
     else if (!strcmp(cmd, "held")) { bool r = waitAll(a != 0); printf("WAIT %d\n", r ? 1 : 0); }
@@ -61,7 +69,10 @@ HARNESS = B.HARNESS.replace('static int g_model = 1;', 'static int g_model = 1, 
 
 
 def rle16(b):
-    """the C05 format 0x83 -> an RGB picture; every row must end where a run ends"""
+    """the C05 format 0x83 as a 6WA reads it -> an RGB picture; every row must end where a run ends. v2.7: after the first word (width and
+    height) each 32-bit word's last byte first"""
+    assert len(b) % 4 == 0
+    b = b[:4] + b''.join(b[i:i + 4][::-1] for i in range(4, len(b), 4))
     w, h, p, out = b[0] << 8 | b[1], b[2] << 8 | b[3], 4, []
     for _ in range(h):
         row = []
@@ -208,7 +219,7 @@ class V26Wa(unittest.TestCase):
     def test_the_menus_choice(self):
         out = self.run_w('touch hud_6wa_arrows\ncheck\nman')
         self.assertIn('WA 0', out)
-        self.assertFalse(self.calls(out, 'c04', 0x13))
+        self.assertFalse(self.pics(out))
         out = self.run_w('check\nbgroute\ntouch hud_6wa_arrows\ncheck\nman\nrmf hud_6wa_arrows\ncheck\nbgroute')
         self.assertIn('the original arrows chosen', out)
         self.assertTrue(self.calls(out, '21d'))

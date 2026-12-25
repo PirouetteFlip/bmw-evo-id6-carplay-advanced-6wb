@@ -9,13 +9,17 @@
 // to the HUD, 0 x 0 while it goes to the cluster's display or there is no HUD. Only while they answer their size the bitmap is used;
 // it is asked again every few seconds (the HUD can be switched off on the road), and otherwise the original arrows are drawn.
 // While the bitmap is on, the original arrow, distance, unit and bar are left empty (waSkips, waClear); the street line stays the
-// cluster's own text. Tried with the cluster's own program in an emulator, not in a car yet.
+// cluster's own text. v2.7: the picture's bytes in the order a 6WA reads them (waCode).
+// v2.7: with the original arrows chosen (or the bitmap given up) and the guidance on the HUD, the polygons are drawn as on a MINI's
+// HUD (hud.h smallHud): the turn at 72 px in the 126 x 77 buffer, the lanes in the lane cells 9 / 10 (184 x 17) under it. Only while
+// all of these cells answer their sizes (waPoly); anywhere else (the cluster's display, no HUD) the original drawing.
 const u16 kWaFrame = 0x10, kWaA = 0x13, kWaB = 0x14;
 const int kWaW = 248, kWaH = 77, kWaY = 22;
 const u32 kWaSeg = 438, kWaAskMs = 3000, kWaMisses = 4;  // a C05 call's share of the picture as on the MINI
 volatile u16 g_waW[2], g_waH[2];
 volatile bool g_waGot[2];
 u32 g_waAskAt, g_waMiss, g_waKey0;
+bool g_waHud;     // v2.7: 0x13 / 0x14 answer their size: the guidance goes to the HUD
 bool g_waBarOff;  // the cluster's distance bar hidden by us
 bool g_waHidden;  // and its arrow's cells
 void waSized(u16 h, u16 w, u16 ht) {  // the DSI thread: an answer to the size question, 0 x 0 too
@@ -27,6 +31,15 @@ void waSized(u16 h, u16 w, u16 ht) {  // the DSI thread: an answer to the size q
 }
 bool waCar() {
   return g_car == kCar6wa && !g_6wb && !g_mirror;
+}
+bool waLaneCells() {  // the lane cells answered 184 x 17
+  int sl = slotOf(g_inst);
+  miniCells();
+  return sl >= 0 && g_mlA < 64 && g_mlB < 64 && g_cellW[sl][g_mlA] == 184 && g_cellH[sl][g_mlA] == 17 && g_cellW[sl][g_mlB] == 184 &&
+         g_cellH[sl][g_mlB] == 17;
+}
+bool waPoly() {
+  return g_waHud && !g_bgWa && waCar() && g_fitW == 126 && g_fitH == 77 && waLaneCells();
 }
 u16 waBar() {
   return hBar ? hBar : 0x16;
@@ -83,6 +96,11 @@ void waLeft() {
   g_waHidden = true;
   waStock();
   tHB(g_inst, kSetVisibility, waBar(), 1);
+  if (askSize(kWaA) && g_askW >= kWaW && waCar()) {  // v2.7: on the HUD: our lanes too
+    miniCells();
+    g_mlShown = g_mlA;
+    miniLaneHide();
+  }
 }
 bool waShown() {
   return g_bgWa && g_bgShown;
@@ -212,7 +230,8 @@ u16 waPix(const u8 *p) {  // A B G R over black -> 1-5-5-5, opaque
   return (u16)(0x8000u | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3);
 }
 // the canvas (an even width) into g_bgPic: width and height, then each row in runs (0x80 | n-1: a pixel n times; n-1: n pixels as they
-// are), the pixels of each pair swapped; filled up to whole 32-bit words. 0: too big
+// are), the pixels of each pair swapped; filled up to whole 32-bit words. v2.7: a 6WA reads the runs from these words, their last byte
+// first (a MINI: in order), so each word after the first (width and height) is turned round. 0: too big
 u32 waCode() {
   BmEnc e;
   encBegin(e, g_bgPic, sizeof g_bgPic, g_cvW, g_cvH);
@@ -242,7 +261,13 @@ u32 waCode() {
   }
   while (e.n & 3)
     encByte(e, 0);
-  return e.bad ? 0 : e.n;
+  if (e.bad)
+    return 0;
+  for (u8 *p = g_bgPic + 4, *end = g_bgPic + e.n; p < end; p += 4) {
+    u8 a = p[0], b = p[1];
+    p[0] = p[3], p[1] = p[2], p[2] = b, p[3] = a;
+  }
+  return e.n;
 }
 // ---- sending ----
 int waUpload(u16 cell, u32 len) {  // 1 taken, else the failing call's result (bgCall)
@@ -328,9 +353,19 @@ void waOff(const char *why) {
   snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.6 6WA bitmap off: %s: the original arrows", why);
   logT(m);
 }
+// v2.7: the guidance went to the HUD or left it while the polygons are drawn: the other drawing from the next step
+void waPolyTurn(bool onHud) {
+  if (!onHud)
+    miniLaneHide();
+  measureBox();
+  redrawSoon();
+  logT(onHud ? "CarPlayMenu: HUD: v2.7 6WA HUD: the guidance goes to the HUD: the arrow and lanes at the HUD's own pixels"
+             : "CarPlayMenu: HUD: v2.7 6WA HUD: the guidance is not on the HUD: the original drawing");
+}
 // worker, every tick (bgCheck): true on a 6WA (hudbg.h's own rules are the 6WB's)
 bool waCheck() {
   if (!waCar()) {
+    g_waHud = false;
     if (g_bgWa)
       waOff("not a 6WA");
     return false;
@@ -339,12 +374,9 @@ bool waCheck() {
     tHB(g_inst, kSetVisibility, waBar(), 1);
     g_waBarOff = false;
   }
-  if (!g_optWa || g_bgGaveUp) {
-    if (g_bgWa)
-      waOff(g_bgGaveUp ? "3 pictures in a row not taken" : "the original arrows chosen");
-    g_waAskAt = 0;
-    return true;
-  }
+  bool want = g_optWa && !g_bgGaveUp;
+  if (!want && g_bgWa)
+    waOff(g_bgGaveUp ? "3 pictures in a row not taken" : "the original arrows chosen");
   u32 now = nowMs();
   if (g_waAskAt && g_waGot[0] && g_waGot[1]) {
     g_waMiss = 0;
@@ -361,7 +393,10 @@ bool waCheck() {
                g_waW[1], g_waH[1], fits ? "the guidance goes to the HUD" : "no picture there (no HUD, or it is off)");
       logT(m);
     }
-    if (fits && !g_bgWa) {
+    bool was = g_waHud;
+    g_waHud = fits;
+    if (fits && want && !g_bgWa) {
+      miniLaneHide();  // v2.7: the polygons' lanes
       g_bgShown = 0;
       g_bgKey = 0;
       g_bgDirty = true;
@@ -370,14 +405,25 @@ bool waCheck() {
       logT("CarPlayMenu: HUD: v2.6 6WA bitmap on");
     } else if (!fits && g_bgWa)
       waOff("the guidance no longer goes to the HUD");
+    else if (!want && fits != was)
+      waPolyTurn(fits);
   }
   if (g_waAskAt && now - g_waAskAt < kWaAskMs)
     return true;
-  if (g_waAskAt && !(g_waGot[0] && g_waGot[1]) && ++g_waMiss >= kWaMisses && g_bgWa)
-    waOff("the size question is not answered any more");
+  if (g_waAskAt && !(g_waGot[0] && g_waGot[1]) && ++g_waMiss >= kWaMisses) {
+    bool was = g_waHud;
+    g_waHud = false;
+    if (g_bgWa)
+      waOff("the size question is not answered any more");
+    else if (was)
+      waPolyTurn(false);
+  }
   g_waGot[0] = g_waGot[1] = false;
   g_waAskAt = now ? now : 1;
-  for (u16 c = kWaA; c <= kWaB; c++) {
+  bool lanes = waLaneCells();
+  u16 cells[4] = { kWaA, kWaB, g_mlA, g_mlB };
+  for (u32 i = 0; i < (lanes ? 2 : 4); i++) {  // v2.7: the lane cells until they have answered
+    u16 c = cells[i];
     u8 q[2] = { (u8)(c >> 8), (u8)c };  // two bytes: with a third this cluster answers an error
     send(g_host, kFBlock, g_inst, 0xC04, kOpStartResultAck, q, 2, g_tx);
     usleep(20000);

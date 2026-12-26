@@ -141,9 +141,8 @@
 
 | 내 차 | 고를 줄 |
 | --- | --- |
-| 디지털 계기판 + HUD | BMW 6WB cluster + HUD |
-| 디지털 계기판, HUD 없음 | BMW 6WB cluster |
-| 아날로그 계기판 | BMW 6WA cluster |
+| 디지털 계기판 (HUD 있어도, 없어도) | BMW 6WB |
+| 아날로그 계기판 | BMW 6WA |
 | G 시리즈 (G30 등) | BMW G series (Ethernet cluster) |
 | MINI | [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) 권장. 이 프로그램을 쓴다면 MINI / MINI + HUD |
 | 모르겠음 | Other (automatic) |
@@ -329,9 +328,8 @@ Paste the commands **one line at a time** and press Enter.
 
 | My car | Row |
 | --- | --- |
-| Digital cluster + HUD | BMW 6WB cluster + HUD |
-| Digital cluster, no HUD | BMW 6WB cluster |
-| Analogue cluster | BMW 6WA cluster |
+| Digital cluster (with or without a HUD) | BMW 6WB |
+| Analogue cluster | BMW 6WA |
 | G series (G30 etc.) | BMW G series (Ethernet cluster) |
 | MINI | [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) recommended; with this build MINI / MINI + HUD |
 | Not sure | Other (automatic) |

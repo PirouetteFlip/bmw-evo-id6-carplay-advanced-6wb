@@ -538,6 +538,10 @@ u32 bgNeedleOf(u32 hdg10) {  // the north mark's direction: clockwise from up, 0
   u32 h = hdg10 % 3600u, rel = (3600u - h) % 3600u;
   return ((rel * (u32)bg::kNeedleN + 1800u) / 3600u) % (u32)bg::kNeedleN;
 }
+// v2.9: the arrow without a route: to the north as seen from the car, or (Setup, hud_compass_heading) to where the car goes with north up
+u32 bgCmpNeedle(u32 hdg10) {
+  return bgNeedleOf(g_optCmpHdg ? (3600u - hdg10 % 3600u) % 3600u : hdg10);
+}
 // the drive's metres: the GPS speed summed (g_odoCm) from the head unit's start; kept in /dev/shmem over a CarPlay reconnection
 #define HUD_ODO "/dev/shmem/carplaymenu-odo"
 volatile u32 g_bgOdoBase, g_bgOdoAdd;
@@ -574,7 +578,7 @@ void bgOdoSave() {
     close(fd);
   }
 }
-// v1.9.18: without a route: the heading arrow (v2.2; v1.9.18-v2.1 the north mark) (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
+// v1.9.18: without a route: the arrow (v2.9: to the north, or by Setup to where the car goes: bgCmpNeedle) (left half's centre, 46 / 30), the drive's time over its distance (right half, the block
 // centred on 139), the divider on column 92 (the tape's pointer), the tape in the lanes' rows
 void bgOffCv(bool trip, bool tape) {
   if (g_bgWa) {
@@ -590,9 +594,7 @@ void bgOffCv(bool trip, bool tape) {
   bool lost;
   u32 hdg = bgHdg16(lost);
   if (tape)
-    // v2.2: the way the car is heading on a map with north up, as the cluster's and the polygon HUD's arrow (v2.1 turned the
-    // other way)
-    bgPut(bg::kNeedle[bgNeedleOf((3600u - hdg % 3600u) % 3600u)], 46, 30, bgC(pal, lost ? cNot : cValue));
+    bgPut(bg::kNeedle[bgCmpNeedle(hdg)], 46, 30, bgC(pal, lost ? cNot : cValue));
   if (trip) {
     char t[12], d[16];
     driveText(t, sizeof t);
@@ -1299,6 +1301,8 @@ const char *calText() {
   if (d < 0)  // v2.1: without the bitmap too (hud.h dayStep)
     return 0;
   u32 now = nowMs(), which = ((now - g_calAt) / 2500u) & 1u;
+  if (now - g_calAt >= g_calLen)  // v2.9: over, also with a route on the terminals, where nothing asks calOn()
+    return 0;
   const unsigned short *t = (g_lang == -1 || g_lang == 1 ? cal::kKo : cal::kEn)[d][which];
   if (!t[0])
     t = cal::kKo[d][which];
@@ -1460,7 +1464,7 @@ void bgOffRoute(bool trip, bool tape) {
     h = bgMix(h, 2);
     h = bgMix(h, trip), h = bgMix(h, tape), h = bgMix(h, lost), h = bgMix(h, (u32)bgPalOf());
     if (tape && !lost)
-      h = bgMix(h, hdg);  // v2.0: the 16 steps (a degree before: nearly every second a new picture while driving)
+      h = bgMix(h, hdg | (u32)g_optCmpHdg << 16);  // v2.0: the 16 steps (a degree before: nearly every second a new picture while driving)
     if (trip) {
       char t[12];
       driveText(t, sizeof t);

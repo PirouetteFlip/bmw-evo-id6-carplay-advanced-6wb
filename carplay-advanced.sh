@@ -2164,7 +2164,9 @@ WRAP
     # turn-by-turn install.
     kept=
     if [ -d "$SETTINGS" ]; then
-        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key; do
+        # v2.9: and the touchpad's (pad_*, touchpad_mm, and carplay-pad.ini: boot.sh links it before the plugin makes it anew)
+        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key \
+                 "$SETTINGS"/pad_* "$SETTINGS"/touchpad_mm "$SETTINGS"/carplay-pad.ini; do
             n=${f##*/}
             [ "$n" != hud_guidance ] || continue
             # (v1.9.09-v1.9.18 left st1ng's 2.0 beta switches behind here, once; out in v2.0: done on the owner's car 2026-12-14)

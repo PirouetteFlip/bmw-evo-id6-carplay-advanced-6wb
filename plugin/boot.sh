@@ -108,6 +108,10 @@ relink carplay.ini /opt/conn/data/carplay/carplay.ini carplay.ini
 # writes it from the template only when coded values change, so the template above alone never reached CarPlay in the car (2026-11-12).
 # /var is not there yet at boot: the link is registered anyway, and the longer path wins once the launcher links /var.
 relink carplay-conn.ini /var/opt/conn/carplay/carplay.ini carplay-conn.ini
+# v2.9: the turn-by-turn-only install's Setup > Touchpad: the same with only the touchpad in it (cpm.cpp pad::). Off deletes the file.
+if [ -f $PL/hud_only ] && [ -f $D/carplay-pad.ini ]; then
+  relink carplay-pad.ini /var/opt/conn/carplay/carplay.ini carplay-pad.ini
+fi
 
 # Add route guidance to HUD: mm-ipod with librghook.so, so the iPhone sends route guidance (script and binary copy by the plugin)
 [ -f $D/bin/mm-ipod ] && relink mm-ipod /opt/conn/bin/carplay/mm-ipod hud_guidance

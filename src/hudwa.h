@@ -1,6 +1,6 @@
 // ---- CPA_own v2.6: the colour bitmap on a BMW 6WA cluster with a HUD ("(beta) Colour bitmap", the default there) ----
 // Included by hudbg.h inside namespace hud. The same guidance as hudbg.h's picture (the turn, its distance and bar, the turn after or
-// the time and distance left, the lanes; without a route the compass and the drive), for the menu's "BMW 6WA cluster" alone.
+// the time and distance left, the lanes; without a route the compass and the drive), for the menu's "BMW 6WA" alone.
 // A 6WA has one terminal (82/00) that draws either on the HUD or on the cluster's display. Its junction-view cells 0x13 / 0x14 (frame
 // 0x10) take colour pictures (C05, format 0x83: 16-bit pixels 1-5-5-5 in runs, as the MINI's; idea and the MINI's picture format:
 // shinjy0720's MINI-Custom-App-Installer), the other cells answer but do not draw them. The cell's corner is at x 158 of the HUD's
@@ -181,7 +181,7 @@ void waRouteCv(const Guide &g, u32 stage, bool dep) {
   if (lanes)
     waLanes(g, pal, many ? 124 : 156);
 }
-// without a route: the heading arrow, the drive's time over its distance, the compass tape (x 27..219: beside the cluster's "km/h")
+// without a route: the arrow (bgCmpNeedle), the drive's time over its distance, the compass tape (x 27..219: beside the cluster's "km/h")
 void waOffCv(bool trip, bool tape) {
   int pal = bgPalOf();
   bool lost;
@@ -198,7 +198,7 @@ void waOffCv(bool trip, bool tape) {
     return;
   if (trip)
     bgRect(122, 5, 124, 43, bgC(pal, cLine));
-  u32 k16 = bgNeedleOf((3600u - hdg % 3600u) % 3600u) >> 1;  // the heading is one of 16 steps
+  u32 k16 = bgCmpNeedle(hdg) >> 1;  // the heading is one of 16 steps
   bgPut(bg::kNeedleX[2][k16 & 15], trip ? 62 : 124, 25, bgC(pal, lost ? cNot : cValue));
   const int cx = 123, y0 = 66, xl = 27, xr = 219;
   int h = (int)hdg, k0 = (h - 1400 + 7200) / 225 - 32;

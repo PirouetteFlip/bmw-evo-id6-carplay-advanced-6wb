@@ -16,7 +16,7 @@ The README's (v1.9):
 screens9    v1.9-screens.png                the cluster and the HUD while guiding, at a departure, on a new song, at a route's end and
                                             without a route (cells from the code, texts in a stand-in font cut at each screen's width)
 compass9    v1.9-compass.png                the compass without a route: by day, at night up to v1.8.03 and from v1.8.04
-menu9       menu-setup-v2.6.png             an illustration of Setup's rows (v2.0; v1.9: menu-setup-v1.9.png, four options)
+menu9       menu-setup-v2.9.png             an illustration of Setup's rows (v2.0; v1.9: menu-setup-v1.9.png, four options)
 (v1.9-no-route-cluster-hud.jpg is a car photo with the street line blurred, not made here.)
 Older (English only, linked from the changelog): lanes (v1.5-lanes.png), roundabout (roundabout-straight-v1.5.png), menu
 (menu-v1.5.png).
@@ -606,7 +606,7 @@ def screens24():
               (T('Roundabout: the exit', '회전교차로: 출구 번호'), 'bgroute', dict(ms=2, dist=200, type=30)),
               (T('No lanes', '차선 정보가 없을 때'), 'bgroute', dict(ms=2, dist=400, lanes='')),
               (T('Arrival: the trip', '도착: 걸린 시간·달린 거리'), arr, dict()),
-              (T('No route: heading, drive, tape', '경로 없음: 가는 방향·운행 시간·거리'), off, dict()),
+              (T('No route: north, drive, tape', '경로 없음: 북쪽·운행 시간·거리'), off, dict()),
               (T('Night', '밤 (전조등 켜짐)'), 'night 1\nbgroute', dict(ms=2, dist=300))]
     pad, cols = 24, 3
     y = 20
@@ -655,7 +655,7 @@ def screens26():
               (T('Roundabout: the exit', '회전교차로: 출구 번호'), 'bgroute', dict(dist=200, type=30)),
               (T('No lanes', '차선 정보가 없을 때'), 'bgroute', dict(dist=400, lanes='')),
               (T('Arrival: the trip', '도착: 걸린 시간·달린 거리'), arr, dict()),
-              (T('No route: heading, drive, tape', '경로 없음: 가는 방향·운행 시간·거리'), off, dict()),
+              (T('No route: north, drive, tape', '경로 없음: 북쪽·운행 시간·거리'), off, dict()),
               (T('Night', '밤 (전조등 켜짐)'), 'night 1\nbgroute', dict())]
     pad, cw, ch = 24, 248 * 2 + 22, 77 * 2 + 50
     S = Image.new('RGB', (pad * 2 + 3 * cw - 22, 20 + 3 * ch + 50), BG)
@@ -670,20 +670,24 @@ def screens26():
     save(S, 'v2.6-6wa-screens.png')
 
 
-def menu9():  # v2.6: the HUD's picture by car; v2.4: the HUD's picture is a page of three; v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
-    W, H = 760, 944
+def menu9():  # v2.9: as a car set to 6WB sees it (rows by car, the song title and the touchpad pages); v2.6: the HUD's picture by car; v2.4: the HUD's picture is a page of three; v2.0: Setup's rows (the street line's time out, the HUD's two rows in)
+    W, H = 760, 880
     S = Image.new('RGB', (W, H), (22, 26, 32))
     d = ImageDraw.Draw(S)
     d.text((30, 20), 'Setup', font=f(30, True), fill=(255, 255, 255))
     rows = [('> Car and HUD type', None, None),
-            ('HUD: arrival time instead of time left', False, T('14:32 instead of 0:12 (off)', '0:12 대신 14:32 (꺼짐)')),
+            ('> 6WB cluster + HUD', None, None), ('> Touchpad', None, None), (T('Display', '표시'), 0, None), ('> Song title', None, None),
+            ('> Compass (off navi)', None, None),
             ('Street name and drive time (off navi)', True, T('district · road, 0:05', '동 · 도로, 0:05')),
-            ('Compass (off navi)', True, T('compass and tape', '나침반과 방위띠')),
-            ('Song title on change', True, T('♬ title - artist, 5 s', '♬ 제목 - 가수, 5초')),
-            ('> 6WB cluster + HUD', None, None), ('> 6WA cluster + HUD', None, None),
             ('Debug log', True, T('for bug reports (on after the first install)', '문제 보고용 (처음 설치하면 켜짐)'))]
-    for i, (r, box, note) in enumerate(rows):
-        y = 80 + i * 92
+    y = 80 - 92
+    for r, box, note in rows:
+        y += 92
+        if box == 0:  # the header, in half a row
+            d.line((25, y + 4, W - 25, y + 4), fill=(90, 98, 110), width=2)
+            d.text((30, y + 30), r, font=f(19, True), fill=(185, 195, 210), anchor='lm')
+            y -= 42
+            continue
         d.rounded_rectangle((25, y, W - 25, y + 76), 8, fill=(45, 60, 85) if box else (36, 40, 48))
         if box is not None:
             d.rectangle((45, y + 26, 69, y + 50), outline=(220, 220, 220), width=2)
@@ -695,9 +699,9 @@ def menu9():  # v2.6: the HUD's picture by car; v2.4: the HUD's picture is a pag
             d.text((50, y + 38), r, font=f(23), fill=(255, 255, 255), anchor='lm')
     d.text((30, H - 76), T('Ticked rows: on from the start; a change applies within 5 s.',
                          '체크된 줄: 처음부터 켜져 있고, 바꾸면 5초 안에 적용됩니다.'), font=f(19), fill=(220, 220, 220))
-    d.text((30, H - 42), T('Illustration (the car looks different). Media/Radio -> CarPlay Advanced Settings -> Setup',
-                         '예시 그림 (실제 화면과 다름). Media/Radio → CarPlay Advanced Settings → Setup'), font=f(18), fill=(180, 180, 180))
-    save(S, 'menu-setup-v2.6.png')
+    d.text((30, H - 42), T('Illustration, car type 6WB (the car looks different). Media/Radio -> CarPlay Advanced Settings',
+                         '예시 그림, 차종 6WB (실제 화면과 다름). Media/Radio → CarPlay Advanced Settings'), font=f(18), fill=(180, 180, 180))
+    save(S, 'menu-setup-v2.9.png')
 
 
 JOBS = {'lanes': lanes, 'roundabout': roundabout, 'camera': camera, 'menu': menu, 'lanes8': lanes8, 'arrows8': arrows8,

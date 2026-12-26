@@ -22,6 +22,22 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 The maker's test car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Other cars are fixed from what their owners report.
 
+## v2.9 (2026-12-26)
+
+The controller's touchpad works in CarPlay, CarPlay Home opens more surely, and Setup is easier to read. The guidance screens are v2.7's.
+
+- **The touchpad moves around in CarPlay.** On a car with iDrive 6, swipe on the controller to move and tap to select. It is off at first: switch it on in Setup > **Touchpad** and restart the head unit. ([issue #16](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/16))
+- **The touchpad's sensitivity has three levels.** Selecting by a tap can be switched off by itself.
+- **CarPlay Home no longer stops at the map now and then.** A map that is slow to come is waited for.
+- **CarPlay Home pressed again quickly no longer stays on its "Opening ..." page.**
+- **The map's bright frame no longer stays on CarPlay's home screen.** Once it is open the cursor moves one step to the left.
+- **The arrow without a route points to the north now.** The tape below still shows where the car is heading. To have the arrow show the car's heading as before, choose "The car's heading" in Setup > **Compass (off navi)**.
+- **The song title: Off / Title only / Title - artist.** At first it is Title - artist, as before. If you had switched it off, it stays off. ([issue #20](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/20))
+- **The car types are called "BMW 6WA" and "BMW 6WB" now.** The two 6WB rows are one, and a HUD is found by itself. The car type you chose stays.
+- **Setup shows only the rows for the chosen car type.** If a row is missing, check the car type first.
+- **Setup's rows have a new order.** The car type, the HUD and the touchpad come first; what shows on the screens is under "Display".
+- **The arrival time's row moved into the page of the HUD picture.** It shows only with a bitmap chosen.
+
 ## v2.7 (2026-12-25)
 
 The colour picture on cars with a 6WA cluster and a HUD is no longer garbled. On a 6WB the screens are v2.6's.

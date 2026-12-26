@@ -673,6 +673,7 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
 
 bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx);  // below
 #include "cphome.h"  // v2.4: the media list's "CarPlay Home"
+void padMsg(u16 src, u16 fkt, u8 op, const u8 *d, u32 n);  // v2.9 (hudpad.h)
 // ---- v1.8.01: the BMW navigation's position texts (52/00 fkt 27b) ----
 // Found in the car logs (2026-12-08/09): the BMW navigation (52/00, device 200d) sends the HMI (2022) its position as a status
 // (op c) of fkt 27b whenever the road or the district changes, with or without a route of its own, while driving: 02 (the UTF-8
@@ -1100,8 +1101,10 @@ void onData(void *, void *is) {
       g_gearRaw = p[32];
       g_gearMs = nowMs() | 1u;
     }
-    if (fb == 0x24 && inst == 0x70)
+    if (fb == 0x24 && inst == 0x70) {
       cpHomeSeen(src, fkt, p + 32, an);  // v2.4
+      padMsg(src, fkt, op, p + 32, an);  // v2.9
+    }
     // day / night, for the effect colour (see g_night): the HMI tells Connectivity CarPlay's night mode (a method: sender handle, then
     // the value, last byte non-zero = night; read from the HMI's MOST map, not seen in a car yet). The first sightings are logged.
     if ((fb == 0x24 && inst == 0x70 && fkt == 0xCD7) || (fb == 0x05 && fkt == 0xC31)) {
@@ -1875,7 +1878,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.7 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v2.9 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -3837,6 +3840,8 @@ void catS(char *d, u32 cap, const char *a) {
     d[k] = 0;
 }
 bool g_optAddr = true, g_optCompass = true, g_optSong = true;  // v1.8.03: Setup's options (optRead; v1.9.18: the time left out)
+bool g_optCmpHdg;     // v2.9: Setup > Compass > The car's heading (hud_compass_heading); without it the arrow points to the north
+bool g_optSongTitle;  // v2.9: Setup > Song title > Title only (hud_song_title)
 bool g_optEta;  // v1.9.18: Setup > HUD: arrival time instead of time left (hud_eta, present = the arrival time)
 bool g_optFast = true;  // v1.9.05: quick redraw on a new turn (v1.9.06: no Setup row, only the switch file hud_fast_off; optRead)
 // v1.9.06 (the owner, 2026-12-11; the drive log: "0:00" and "0:01" in turn nine times before the arrival, the iPhone's arrival time
@@ -4801,12 +4806,13 @@ void miniBar(const Guide &g) {
 // lane cells
 void showBuf(u16 old, u16 now);
 u32 cmpCell(u8 inst, u16 h, int cell, int dir, bool lost, bool night6, int ox, int oy, bool merge);
+int cmpArrow(int dir);
 u32 miniCompass(int dir, bool lost, bool merge) {
   bool night6 = g_night == 1;
   u16 hidden = otherBuf(g_visible);
   callH(kRemoveAll, hidden);
   callHB(kSetLineWidth, hidden, 0);
-  u32 sent = cmpCell(g_inst, hidden, 2, dir, lost, night6, 24, 0, merge);
+  u32 sent = cmpCell(g_inst, hidden, 2, cmpArrow(dir), lost, night6, 24, 0, merge);
   showBuf(g_visible, hidden);
   callH(kRemoveAll, g_visible);
   g_visible = hidden;
@@ -5171,6 +5177,11 @@ u32 cmp6wa(int dir, bool lost) {
   g_visible = hidden;
   return sent;
 }
+// v2.9: the picture for a heading: cells 0 and 2 hold an arrow to where the car goes with north up; the arrow to the north, seen from the car,
+// is the one of the opposite turn. (Cell 4, a 6WA's card, turns with its N anyway.)
+int cmpArrow(int dir) {
+  return g_optCmpHdg ? dir : (16 - dir) & 15;
+}
 // the whole compass for a heading: the picture (card) and the lane cells (tape); returns the polygons sent
 u32 miniCompass(int dir, bool lost, bool merge);
 u32 cmpDraw(int dir, bool lost, bool merge) {
@@ -5187,7 +5198,7 @@ u32 cmpDraw(int dir, bool lost, bool merge) {
     u8 inst = instOf(sl);
     u16 hh = sl == slotOf(g_inst) ? hidden : mirrorHandle(hidden);
     tHB(inst, kRemoveAll, hh, 0);
-    sent += cmpCell(inst, hh, sl ? 2 : 0, dir, lost, night6, sl ? 24 : 31, 0, merge);  // v1.8.04: N white at night on both
+    sent += cmpCell(inst, hh, sl ? 2 : 0, cmpArrow(dir), lost, night6, sl ? 24 : 31, 0, merge);  // v1.8.04: N white at night on both
   }
   showBuf(g_visible, hidden);
   callH(kRemoveAll, g_visible);
@@ -5450,8 +5461,11 @@ void addrStep(const char *song = 0) {  // v1.8.03: song: the song's line in plac
 // starts and every 5 s with hud_debug (a menu change shows within 5 s):
 //   (hud_time_off    Time left before street name: v1.8.03-v1.9.17; v1.9.18: the time left is in the HUD's bitmap, hud_eta)
 //   hud_offnavi_off  Street name and drive time (off navi): the position screen without a route (off: nothing, as up to v1.8)
-//   hud_compass_off  Compass (off navi): the compass and the tape without a route (v1.8.04: also with hud_offnavi_off, the texts empty)
-//   hud_song_off     Song title on change: "♬ title - artist" for kSongMs in the street line when the song changes
+//   hud_compass_off  Compass (off navi) > Off; without it the arrow and the tape without a route (v1.8.04: also with hud_offnavi_off, the
+//                    texts empty); v2.9: the arrow points to the north, with
+//   hud_compass_heading  Compass (off navi) > The car's heading: to where the car goes, north up
+//   hud_song_off     Song title > Off; without it "♬ title - artist" for kSongMs in the street line when the song changes, with
+//   hud_song_title   Song title > Title only (v2.9) the title alone
 const char *const kOptDir = HUD_SWITCHES;
 bool optOff(const char *name) {
   char p[96];
@@ -5498,19 +5512,28 @@ void optRead() {
     g_optEta = eta;
   }
   bool a = !optOff("hud_offnavi_off"), c = !optOff("hud_compass_off"), so = !optOff("hud_song_off");
+  bool st = optOff("hud_song_title");  // v2.9
+  bool ch = optOff("hud_compass_heading");  // v2.9
+  if (ch != g_optCmpHdg) {
+    g_optCmpHdg = ch;
+    g_cmpDir = g_cmpDir >= 0 ? 16 : g_cmpDir;  // drawn once more (compassStep: no direction is 16)
+    g_bgDirty = true;
+    logT(ch ? "CarPlayMenu: HUD: v2.9 options: the compass's arrow: the car's heading" : "CarPlayMenu: HUD: v2.9 options: the compass's arrow: north");
+  }
   bool fa = !optOff("hud_fast_off");  // v1.9.05; v1.9.06: the switch file only (no Setup row)
-  if (said && a == g_optAddr && c == g_optCompass && so == g_optSong && fa == g_optFast)
+  if (said && a == g_optAddr && c == g_optCompass && so == g_optSong && st == g_optSongTitle && fa == g_optFast)
     return;
   said = true;
   g_optAddr = a;
   g_optCompass = c;
   g_optSong = so;
+  g_optSongTitle = st;
   g_optFast = fa;
   char m[260];
   snprintf(m, sizeof m,
            "CarPlayMenu: HUD: v1.8.03 options: position off navi %s, compass %s, song title %s; v1.9.05: quick redraw on a new turn "
            "%s%s",
-           a ? "on" : "off", c ? "on" : "off", so ? "on" : "off", fa ? "on" : "off", fa ? "" : " (hud_fast_off)");
+           a ? "on" : "off", c ? "on" : "off", !so ? "off" : st ? "on (title only)" : "on", fa ? "on" : "off", fa ? "" : " (hud_fast_off)");
   logT(m);
 }
 // v1.9.05 let a street line wider than the 6WB cluster's street cell scroll; v1.9.06 takes it out again (the owner, 2026-12-11, after
@@ -5581,7 +5604,7 @@ const char *songStep() {
     songTidy(a, aa, sizeof aa);
     copyS(line, sizeof line, hangulCar() ? "\xe2\x99\xac " : "\xc2\xbb ");  // "♬ "; v2.4: "» " where the font has no notes
     catS(line, sizeof line, tt);
-    if (aa[0]) {
+    if (aa[0] && !g_optSongTitle) {  // v2.9: Title only
       catS(line, sizeof line, " - ");
       catS(line, sizeof line, aa);
     }
@@ -10209,6 +10232,33 @@ void usbStep() {
   framed = false;
   logT("CarPlayMenu: HUD: v2.1 USB progress over: the street line as it was");
 }
+#include "hudpad.h"  // v2.9: the controller's touchpad in CarPlay (the turn-by-turn-only install's Setup > Touchpad)
+// v2.9: whether this car has the HUD's terminal (82/02 in the MOST registry), for the menu (cpm.cpp showRows): hud_terminals "1" as soon
+// as it is seen, "0" when it was not a minute after the cluster's. Written when it changes
+void termsKeep() {
+  static u32 since;
+  static int kept = -1;
+  if (g_listenOnly || !g_host)
+    return;
+  u32 now = nowMs();
+  if (!since)
+    since = now ? now : 1;
+  int is = g_hostOf[1] ? 1 : now - since > 60000 ? 0 : -1;
+  if (is < 0 || kept == 1 || is == kept)
+    return;
+  if (kept < 0 && optNum("hud_terminals", -1) == is) {
+    kept = is;
+    return;
+  }
+  kept = is;
+  int fd = open(HUD_SWITCHES "hud_terminals", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd < 0)
+    return;
+  long w = write(fd, is ? "1" : "0", 1);
+  (void)w;
+  close(fd);
+  logT(is ? "CarPlayMenu: HUD: v2.9 this car has the HUD's terminal" : "CarPlayMenu: HUD: v2.9 this car has no terminal of a HUD");
+}
 void *worker(void *) {
   u32 lastLog = 0;
   bool probed = false;
@@ -10227,6 +10277,8 @@ void *worker(void *) {
   for (;;) {
     // without a route every 1 s (the file only exists in a session with guidance); 300 ms while an effect runs (the blink's 600 ms phase)
     napFor(g_noFile && !g_shown ? 1000000 : g_shown && (g_fillOn || g_blinkOn) ? 300000 : 500000, kombi);  // v1.9.05
+    if (g_registered)
+      padStep();  // v2.9
     if (!g_registered || !g_host) {  // said once (1.3.2): nothing can be drawn before both
       if (!waitLogged && nowMs() - since > 20000 && g_log) {
         waitLogged = true;
@@ -10298,6 +10350,7 @@ void *worker(void *) {
     }
     if (++dbgTick % 10 == 1) {  // about every 5 s: the menu's "HUD debug log"
       optRead();  // v1.8.03: Setup's options too
+      termsKeep();  // v2.9
       int f = open("/var/opt/hmi/data/rw/carplaymenu/hud_debug", 0);
       int on = f >= 0;
       if (f >= 0)

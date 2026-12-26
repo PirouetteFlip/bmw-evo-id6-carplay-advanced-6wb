@@ -21,8 +21,8 @@ class MenuCarType(unittest.TestCase):
         return [(int(a), int(m), w, l) for a, m, w, l in re.findall(r'\{ (\d+), (\d+), "([^"]+)", "([^"]+)" \}', block)]
 
     def test_table(self):
-        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'mini', 'mini_hud', 'g_series'])  # v1.9.01: G series
-        self.assertIn('const int kNCars = 7;', (ROOT / 'src' / 'cpm.cpp').read_text())
+        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb_hud', 'mini', 'mini_hud', 'g_series'])  # v1.9.01: G series; v2.9: one row for a 6WB
+        self.assertIn('const int kNCars = 6;', (ROOT / 'src' / 'cpm.cpp').read_text())
 
     def test_both_menus_have_the_submenu(self):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
@@ -50,12 +50,12 @@ class MenuCarType(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 for n in z.namelist():
                     body = z.read(n).decode('utf-8')
-                    for i in list(range(26, 32)) + [33, 36, 37, 45, 59, 60, 61, 62]:  # v1.5: 32 (Restart CarPlay), 40 (lane row) gone; v1.8.03: 38, 39 gone
+                    for i in [26, 27, 28, 29, 31, 33, 36, 37, 45, 59, 60, 61]:  # v1.5: 32 (Restart CarPlay), 40 (lane row) gone; v1.8.03: 38, 39 gone
                         self.assertRegex(body, r'(?m)^%d=.+$' % i, n)
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
         radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
-        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [28, 29, 30, 31, 37, 63, 27])  # v1.9.01: G series; v1.9.06: 27 last
+        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [28, 29, 31, 37, 63, 27])  # v1.9.01: G series; v1.9.06: 27 last
 
     def test_main_page_rows(self):
         # one Media/Radio entry only; v1.5.03: "Restart CarPlay" (144) taken out (car: it ended CarPlay, no new session came)
@@ -79,7 +79,7 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
                          ['8', '161', None, '151', '155', None, '196', '207'])  # v1.5: Restart head unit in both menus, no Tests
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
-                         ['120', None, '230', '234', '238', '242', None, '730', '758', None, '147'])  # v2.4: 730;  # v1.8.03: the four options; v1.9.09: header, Debug log; v1.9.16; v1.9.18: no night colours
+                         ['120', '730', '758', '43', None, None, '900', '950', '234', None, '147'])
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('onRestartCarPlay', cpm)
         self.assertNotIn('kModelRestartCarPlay', cpm)
@@ -143,12 +143,10 @@ class MenuCarType(unittest.TestCase):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             app = app_of(ROOT / 'plugin' / f)
             rows = [(c.tag, c.get('action'), c.get('model')) for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, [('button', '120', '205'), ('label', None, '304'), ('checkbox', '230', '231'),
-                                    ('checkbox', '234', '235'), ('checkbox', '238', '239'), ('checkbox', '242', '243'),
-                                    ('separator', None, None), ('button', '730', '733'), ('button', '758', '761'),  # v2.6: the picture by car
-                                     # v2.4: HUD guidance picture;  # v1.9.16; v1.9.18: the night colours' button 480 out
-                                    ('separator', None, None), ('checkbox', '147', '148')],
-                             f)  # v1.8.03: the four options; v1.9.09: the "Display" header, one Debug log row
+            pad = [('button', '43', '203')] if '-hud' in f else []  # v2.9: the full menu has it in iDrive control
+            self.assertEqual(rows, [('button', '120', '205'), ('button', '730', '733'), ('button', '758', '761'), *pad, ('separator', None, None),
+                                    ('label', None, '304'), ('button', '900', '903'), ('button', '950', '953'), ('checkbox', '234', '235'),
+                                    ('separator', None, None), ('checkbox', '147', '148')], f)
 
     def test_folder_buttons_have_arrows(self):  # v1.5.02: "> Name" on the button, the page's title without it
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')

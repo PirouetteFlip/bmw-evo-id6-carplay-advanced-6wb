@@ -8,7 +8,7 @@
 
 [설치](#설치) · [메뉴](#메뉴) · **[찾은 것 모음 (findings)](findings/README.md)** · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
-> **최신 버전은 v2.7입니다.** [6WA 계기판 + HUD 차](#6wa-계기판--hud-컬러-비트맵)에서 컬러 그림이 깨지던 것을 고쳤습니다. v2.6을 설치하신 6WA 차는 꼭 업데이트해 주세요. 6WB 차는 화면이 v2.6과 같습니다. 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
+> **최신 버전은 v2.9입니다.** [컨트롤러 터치패드](#터치패드)로 CarPlay를 움직일 수 있고, [CarPlay 홈](#carplay-홈)이 더 확실하게 열리고, 경로가 없을 때 화살표가 북쪽을 가리킵니다. 6WA 차에 v2.6을 설치하셨다면 꼭 업데이트해 주세요(컬러 그림이 깨지던 것을 v2.7에서 고쳤습니다). 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
 
 ## 개선점과 특장점
 
@@ -17,7 +17,7 @@
 - [**HUD 길 안내가 큰 풀컬러 그림으로 나와요.**](#hud-비트맵-길-안내) 회전 화살표 옆에 남은 거리와 거리 막대, 그다음 회전 또는 남은 시간·거리, 차선까지. 150 m 전부터 화살표가 초록이 돼요. 그림은 셋 중에서 고를 수 있어요. (v2.4, 6WB + HUD)
 - [**6WA 계기판 차도 HUD에 컬러 그림이 나와요.**](#6wa-계기판--hud-컬러-비트맵) (beta) 회전, 남은 거리와 막대, 그다음 회전, 차선, 나침반까지 한 장으로 보여 줘요. (v2.6, 6WA + HUD)
 - [**CarPlay 홈을 버튼 한 번에 열어요.**](#carplay-홈) 미디어 목록에 "CarPlay 홈" 줄이 생겼어요. BMW 차량 숫자 버튼에 즐겨찾기로 등록해서 쓰면 아주 편리해요. (v2.4)
-- [**경로가 없어도 계기판과 HUD가 쉬지 않아요.**](#경로가-없을-때-동도로주행-시간나침반) 지금 달리는 동·도로, 주행 시간, 진행 방향 화살표와 방위띠를 보여 줘요. 방위띠는 22.5°마다 딱 맞춰 돌아요. (v1.9, v2.0, v2.1)
+- [**경로가 없어도 계기판과 HUD가 쉬지 않아요.**](#경로가-없을-때-동도로주행-시간나침반) 지금 달리는 동·도로, 주행 시간, 북쪽을 가리키는 화살표와 방위띠를 보여 줘요. 방위띠는 22.5°마다 딱 맞춰 돌아요. (v1.9, v2.0, v2.1)
 - [**출발할 때 목적지와 남은 시간·거리를 알려 줘요.**](#길-이름-줄-출발-안내노래-제목) 경로를 새로 시작하면 10초 보여 줘요. (v1.9, v2.0)
 - [**곡이 바뀌면 노래 제목이 잠깐 떠요.**](#길-이름-줄-출발-안내노래-제목) "♬ 제목 - 가수"를 5초 보여 줘요. (v1.9)
 - [**이런 것은 Setup에서 하나씩 켜고 끌 수 있어요.**](#setup에서-켜고-끄기) 바꾸면 5초 안에 적용돼요. (v1.9)
@@ -67,7 +67,7 @@
 
 바늘 계기판 가운데에 컬러 화면이 있는 **6WA 계기판에 HUD가 달린 차**(F20·F30 계열 등)에서도 HUD에 풀컬러 그림이 나옵니다(v2.6). 나오는 내용은 위의 6WB 비트맵 확장과 같습니다. 길 이름과 속도는 순정 글자 그대로입니다.
 
-- 메뉴의 **Setup > Car and HUD type**에서 **BMW 6WA cluster**를 골라야 나옵니다.
+- 메뉴의 **Setup > Car and HUD type**에서 **BMW 6WA**를 골라야 나옵니다.
 - 처음부터 켜져 있습니다. Setup > **6WA 계기판 + HUD**에서 **(beta) 컬러 비트맵**과 **기존 화살표** 중에 고릅니다.
 - **기존 화살표**는 HUD에 큰 화살표를 그리고 차선은 그 아래에 따로 보여 줍니다(v2.7).
 - HUD가 없거나 HUD를 꺼서 안내가 계기판에 나올 때는 저절로 기존 화살표로 보여 줍니다.
@@ -83,7 +83,7 @@ Media/Radio 목록에 집 그림이 있는 **CarPlay 홈** 줄이 있습니다(v
 
 **이 줄을 BMW 차량 숫자 버튼에 즐겨찾기로 등록해서 쓰면 아주 편리합니다.** 목록에서 "CarPlay 홈"에 커서를 두고 숫자 버튼을 길게 눌러 저장하면, 다음부터는 어느 화면에서든 그 버튼 한 번으로 CarPlay 홈이 열립니다.
 
-메뉴의 **CarPlay directions in HUD**가 켜져 있고 아이폰이 CarPlay로 연결되어 있을 때 동작합니다.
+메뉴의 **CarPlay directions in HUD**가 켜져 있고 아이폰이 CarPlay로 연결되어 있을 때 동작합니다. v2.9부터 지도가 늦게 떠도 기다렸다가 홈으로 가고, 홈이 열리면 커서를 왼쪽으로 한 칸 옮겨 지도 테두리가 하얗게 남지 않게 합니다.
 
 ### 경로가 없을 때: 동·도로·주행 시간·나침반
 
@@ -95,8 +95,8 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 - **길 이름 칸**: 지금 달리는 곳의 "동 · 도로". 순정 내비가 동이나 도로가 바뀔 때 보내는 위치를 씁니다. 도로가 없으면 동만 보여 줍니다.
 - **거리 칸**: 주행 시간("0:05"). 헤드유닛이 켜진 채 시동만 껐다 켜면 0:00부터 다시 셉니다.
-- **그림 칸과 차선 칸**: 진행 방향 화살표와 방위띠. v2.1부터 그림 칸은 나침반판 대신, 북쪽을 위로 둔 채 차가 가는 방향을 가리키는 화살표입니다(계기판 약 95 px, 폴리곤 HUD도 같게). 동서남북은 방위띠에서 볼 수 있고, 북쪽이 위인 지도를 보듯 화살표로 그리면 차가 향하는 방향을 더 쉽게 알아볼 수 있어서 바꿨습니다. 순정 GPS의 진행 방향으로 16방위(22.5°마다)를 그리고, 칸 경계를 3° 넘어야 바뀌며 시속 5 km 미만에서는 방향을 바꾸지 않습니다. 계기판과 HUD가 같은 순간에 바뀝니다. GPS가 끊기면 회색으로 멈춥니다.
-- **HUD 그림이 비트맵이면**(6WA의 컬러 비트맵도) HUD는 한 장 그림입니다: 왼쪽에 진행 방향 화살표, 오른쪽에 운행 시간과 운행 거리, 아래에 방위띠(N E S W 글자와 45°·22.5° 막대, N은 빨강).
+- **그림 칸과 차선 칸**: 화살표와 방위띠. v2.9부터 화살표는 나침반 바늘처럼 **북쪽**을 가리키고, 방위띠는 차가 가는 방향을 보여 줍니다. Setup > **경로 없을 때 나침반**에서 "차 진행 방향"을 고르면 v2.1~v2.7처럼 북쪽을 위로 둔 채 화살표가 차가 가는 방향을 가리킵니다(계기판 약 95 px, 폴리곤 HUD도 같게). 순정 GPS의 진행 방향으로 16방위(22.5°마다)를 그리고, 칸 경계를 3° 넘어야 바뀌며 시속 5 km 미만에서는 방향을 바꾸지 않습니다. 계기판과 HUD가 같은 순간에 바뀝니다. GPS가 끊기면 회색으로 멈춥니다.
+- **HUD 그림이 비트맵이면**(6WA의 컬러 비트맵도) HUD는 한 장 그림입니다: 왼쪽에 화살표, 오른쪽에 운행 시간과 운행 거리, 아래에 방위띠(N E S W 글자와 45°·22.5° 막대, N은 빨강).
 - 길 안내가 시작되면 길 안내 화면으로 바뀌고, 끝나면 다시 돌아옵니다. 단속카메라 경고 때는 HUD가 경고에 양보합니다.
 
 ![경로 없을 때 나침반: 낮, 밤(v1.8.03까지), 밤(v1.9)](docs/design/v1.9-compass-ko.png)
@@ -109,32 +109,44 @@ CarPlay 길 안내가 없을 때(안심주행 등)도 계기판과 HUD의 길 �
 
 - **길 안내 중**: 길 이름. 도착까지 남은 시간은 v2.0부터 HUD 그림에 있어 길 이름 앞에 붙이지 않습니다(v1.9는 "0:12 · 길 이름").
 - **출발 안내**: 경로를 새로 불러오면 길 이름 줄에 목적지를 10초 보여 줍니다. GPS를 잡기 전이면 출발 그림과 함께 첫 회전이 올 때까지 보여 줍니다. 남은 시간과 거리는 HUD 그림에 나옵니다.
-- **노래 제목**: 곡이 바뀌면 "♬ 제목 - 가수"를 5초 보여 줍니다(글꼴에 ♬가 없는 차는 "» 제목 - 가수"). 괄호 부분(Feat. 등)은 뺍니다. 경로가 없을 때도 뜨고, 단속카메라 경고 중에는 계기판에만 띄웁니다. CarPlay를 연결할 때 이미 나오던 곡은 띄우지 않습니다.
+- **노래 제목**: 곡이 바뀌면 "♬ 제목 - 가수"를 5초 보여 줍니다(글꼴에 ♬가 없는 차는 "» 제목 - 가수"). 괄호 부분(Feat. 등)은 뺍니다. 경로가 없을 때도 뜨고, 단속카메라 경고 중에는 계기판에만 띄웁니다. CarPlay를 연결할 때 이미 나오던 곡은 띄우지 않습니다. v2.9부터 Setup > **노래 제목**에서 안 뜨기 / 제목만 / 제목 - 가수 중에 고릅니다.
 - **길 안내 끝**: 목적지 근처면 "목적지 도착"을 5초 보여 주고 비웁니다(v2.0: 아이폰이 보내는 길 이름이 한자면 中文, 한글도 한자도 아니면 영어). 길 안내를 직접 멈추면 1초 뒤 비웁니다.
 - v2.4부터 일부 차에서 긴 길 이름의 앞 글자가 잘리던 것을 고쳤습니다.
 - 긴 줄은 화면 폭에서 잘립니다(계기판 한글 약 10자, HUD 약 12자). 칸마다 쓸 수 있는 글자와 길이는 [findings/hud-texts.md](findings/hud-texts.md)에 정리했습니다.
 
 ### Setup에서 켜고 끄기
 
-![Setup 메뉴 예시](docs/design/menu-setup-v2.6-ko.png)
+![Setup 메뉴 예시](docs/design/menu-setup-v2.9-ko.png)
 
-Media/Radio → CarPlay Advanced Settings → Setup의 줄입니다. 처음 설치하면 도착 시각 줄만 꺼져 있고 나머지는 켜져 있습니다. 바꾸면 5초 안에 적용됩니다.
+Media/Radio → CarPlay Advanced Settings → Setup의 줄입니다. 처음 설치하면 아래 줄이 켜져 있습니다. 바꾸면 5초 안에 적용됩니다.
 
 | 옵션 | 켜면 | 끄면 |
 | --- | --- | --- |
-| HUD: arrival time instead of time left | HUD 그림에 도착 시각 "14:32" | 남은 시간 "0:12" (기본) |
 | Street name and drive time (off navi) | 경로 없을 때 "동 · 도로"와 주행 시간 | 글자 칸을 비움 |
-| Compass (off navi) | 경로 없을 때 진행 방향 화살표와 방위띠 | 그림 칸·차선 칸을 비움 |
-| Song title on change | 곡이 바뀌면 "♬ 제목 - 가수" 5초 | 띄우지 않음 |
 
-HUD 그림은 차종별 폴더에서 고릅니다(v2.6). 내 차에 맞는 폴더만 보시면 되고, 다른 폴더는 바꿔도 내 차에 영향이 없습니다.
+나머지는 쪽을 열어 고릅니다. **고른 차종에 맞는 줄만 보입니다**(v2.9). 안 보이는 줄이 있으면 [차종](#차종-고르기)부터 확인해 주세요. "Other (automatic)"을 고르면 모두 보입니다.
 
 | 폴더 | 고르는 것 | 해당하는 차 |
 | --- | --- | --- |
-| > 6WB cluster + HUD (6WB 계기판 + HUD) | (beta) 비트맵 확장(기본) / 기존 비트맵 / 폴리곤 | 차종이 "BMW 6WB cluster + HUD" |
-| > 6WA cluster + HUD (6WA 계기판 + HUD) | (beta) 컬러 비트맵(기본) / 기존 화살표 | 차종이 "BMW 6WA cluster"이고 HUD가 있는 차 |
+| > 6WB cluster + HUD (6WB 계기판 + HUD) | (beta) 비트맵 확장(기본) / 기존 비트맵 / 폴리곤, 도착 시각 | 차종이 "BMW 6WB"이고 HUD가 있는 차 |
+| > 6WA cluster + HUD (6WA 계기판 + HUD) | (beta) 컬러 비트맵(기본) / 기존 화살표, 도착 시각 | 차종이 "BMW 6WA"이고 HUD가 있는 차 |
+| > Touchpad (터치패드) | [터치패드](#터치패드) 켜기, 톡 치면 선택, 감도 (v2.9) | iDrive 6 |
+| > Song title (노래 제목) | 안 뜨기 / 제목만 / 제목 - 가수(기본) (v2.9) | G 시리즈가 아닌 차 |
+| > Compass (off navi) (경로 없을 때 나침반) | 안 뜨기 / 북쪽(기본) / 차 진행 방향 (v2.9). 안 뜨기면 그림 칸·차선 칸을 비움 | MINI + HUD, G 시리즈가 아닌 차 |
+
+**도착 시각**(HUD: arrival time instead of time left)은 HUD 그림에 남은 시간 "0:12" 대신 도착 시각 "14:32"를 보여 줍니다. 비트맵을 골랐을 때만 줄이 보입니다(v2.9).
 
 경로 없을 때 길 이름과 나침반은 따로 켜고 끌 수 있습니다. 둘 다 끄면 경로가 없을 때 v1.8처럼 화면을 비웁니다.
+
+### 터치패드
+
+iDrive 6 차에서 컨트롤러 위의 터치패드로 CarPlay를 움직입니다(v2.9). 처음에는 꺼져 있습니다.
+
+- **켜기**: Setup > **Touchpad (터치패드)** > Enable touchpad를 켜고 **Restart head unit**을 누릅니다.
+- **밀면 움직이고, 톡 치면 선택합니다.** 노브도 그대로 쓸 수 있습니다. 톡 쳐서 선택하는 것이 불편하면 "Tap touchpad as click"을 끄세요.
+- **감도**는 낮음(기본) / 중간 / 높음입니다. 바꾼 뒤에는 헤드유닛을 다시 시작해야 적용됩니다.
+- 빠르게 민 것이 가끔 두 칸 움직일 수 있습니다.
+- 되지 않거나 이상하면 끄고 다시 시작하면 원래대로 돌아갑니다.
 
 ### USB로 설치·로그 복사·재시작
 
@@ -176,7 +188,7 @@ v2.5에서 경고 때 **HUD의 거리 막대**가 빠지던 것을 고쳤습니�
 - **HUD, 기존 비트맵과 폴리곤**: 속도 옆의 순정 막대. 막대가 있는 동안 km/h 자리에 나옵니다.
 - 500 m에서 꽉 찬 상태로 시작해 부드럽게 줄어들고, 0 m가 되거나 길 안내가 끝나면 사라집니다.
 - 단속카메라 경고 중에는 HUD의 순정 막대가 카메라까지 거리를 보여 주고, 계기판 막대는 CarPlay 거리를 계속 보여 줍니다. 경고가 끝나면 HUD도 CarPlay 거리로 돌아옵니다.
-- 메뉴의 차종(Setup > Car and HUD type)이 **BMW 6WB** 또는 **BMW 6WB + HUD**일 때만 씁니다.
+- 메뉴의 차종(Setup > Car and HUD type)이 **BMW 6WB**일 때만 씁니다.
 
 ### 길 안내 화살표
 
@@ -213,7 +225,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 
 ## 원본과 차이
 
-**이 수정판 최신: v2.7** / **비교 기준: bugfinderx 1.6.4**. 6WB 계기판 + HUD 차에서 보이는 차이입니다. 원본의 그 뒤 버전은 아래 "원본 반영 버전"에 적었습니다.
+**이 수정판 최신: v2.9** / **비교 기준: bugfinderx 1.6.4**. 6WB 계기판 + HUD 차에서 보이는 차이입니다. 원본의 그 뒤 버전은 아래 "원본 반영 버전"에 적었습니다.
 
 | 보이는 곳 | 원본 | 이 수정판 |
 | --- | --- | --- |
@@ -229,9 +241,9 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | 차선 안내 | 화살표 밑 작은 줄 | 계기판은 순정 차선 자리, HUD는 그림 아래쪽에 8차선까지 (v1.8, v2.0). 갈 방향을 눈에 띄게 |
 | 길 안내 화살표 크기 | 그림 칸의 일부 | 그림 칸 가득 (v1.8) |
 | 길 안내가 끝날 때 | 마지막 화살표가 남을 수 있음 | 목적지 근처면 "목적지 도착" 5초 뒤 화면을 비움 (v1.8). 길 안내를 멈추면 1초 뒤 (v1.9) |
-| 경로가 없을 때 | 비어 있음 | "동 · 도로", 주행 시간, 진행 방향 화살표와 방위띠 (v1.9, v2.1) |
+| 경로가 없을 때 | 비어 있음 | "동 · 도로", 주행 시간, 북쪽 화살표와 방위띠 (v1.9, v2.9) |
 | 길 이름 줄 | 길 이름 | 길 이름, 출발할 때 목적지 10초, 곡이 바뀌면 노래 제목 5초 (v1.9, v2.0) |
-| 설정 | 다음 회전 보기, 긴 길 이름 줄이기 | HUD 그림 고르기, 도착 시각/남은 시간, 경로 없을 때 길 이름·주행 시간, 나침반, 노래 제목을 따로 고름 (v1.9~v2.4) |
+| 설정 | 다음 회전 보기, 긴 길 이름 줄이기 | HUD 그림 고르기, 도착 시각/남은 시간, 경로 없을 때 길 이름·주행 시간, 나침반, 노래 제목을 따로 고름 (v1.9~v2.9), iDrive 6 터치패드 (v2.9) |
 | HUD 거리 글자 | 시동 뒤 오른쪽으로 밀려 나올 때가 있음 (이 차) | 경로가 시작될 때마다 바로잡음 (v1.8), CarPlay 연결 뒤 첫 글자 전에도 (v1.9) |
 | 시동 직후 HUD | - | 순정 내비가 부팅 40초쯤 HUD를 준비하며 지운 화면을 다시 그림 (v1.9) |
 | 순정 내비가 계기판 그림을 다시 만들 때 | HUD가 멈추거나 화살표·차선이 사라질 수 있음 | 확인한 칸에만 그리고, 끝날 때까지 기다렸다가 전체를 다시 그림 (v1.7) |
@@ -272,8 +284,8 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | --- | --- |
 | 6WB 디지털 계기판 + HUD | 위 차이가 모두 적용됩니다 (만든 사람의 차, BMW F33 LCI) |
 | 6WB 디지털 계기판, HUD 없음 | 계기판 쪽은 모두 적용. 카메라 경고 중에는 CarPlay 그림이 잠시 멈춥니다 |
-| 6WA 계기판 + HUD | 메뉴에서 BMW 6WA cluster를 고르면 HUD에 [컬러 비트맵](#6wa-계기판--hud-컬러-비트맵) (beta) |
-| 6WA 계기판, HUD 없음 | 메뉴에서 BMW 6WA cluster를 고르면 출발 안내·경로 없을 때 화면까지. 화살표와 차선 그림은 원본 그대로 (확인 안 함) |
+| 6WA 계기판 + HUD | 메뉴에서 BMW 6WA를 고르면 HUD에 [컬러 비트맵](#6wa-계기판--hud-컬러-비트맵) (beta) |
+| 6WA 계기판, HUD 없음 | 메뉴에서 BMW 6WA를 고르면 출발 안내·경로 없을 때 화면까지. 화살표와 차선 그림은 원본 그대로 (확인 안 함) |
 | MINI | 서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)를 권장합니다 ([차종 고르기](#차종-고르기)). 이 수정판의 "MINI" 줄은 그분 판의 HUD 그리기를 옮긴 것 (확인 안 함) |
 | Ethernet KOMBI (G 시리즈 등) | 메뉴에서 BMW G series를 고르면 대구ll오사방 님 G30 수정(복합 차선, 차선 안정, 거절 처리). 화살표 그림은 계기판(KOMBI)이 그립니다 |
 
@@ -311,16 +323,15 @@ ghackt의 설치 앱(CarPlay Advanced Installer)으로 설치하면 이 수정�
 
 | 내 차 계기판 | 고를 줄 |
 | --- | --- |
-| 6WB 디지털 계기판 + HUD | **BMW 6WB cluster + HUD** |
-| 6WB 디지털 계기판, HUD 없음 | **BMW 6WB cluster** |
-| 6WA 아날로그 계기판 (HUD 있어도) | **BMW 6WA cluster** |
+| 6WB 디지털 계기판 (HUD 있어도, 없어도) | **BMW 6WB** |
+| 6WA 아날로그 계기판 (HUD 있어도) | **BMW 6WA** |
 | MINI | **MINI**, HUD가 있으면 **MINI + HUD** (아래 MINI 안내) |
 | G 시리즈 (이더넷 계기판, 예: G30) | **BMW G series (Ethernet cluster)** |
 | 그 밖의 차, 잘 모를 때 | **Other (automatic)** (맨 아래 줄) |
 
-v2.0부터 "Automatic"은 이름이 **Other (automatic)**으로 바뀌어 목록 맨 아래에 있습니다. 이미 Automatic을 쓰던 분은 설정이 그대로입니다. 이 줄에서 계기판이 6WB로 판별되면 "BMW 6WB cluster"를 고른 것과 똑같이 동작합니다. 그래도 6WB 차는 6WB 줄을 직접 고르는 것이 확실합니다(HUD 유무는 판별하지 않음).
+v2.0부터 "Automatic"은 이름이 **Other (automatic)**으로 바뀌어 목록 맨 아래에 있습니다. 이미 Automatic을 쓰던 분은 설정이 그대로입니다. 이 줄에서 계기판이 6WB로 판별되면 "BMW 6WB"를 고른 것과 똑같이 동작합니다. 그래도 6WB 차는 6WB 줄을 직접 고르는 것이 확실합니다. v2.9부터 6WB 줄은 하나이고 HUD는 알아서 찾습니다. 전에 고르신 줄은 그대로 이어집니다.
 
-**6WA 차는 BMW 6WA cluster를 직접 골라야** HUD 컬러 비트맵, 출발 안내, 경로 없을 때 동·도로·주행 시간·나침반이 나옵니다. **G 시리즈는 BMW G series 줄을 골라야** 오사방님 수정(복합 차선, 거절 처리 등)이 적용됩니다.
+**6WA 차는 BMW 6WA를 직접 골라야** HUD 컬러 비트맵, 출발 안내, 경로 없을 때 동·도로·주행 시간·나침반이 나옵니다. **G 시리즈는 BMW G series 줄을 골라야** 오사방님 수정(복합 차선, 거절 처리 등)이 적용됩니다.
 
 **MINI 안내.** MINI는 이 수정판에서 시험해 본 적이 없습니다. MINI에는 **서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)로 설치하시길 권장합니다.** MINI 실차에서 만들고 계속 고치는 판으로, 안드로이드 앱과 Windows 프로그램이 있습니다. 회전, 거리, 차선, 카메라를 HUD에 크게 그리는 [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View)도 이 앱으로 설치합니다. 이 수정판의 "MINI" 줄은 그분 판의 실차 수정을 허락받아 옮긴 것입니다.
 
@@ -333,20 +344,20 @@ Media/Radio → **CarPlay Advanced Settings**. (iDrive 6은 차에 앱 기능(A4
 | CarPlay directions in HUD | CarPlay 길 안내를 계기판과 HUD에 띄우기 (켜고 끄기) |
 | > Setup | 아래 설정 모음 |
 | &nbsp;&nbsp;> Car and HUD type | 계기판·HUD 종류. 내 차에 맞는 줄을 직접 고릅니다 ([차종 고르기](#차종-고르기)) |
-| &nbsp;&nbsp;Debug log | 문제를 찾을 때 켜는 자세한 로그 (처음 설치하면 켜짐) |
-| &nbsp;&nbsp;HUD: arrival time instead of time left | HUD 그림에 남은 시간 대신 도착 시각 (기본 꺼짐) |
+| &nbsp;&nbsp;> 6WB cluster + HUD (6WB 계기판 + HUD) | (beta) 비트맵 확장(기본), 기존 비트맵, 폴리곤 중 하나 ([설명](#hud-비트맵-길-안내)). 비트맵이면 도착 시각 줄도 있음 (기본 꺼짐) |
+| &nbsp;&nbsp;> 6WA cluster + HUD (6WA 계기판 + HUD) | (beta) 컬러 비트맵(기본), 기존 화살표 중 하나 ([설명](#6wa-계기판--hud-컬러-비트맵)). 비트맵이면 도착 시각 줄도 있음 (기본 꺼짐) |
+| &nbsp;&nbsp;> Touchpad (터치패드) | 컨트롤러 터치패드로 CarPlay 움직이기 (기본 꺼짐, iDrive 6, [설명](#터치패드), v2.9) |
+| &nbsp;&nbsp;> Song title (노래 제목) | 곡이 바뀌면 도로 이름 칸에 5초: 안 뜨기, 제목만, "♬ 제목 - 가수"(기본) 중 하나 (v2.9) |
+| &nbsp;&nbsp;> Compass (off navi) (경로 없을 때 나침반) | 경로가 없을 때 화살표와 방위띠: 안 뜨기, 북쪽(기본), 차 진행 방향 중 하나 (v2.9). 아래 줄과 따로 동작하고, 이것만 켜면 글자 칸은 비웁니다. 밤에는 N이 흰색 |
 | &nbsp;&nbsp;Street name and drive time (off navi) | 경로가 없을 때 "동 · 도로"와 주행 시간 (기본 켜짐) |
-| &nbsp;&nbsp;Compass (off navi) | 경로가 없을 때 진행 방향 화살표와 방위띠 (기본 켜짐). v1.8.04: 위 줄과 따로 동작하고, 이것만 켜면 글자 칸은 비웁니다. 밤에는 N이 흰색 |
-| &nbsp;&nbsp;Song title on change | 곡이 바뀌면 도로 이름 칸에 "♬ 제목 - 가수" 5초 (기본 켜짐) |
-| &nbsp;&nbsp;> 6WB cluster + HUD (6WB 계기판 + HUD) | (beta) 비트맵 확장(기본), 기존 비트맵, 폴리곤 중 하나 ([설명](#hud-비트맵-길-안내)) |
-| &nbsp;&nbsp;> 6WA cluster + HUD (6WA 계기판 + HUD) | (beta) 컬러 비트맵(기본), 기존 화살표 중 하나 ([설명](#6wa-계기판--hud-컬러-비트맵)) |
+| &nbsp;&nbsp;Debug log | 문제를 찾을 때 켜는 자세한 로그 (처음 설치하면 켜짐) |
 | Copy logs to USB | 로그를 꽂아 둔 USB 맨 위에 복사 |
 | Install update from USB | USB 맨 위의 `CPA_own_v…` 폴더 중 가장 높은 버전 설치 |
 | Restart head unit | 헤드유닛 재시작 (CarPlay 연결 중에만) |
 
 Media/Radio 목록에는 이 메뉴와 따로 **CarPlay 홈** 줄도 있습니다([CarPlay 홈](#carplay-홈)).
 
-줄을 고르면 오른쪽에 짧은 설명이 뜹니다. 헤드유닛 언어가 한국어면 메뉴가 한국어로, 간체 중국어면 중국어로 나옵니다(중국어는 v2.0, 차에서 아직 못 봄). Car and HUD type과 Debug log는 다음 CarPlay 연결부터, 나머지 Setup 줄은 5초 안에 적용됩니다. 아래 세 버튼은 줄 옆 네모 상자에 체크 표시가 떠야 완료된 것입니다. Install update from USB와 Copy logs to USB는 성공하면 체크가 남고(Install은 성공하면 헤드유닛이 바로 다시 시작), Restart head unit은 5초 뒤 사라집니다. 로그 복사는 체크 표시가 뜬 뒤 몇 초 더 기다렸다가 USB를 빼 주세요.
+줄을 고르면 오른쪽에 짧은 설명이 뜹니다. 헤드유닛 언어가 한국어면 메뉴가 한국어로, 간체 중국어면 중국어로 나옵니다(중국어는 v2.0, 차에서 아직 못 봄). 고른 차종에 맞지 않는 Setup 줄은 보이지 않습니다(v2.9). Car and HUD type과 Debug log는 다음 CarPlay 연결부터, 터치패드 켜기와 감도는 헤드유닛을 다시 시작한 뒤부터, 나머지 Setup 줄은 5초 안에 적용됩니다. 아래 세 버튼은 줄 옆 네모 상자에 체크 표시가 떠야 완료된 것입니다. Install update from USB와 Copy logs to USB는 성공하면 체크가 남고(Install은 성공하면 헤드유닛이 바로 다시 시작), Restart head unit은 5초 뒤 사라집니다. 로그 복사는 체크 표시가 뜬 뒤 몇 초 더 기다렸다가 USB를 빼 주세요.
 
 <details><summary>USB 버튼 자세히</summary>
 
@@ -405,7 +416,10 @@ v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 H
 | `hud_bitmap_basic`, `hud_polygon` | 없음 | Setup의 6WB 계기판 + HUD. 앞의 것은 기존 비트맵, 뒤의 것은 폴리곤. 둘 다 없으면 비트맵 확장 (v2.4) |
 | `hud_6wa_arrows` | 없음 | Setup의 6WA 계기판 + HUD. 있으면 기존 화살표, 없으면 컬러 비트맵 (v2.6) |
 | `hud_eta` | 없음 | Setup의 도착 시각. 파일이 있으면 남은 시간 대신 도착 시각 |
-| `hud_offnavi_off`, `hud_compass_off`, `hud_song_off` | 없음 | Setup의 나머지 세 줄. 파일이 있으면 꺼짐 |
+| `hud_offnavi_off` | 없음 | Setup의 경로 없을 때 도로와 주행 시간. 파일이 있으면 꺼짐 |
+| `hud_compass_off`, `hud_compass_heading` | 없음 | Setup의 경로 없을 때 나침반. 앞의 것은 안 뜨기, 뒤의 것은 차 진행 방향. 둘 다 없으면 북쪽 (v2.9) |
+| `hud_song_off`, `hud_song_title` | 없음 | Setup의 노래 제목. 앞의 것은 안 뜨기, 뒤의 것은 제목만. 둘 다 없으면 제목 - 가수 (v2.9) |
+| `pad_try`, `pad_tap_off`, `touchpad_mm` | 없음 | Setup의 터치패드. 켜짐, 톡 쳐서 선택 끔, 감도(100 / 175 / 250) (v2.9) |
 | `hud_street_max` | 없음 | 6–64: 긴 도로 이름을 반각 그만큼으로 줄임 (v1.8.03까지의 *Show the next turn*, *Shorten long street names*는 뺐음) |
 | `hud_art_big` | 0 | 1이면 차선 정보가 없을 때 화살표를 그림 칸 가득 그림 |
 | `hud_art` | 1 | 0이면 예전 그림 (새 그림이 이상할 때 비교용, v1.3) |
@@ -472,7 +486,7 @@ v1.7까지는 HUD 차선 안내 칸(35·36번, 184×17)에 그림을 보내도 H
 - `src/`, `tools/`, `tests/`, `build.sh`, `carplay-advanced.sh`: 원본 소스에 이 수정판의 변경을 더한 것. 주로 바뀐 파일은 `src/hud.h`, `src/hudshapes.h`, `src/rghook.c`, `src/cpm.cpp`, `src/texts.py`, `plugin/CarPlayMenu.xml`, `plugin/usb.sh`, `build.sh`, `carplay-advanced.sh`이고, 새 그림은 `src/hudart.h`(`tools/hud_art.py`와 `tools/hud_art_fit.py`가 `tools/art`의 그림 코드로 만듦)와 화면별 화소 그림 `src/hudartpx.h`(`tools/hud_art_px.py`, v1.7)입니다.
 - `plugin/`: 빌드한 설치 파일.
 - `docs/upstream/`: 원본 1.5.0의 README와 변경 기록, 그대로.
-- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.3` … `v2.7`)가 있습니다. v0.3은 main 기록 밖에 있어 태그로만 볼 수 있습니다.
+- 커밋은 원본 1.5.0에서 시작하고, 버전마다 태그(`v0.3` … `v2.9`)가 있습니다. v0.3은 main 기록 밖에 있어 태그로만 볼 수 있습니다.
 - `docs/install/`: 설치 안내서. `docs/design/`: README 그림(`tools/pics/make_readme_pics.py`로 만듦). `findings/`: 이 차에서 찾은 것 모음(칸 번호, 색 번호, 그리는 규칙).
 
 </details>
@@ -495,13 +509,13 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
-> **The latest version is v2.7**: the colour picture on the HUD of [cars with a 6WA cluster](#6wa-cluster--hud-the-colour-bitmap) is no longer garbled. If you have v2.6 on a 6WA car, please update. On a 6WB the screens are v2.6's. What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
+> **The latest version is v2.9**: the [controller's touchpad](#touchpad) works in CarPlay, [CarPlay Home](#carplay-home) opens more surely, and the arrow without a route points to the north. If you have v2.6 on a 6WA car, please update (its colour picture was garbled; fixed in v2.7). What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 **What's better than upstream (ghackt).** Click for pictures and details.
 - [**The HUD's guidance as one large full-colour picture.**](#hud-bitmap-guidance) The turn with its distance and a distance bar, the turn after or the time and distance left, and the lanes; the arrow turns green from 150 m. One of three pictures to choose (v2.4; 6WB + HUD).
 - [**A colour picture on the HUD of cars with a 6WA cluster too.**](#6wa-cluster--hud-the-colour-bitmap) (beta) The turn, its distance and a bar, the turn after, the lanes and a compass in one picture (v2.6, 6WA + HUD).
 - [**CarPlay's home screen with one press.**](#carplay-home) A "CarPlay Home" row in the media list; stored as a favourite on one of the BMW's number buttons it is very convenient (v2.4).
-- [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, an arrow of your heading and a heading tape that turns in whole 22.5-degree steps (v1.9, v2.0, v2.1).
+- [**The cluster and the HUD work without a route too.**](#without-a-route-district-road-driving-time-compass) The district and road you are on, the driving time, an arrow to the north and a heading tape that turns in whole 22.5-degree steps (v1.9, v2.0, v2.1).
 - [**A departure line**](#the-street-line-departure-song) with the destination for 10 s when a route starts (v1.9, v2.0).
 - [**A new song's title for 5 s.**](#the-street-line-departure-song) "♬ title - artist" (v1.9).
 - [**These switch in Setup**](#setup-options), applied within 5 s (v1.9).
@@ -551,7 +565,7 @@ What the extended bitmap shows:
 
 Cars with a **6WA cluster (analogue dials with a colour screen between them) and a HUD** (F20, F30 series and others) get a full-colour picture on the HUD too (v2.6). It shows what the 6WB's extended bitmap above does; the street name and the speed stay the car's own texts.
 
-- It needs **BMW 6WA cluster** in **Setup > Car and HUD type**.
+- It needs **BMW 6WA** in **Setup > Car and HUD type**.
 - It is on from the start. Setup > **6WA cluster + HUD** has two choices: **(beta) Colour bitmap** and **Original arrows**.
 - **Original arrows** on the HUD: a large arrow, with the lanes in a row of their own under it (v2.7).
 - Without a HUD, or with the HUD switched off so that the guidance shows in the cluster, the original arrows show by themselves.
@@ -567,7 +581,7 @@ The Media/Radio list has a **CarPlay Home** row with a house in front (v2.4). It
 
 **Stored as a favourite on one of the BMW's number buttons it is very convenient**: put the cursor on "CarPlay Home" in the list and hold a number button to store it; from then on one press of that button opens CarPlay's home screen from anywhere.
 
-It works with the menu's **CarPlay directions in HUD** on and an iPhone connected with CarPlay.
+It works with the menu's **CarPlay directions in HUD** on and an iPhone connected with CarPlay. From v2.9 a map that is slow to come is waited for, and once the home screen is open the cursor moves one step to the left, so the map's bright frame does not stay.
 
 ### Without a route: district, road, driving time, compass
 
@@ -578,8 +592,8 @@ It works with the menu's **CarPlay directions in HUD** on and an iPhone connecte
 Without CarPlay directions (just driving) the cluster's and the HUD's guidance places are used too.
 - **Street line**: "district · road" where you are, from the position the built-in navigation sends when either changes; the district alone without a road.
 - **Distance cell**: the driving time ("0:05"). Switching the engine off and on with the head unit still on starts it again from 0:00.
-- **Picture and lane cells**: an arrow of your heading and a heading tape. From v2.1 the picture cell has, instead of the compass card, an arrow pointing the way the car goes with north up (about 95 px on the cluster; the polygon HUD the same): north, east, south and west are on the tape, and an arrow on a north-up picture, as on a north-up map, shows more easily where the car is pointing. 16 points (22.5 degrees) from the built-in GPS's heading, changed 3 degrees past a step's edge and never below 5 km/h, the cluster and the HUD at the same moment; grey when the GPS is lost.
-- **With a bitmap** (the 6WA's colour bitmap too) the HUD has one picture: an arrow of your heading, the drive's time and distance, the heading tape (N E S W, bars at 45 and 22.5 degrees, N red).
+- **Picture and lane cells**: an arrow and a heading tape. From v2.9 the arrow points to the **north**, as a compass needle, and the tape shows where the car is heading. With "The car's heading" in Setup > **Compass (off navi)** the arrow points the way the car goes with north up, as from v2.1 to v2.7 (about 95 px on the cluster; the polygon HUD the same). 16 points (22.5 degrees) from the built-in GPS's heading, changed 3 degrees past a step's edge and never below 5 km/h, the cluster and the HUD at the same moment; grey when the GPS is lost.
+- **With a bitmap** (the 6WA's colour bitmap too) the HUD has one picture: the arrow, the drive's time and distance, the heading tape (N E S W, bars at 45 and 22.5 degrees, N red).
 - A route switches to the guidance screen and back at its end. During a speed-camera warning the HUD gives way.
 
 ![The compass without a route: day, night up to v1.8.03, night v1.9](docs/design/v1.9-compass.png)
@@ -591,32 +605,44 @@ At night the cluster's ticks are orange, so a red N was hard to see. From v1.9 t
 A new song's photo is under "Without a route" above.
 - **Guiding**: the street. From v2.0 the time left is in the HUD picture, not before the street name (v1.9: "0:12 · street").
 - **Departure**: a newly loaded route shows its destination in the street line for 10 s; before a GPS fix with the start picture, until the first turn. The time and distance left are in the HUD picture.
-- **Song title**: a new song shows "♬ title - artist" for 5 s ("» title - artist" where the font has no ♬), without the parts in brackets (Feat. and the like); without a route too; on the cluster only during a speed-camera warning; not for the song already playing when CarPlay connects.
+- **Song title**: a new song shows "♬ title - artist" for 5 s ("» title - artist" where the font has no ♬), without the parts in brackets (Feat. and the like); without a route too; on the cluster only during a speed-camera warning; not for the song already playing when CarPlay connects. From v2.9 Setup > **Song title** has Off / Title only / Title - artist.
 - **End of a route**: near the destination "목적지 도착" for 5 s, then cleared (v2.0: "到达目的地" when the iPhone's street names are in Han characters, "Arrived" when neither Hangul nor Han); a route you stop is cleared after 1 s.
 - From v2.4 a long street name no longer loses its first letters on some cars.
 - A long line is cut at the screen's width (about 10 Hangul on the cluster, 12 on the HUD). What each text cell takes: [findings/hud-texts.md](findings/hud-texts.md#english).
 
 ### Setup options
 
-![The Setup menu, an illustration](docs/design/menu-setup-v2.6.png)
+![The Setup menu, an illustration](docs/design/menu-setup-v2.9.png)
 
-The rows of Media/Radio -> CarPlay Advanced Settings -> Setup: after the install all on but the arrival time, applied within 5 s of a change.
+The rows of Media/Radio -> CarPlay Advanced Settings -> Setup: this one is on after the install, applied within 5 s of a change.
 
 | Option | On | Off |
 | --- | --- | --- |
-| HUD: arrival time instead of time left | the arrival time "14:32" in the HUD picture | the time left "0:12" (default) |
 | Street name and drive time (off navi) | "district · road" and the driving time without a route | the text cells empty |
-| Compass (off navi) | the heading arrow and tape without a route | the picture and lane cells empty |
-| Song title on change | "♬ title - artist" for 5 s on a new song | not shown |
 
-The HUD's picture is chosen in a folder for each kind of car (v2.6). Only your car's folder matters; the other one changes nothing in your car.
+The rest is chosen in folders. **Only the rows for the chosen car type show** (v2.9): if one is missing, check the car type first. With "Other (automatic)" all of them show.
 
 | Folder | Choices | For |
 | --- | --- | --- |
-| > 6WB cluster + HUD | (beta) Extended bitmap (default) / Standard bitmap / Polygon | the car type "BMW 6WB cluster + HUD" |
-| > 6WA cluster + HUD | (beta) Colour bitmap (default) / Original arrows | the car type "BMW 6WA cluster", with a HUD |
+| > 6WB cluster + HUD | (beta) Extended bitmap (default) / Standard bitmap / Polygon, the arrival time | the car type "BMW 6WB", with a HUD |
+| > 6WA cluster + HUD | (beta) Colour bitmap (default) / Original arrows, the arrival time | the car type "BMW 6WA", with a HUD |
+| > Touchpad | the [touchpad](#touchpad) on, a tap selects, the sensitivity (v2.9) | iDrive 6 |
+| > Song title | Off / Title only / Title - artist (default) (v2.9) | any car but a G series |
+| > Compass (off navi) | Off / North (default) / The car's heading (v2.9); off: the picture and lane cells empty | any car but a MINI + HUD or a G series |
+
+**HUD: arrival time instead of time left** shows the arrival time "14:32" in the HUD picture instead of the time left "0:12". Its row is there only with a bitmap chosen (v2.9).
 
 The street and the compass without a route switch apart; both off clears the screens without a route, as v1.8 did.
+
+### Touchpad
+
+On a car with iDrive 6 the touchpad on the controller moves around in CarPlay (v2.9). It is off at first.
+
+- **Switch it on**: Setup > **Touchpad** > Enable touchpad, then **Restart head unit**.
+- **Swipe to move, tap to select.** The knob works as before. If you do not want the tap, switch "Tap touchpad as click" off.
+- **Sensitivity**: Low (default) / Medium / High, applied after a restart of the head unit.
+- A quick swipe can sometimes move two steps.
+- If it does not work well, switch it off and restart: everything is as it was.
 
 ### USB: install, logs and restart
 
@@ -653,7 +679,7 @@ From **500 m** before the next turn the distance shows on a bar too (v1.7).
 - **HUD, standard bitmap and polygons**: the HUD's own bar next to the speed (in the km/h place while it shows).
 - Full at 500 m, shrinking smoothly, gone at 0 m or at the end of the route.
 - During a speed-camera warning the HUD's own bar counts down to the camera and the cluster keeps CarPlay's distance; after the warning the HUD comes back to CarPlay's.
-- Only with the menu's car type (Setup > Car and HUD type) **BMW 6WB** or **BMW 6WB + HUD**.
+- Only with the menu's car type (Setup > Car and HUD type) **BMW 6WB**.
 
 ### Turn arrows
 
@@ -689,7 +715,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 ![Lane arrows compared: the original's (ghackt) in the picture, v1.8's cluster lane row, v1.8's HUD lane cell](docs/design/compare-lane-arrows-v1.8.png)
 
 <a id="what-you-see-differently"></a>
-**What you see differently** (this build v2.7 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
+**What you see differently** (this build v2.9 against bugfinderx 1.6.4, on a 6WB cluster + HUD):
 
 | Where | Upstream | This build |
 | --- | --- | --- |
@@ -705,21 +731,21 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 | Lanes | A small strip under the arrow | On the cluster in the built-in lane row, on the HUD at the bottom of the picture, up to 8 (v1.8, v2.0), the way to go standing out |
 | Turn arrow size | Part of the picture | The whole picture (v1.8) |
 | End of a route | The last arrow may stay | Near the destination "목적지 도착" for 5 s, then cleared (v1.8); a stopped route after 1 s (v1.9) |
-| Without a route | Empty | "district · road", the driving time, a heading arrow and tape (v1.9, v2.1) |
+| Without a route | Empty | "district · road", the driving time, an arrow to the north and a heading tape (v1.9, v2.9) |
 | Street line | The street | The street, the destination for 10 s at the start, a new song's title for 5 s (v1.9, v2.0) |
-| Setup | Show the next turn, shorten long street names | The HUD picture, arrival time or time left, street and driving time without a route, compass, song title, each on its own (v1.9 to v2.4) |
+| Setup | Show the next turn, shorten long street names | The HUD picture, arrival time or time left, street and driving time without a route, compass, song title, each on its own (v1.9 to v2.9), the touchpad on iDrive 6 (v2.9) |
 | HUD distance text | Sometimes too far right after the ignition (this car) | Put right at every route's start (v1.8), and before the first text after CarPlay connects (v1.9) |
 | The HUD right after the engine start | - | Drawn again after the built-in navigation's start-up (about 40 s after the boot) wiped it (v1.9) |
 | The built-in navigation rebuilding the cluster's screen | The HUD may freeze, arrows and lanes may vanish | Drawn on the checked cells; waits, then draws everything again (v1.7) |
 | Distance to the next turn | The number | The number + the distance bar from 500 m (v1.7) |
 
-**Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA with a HUD: with the car type BMW 6WA cluster the [colour bitmap](#6wa-cluster--hud-the-colour-bitmap) on the HUD (beta). 6WA without a HUD: the departure and the screen without a route; upstream's arrows and lanes (untried). MINI: shinjy0720's MINI build is recommended (below). Ethernet KOMBI (G series): with the car type BMW G series, 대구ll오사방's G30 work (composite lanes, steadier lanes, rejections handled); the KOMBI draws the arrows itself. The maker's own test car is one: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map, wireless CarPlay; other cars (F30, F32, F10 and more) are fixed from what their owners report in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues?q=is%3Aissue). Use it on your own car, at your own risk, with no warranty.
+**Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA with a HUD: with the car type BMW 6WA the [colour bitmap](#6wa-cluster--hud-the-colour-bitmap) on the HUD (beta). 6WA without a HUD: the departure and the screen without a route; upstream's arrows and lanes (untried). MINI: shinjy0720's MINI build is recommended (below). Ethernet KOMBI (G series): with the car type BMW G series, 대구ll오사방's G30 work (composite lanes, steadier lanes, rejections handled); the KOMBI draws the arrows itself. The maker's own test car is one: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map, wireless CarPlay; other cars (F30, F32, F10 and more) are fixed from what their owners report in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues?q=is%3Aissue). Use it on your own car, at your own risk, with no warranty.
 
-**Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster with a HUD **BMW 6WB cluster + HUD**, without a HUD **BMW 6WB cluster**; a 6WA (analogue) cluster **BMW 6WA cluster**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; a G series with the Ethernet cluster (e.g. a G30) **BMW G series (Ethernet cluster)**; any other car, or when unsure, **Other (automatic)** (the last row). From v2.0 "Automatic" is called **Other (automatic)**, at the bottom; an Automatic setting stays as it was, and a cluster it finds to be a 6WB gets all "BMW 6WB cluster" does (still, pick the 6WB row on a 6WB: it does not find a HUD). **A 6WA needs BMW 6WA cluster** for the HUD's colour bitmap, the departure and the screen without a route (untried on a 6WA); **a G series needs BMW G series** for 대구ll오사방's fixes. **MINI:** this build was never tried in a MINI; **[MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅 / shinjy0720**, made and kept up in a MINI, is recommended, with an Android app and a Windows program; it also installs his [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View), which draws the turn, distance, lanes and cameras large on the HUD. This build's "MINI" row carries his MINI build's fixes, with his permission.
+**Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster **BMW 6WB**, with or without a HUD (one row from v2.9, the HUD is found by itself; the row you chose before stays); a 6WA (analogue) cluster **BMW 6WA**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; a G series with the Ethernet cluster (e.g. a G30) **BMW G series (Ethernet cluster)**; any other car, or when unsure, **Other (automatic)** (the last row). From v2.0 "Automatic" is called **Other (automatic)**, at the bottom; an Automatic setting stays as it was, and a cluster it finds to be a 6WB gets all "BMW 6WB" does (still, pick the 6WB row on a 6WB). **A 6WA needs BMW 6WA** for the HUD's colour bitmap, the departure and the screen without a route (untried on a 6WA); **a G series needs BMW G series** for 대구ll오사방's fixes. **MINI:** this build was never tried in a MINI; **[MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅 / shinjy0720**, made and kept up in a MINI, is recommended, with an Android app and a Windows program; it also installs his [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View), which draws the turn, distance, lanes and cameras large on the HUD. This build's "MINI" row carries his MINI build's fixes, with his permission.
 
 **Install.** Follow the one **[install guide](docs/install/INSTALL.md#english)**: with v1.5 or later on the car, a USB update with no computer; the first time, a Windows laptop and an ENET cable, with the [installer](docs/install/INSTALL.md#b-first-install-with-the-installer) made by 서울ll뭐햅 (Mac or Linux: [its own guide](docs/install/INSTALL-mac-linux.md#english)). ghackt's installer app installs ghackt's build, not this one.
 
-**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *> 6WB cluster + HUD* (until v2.5 *HUD guidance picture*; (beta) Extended bitmap, Standard bitmap = `hud_bitmap_basic`, Polygon = `hud_polygon`), *> 6WA cluster + HUD* (v2.6: (beta) Colour bitmap, Original arrows = `hud_6wa_arrows`); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)*, *Compass (off navi)*, *Song title on change*, all on by default, applied within 5 s; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
+**Menu** (Media/Radio -> CarPlay Advanced Settings; on iDrive 6 the car must be coded for apps, A4A; v1.9.09: a description on the right of each row, a Korean menu on a head unit set to Korean; v2.0: Simplified Chinese too, not seen in a car yet): CarPlay directions in HUD; > Setup (> Car and HUD type, Debug log (one row since v1.9.09, on from the first install), v2.0: *HUD: arrival time instead of time left* (off), *> 6WB cluster + HUD* (until v2.5 *HUD guidance picture*; (beta) Extended bitmap, Standard bitmap = `hud_bitmap_basic`, Polygon = `hud_polygon`), *> 6WA cluster + HUD* (v2.6: (beta) Colour bitmap, Original arrows = `hud_6wa_arrows`); v1.8.03: *Time left before street name* (out in v1.9.18), *Street name and drive time (off navi)* and the compass, both on by default, applied within 5 s; v2.9: *> Song title* (Off, Title only, Title - artist), *> Compass (off navi)* (Off, North, The car's heading), [*> Touchpad*](#touchpad) (off), the arrival time inside the HUD folders, and only the rows for the chosen car type; v1.8.04: the street and compass options work apart; ghackt's *Show the next turn* and *Shorten long street names* are out); Copy logs to USB; Install update from USB; Restart head unit (CarPlay connected; from v1.6 it also leaves safe mode, as upstream's *Restart to apply* did, which is left out). Upstream's *Restart CarPlay* is left out: in this car CarPlay did not come back after it.
 
 **Only one navigation app shows nothing?** Check that app's own setting for CarPlay cluster / HUD guidance first: switched off, the iPhone sends that app's directions to no car, and there is nothing to show (a 2026-12 case: X6 F16, only Naver Map missing, its CarPlay HUD setting was off).
 
@@ -748,7 +774,7 @@ Cells, coordinates and the order: [findings/lane-cells.md](findings/lane-cells.m
 
 **Differences from upstream** (against bugfinderx 1.6.4; the cluster and the polygon HUD). v1.8: the lanes in the built-in lane cells 35/36 (cluster 283 x 40; HUD 184 x 17 at y 73-89), drawn in the hidden cell, then 35 shown before 36 hidden; the cluster's 35 lane pictures with 23 px heads, curves by pixel centres and the top rows drawn again as staircases; the arrows filling the picture (158 / 72 px), the cluster's centred; during a camera warning the HUD's lane cells drawn again in place (no 204, no 20e); at a route's first picture c07 to the HUD and the texts again (this car's HUD distance sat too far right after the ignition); at the end of a route the arrival picture and "목적지 도착" for 5 s within 200 m of the destination, else cleared after 8 s; `hud_box_1` / `hud_box_2` not read on a 6WB. v1.7: pictures drawn at each screen's own pixels (`src/hudartpx.h`, `tools/hud_art_px.py`; the switch `hud_px` 0 scales as before); the distance bar from 500 m (cell 53: PotentiometerSetRange fkt 229, 0..500, once when it shows and again after a camera warning, then PotentiometerSetValue 227 in metres); fixed cells with the car type 6WB / 6WB + HUD (23, 26-28, 31/32, 53; the navigation's cells neither learnt nor kept); the copies of earlier versions removed after a good USB update; log names that say what they are. v1.6: when the built-in navigation deletes and re-creates its cluster instances (203, then 200 / 22B), the drawing waits until 6 s quiet (2 min at most) and then draws the whole picture again; lane arrows in one stroke, told apart by colour only; a street change alone rewrites only the street; *Restart head unit* restarts with appreset only (upstream's appreset followed 5 s later by an ECU reset was reported to reset a head unit's settings) and leaves safe mode; an owner key check in the installer (for owner-only features later). Earlier: The camera-warning hold (the HUD copies wait, the cluster goes on); 54 turn pictures and 35 lane arrows after Naver Map's proportions at the cluster's own pixels on every 6WB (v1.1 to v1.3; v1.5: the basic arrows scaled to fill the box by `tools/hud_art_fit.py`, the lane arrows with round joints); the lanes under the arrow, centred, up to 8 (v1.5; v1.4's lane row and its `hud_lane_row` / `hud_lane_h` are gone); a straight maneuver whose description names a roundabout drawn as one (v1.4); the menu's USB rows run by mm-ipod during a CarPlay session (v1.4, fixed for the car in v1.5) and *Restart head unit* (v1.5, `usb.sh reboot`); the logs kept on the head unit across restarts (v1.5: the menu's, USB and install logs 8 MB a start for five starts, `rghook.log` 20 MB a session for five sessions); the installer keeps only its last backup (v1.5). Upstream 1.5.2 to 1.5.6 merged; upstream's *Large lane arrows* (1.5.4) and *Restart CarPlay* left out.
 
-**Setup's switch files**: `hud_bitmap_basic` (Standard bitmap), `hud_polygon` (Polygon), neither: the extended bitmap (v2.4); `hud_6wa_arrows` (a 6WA's HUD: Original arrows; v2.6); `hud_eta` (arrival time); `hud_offnavi_off`, `hud_compass_off`, `hud_song_off` (that row off).
+**Setup's switch files**: `hud_bitmap_basic` (Standard bitmap), `hud_polygon` (Polygon), neither: the extended bitmap (v2.4); `hud_6wa_arrows` (a 6WA's HUD: Original arrows; v2.6); `hud_eta` (arrival time); `hud_offnavi_off` (that row off); `hud_compass_off` (Compass: Off), `hud_compass_heading` (The car's heading), neither: North (v2.9); `hud_song_off` (Song title: Off), `hud_song_title` (Title only), neither: Title - artist (v2.9); `pad_try` (the touchpad on), `pad_tap_off` (a tap does not select), `touchpad_mm` (100 / 175 / 250, the sensitivity) (v2.9).
 
 **Removed switches** (ignored when the file is still there): `hud_time_off` (v1.9.18), `hud_lane_row`, `hud_lane_h` (v1.5), `hud_fill`, `hud_blink`, `hud_colour`, `hud_convex` (v1.3), `hud_lane_swap`, `hud_lane_box_1/2`, `hud_outline`, `hud_log_all`, `hud_log_after`, `hud_log_lines`, `hud_panel_fix`, `hud_hide_marker` (v1.2).
 
@@ -758,7 +784,7 @@ Cells, coordinates and the order: [findings/lane-cells.md](findings/lane-cells.m
 
 **Upstream versions in this build.** ghackt 1.5.0 (the base), 1.5.1 (since v1.3), 1.5.2 to 1.5.6 (since v1.5: the transmission type 4 for clusters refusing with code 41, MINI + HUD, a crash on long Hangul text fixed, the next turn and street shortening, lanes kept until the turn with Naver Map, exit names on Ethernet KOMBIs). bugfinderx 1.5.7 to 1.6.4 checked, parts of 1.5.7 to 1.6.3 in (since v1.6; 1.6.4's lane set kept with its own turn is not: Naver Map changes the lanes before the maneuver, so the next turn's lanes could go): the street-only update and the picture log (1.5.9), the Restart CarPlay watcher removed (1.6.0), the polygon clean-up (1.6.2, old pictures only), a maneuver update without its type keeps the rest (1.6.3), the Ethernet KOMBI parts. Left out: 1.5.8 (upstream 1.5.0's features: menu ids clash, nothing for a 6WB + HUD), the pacing of 1.5.9 / 1.6.3, the lane-hold changes of 1.5.7 / 1.6.1, 1.6.0's new Restart to apply. bugfinderx 1.6.5 to 1.6.7 checked, nothing taken (G30 arrows after a warning, a lane rule that could drop Naver Map's lanes, miles on G series). st1ng 2.0.0-rc.1: its guard against a head unit that keeps failing to start, for turn-by-turn-only installs too, is in since v2.5 (written anew after its method); the HUD map and the rest are not. A version not listed is not in yet.
 
-**History.** One tag per version (`v0.3` … `v2.7`; v0.3 is outside main's history, at its tag only), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
+**History.** One tag per version (`v0.3` … `v2.9`; v0.3 is outside main's history, at its tag only), starting from unchanged upstream 1.5.0. Details: [CHANGELOG.en.md](CHANGELOG.en.md) (Korean: [CHANGELOG.md](CHANGELOG.md)).
 
 **License.** PolyForm Noncommercial License 1.0.0, the same as upstream. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Not affiliated with BMW, Apple or NAVER.
 

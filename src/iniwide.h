@@ -239,4 +239,43 @@ inline u32 patchConn(const u8 *b, u32 n, u8 *o, bool wide, bool nudge, const cha
   return m;
 }
 
+// v2.9: only the touchpad, for iDrive 6 with the turn-by-turn-only install: its HMI passes the touchpad on by itself, but where carplay.ini
+// has no [TouchPadInput] the iPhone is not told of one (found by st1ng 1.5.0, issue #29). The section with PrimaryInput=YES at the end,
+// and the PrimaryInput lines of the other sections out (the iPhone ignores a touchpad that is not the primary input). mm: its size, how
+// far a slide moves. b[0..n) -> o (needs n + 512 bytes). Returns the length written, 0 when the file does not look like
+// Connectivity's (no [Screen] or no [KnobInput]).
+inline u32 patchPad(const u8 *b, u32 n, u8 *o, const char *mm) {
+  u32 m = 0, knobs = 0, screens = 0;
+  bool old = false;
+  for (u32 i = 0; i < n;) {
+    u32 e = i;
+    while (e < n && b[e] != '\n')
+      e++;
+    const u8 *l = b + i;
+    u32 len = e - i;
+    i = e + 1;
+    if (startsWith(l, len, "[")) {
+      old = startsWith(l, len, "[TouchPadInput]");
+      knobs += startsWith(l, len, "[KnobInput]");
+      screens += startsWith(l, len, "[Screen]");
+    }
+    if (old || startsWith(l, len, "PrimaryInput"))  // a section of its own there: ours takes its place
+      continue;
+    for (u32 k = 0; k < len; k++)
+      o[m++] = l[k];
+    if (e < n)
+      o[m++] = '\n';
+  }
+  if (!knobs || !screens)
+    return 0;
+  if (m && o[m - 1] != '\n')
+    o[m++] = '\n';
+  put(o, m, "[TouchPadInput]\nName=TouchPadInput\nPrimaryInput=YES\nWidth=511\nHeight=511\nWidthMM=");
+  put(o, m, mm);
+  put(o, m, "\nHeightMM=");
+  put(o, m, mm);
+  put(o, m, "\n");
+  return m;
+}
+
 }  // namespace ini

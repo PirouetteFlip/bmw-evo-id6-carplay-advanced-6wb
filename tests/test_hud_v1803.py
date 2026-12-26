@@ -423,8 +423,7 @@ class WorkerV1803(unittest.TestCase):
     def test_menu(self):
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertIn('{ "hud_eta", 230, 231, "HUD: arrival time instead of time left", false },', cpm)  # v1.9.18
-        for f, a, m, label in (('hud_offnavi_off', 234, 235, 'Street name and drive time (off navi)'),
-                               ('hud_compass_off', 238, 239, 'Compass (off navi)'), ('hud_song_off', 242, 243, 'Song title on change')):
+        for f, a, m, label in (('hud_offnavi_off', 234, 235, 'Street name and drive time (off navi)'),):  # v2.9: the song title is a page of three (test_v28)
             self.assertIn('{ "%s", %d, %d, "%s", true, true },' % (f, a, m, label), cpm)
         self.assertIn('g_options[i].on = g_options[i].inv ? !flagGet(p) : flagGet(p);', cpm)
         self.assertIn('flagSet(p, o.inv ? !on : on);', cpm)
@@ -432,7 +431,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', None, '230', '234', '238', '242', None, '730', '758', None, '147'], x)  # v2.6: 730, 758 the picture by car; v1.9.06; v1.9.09: header, Debug log; v1.9.16: bitmap; v1.9.18: no night colours
+            self.assertEqual(rows, ['120', '730', '758'] + ['43'] * ('-hud' in x) + [None, None, '900', '950', '234', None, '147'], x)
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

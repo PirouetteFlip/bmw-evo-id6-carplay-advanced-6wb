@@ -17,20 +17,29 @@
 //     196 / 197  Restart head unit          v1.5.02: usb.sh reboot (by mm-ipod)
 //     151 / 152, 155 / 156 Copy logs to USB, Install update from USB (v1.4; usb.sh)
 //     Setup (v1.5: state 159; "Car and HUD type" and "Debug logs" moved in from the main menu)
-//       120 > Car and HUD type (1.4.2)      124-128 / 129-133: Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD /
-//                                           MINI = hud_car auto / 6wa / 6wb / 6wb_hud / mini (1.4.0; hud.h readCar: the layout, the
-//                                           picture box and the windscreen-HUD copies chosen instead of detected);
+//       120 > Car and HUD type (1.4.2)      124, 125, 127, 128 / 129, 130, 132, 133: Automatic / BMW 6WA cluster / BMW 6WB cluster /
+//                                           MINI = hud_car auto / 6wa / 6wb_hud / mini (1.4.0; hud.h readCar: the layout, the
+//                                           picture box and the windscreen-HUD copies chosen instead of detected); v2.9: one row for a
+//                                           6WB, with or without a HUD (126 / 131, "6wb", out: the word is still read, see carLevel);
 //                                           163 / 164: MINI + HUD = mini_hud (ghackt 1.5.3, issue #45: the picture on both terminals)
 //       80 > Debug logs (v1.3; "HUD effects" until v1.2): 147 / 148 CarPlay debug log, 108 / 109 HUD debug log. Fill (84 / 85),
 //                                           Blink (88 / 89) and Effect colour (96-98 / 99-101) stay defined, without a row (v1.1)
 //       (167 / 168 Show the next turn, hud_next, and 171 / 172 Shorten long street names, hud_street_fit: v1.5 .. v1.8.02, taken
 //        out in v1.8.03 with what they did; the ids and file names stay unused)
 //       v1.8.03 (the owner, 2026-12-09), on by default (the file present = off), hud.h reads them every 5 s (optRead):
+//       The rows' order (v2.9): pages chosen once at the install (car type, the two HUD pages), the car's own things (Touchpad); then # Display:
+//       what shows, its pages first; the debug log last
 //       230 / 231 HUD: arrival time instead of time left  hud_eta (v1.9.18; v1.8.03-v1.9.17: Time left before street name,
-//                                                         hud_time_off, the street line's "0:14 · street", taken out)
+//                                                         hud_time_off, the street line's "0:14 · street", taken out); v2.9: on the
+//                                                         two HUD pages below, only with a bitmap chosen there
 //       234 / 235 Street name and drive time (off navi)  hud_offnavi_off: the position screen without a route
-//       238 / 239 Compass (off navi)                     hud_compass_off: its compass and tape (v1.8.04: on its own too)
-//       242 / 243 Song title on change                   hud_song_off: "♬ title - artist" for 5 s when the song changes
+//       950 > Compass (off navi) (v2.9)                  956, 960, 964 / 957, 961, 965: Off (hud_compass_off), North (no file), The car's
+//                                                         heading (hud_compass_heading): the arrow without a route, and its tape
+//       900 > Song title (v2.9)                           906, 910, 914 / 907, 911, 915: Off (hud_song_off), Title only
+//                                                         (hud_song_title), Title - artist (no file): for 5 s when the song changes
+//                                                         (242 / 243 Song title on change, a checkbox, until v2.7)
+//       43 > Touchpad (v2.9, the turn-by-turn-only menu)  iDrive control's page and ids below, for iDrive 6 (pad::)
+//       The rows a car cannot use are hidden (showRows, v2.9)
 //       730 > HUD guidance picture (v2.4)                 734-736 / 737-739: (beta) Extended bitmap (the default, no file), Standard
 //                                                         bitmap (hud_bitmap_basic), Polygon (hud_polygon); v2.6: the page is
 //                                                         called "6WB cluster + HUD", and beside it
@@ -75,6 +84,8 @@ int pathmgr_symlink(const char *path, const char *symlink);
 int pathmgr_unlink(const char *path);
 int chmod(const char *, unsigned);
 int spawnl(int, const char *, const char *, ...);
+void *dlopen(const char *, int);
+void *dlsym(void *, const char *);
 char *getenv(const char *);
 long lseek(int, long, int);
 int rename(const char *, const char *);
@@ -272,8 +283,6 @@ enum {
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
   OPT_TIME,     // v1.8.03: Setup > Time left before street name; v1.9.18: HUD: arrival time instead of time left (hud_eta)
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
-  OPT_COMPASS,  // v1.8.03: Setup > Compass (off navi)
-  OPT_SONG,     // v1.8.03: Setup > Song title on change
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -291,8 +300,8 @@ Option g_options[OPT_N] = {
   // v1.8.03: on unless the file is there; hud.h reads them every 5 s (in mm-ipod with the HUD-only menu)
   { "hud_eta", 230, 231, "HUD: arrival time instead of time left", false },  // v1.9.18 (hud_time_off before: its row reused)
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
-  { "hud_compass_off", 238, 239, "Compass (off navi)", true, true },
-  { "hud_song_off", 242, 243, "Song title on change", true, true },
+  // (238 / 239 hud_compass_off "Compass (off navi)", v1.8.03-v2.7: now one of the three of kCmps)
+  // (242 / 243 hud_song_off "Song title on change", v1.8.03-v2.7: now one of the three of kSongs)
   // (470 / 471 hud_polygon "HUD bitmap guidance", v1.9.16-v2.3: now one of the three of kHudPics)
 };
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -307,8 +316,13 @@ struct Level {
 const Level kSens[3] = { { 52, 55, 100, "Low" }, { 53, 56, 175, "Medium" }, { 54, 57, 250, "High" } };  // High = the car's 250
 const char *const kPadMm = "/var/opt/hmi/data/rw/carplaymenu/touchpad_mm";
 u32 flagNum(const char *path, u32 def, u32 lo, u32 hi);
+#ifdef CPM_HUD_ONLY
+const u32 kPadMmDef = 100;  // v2.9: iDrive 6's own touchpad: Low
+#else
+const u32 kPadMmDef = 250;
+#endif
 u32 padMm() {
-  return flagNum(kPadMm, 250, 10, 1000);
+  return flagNum(kPadMm, kPadMmDef, 10, 1000);
 }
 int sensLevel(u32 mm) {
   return mm < 138 ? 0 : mm < 213 ? 1 : 2;
@@ -341,12 +355,13 @@ struct CarType {
 // MINI + HUD (mini_hud): 1.5.3, ghackt/Carplay-advanced-installer issue #45 (CPA_own: ids 163/164; upstream's 147/148 are our CarPlay debug log)
 // BMW G series (g_series): v1.9.01, also writes kombi_g (the Ethernet KOMBI's G series changes, rgkombi.cpp / kombi.h); hud.h reads
 // the word as Automatic
-const int kNCars = 7;
+// v2.9: one row for a BMW with a 6WB cluster: the word 6wb_hud, whose copies go to the HUD's terminal only where the car has one (hud.h
+// hasCopies). The word 6wb of the row for a car without a HUD (until v2.7) stays as it was chosen and shows as this row.
+const int kNCars = 6;
 // clang-format off
 const CarType kCars[kNCars] = { { 124, 129, "auto", "Other (automatic)" },
-                                { 125, 130, "6wa", "BMW 6WA cluster" },
-                                { 126, 131, "6wb", "BMW 6WB cluster" },
-                                { 127, 132, "6wb_hud", "BMW 6WB cluster + HUD" },
+                                { 125, 130, "6wa", "BMW 6WA" },
+                                { 127, 132, "6wb_hud", "BMW 6WB" },
                                 { 128, 133, "mini", "MINI" },
                                 { 163, 164, "mini_hud", "MINI + HUD" },
                                 { 246, 247, "g_series", "BMW G series (Ethernet cluster)" } };
@@ -363,6 +378,30 @@ const HudPic kHudPics[3] = { { 734, 737, "none", "(beta) Extended bitmap" },
                              { 736, 739, "hud_polygon", "Polygon" } };
 // v2.6: the same for a 6WA's HUD (hud.h optRead g_optWa)
 const HudPic kWaPics[2] = { { 767, 769, "none", "(beta) Colour bitmap" }, { 775, 777, "hud_6wa_arrows", "Original arrows" } };
+// v2.9 "Song title": what the street line shows for 5 s when the song changes (hud.h songStep, every 5 s), one of three; no file: the last
+const HudPic kSongs[3] = { { 906, 907, "hud_song_off", "Off" },
+                           { 910, 911, "hud_song_title", "Title only" },
+                           { 914, 915, "none", "Title - artist" } };
+// v2.9 "Compass (off navi)": without a route, one of three (hud.h optRead, every 5 s); no file: the arrow to the north
+const HudPic kCmps[3] = { { 956, 957, "hud_compass_off", "Off" }, { 960, 961, "none", "North" }, { 964, 965, "hud_compass_heading", "The car's heading" } };
+int cmpLevel() {
+  char p[128];
+  for (int k = 0; k < 3; k += 2) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kCmps[k].word);
+    if (flagGet(p))
+      return k;
+  }
+  return 1;
+}
+int songLevel() {
+  char p[128];
+  for (int k = 0; k < 2; k++) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kSongs[k].word);
+    if (flagGet(p))
+      return k;
+  }
+  return 2;
+}
 int waPicLevel() {
   char p[128];
   snprintf(p, sizeof p, "%s/%s", kCfgDir, kWaPics[1].word);
@@ -377,9 +416,12 @@ int hudPicLevel() {
   }
   return 0;
 }
-// the radio button for the word in hud_car (no file or a word it does not know: Automatic)
-int carLevel() {
+const int kCarAuto = 0, kCar6wa = 1, kCar6wb = 2, kCarMiniHud = 4, kCarG = 5;  // places in kCars
+// the radio button for the word in hud_car (no file or a word it does not know: Automatic). noHud: the word 6wb (see kCars)
+int carLevel(bool *noHud = 0) {
   char w[16] = { 0 };
+  if (noHud)
+    *noHud = false;
   int fd = open(kHudCar, 0);
   if (fd < 0)
     return 0;
@@ -395,6 +437,11 @@ int carLevel() {
       w[i] = '_';
     if (w[i] == '\n' || w[i] == '\r' || w[i] == ' ')
       w[i] = 0;
+  }
+  if (w[0] == '6' && w[1] == 'w' && w[2] == 'b' && !w[3]) {
+    if (noHud)
+      *noHud = true;
+    return kCar6wb;
   }
   for (int k = kNCars - 1; k > 0; k--) {
     const char *a = w, *b = kCars[k].word;
@@ -1781,9 +1828,129 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG;  // v1.1: fill, blink
-                                                                                                                 // and colour left
+  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI;  // v1.1: fill, blink and colour left
 }
+
+// v2.9: the turn-by-turn-only menu's "Touchpad" on iDrive 6. Its HMI passes the controller's touchpad to Connectivity by itself, but where
+// Connectivity's carplay.ini has no [TouchPadInput] the iPhone is not told of one. A copy with it (iniwide.h patchPad) is linked over the
+// working copy: here, and by boot.sh at every boot; Connectivity reads it when it starts, so it applies after "Restart head unit". Off
+// (as set up): no copy, Connectivity's own file. The rest is mm-ipod's (hudpad.h). Switch files: pad_try the touchpad on, pad_tap_off a tap
+// does not select, touchpad_mm the size the iPhone is told (how far a slide moves). The rows are iDrive control's page of the full menu.
+bmw::PluginApp *g_app;
+namespace pad {
+const char *const kOn = "/var/opt/hmi/data/rw/carplaymenu/pad_try", *const kTapOff = "/var/opt/hmi/data/rw/carplaymenu/pad_tap_off";
+const char *const kCopy = "/var/opt/hmi/data/rw/carplaymenu/carplay-pad.ini";
+bool link() {
+  int fd = open(kConn, 0);
+  if (fd < 0) {
+    logLine("CarPlayMenu: touchpad: Connectivity's carplay.ini is not there");
+    return false;
+  }
+  const u32 cap = 64 * 1024;
+  u8 *b = (u8 *)malloc(cap), *o = (u8 *)malloc(cap + 512);
+  u32 n = 0, m = 0;
+  long r;
+  while (b && o && n < cap && (r = read(fd, b + n, cap - n)) > 0)
+    n += (u32)r;
+  close(fd);
+  char mm[12], t[96], lb[200];
+  snprintf(mm, sizeof mm, "%u", padMm());
+  if (b && o && n < cap)
+    m = ini::patchPad(b, n, o, mm);
+  if (m) {  // written beside it first: a power cut leaves no half file under the name boot.sh links
+    snprintf(t, sizeof t, "%s.new", kCopy);
+    int f = open(t, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    bool ok = f >= 0 && write(f, o, m) == (long)m;
+    if (f >= 0)
+      close(f);
+    if (!ok || rename(t, kCopy) != 0) {
+      unlink(t);
+      m = 0;
+    }
+  }
+  free(b);
+  free(o);
+  if (!m) {
+    logLine("CarPlayMenu: touchpad: no copy of carplay.ini made: left as it is");
+    return false;
+  }
+  if (pathmgr_symlink(kCopy, kConn) != 0)
+    logLine("CarPlayMenu: touchpad: ln -sP failed now (boot.sh links it at the next start)");
+  snprintf(lb, sizeof lb, "CarPlayMenu: touchpad: in carplay.ini (%u -> %u bytes, %s mm): read at Connectivity's start", n, m, mm);
+  logLine(lb);
+  return true;
+}
+void apply() {
+  bool on = flagGet(kOn);
+  if (!on && !flagGet(kCopy))
+    return;  // never used here: nothing touched
+  pathmgr_unlink(kConn);  // Connectivity's own file again
+  if (!on || !link()) {
+    unlink(kCopy);
+    if (!on)
+      logLine("CarPlayMenu: touchpad: off, the original carplay.ini");
+  }
+}
+void show() {
+  if (!g_app)
+    return;
+  g_app->updateModel(g_options[OPT_PAD].model, flagGet(kOn));
+  g_app->updateModel(g_options[OPT_TAP].model, !flagGet(kTapOff));
+  int s = sensLevel(padMm());
+  for (int k = 0; k < 3; k++)
+    g_app->updateModel(kSens[k].model, k == s);
+}
+void put(const char *path, const char *v) {
+  mkdir(kCfgDir, 0777);
+  int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd < 0)
+    return;
+  unsigned long n = 0;
+  while (v[n])
+    n++;
+  long w = write(fd, v, n);
+  (void)w;
+  close(fd);
+}
+bool onUse(void *, const bmw::Parcel &) {
+  bool on = !flagGet(kOn);
+  if (on)
+    put(kOn, "2");  // the touchpad as the primary input
+  else
+    unlink(kOn);
+  logLine(on ? "CarPlayMenu: touchpad -> ON (applies after Restart head unit)" : "CarPlayMenu: touchpad -> OFF (applies after Restart head unit)");
+  if (!g_safe)
+    apply();
+  show();
+  return true;
+}
+bool onTap(void *, const bmw::Parcel &) {
+  bool on = flagGet(kTapOff);
+  mkdir(kCfgDir, 0777);
+  flagSet(kTapOff, !on);
+  logLine(on ? "CarPlayMenu: touchpad: a tap selects -> ON" : "CarPlayMenu: touchpad: a tap selects -> OFF");
+  show();
+  return true;
+}
+bool size(int k) {
+  char v[12];
+  snprintf(v, sizeof v, "%u", kSens[k].mm);
+  put(kPadMm, v);
+  if (!g_safe)
+    apply();
+  show();
+  return true;
+}
+bool onLow(void *, const bmw::Parcel &) {
+  return size(0);
+}
+bool onMid(void *, const bmw::Parcel &) {
+  return size(1);
+}
+bool onHigh(void *, const bmw::Parcel &) {
+  return size(2);
+}
+}  // namespace pad
 
 void applyAtStart() {
   char b[200];
@@ -1792,6 +1959,7 @@ void applyAtStart() {
     return;
   }
   if (kHudOnly) {
+    pad::apply();  // v2.9
     snprintf(b, sizeof b, "CarPlayMenu: start (HUD-only menu): hud=%d fill=%d blink=%d colour=%u", g_options[OPT_HUD].on,
              g_options[OPT_FILL].on, g_options[OPT_BLINK].on, flagNum(kHudColour, 5, 0, 31));
     logLine(b);
@@ -1841,7 +2009,84 @@ void applyAtStart() {
 }
 
 // ---- menu handlers ------------------------------------------------------------------------------------------------------------------
-bmw::PluginApp *g_app;
+// v2.9: the rows this car cannot use are hidden, by the car type chosen: shown again when another one is. RHMI property 3 (VISIBLE) of a
+// component, bmw::PluginApp::setProperty with a Parcel(bool) (idea: st1ng's 2.0). The three functions are looked up, not linked: an HMI
+// without one of them shows every row, as up to v2.7. Separators are rows too: none is left first, last or doubled.
+namespace rows {
+typedef void (*SetProperty)(bmw::PluginApp *, unsigned component, unsigned property, const void *parcel);
+typedef void *(*ParcelBool)(void *, bool);
+typedef void *(*ParcelFree)(void *);
+SetProperty g_set;
+ParcelBool g_make;
+ParcelFree g_free;
+bool g_ready;  // appOnInit is through the HMI's own part
+void *find(const char *name, const char *lib) {
+  void *h = dlopen(0, 2 /* RTLD_NOW */), *f = h ? dlsym(h, name) : 0;
+  if (!f && (h = dlopen(lib, 2)))
+    f = dlsym(h, name);
+  return f;
+}
+void look() {
+  g_set = (SetProperty)find("_ZN3bmw9PluginApp11setPropertyEjjRKNS_6ParcelE", "libAppFramework.A.so");
+  g_make = (ParcelBool)find("_ZN3bmw6ParcelC1Eb", "libCoreFramework.A.so");
+  g_free = (ParcelFree)find("_ZN3bmw6ParcelD2Ev", "libCoreFramework.A.so");
+  if (!g_set || !g_make || !g_free) {
+    g_set = 0;
+    logLine("CarPlayMenu: rows: this HMI cannot hide rows: all shown");
+  }
+}
+void show(unsigned component, bool on) {
+  unsigned parcel[16] __attribute__((aligned(8)));  // a bmw::Parcel (20 bytes seen), with room
+  memset(parcel, 0, sizeof parcel);
+  g_make(parcel, on);
+  g_set(g_app, component, 3, parcel);
+  g_free(parcel);
+}
+const unsigned kDisplay = 303, kOffNavi = 237, kCompass = 952, kSong = 902, kSepHud = 783, k6wb = 732, k6wa = 760, kPadRow = 71;  // Setup's
+const unsigned k6wbSep = 932, k6wbEta = 933, k6waSep = 934, k6waEta = 935;  // the arrival time on the two HUD pages
+const unsigned kPadTap = 73;
+// the word hud_terminals (hud.h termsKeep): '0' = this car has no terminal of a HUD
+bool noHudSeen() {
+  char p[96], c = 0;
+  snprintf(p, sizeof p, "%s/hud_terminals", kCfgDir);
+  int fd = open(p, 0);
+  if (fd < 0)
+    return false;
+  long n = read(fd, &c, 1);
+  close(fd);
+  return n == 1 && c == '0';
+}
+}  // namespace rows
+void showRows() {
+  using namespace rows;
+  if (!g_ready || !g_set || !g_app)
+    return;
+  bool noHud;
+  int car = carLevel(&noHud);
+  bool all = car == kCarAuto;  // Other (automatic): the car is not known here
+  bool wb = all || (car == kCar6wb && !noHud && !noHudSeen()), wa = all || car == kCar6wa;
+  bool off = car != kCarG && car != kCarMiniHud, song = car != kCarG;  // the screen without a route; the street line's song
+  bool pad = kHudOnly && !g_build;                                     // a known build is iDrive 5's: its HMI keeps the touchpad to itself
+  show(k6wb, wb);
+  show(k6wa, wa);
+  show(kSepHud, off || song);  // the pages of the car; this separator with the header and what shows; the debug log's separator
+  show(kDisplay, off || song);
+  show(kSong, song);
+  show(kCompass, off);
+  show(kOffNavi, off);
+  if (kHudOnly) {
+    show(kPadRow, pad);
+    show(kPadTap, car != kCarG);  // the press goes over MOST, which librghook-kombi.so has not
+  }
+  bool e1 = hudPicLevel() != 2, e2 = waPicLevel() == 0;
+  show(k6wbSep, e1);
+  show(k6wbEta, e1);
+  show(k6waSep, e2);
+  show(k6waEta, e2);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: rows for %s: 6WB HUD %d, 6WA HUD %d, without a route %d, song %d, touchpad %d", kCars[car].label, wb, wa, off, song, pad);
+  logLine(b);
+}
 
 void setOpt(int i, bool on) {
   Option &o = g_options[i];
@@ -1865,7 +2110,7 @@ bool toggle(int i) {
     logLine(b);
     return true;
   }
-  if (i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_COMPASS || i == OPT_SONG) {  // v1.8.03: the HUD reads them every 5 s
+  if (i == OPT_TIME || i == OPT_OFFNAVI) {  // v1.8.03: the HUD reads them every 5 s
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (applies within 5 s)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -2026,6 +2271,7 @@ bool setCar(int k) {
   snprintf(b, sizeof b, "CarPlayMenu: Car and HUD type -> %s (hud_car %s; %s)", kCars[k].label, kCars[k].word,
            kHudOnly ? "applies at the next CarPlay connection, or Restart head unit" : "applies after Restart to apply");
   logLine(b);
+  showRows();  // v2.9
   return true;
 }
 bool onCar0(void *, const bmw::Parcel &) {
@@ -2043,9 +2289,6 @@ bool onCar3(void *, const bmw::Parcel &) {
 bool onCar4(void *, const bmw::Parcel &) {
   return setCar(4);
 }
-bool onCar6(void *, const bmw::Parcel &) {
-  return setCar(6);
-}
 bool onCar5(void *, const bmw::Parcel &) {
   return setCar(5);
 }
@@ -2061,6 +2304,7 @@ bool setHudPic(int k) {  // v2.4
   char b[160];
   snprintf(b, sizeof b, "CarPlayMenu: 6WB cluster + HUD -> %s (applies within 5 s)", kHudPics[k].label);
   logLine(b);
+  showRows();  // v2.9
   return true;
 }
 bool setWaPic(int k) {  // v2.6
@@ -2073,7 +2317,54 @@ bool setWaPic(int k) {  // v2.6
   char b[160];
   snprintf(b, sizeof b, "CarPlayMenu: 6WA cluster + HUD -> %s (applies within 5 s)", kWaPics[k].label);
   logLine(b);
+  showRows();  // v2.9
   return true;
+}
+bool setSong(int k) {  // v2.9
+  char p[128];
+  mkdir(kCfgDir, 0777);
+  for (int j = 0; j < 2; j++) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kSongs[j].word);
+    flagSet(p, j == k);
+  }
+  for (int j = 0; j < 3; j++)
+    g_app->updateModel(kSongs[j].model, j == k);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: Song title -> %s (applies within 5 s)", kSongs[k].label);
+  logLine(b);
+  return true;
+}
+bool setCmp(int k) {  // v2.9
+  char p[128];
+  mkdir(kCfgDir, 0777);
+  for (int j = 0; j < 3; j += 2) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kCmps[j].word);
+    flagSet(p, j == k);
+  }
+  for (int j = 0; j < 3; j++)
+    g_app->updateModel(kCmps[j].model, j == k);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: Compass (off navi) -> %s (applies within 5 s)", kCmps[k].label);
+  logLine(b);
+  return true;
+}
+bool onCmp0(void *, const bmw::Parcel &) {
+  return setCmp(0);
+}
+bool onCmp1(void *, const bmw::Parcel &) {
+  return setCmp(1);
+}
+bool onCmp2(void *, const bmw::Parcel &) {
+  return setCmp(2);
+}
+bool onSong0(void *, const bmw::Parcel &) {
+  return setSong(0);
+}
+bool onSong1(void *, const bmw::Parcel &) {
+  return setSong(1);
+}
+bool onSong2(void *, const bmw::Parcel &) {
+  return setSong(2);
 }
 bool onWaPic0(void *, const bmw::Parcel &) {
   return setWaPic(0);
@@ -2128,12 +2419,6 @@ bool onTime(void *, const bmw::Parcel &) {  // v1.8.03
 }
 bool onOffNavi(void *, const bmw::Parcel &) {
   return toggle(OPT_OFFNAVI);
-}
-bool onCompass(void *, const bmw::Parcel &) {
-  return toggle(OPT_COMPASS);
-}
-bool onSong(void *, const bmw::Parcel &) {
-  return toggle(OPT_SONG);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2410,8 +2695,7 @@ void *g_vtbl[2 + kVtblSlots];
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
   static const Stub stubs[] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
-                                onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi,
-                                onCompass,    onSong };
+                                onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi };
   // v1.9.06: one handler for every row of g_options (v1.9.05 added two rows and no handlers: they did nothing in the car)
   static_assert(sizeof stubs / sizeof stubs[0] == OPT_N, "a handler for every option row");
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
@@ -2436,7 +2720,29 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = cols[k];
     self->addHandler(kColours[k].action, d);
   }
-  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5, onCar6 };
+  static const Stub padStubs[5] = { pad::onUse, pad::onTap, pad::onLow, pad::onMid, pad::onHigh };  // v2.9: the turn-by-turn-only menu's
+  const unsigned padActs[5] = { g_options[OPT_PAD].action, g_options[OPT_TAP].action, kSens[0].action, kSens[1].action, kSens[2].action };
+  for (int k = 0; k < 5 && kHudOnly; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = padStubs[k];
+    self->addHandler(padActs[k], d);
+  }
+  static const Stub songs[3] = { onSong0, onSong1, onSong2 };  // v2.9: both menus
+  for (int k = 0; k < 3; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = songs[k];
+    self->addHandler(kSongs[k].action, d);
+  }
+  static const Stub cmps[3] = { onCmp0, onCmp1, onCmp2 };  // v2.9: both menus
+  for (int k = 0; k < 3; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = cmps[k];
+    self->addHandler(kCmps[k].action, d);
+  }
+  static const Stub cars[kNCars] = { onCar0, onCar1, onCar2, onCar3, onCar4, onCar5 };
   for (int k = 0; k < kNCars; k++) {
     bmw::ActionDelegate d;
     d.object = self;
@@ -2496,11 +2802,22 @@ bool appOnInit(bmw::PluginApp *self) {
   int wp = waPicLevel();
   for (int k = 0; k < 2; k++)
     self->updateModel(kWaPics[k].model, k == wp);
+  int cl3 = cmpLevel();
+  for (int k = 0; k < 3; k++)
+    self->updateModel(kCmps[k].model, k == cl3);
+  int sg = songLevel();
+  for (int k = 0; k < 3; k++)
+    self->updateModel(kSongs[k].model, k == sg);
+  if (kHudOnly)
+    pad::show();
   self->updateModel(usb::kModelReboot, false);
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   self->updateModel(usb::kModelVersion, false);
   logLine("CarPlayMenu: onInit, handlers registered");
+  rows::look();  // v2.9
+  rows::g_ready = true;
+  showRows();
   return ok;
 }
 

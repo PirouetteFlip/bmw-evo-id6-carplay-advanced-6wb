@@ -213,7 +213,7 @@ void bgxRouteCv(const Guide &g, u32 stage, bool dep) {
   if (lanes)
     bgxLanes(g, pal, 143, 115);
 }
-// without a route: the heading arrow, the drive's time over its distance, the compass tape (hudbg.h bgOffCv / bgTape, larger)
+// without a route: the arrow (bgCmpNeedle), the drive's time over its distance, the compass tape (hudbg.h bgOffCv / bgTape, larger)
 void bgxTape(u32 hdg10, bool lost, int pal) {
   bool small = g_bgExt == 1;
   const BgRgb &maj = bgC(pal, lost ? cNot : cMaj), &nc = bgC(pal, lost ? cNot : cNorth);
@@ -253,7 +253,7 @@ void bgxOffCv(bool trip, bool tape) {
     cvSize(286, 115, 0, 0);
   u32 hdg = bgHdg16(lost);
   if (tape) {
-    u32 n = bgNeedleOf((3600u - hdg % 3600u) % 3600u) >> 1;  // the heading is one of 16 steps
+    u32 n = bgCmpNeedle(hdg) >> 1;  // the heading is one of 16 steps
     bgPut(bg::kNeedleX[small ? 0 : 1][n & 15], small ? -1 : 71, small ? 29 : 37, bgC(pal, lost ? cNot : cValue));
   }
   if (trip) {

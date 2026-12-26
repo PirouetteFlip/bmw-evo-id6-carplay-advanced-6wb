@@ -28,7 +28,7 @@ HARNESS = B.HARNESS.replace('#include "src/hud.h"', '#define HUD_CPHOME HUD_SWIT
     else if (!strcmp(cmd, "hangul")) printf("HANGUL %d\n", hangulCar() ? 1 : 0);
     else if (!strcmp(cmd, "cpdev")) g_cpDev = (unsigned short)a;
     else if (!strcmp(cmd, "cpstep")) cpHomeStep();
-    else if (!strcmp(cmd, "cprun")) { g_cpScreen = 0; g_cpBusy = 1; if (a) { const unsigned char d[4] = { 1, 2, 3, 4 }; cpHomeSeen(g_cpDev, 0xC1D, d, 4); } cpHomeThread(0); }
+    else if (!strcmp(cmd, "cprun")) { g_cpWant = 1; g_cpBusy = 1; g_cpOn = a ? 1 : -1; cpHomeThread(0); }  // (its times: test_carplay_home.py)
 ''' + A, 1)
 
 
@@ -233,9 +233,9 @@ class V24Ext(B.HudV1916Guide):
         out = self.run_g('cpdev 170\ncprun 1', route={})
         got = [l.split() for l in out.splitlines() if ' 24 70 ' in l]
         self.assertEqual([(g[3], ' '.join(g[4:])) for g in got],
-                         [('ccf', '01 6d 61 70 73 3a 00'), ('cd3', '00 00 01 00 00 00 00 00'), ('cd3', '00 00 00 00 00 00 00 00')])
-        self.assertIn("CarPlay's screen after", out)
-        self.assertIn("CarPlay's screen not seen in", self.run_g('cpdev 170\ncprun 0', route={}))
+                         [('ccf', '01 6d 61 70 73 3a 00'), ('cd3', '00 00 01 00 00 00 00 00'), ('cd3', '00 00 00 00 00 00 00 00'),
+                          ('cd3', '00 00 00 00 00 01 00 00'), ('cd3', '00 00 00 00 00 00 00 00')])   # v2.9: and the tilt to the left
+        self.assertIn('v2.9 CarPlay Home', out)
         self.assertNotIn(' 24 70 ', self.run_g('cprun 1', route={}))                 # no 24/70: nothing sent
 
     def test_carplay_home_left_over_is_dropped(self):

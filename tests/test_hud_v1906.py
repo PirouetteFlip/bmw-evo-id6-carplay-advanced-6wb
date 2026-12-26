@@ -210,7 +210,7 @@ class HudV1906(unittest.TestCase):
         x = (ROOT / 'plugin' / 'CarPlayMenu.xml').read_text()
         app = ET.fromstring(x[x.index('<pluginApps'):]).find('pluginApp')
         rb = [c.get('action') for c in app.find("hmiStates/hmiState[@id='121']/components") if c.tag == 'radiobutton']
-        self.assertEqual(rb, ['125', '126', '127', '128', '163', '246', '124'])
+        self.assertEqual(rb, ['125', '127', '128', '163', '246', '124'])
         texts = (ROOT / 'src' / 'texts.py').read_text()
         self.assertIn("27: 'Other (automatic)'", texts)
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
@@ -251,7 +251,7 @@ class HudV1906(unittest.TestCase):
         app = ET.fromstring(x[x.index('<pluginApps'):]).find('pluginApp')
         setup = app.find("hmiStates/hmiState[@id='159']/components")
         rows = [int(c.get('action')) for c in setup if c.tag == 'checkbox']
-        self.assertEqual(rows, [230, 234, 238, 242, 147])  # v2.4: the bitmap's row is a button (730);  # v1.9.09: the one Debug log row last; v1.9.16: HUD bitmap guidance
+        self.assertEqual(rows, [234, 147])  # v2.9: the arrival time in the bitmap pages, the song title a page  # v2.4: the bitmap's row is a button (730);  # v1.9.09: the one Debug log row last; v1.9.16: HUD bitmap guidance
         self.assertFalse(re.search(r'id="25[0-7]"', x))
         texts = (ROOT / 'src' / 'texts.py').read_text()
         self.assertNotIn("64: '", texts)

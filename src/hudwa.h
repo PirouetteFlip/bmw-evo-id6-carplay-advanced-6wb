@@ -319,17 +319,17 @@ u32 waCode() {
 }
 // ---- sending ----
 bool g_waPicOld;  // v3.0: a 6WA did not take a picture as type 1: the drawing's type, as up to v2.9
-int waUploadOnce(u16 cell, u32 len) {  // 1 taken, else the failing call's result (bgCall)
+bool g_waPieces;  // v3.0: a 6WA did not take a picture in one call: in pieces from then on
+int waUploadOnce(u16 cell, u32 len, u8 *m, u32 seg) {  // 1 taken, else the failing call's result (bgCall)
   u8 rm[2] = { (u8)(cell >> 8), (u8)cell };
   bgCall(kRemoveAll, rm, 2);
   u32 segs = 0;
-  for (u32 o = 0; o < len; o += kWaSeg)
+  for (u32 o = 0; o < len; o += seg)
     segs++;
   if (!len || segs > 255)
     return -1;
-  static u8 m[10 + kWaSeg];
-  for (u32 k = 0, o = 0; k < segs; k++, o += kWaSeg) {
-    u32 part = len - o < kWaSeg ? len - o : kWaSeg;
+  for (u32 k = 0, o = 0; k < segs; k++, o += seg) {
+    u32 part = len - o < seg ? len - o : seg;
     m[0] = (u8)(cell >> 8), m[1] = (u8)cell, m[2] = m[3] = m[4] = 0, m[5] = (u8)kWaY;
     m[6] = 0x83, m[7] = (u8)(k + 1), m[8] = (u8)segs, m[9] = 0;
     memcpy(m + 10, g_bgPic + o, part);
@@ -339,16 +339,25 @@ int waUploadOnce(u16 cell, u32 len) {  // 1 taken, else the failing call's resul
   }
   return 1;
 }
-// v3.0 (issue #18): pictures go as type 1; one not taken goes once more the old way, which stays if it is taken then
+// v3.0 (issue #18): a picture goes in one call as type 1 (as the 6WB's). One not taken goes in pieces as type 1, then once more
+// with the drawing's type; the way that is taken stays
 int waUpload(u16 cell, u32 len) {
-  int r = waUploadOnce(cell, len);
+  static u8 m[10 + kWaSeg];
+  bool whole = !g_waPieces && !g_waPicOld && len <= kBmSegMax;
+  if (whole && waUploadOnce(cell, len, g_bmMsg, kBmSegMax) > 0)
+    return 1;
+  int r = waUploadOnce(cell, len, m, kWaSeg);
   if (r <= 0 && !g_waPicOld && g_tx != 1) {
     g_waPicOld = true;
-    r = waUploadOnce(cell, len);
+    r = waUploadOnce(cell, len, m, kWaSeg);
     if (r > 0)
       logf1("CarPlayMenu: HUD: v3.0 6WA bitmap: not taken as type 1: type %u from now on", g_tx);
     else
       g_waPicOld = false;  // neither way: not the type
+  }
+  if (whole && r > 0) {
+    g_waPieces = true;
+    logf1("CarPlayMenu: HUD: v3.0 6WA bitmap: not taken in one call (%u bytes): in pieces from now on", len);
   }
   return r;
 }

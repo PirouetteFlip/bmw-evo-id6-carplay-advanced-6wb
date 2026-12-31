@@ -14,7 +14,7 @@ GREEN, WHITE, GREY = (70, 230, 140), (250, 250, 250), (95, 95, 95)
 EIGHT = '0/1000/-90;0/1000/-90;0/1000/0;1/1000/0;1/1000/0;2/90/0,90;2/90/90;0/1000/90'
 A = '    else if (!strcmp(cmd, "dtext"))'
 M = '  bool silent = (g_model == 5'
-HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full) &&', 1).replace('static int g_model = 1;', 'static int g_model = 1, g_waOnHud = 1, g_waRefuse, g_waNoT1, g_waMute, g_waNoLanes;', 1).replace(M, r'''
+HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full) &&', 1).replace('static int g_model = 1;', 'static int g_model = 1, g_waOnHud = 1, g_waRefuse, g_waNoT1, g_waNoWhole, g_waMute, g_waNoLanes;', 1).replace(M, r'''
   if (g_model == 8) {  // v2.6: a 6WA: one terminal, the size question with two bytes only, 0 x 0 while the guidance is not on the HUD
     if (fkt == 0xC04) {
       if (g_waMute) return;
@@ -31,7 +31,7 @@ HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full)
       inject(0, 0x82, inst, dst, g_self, fkt, 0xD, a, 6);
       return;
     }
-    if (fkt == 0xC05 && (g_waRefuse || (g_waNoT1 && tx == 1))) {
+    if (fkt == 0xC05 && (g_waRefuse || (g_waNoT1 && tx == 1) || (g_waNoWhole && dn > 448))) {
       const unsigned char e[3] = { d[0], d[1], 0x0c };
       inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
       return;
@@ -47,6 +47,7 @@ HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full)
     else if (!strcmp(cmd, "onhud")) g_waOnHud = (int)a;
     else if (!strcmp(cmd, "refuse")) g_waRefuse = (int)a;
     else if (!strcmp(cmd, "not1")) g_waNoT1 = 1;
+    else if (!strcmp(cmd, "nowhole")) g_waNoWhole = 1;
     else if (!strcmp(cmd, "mute")) g_waMute = (int)a;
     else if (!strcmp(cmd, "nolanes")) g_waNoLanes = 1;
     else if (!strcmp(cmd, "newlanes")) {  // other lanes in the route file
@@ -129,7 +130,7 @@ class V26Wa(unittest.TestCase):
         for l in out.splitlines():
             if l.startswith('C05F '):
                 b = bytes.fromhex(l[5:])
-                assert b[6] == 0x83 and b[9] == 0 and len(b) <= 448
+                assert b[6] == 0x83 and b[9] == 0 and len(b) <= 57344
                 cur = (b'' if b[7] == 1 else cur) + b[10:]
                 if b[7] == b[8]:
                     got.append((b[0] << 8 | b[1], b[2] << 8 | b[3], b[4] << 8 | b[5], rle16(cur)))
@@ -218,6 +219,28 @@ class V26Wa(unittest.TestCase):
         self.assertIn('v2.6 6WA bitmap off: 3 pictures in a row not taken: the original arrows', out)
         self.assertTrue(self.calls(out, '21d'))
         self.assertFalse([c for c in self.calls(out, '204', 0x13) if c[2] == '01'])
+
+    @staticmethod
+    def sizes(out):
+        """[(bytes of the call, its number, of how many)] of the C05 calls"""
+        return [(len(b), b[7], b[8]) for b in (bytes.fromhex(l[5:]) for l in out.splitlines() if l.startswith('C05F '))]
+
+    def test_a_picture_in_one_call(self):
+        out = self.run_w('check\nbgroute')
+        got = self.sizes(out)
+        self.assertTrue(got)
+        self.assertEqual({(k, n) for _, k, n in got}, {(1, 1)})
+        self.assertGreater(max(s for s, _, _ in got), 448)
+        self.assertNotIn('not taken', out)
+
+    def test_a_hud_that_refuses_a_whole_picture(self):
+        out = self.run_w('nowhole\ncheck\nbgroute\nadds 2\nbgroute')
+        self.assertEqual(out.count('v3.0 6WA bitmap: not taken in one call'), 1)
+        self.assertNotIn('not taken as type 1', out)
+        got = self.sizes(out)
+        self.assertEqual(len([s for s in got if s[0] > 448]), 1)  # tried once, then pieces only
+        self.assertGreaterEqual(len(self.pics(out)), 2)
+        self.assertTrue([c for c in self.calls(out, '204', 0x13) + self.calls(out, '204', 0x14) if c[2] == '01'])
 
     def test_a_hud_that_refuses_type_1(self):
         out = self.run_w('not1\ncheck\nbgroute')

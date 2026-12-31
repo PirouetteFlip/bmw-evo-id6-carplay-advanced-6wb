@@ -26,6 +26,10 @@ The maker's test car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea
 
 A tidier menu, the gear on the HUD, and fixes for 6WA cars. This release is published before it has been tried in the maker's car. Please report anything odd in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues). If it gives you trouble, v2.9 is fine to keep.
 
+**MINI and G series (G chassis):** after v3.0 there will be no more development or support for MINI and G series cars.
+- **MINI:** the **[MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅** is much better; please use it.
+- **G series:** there are better builds for these cars; please use one of them. I have no repository to recommend yet and will announce it once I have.
+
 - **The gear can be shown on the HUD. (beta)** P R N D and the gear number to the right of the stock speed (R in orange); after a change of the driving mode, one letter (S, S+, C, E) for 5 s. Off at first. While it shows, the compass and the lanes make room for it. It is on the 6WA HUD too (not yet checked in a 6WA car).
 - **S and M can be chosen too.** For these the head unit asks the car through its diagnosis channel (read only). Another program that reads car values the same way, such as a boost gauge, may then not show them. S and M are confirmed on one car only (F33 LCI, 8-speed automatic).
 - **"Arrival time", "Gear on the HUD" and "HUD night colour" (6WA) are in Setup under "Display".**

@@ -9,6 +9,10 @@
 [설치](#설치) · [메뉴](#메뉴) · **[찾은 것 모음 (findings)](findings/README.md)** · [문제가 생겼을 때](#문제가-생겼을-때) · [변경 기록](CHANGELOG.md) · [릴리즈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/releases) · **[English](#english)**
 
 > **최신 버전은 v3.0입니다.** 메뉴를 정리했고, HUD에 기어를 표시할 수 있고(beta), 6WA 차의 화살표 잘림 등을 고쳤습니다. v3.0은 만든 사람의 차에서 시험하기 전에 공개한 판이라, 문제가 있으면 v2.9를 그대로 쓰셔도 됩니다. 버전마다 바뀐 것은 [변경 기록](CHANGELOG.md)에 있습니다.
+>
+> **MINI와 G 시리즈(G바디) 안내:** v3.0 이후로 MINI와 G 시리즈는 더 이상 개발하거나 지원하지 않을 예정입니다.
+> - **MINI**는 훨씬 나은 **서울ll뭐햅 님의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)** 사용을 추천합니다.
+> - **G 시리즈**도 더 나은 버전들이 많으니 그쪽을 추천합니다. 제가 추천하는 저장소는 아직 없고, 정해지면 공지하겠습니다.
 
 ## 개선점과 특장점
 
@@ -284,7 +288,7 @@ v1.5–v1.7은 차선을 화살표 밑, 그림 칸 안에 그렸습니다. HUD �
 | 6WA 계기판 + HUD | 메뉴에서 BMW 6WA를 고르면 HUD에 [컬러 비트맵](#6wa-계기판--hud-컬러-비트맵) (beta) |
 | 6WA 계기판, HUD 없음 | 메뉴에서 BMW 6WA를 고르면 출발 안내·경로 없을 때 화면까지. 화살표와 차선 그림은 원본 그대로 (확인 안 함) |
 | MINI | 서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)를 권장합니다 ([차종 고르기](#차종-고르기)). 이 수정판의 "MINI" 줄은 그분 판의 HUD 그리기를 옮긴 것 (확인 안 함) |
-| Ethernet KOMBI (G 시리즈 등) | 메뉴에서 BMW G series를 고르면 대구ll오사방 님 G30 수정(복합 차선, 차선 안정, 거절 처리). 화살표 그림은 계기판(KOMBI)이 그립니다 |
+| Ethernet KOMBI (G 시리즈 등) | (v3.0 이후 개발·지원 중단 예정) 메뉴에서 BMW G series를 고르면 대구ll오사방 님 G30 수정(복합 차선, 차선 안정, 거절 처리). 화살표 그림은 계기판(KOMBI)이 그립니다 |
 
 만든 사람이 직접 시험한 차는 **BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, 한국, 네이버지도, 무선 CarPlay** 한 대입니다. 다른 차는 쓰시는 분들이 [이슈](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues?q=is%3Aissue)로 알려 주신 것(F30, F32, F10 등)을 보고 고칩니다.
 
@@ -330,7 +334,7 @@ v2.0부터 "Automatic"은 이름이 **Other (automatic)**으로 바뀌어 목록
 
 **6WA 차는 BMW 6WA를 직접 골라야** HUD 컬러 비트맵, 출발 안내, 경로 없을 때 동·도로·주행 시간·나침반이 나옵니다. **G 시리즈는 BMW G series 줄을 골라야** 오사방님 수정(복합 차선, 거절 처리 등)이 적용됩니다.
 
-**MINI 안내.** MINI는 이 수정판에서 시험해 본 적이 없습니다. MINI에는 **서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)로 설치하시길 권장합니다.** MINI 실차에서 만들고 계속 고치는 판으로, 안드로이드 앱과 Windows 프로그램이 있습니다. 회전, 거리, 차선, 카메라를 HUD에 크게 그리는 [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View)도 이 앱으로 설치합니다. 이 수정판의 "MINI" 줄은 그분 판의 실차 수정을 허락받아 옮긴 것입니다.
+**MINI 안내.** v3.0 이후 MINI는 개발·지원하지 않을 예정입니다. MINI는 이 수정판에서 시험해 본 적이 없습니다. MINI에는 **서울ll뭐햅 님(shinjy0720)의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)로 설치하시길 권장합니다.** MINI 실차에서 만들고 계속 고치는 판으로, 안드로이드 앱과 Windows 프로그램이 있습니다. 회전, 거리, 차선, 카메라를 HUD에 크게 그리는 [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View)도 이 앱으로 설치합니다. 이 수정판의 "MINI" 줄은 그분 판의 실차 수정을 허락받아 옮긴 것입니다.
 
 ## 메뉴
 
@@ -510,6 +514,10 @@ A personal build of **CarPlay Advanced** (ghackt's release of nbtevo-carplay-adv
 **[What was found in this car (findings)](findings/README.md#english)**: cell numbers, colour numbers, drawing rules, speed-camera warnings, for anyone building something similar.
 
 > **The latest version is v3.0**: a tidier menu, the gear can be shown on the HUD (beta), and fixes for 6WA cars (clipped arrows among them). v3.0 is published before it has been tried in the maker's car; if it gives you trouble, v2.9 is fine to keep. What changed in each version: [CHANGELOG.en.md](CHANGELOG.en.md).
+>
+> **MINI and G series (G chassis):** after v3.0 there will be no more development or support for MINI and G series cars.
+> - **MINI:** the **[MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅** is much better; please use it.
+> - **G series:** there are better builds for these cars; please use one of them. I have no repository to recommend yet and will announce it once I have.
 
 **What's better than upstream (ghackt).** Click for pictures and details.
 - [**The HUD's guidance as one large full-colour picture.**](#hud-bitmap-guidance) The turn with its distance and a distance bar, the turn after or the time and distance left, and the lanes; the arrow turns green from 150 m. One of three pictures to choose (v2.4; 6WB + HUD).
@@ -738,7 +746,7 @@ v1.5 to v1.7 drew the lanes under the arrow, inside the picture. With a way foun
 
 **Which cars.** 6WB cluster + HUD: everything above. 6WB without a HUD: the cluster part; CarPlay pauses during a camera warning. 6WA with a HUD: with the car type BMW 6WA the [colour bitmap](#6wa-cluster--hud-the-colour-bitmap) on the HUD (beta). 6WA without a HUD: the departure and the screen without a route; upstream's arrows and lanes (untried). MINI: shinjy0720's MINI build is recommended (below). Ethernet KOMBI (G series): with the car type BMW G series, 대구ll오사방's G30 work (composite lanes, steadier lanes, rejections handled); the KOMBI draws the arrows itself. The maker's own test car is one: BMW F33 LCI, NBT EVO iDrive 6, 6WB + HUD, Korea, Naver Map, wireless CarPlay; other cars (F30, F32, F10 and more) are fixed from what their owners report in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues?q=is%3Aissue). Use it on your own car, at your own risk, with no warranty.
 
-**Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster **BMW 6WB**, with or without a HUD (one row from v2.9, the HUD is found by itself; the row you chose before stays); a 6WA (analogue) cluster **BMW 6WA**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; a G series with the Ethernet cluster (e.g. a G30) **BMW G series (Ethernet cluster)**; any other car, or when unsure, **Other (automatic)** (the last row). From v2.0 "Automatic" is called **Other (automatic)**, at the bottom; an Automatic setting stays as it was, and a cluster it finds to be a 6WB gets all "BMW 6WB" does (still, pick the 6WB row on a 6WB). **A 6WA needs BMW 6WA** for the HUD's colour bitmap, the departure and the screen without a route (untried on a 6WA); **a G series needs BMW G series** for 대구ll오사방's fixes. **MINI:** this build was never tried in a MINI; **[MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅 / shinjy0720**, made and kept up in a MINI, is recommended, with an Android app and a Windows program; it also installs his [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View), which draws the turn, distance, lanes and cameras large on the HUD. This build's "MINI" row carries his MINI build's fixes, with his permission.
+**Car type.** After installing, pick your car in the menu under *Setup > Car and HUD type* (applied from the next CarPlay connection): a 6WB cluster **BMW 6WB**, with or without a HUD (one row from v2.9, the HUD is found by itself; the row you chose before stays); a 6WA (analogue) cluster **BMW 6WA**, also with a HUD; a MINI **MINI**, or **MINI + HUD**; a G series with the Ethernet cluster (e.g. a G30) **BMW G series (Ethernet cluster)**; any other car, or when unsure, **Other (automatic)** (the last row). From v2.0 "Automatic" is called **Other (automatic)**, at the bottom; an Automatic setting stays as it was, and a cluster it finds to be a 6WB gets all "BMW 6WB" does (still, pick the 6WB row on a 6WB). **A 6WA needs BMW 6WA** for the HUD's colour bitmap, the departure and the screen without a route (untried on a 6WA); **a G series needs BMW G series** for 대구ll오사방's fixes. **MINI and G series:** after v3.0 they are not developed or supported any more. **MINI:** this build was never tried in a MINI; **[MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) by 서울ll뭐햅 / shinjy0720**, made and kept up in a MINI, is recommended, with an Android app and a Windows program; it also installs his [CP Wide View](https://github.com/shinjy0720/Carplay-Hud-Wide-View), which draws the turn, distance, lanes and cameras large on the HUD. This build's "MINI" row carries his MINI build's fixes, with his permission.
 
 **Install.** Follow the one **[install guide](docs/install/INSTALL.md#english)**: with v1.5 or later on the car, a USB update with no computer; the first time, a Windows laptop and an ENET cable, with the [installer](docs/install/INSTALL.md#b-first-install-with-the-installer) made by 서울ll뭐햅 (Mac or Linux: [its own guide](docs/install/INSTALL-mac-linux.md#english)). ghackt's installer app installs ghackt's build, not this one.
 

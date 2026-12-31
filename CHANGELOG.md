@@ -47,7 +47,7 @@ English: [CHANGELOG.en.md](CHANGELOG.en.md)
 
 ### 안내: MINI·G 시리즈 지원 종료
 
-V3.0 이후로 MINI와 G 시리즈는 더 이상 개발하거나 지원하지 않을 예정입니다.
+v3.0 이후로 MINI와 G 시리즈는 더 이상 개발하거나 지원하지 않을 예정입니다.
 
 - **MINI**는 훨씬 나은 **서울ll뭐햅 님의 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer)** 사용을 추천합니다.
 - **G 시리즈**도 더 나은 버전들이 많으니 그쪽을 추천합니다. 제가 추천하는 저장소는 아직 없고, 정해지면 공지하겠습니다.

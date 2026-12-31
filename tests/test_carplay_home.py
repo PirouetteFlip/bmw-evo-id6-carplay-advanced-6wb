@@ -12,7 +12,7 @@ SRC = r"""
 #include <unistd.h>
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned u32;
 u32 T = 1000; u32 nowMs() { return T; }
-u16 g_self = 0x205d; u32 g_tx = 2;
+u16 g_self = 0x205d, g_host = 0x101; bool g_registered = true; u32 g_tx = 2;
 void logT(const char *s) { printf("LOG %s\n", s); }
 void nap(u32 us);
 bool g_none; void *(*g_thread)(void *);
@@ -72,23 +72,23 @@ class CarPlayHome(unittest.TestCase):
     def test_as_usual(self):
         t, m = self.go('150o')
         self.assertEqual(m, ALL)
-        self.assertEqual(t, [0, 250, 400, 800, 950])
-        self.assertLess(self.end, 1000)
+        self.assertEqual(t, [0, 200, 1200, 1900, 2050])  # BACK after 0.05 s, held 1.0 s, left 0.7 s after
+        self.assertLess(self.end, 2100)
         self.assertIn('BACK and left', self.log[0])
 
     def test_a_slow_map_is_waited_for(self):  # as right after the iPhone connected
         for on in (0, -1):
             t, m = self.go('2170o', on=on)
             self.assertEqual(m, ALL)
-            self.assertEqual(t[1], 2270)
+            self.assertEqual(t[1], 2220)
 
     def test_no_screen_seen(self):
         t, m = self.go(on=-1)
-        self.assertEqual((m, t[1]), (ALL, 4100))
+        self.assertEqual((m, t[1]), (ALL, 4050))
         t, m = self.go(on=1)                # there already
-        self.assertEqual((m, t[1]), (ALL, 800))
+        self.assertEqual((m, t[1]), (ALL, 750))
         t, m = self.go('6x', '120o', on=1)  # the row's page takes the screen first
-        self.assertEqual((m, t[1]), (ALL, 220))
+        self.assertEqual((m, t[1]), (ALL, 170))
         self.assertEqual(self.go(on=0)[1], [MAPS, BACK, UP])  # it never came: no tilt
 
     def test_no_tilt(self):
@@ -96,13 +96,14 @@ class CarPlayHome(unittest.TestCase):
             self.assertEqual(self.go('150o', e)[1], [MAPS, BACK, UP], e)
 
     def test_pressed_again(self):
-        t, m = self.go('150o', '500x', '510p', '650o')      # after BACK
+        t, m = self.go('150o', '1400x', '1410p', '1550o')   # after BACK
         self.assertEqual(m, [MAPS, BACK, UP] + ALL)
-        self.assertEqual(t[4] , 750)
+        self.assertEqual(t[4], 1600)
         t, m = self.go('50p', '150o')                       # while it waits
         self.assertEqual(m, [MAPS] + ALL)
-        t, m = self.go('150o', '300x', '310p', '420o')      # with BACK down: let go first
+        t, m = self.go('150o', '900x', '910p', '1020o')     # with BACK down: let go first
         self.assertEqual(m, [MAPS, BACK, UP] + ALL)
+        self.assertLess(t[2], 950)                           # not held to the end
         t, m = self.go('50p', '60p', '70p', '150o')
         self.assertEqual(m[-5:], ALL)
 

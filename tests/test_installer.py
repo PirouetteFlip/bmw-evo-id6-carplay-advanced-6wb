@@ -275,7 +275,7 @@ class InstallTest(Base):
         s = self.p['SETTINGS']
         self.assertEqual((s / 'hud_guidance').read_text(), '1\n')
         (s / 'hud_guidance').write_bytes(b'')                          # as 1.3.2 left it
-        kept = {'hud_fill': '1', 'hud_colour': '2\n', 'hud_debug': '1', 'debug_log': '1', 'hud_handles': '1 2 3 4 5 6\n',
+        kept = {'cluster_side_off': '1', 'hud_side_off': '1', 'hud_fill': '1', 'hud_colour': '2\n', 'hud_debug': '1', 'debug_log': '1', 'hud_handles': '1 2 3 4 5 6\n',
                 'kombi_road_max': '16\n', 'kombi_road_ruler': '1'}                    # 1.3.5: the KOMBI street's width too
         for n, v in kept.items():
             (s / n).write_text(v)

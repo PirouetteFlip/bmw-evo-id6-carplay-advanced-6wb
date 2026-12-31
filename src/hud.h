@@ -162,6 +162,15 @@ volatile u16 g_bgCellW[3], g_bgCellH[3];  // v2.4: [2] cell 39's
 volatile bool g_bgBig, g_bgDistBlank;
 volatile bool g_bgWa;  // v2.6: the bitmap guidance is the 6WA's (hudwa.h)
 bool g_optWa = true;   // v2.6: Setup > 6WA cluster + HUD: the colour bitmap (unless the switch file hud_6wa_arrows)
+// v3.0: the 6WB and 6WA pages' "Show on the HUD" / "Show on the cluster" (switch files hud_side_off / cluster_side_off, read when the
+// terminals are chosen); g_noSides: libcpprobe's clear, which clears both
+volatile bool g_optNoHud, g_optNoClus, g_noSides;
+volatile bool g_optNightOrange;  // v3.0: a 6WA's HUD at night: orange (hud_night_orange), else white as by day
+bool optOff(const char *name);
+bool sideOff(u8 inst);  // hudwa.h: nothing of ours goes to this terminal now
+volatile int g_optGear;  // v3.0: Setup > 6WB cluster + HUD > Gear on the HUD: 0 off, 1 gear and driving mode, 2 with S / M
+volatile bool g_gearRedo;  // v3.0: the gear's cell to be drawn and shown again
+volatile u16 g_gearCellW, g_gearCellH;  // v3.0: the size of cell 40
 bool waSkips(u16 fkt, const u8 *d, u32 n);
 void measureBox();
 bool askSize(u16 h);
@@ -172,6 +181,7 @@ bool g_hudBarOff, g_hudBarLent;  // v2.5: the HUD's distance bar (cell 53) hidde
 void hudBarStep();
 volatile u32 g_c05Ack, g_c05Err, g_c05ErrCode, g_c05ErrInfo;  // v1.9.17: the answers to C05 (ImageAddBitmap) alone, for the bitmap guidance
 void bgHide(bool frame);
+bool milesOn();  // v3.0
 bool bgNoDistText();
 bool bgArriving();  // v1.9.18: the HUD's arrival screen (hudbg.h)
 const char *calText();  // v2.0 (hudbg.h)
@@ -674,6 +684,11 @@ void navSeen(u8 inst, u16 src, u16 dst, u16 fkt, u8 op, const u8 *d, u32 n) {
 bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx);  // below
 #include "cphome.h"  // v2.4: the media list's "CarPlay Home"
 void padMsg(u16 src, u16 fkt, u8 op, const u8 *d, u32 n);  // v2.9 (hudpad.h)
+void gearRegistry(u16 key, u16 dev);  // v3.0 (hudgear.h)
+void gearMsg(u16 src, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n);
+u32 gearKey();
+void gearStart();
+void gearCellStep();  // hudbg.h
 // ---- v1.8.01: the BMW navigation's position texts (52/00 fkt 27b) ----
 // Found in the car logs (2026-12-08/09): the BMW navigation (52/00, device 200d) sends the HMI (2022) its position as a status
 // (op c) of fkt 27b whenever the road or the district changes, with or without a route of its own, while driving: 02 (the UTF-8
@@ -1021,6 +1036,8 @@ void ignSeen(const u8 *d, u32 n) {
 }
 void visSeen(u8 inst, u16 fkt, u8 op, const u8 *p, u32 len);  // v0.7, below
 void rebuildSeen(u16 fkt, u8 inst);  // v1.6, below
+void terminalBack();                 // v3.0, below
+volatile bool g_hostEver;            // the terminal drawn on was in the registry once
 bool miniHud();  // v1.9.10 (below)
 bool waCar();    // v2.6 (hudwa.h)
 bool waPoly();   // v2.7 (hudwa.h): the polygons on a 6WA's HUD
@@ -1070,6 +1087,7 @@ void onData(void *, void *is) {
         am = rd16(p + 4 + i * 4);
       if (key == 0x5200)  // v1.8.01: the BMW navigation (posAsk)
         g_navDev = rd16(p + 4 + i * 4);
+      gearRegistry(key, rd16(p + 4 + i * 4));  // v3.0
       if (key == 0x2470 && !g_cpDev)  // v2.4: CarPlay's AuxiliaryInput (cphome.h)
         g_cpDev = rd16(p + 4 + i * 4);
     }
@@ -1079,8 +1097,13 @@ void onData(void *, void *is) {
       g_inst = (u8)(!t0 && t2 ? 2 : 0);
     host = g_hostOf[slotOf(g_inst) < 0 ? 0 : slotOf(g_inst)];
     if (host != g_host) {
+      bool back = host && !g_host && g_hostEver;
       g_host = host;
+      if (host)
+        g_hostEver = true;
       logf1("CarPlayMenu: HUD: drawing on HUDTerminal 82/%02x at device %04x", g_inst, host);
+      if (back)
+        terminalBack();
     }
     if (am != g_amHost) {
       g_amHost = am;
@@ -1097,10 +1120,8 @@ void onData(void *, void *is) {
       hudShownSeen(p[32]);  // v1.9.15
     if (fb == 0x05 && fkt == 0x621 && op == 0xC && src != g_self)  // v2.2: the car's speed (the distance without a GPS fix)
       carSpeedSeen(p + 32, an);
-    if (fb == 0x05 && fkt == 0x228 && op == 0xC && an >= 1 && src != g_self) {  // v2.2: the gear, only to leave reversing out
-      g_gearRaw = p[32];
-      g_gearMs = nowMs() | 1u;
-    }
+    if (fb == 0x05 || (fb == 0x06 && inst == 0xf0))  // v2.2: the gear, to leave reversing out; v3.0: hudgear.h
+      gearMsg(src, fb, inst, fkt, op, p + 32, an);
     if (fb == 0x24 && inst == 0x70) {
       cpHomeSeen(src, fkt, p + 32, an);  // v2.4
       padMsg(src, fkt, op, p + 32, an);  // v2.9
@@ -1690,6 +1711,19 @@ bool fixedHandles() {
 void readInst() {
   u32 in[2];
   int ni = readNums("hud_inst", in, 2);
+  g_optNoHud = !g_noSides && optOff("hud_side_off");
+  g_optNoClus = !g_noSides && optOff("cluster_side_off");
+  if (ni < 0 && g_optNoHud && (g_car == kCar6wb || g_car == kCar6wbHud || g_car == kCarAuto)) {  // v3.0: a 6WB: as without a HUD
+    g_mirrorFixed = 1;
+    g_mirror = 0;
+    if (g_car != kCarAuto) {
+      g_inst = 0;
+      g_instFixed = 1;
+    }
+    if (g_log)
+      logT("CarPlayMenu: HUD: v3.0: nothing on the HUD (Show on the HUD off)");
+    return;
+  }
   if (ni < 0 && g_car == kCar6wbHud) {  // the menu's car type, when no hud_inst decides
     g_inst = 0;
     g_instFixed = 1;
@@ -1878,7 +1912,7 @@ void chooseBox() {
       g_againMs = bag * 1000;
     logf1("CarPlayMenu: HUD: v1.1: during the camera warning only the HUD (copies) yields, the cluster goes on; after the 0 drawn when the BMW texts are quiet or the car went %u m (hud_tail_move); once more %u s later (hud_bar_again)",
           g_tailMoveM, g_againMs / 1000);
-    logf1("CarPlayMenu: HUD: personal build v2.9 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
+    logf1("CarPlayMenu: HUD: personal build v3.0 (bugfinderx up to 1.6.4 checked, parts of 1.6.3 in + speed camera warning first: hold up to %u s, a new maneuver waits %u s for the bar, end reason in the log)",
           g_barHoldMs / 1000, g_barTurnMs / 1000);
     logf1("CarPlayMenu: HUD: log: time in front, terminal on each call and answer, copies logged; detailed lines always, up to %u", g_dbgMax);
   }
@@ -2038,6 +2072,8 @@ bool sendHuge(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 t
 bool send(u16 dst, u8 fb, u8 inst, u16 fkt, u8 op, const u8 *d, u32 n, u32 tx = 0) {
   if (!g_registered || !dst || g_listenOnly)  // the HUD-only menu's set-up listener never sends a MOST message (1.4.9)
     return false;
+  if (fb == kFBlock && op == kOpStartResultAck && fkt != 0xC04 && sideOff(inst))  // v3.0: the drawing alone, not the size questions
+    return true;
   if (n + 64 > sizeof(Buf().b))
     return sendHuge(dst, fb, inst, fkt, op, d, n, tx);
   Buf p;
@@ -2539,6 +2575,10 @@ void mirrorAnswer(u16 h, u16 w, u16 ht) {
   if (h == 0x27) {  // v2.4
     g_bgCellW[2] = w;
     g_bgCellH[2] = ht;
+  }
+  if (h == 0x28) {  // v3.0
+    g_gearCellW = w;
+    g_gearCellH = ht;
   }
 }
 // the other terminal's host while it gets copies (g_mirror), else 0
@@ -3884,7 +3924,7 @@ void langRead() {
 }
 void langSeen(const char *s) {
   langRead();
-  bool hangul = false, han = false, letter = false;
+  bool hangul = false, han = false, letter = false, kana = false;
   for (const unsigned char *q = (const unsigned char *)s; *q;) {
     u32 c = *q;
     if (c < 0x80) {
@@ -3894,11 +3934,17 @@ void langSeen(const char *s) {
       c = (c & 15) << 12 | (u32)(q[1] & 63) << 6 | (u32)(q[2] & 63);
       hangul = hangul || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0x1100 && c <= 0x11ff) || (c >= 0x3130 && c <= 0x318f);
       han = han || (c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf);
+      kana = kana || (c >= 0x3041 && c <= 0x30ff && c != 0x30fb);  // Japanese
+      letter = letter || (c >= 0x0800 && c <= 0x1fff);  // Thai, Hindi, Georgian ... (0x1100-0x11ff: hangul, above)
       q += 3;
+    } else if ((c & 0xe0) == 0xc0 && q[1]) {  // Latin with accents, Greek, Cyrillic, Hebrew, Arabic
+      c = (c & 31) << 6 | (u32)(q[1] & 63);
+      letter = letter || (c >= 0xc0 && c != 0xd7 && c != 0xf7);
+      q += 2;
     } else
       q++;
   }
-  int l = hangul ? 1 : han ? 2 : letter ? 0 : -1;
+  int l = hangul ? 1 : kana ? 0 : han ? 2 : letter ? 0 : -1;
   if (l < 0 || l == g_lang)
     return;
   g_lang = l;
@@ -3909,6 +3955,38 @@ void langSeen(const char *s) {
     close(fd);
   }
   logf1("CarPlayMenu: HUD: v2.0 our words in language %u (0 English, 1 Korean, 2 Chinese: the iPhone's street names)", (u32)l);
+}
+// v3.0: miles for our own distances (the drive's and the trip's, hudbg.h bgKm) where the iPhone writes its in miles, yards or feet; the
+// last seen kept in hud_miles for the screen without a route ("1" / "0"; never seen: km)
+volatile int g_miles = -1;
+bool milesOn() {
+  if (g_miles < 0) {
+    int fd = open(HUD_SWITCHES "hud_miles", 0);
+    char b[2] = { 0 };
+    if (fd >= 0) {
+      long n = read(fd, b, 1);
+      (void)n;
+      close(fd);
+    }
+    g_miles = b[0] == '1';
+  }
+  return g_miles == 1;
+}
+void unitsSeen(const Guide &g) {
+  u32 u = g.remUnits <= 4 && g.rem ? g.remUnits : g.units;
+  if (u > 4 || !(g.rem || g.dist))
+    return;
+  int mi = u == 1 || u >= 3;
+  if (mi == (milesOn() ? 1 : 0))
+    return;
+  g_miles = mi;
+  int fd = open(HUD_SWITCHES "hud_miles", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd >= 0) {
+    long w = write(fd, mi ? "1" : "0", 1);
+    (void)w;
+    close(fd);
+  }
+  logT(mi ? "CarPlayMenu: HUD: v3.0 the iPhone writes miles: our own distances too" : "CarPlayMenu: HUD: v3.0 the iPhone writes km: our own distances too");
 }
 const char *langArrived() {  // the destination flag's street line
   langRead();
@@ -5496,9 +5574,24 @@ void optRead() {
   bool bmp = !optOff("hud_polygon"), eta = optOff("hud_eta");  // v2.3: the bitmap unless the file (optOff: it is there); the arrival time instead
   bool ext = bmp && !optOff("hud_bitmap_basic");  // v2.4
   bool wa = !optOff("hud_6wa_arrows");  // v2.6
+  bool orange = optOff("hud_night_orange");  // v3.0
+  if (orange != g_optNightOrange) {
+    g_optNightOrange = orange;
+    g_bgDirty = true;
+  }
   if (wa != g_optWa && g_log)
     logT(wa ? "CarPlayMenu: HUD: v2.6 option: a 6WA's HUD: the colour bitmap" : "CarPlayMenu: HUD: v2.6 option: a 6WA's HUD: the original arrows");
   g_optWa = wa;
+  int gear = optOff("hud_gear_sm") ? 2 : optOff("hud_gear") ? 1 : 0;  // v3.0 (optOff: the file is there)
+  if (gear != g_optGear) {
+    if (g_log)
+      logT(gear == 2 ? "CarPlayMenu: HUD: v3.0 option: gear, S/M and driving mode on the HUD"
+           : gear    ? "CarPlayMenu: HUD: v3.0 option: gear and driving mode on the HUD"
+                     : "CarPlayMenu: HUD: v3.0 option: no gear on the HUD");
+    g_optGear = gear;
+    g_bgDirty = true;
+    g_gearRedo = true;
+  }
   if (bmp != g_optBitmap || ext != g_optExt || eta != g_optEta || !said) {
     char m[160];
     snprintf(m, sizeof m, "CarPlayMenu: HUD: v2.4 options: the HUD's picture %s, the HUD shows the %s",
@@ -8724,6 +8817,7 @@ void bmEnd(const u16 *cells, u32 n) {
   bmText(0x1a, "");
 }
 const u16 kBmHudCells[12] = {0x2c, 0x2d, 0x23, 0x24, 0x21, 0x22, 0x1d, 0x1e, 0x1f, 0x20, 0x27, 0x28};
+#include "hudgear.h"  // v3.0: the gear and the driving mode
 #include "hudbg.h"  // v1.9.16: the HUD's guidance as one bitmap
 // v1.9.16 (the owner, 2026-12-14 13:52-15:28; the project's v1.9.16-plan): only what is not known yet, short.
 //   B1..B4 four ways to swap two different pictures (the compass at 0 and 90 degrees in turn; v1.9.15's S step swapped the same
@@ -9822,6 +9916,35 @@ void askBox(u32 tx, int ticks) {
 // 1.5.2 (issue #41): refused with code 41 and no answer, automatic: asked again with the other transmission type (3 s, in case the
 // answers to 4 come late). An answer there, or anything but code 41 again (the reporter's build had no answer with 4 and still
 // drew with it), switches to that type; code 41 again keeps the type in use.
+// v3.0 (issues #25 / #27, a 6WA's HUD): the arrow cell's size asked before a route was refused, the 6WA box stayed and the arrows were
+// cut at the cell's 126 x 77. On a 6WA the last size answered is kept (hud_box_seen) and used when there is no answer, and the question
+// is asked again every 10 s, 30 times at most
+u32 g_boxRetryAt, g_boxTries;
+void boxKeep(u32 w, u32 h) {
+  u32 v[2] = { 0, 0 };
+  if (w < 24 || h < 24 || w > 1023 || h > 1023 || (readNums("hud_box_seen", v, 2) == 2 && v[0] == w && v[1] == h))
+    return;
+  char t[24];
+  int n = snprintf(t, sizeof t, "%u %u", w, h);
+  int fd = open(HUD_SWITCHES "hud_box_seen", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd >= 0) {
+    write(fd, t, (unsigned long)n);
+    close(fd);
+  }
+}
+void boxMissed() {
+  if (g_car != kCar6wa || g_6wb || g_boxFixed)
+    return;
+  if (g_boxTries < 30) {
+    g_boxTries++;
+    g_boxRetryAt = (nowMs() + 10000u) | 1u;
+  }
+  u32 v[2];
+  if (!g_boxAnswered && readNums("hud_box_seen", v, 2) == 2) {
+    logf1("CarPlayMenu: HUD: v3.0: the size answered before is used: %u x %u", v[0], v[1]);
+    fitBox(v[0], v[1]);
+  }
+}
 void measureBox() {
   g_measureDue = false;
   askBox(g_tx, 40);
@@ -9848,9 +9971,13 @@ void measureBox() {
     logf1(g_askErr ? "CarPlayMenu: HUD: the picture buffer %u's size was refused: the box stays (hud_box sets one)"
                    : "CarPlayMenu: HUD: no answer for the picture buffer %u's size: the box stays (hud_box sets one)",
           hBufA);
+    boxMissed();
     return;
   }
   g_boxAnswered = true;
+  g_boxRetryAt = 0;
+  if (g_car == kCar6wa && !g_6wb)
+    boxKeep(g_askW, g_askHt);
   logf1("CarPlayMenu: HUD: picture buffer %u is %u x %u", hBufA, g_askW, g_askHt);
   if (g_6wb) {
     planeCheck();  // 1.4.9: a picture that is not the plane: the 6WA layout (fits the box itself)
@@ -9905,6 +10032,7 @@ void panelFix() {
 // a new picture at the next step (the layout changed under it)
 void redrawSoon() {
   g_bgDirty = true;   // v1.9.16: the HUD's bitmap too
+  g_gearRedo = true;  // v3.0
   g_addrRedo = true;  // v1.8.01: the position without a route too
   g_rbShown = false;  // v1.6.05: the distance bar shown and set again at the next step (both terminals)
   g_shown = false;
@@ -9969,6 +10097,22 @@ void rebuildSeen(u16 fkt, u8 inst) {  // the cluster's answer to another client'
     g_rebuildCalls++;
   }
 }
+// The cluster left the MOST network and is back (the ignition off and on with the head unit awake and CarPlay connected): it comes back
+// empty. v3.0: a navigation that only deletes and builds its layout after that is handled by the wait above; one that gives no such
+// sign left its arrow away until the route ended. So the return itself starts the wait: nothing of ours until the set-up has been
+// quiet for kRebuildQuietMs (also when none comes), then everything again, the HUD's frame 38 and text shift too.
+volatile bool g_backSeen;
+void terminalBack() {
+  u32 now = nowMs() ? nowMs() : 1;
+  g_backSeen = true;
+  if (!g_rebuildFrom) {
+    g_rebuildFrom = now;
+    g_rebuildCalls = 0;
+  }
+  g_rebuildLast = now;
+  logT("CarPlayMenu: HUD: the cluster left the MOST network and is back: CarPlay waits for the BMW navigation's set-up, then draws "
+       "everything again");
+}
 bool rebuildStep(u32 now) {  // true: the navigation builds its layout, send nothing of ours
   u32 f = g_rebuildFrom;
   if (!f)
@@ -9983,6 +10127,13 @@ bool rebuildStep(u32 now) {  // true: the navigation builds its layout, send not
   g_coverFrom = 0;
   g_coverMs = 0;
   redrawSoon();
+  if (g_backSeen) {  // v3.0: an empty cluster: as at the connection's start
+    g_backSeen = false;
+    if (g_bgOn && g_bgShown)
+      bgHide(true);  // the bitmap's cells and what was sent into them: sent again
+    g_bgFrameOk = false;
+    g_shiftFixed = false;
+  }
   memset(g_lastRoad, 0xff, sizeof g_lastRoad);
   memset(g_lastNum, 0xff, sizeof g_lastNum);
   memset(g_lastUnit, 0xff, sizeof g_lastUnit);
@@ -10109,8 +10260,21 @@ u32 guideSig(const Guide &g) {  // what the worker shows from the file
 }
 void napFor(u32 us, bool kombi) {
   bool fast = !kombi && g_optFast && g_shown && g_enabled;
+  u32 gk = kombi || !g_optGear ? 0 : gearKey();  // v3.0: a new gear wakes too
   if (!fast || us < 200000) {
-    usleep(us);
+    if (kombi || !g_optGear) {
+      usleep(us);
+      return;
+    }
+    for (u32 left = us; left;) {
+      u32 step = left < 50000 ? left : 50000;
+      usleep(step);
+      left -= step;
+      if (left && gearKey() != gk) {
+        g_fastWakes++;
+        return;
+      }
+    }
     return;
   }
   Guide q;
@@ -10122,6 +10286,10 @@ void napFor(u32 us, bool kombi) {
     left -= step;
     if (!left)
       continue;
+    if (g_optGear && gearKey() != gk) {  // v3.0
+      g_fastWakes++;
+      return;
+    }
     if (!readGuide(q))
       continue;
     u32 sig = guideSig(q);
@@ -10149,7 +10317,7 @@ void napFor(u32 us, bool kombi) {
 #endif
 const u32 kUsbDoneMs = 10000, kUsbStaleMs = 600000;
 void usbStep() {
-  static char last[40];
+  static char last[40], lastRun[16];
   static bool started, framed;
   static u32 runFrom, doneFrom, changedAt;
   char b[40];
@@ -10161,13 +10329,21 @@ void usbStep() {
     n = r > 0 ? (u32)r : 0;
   }
   b[n] = 0;
+  const char *run = "";  // the second line: the run's number (usb.sh show)
   for (u32 i = 0; i < n; i++)
-    if (b[i] == '\n' || b[i] == '\r')
+    if (b[i] == '\n' || b[i] == '\r') {
       b[i] = 0;
+      if (!run[0] && i + 1 < n && b[i + 1] >= '0')
+        run = b + i + 1;
+    }
   u32 now = nowMs() | 1u;
-  bool changed = !sameS(b, last);
+  bool again = !sameS(run, lastRun);
+  bool changed = !sameS(b, last) || again;
+  if (again)
+    runFrom = 0;  // its seconds from 0
   if (changed) {
     copyS(last, sizeof last, b);
+    copyS(lastRun, sizeof lastRun, run);
     changedAt = now;
   }
   char kind = (b[0] == 'R' || b[0] == 'D') && b[1] == ' ' ? b[0] : 0;
@@ -10207,7 +10383,7 @@ void usbStep() {
       }
       logT("CarPlayMenu: HUD: v2.1 USB progress on the street line");
     }
-    if (!sameS(want, g_usbText)) {
+    if (!sameS(want, g_usbText) || (again && kind == 'D')) {
       copyS(g_usbText, sizeof g_usbText, want);
       setText(hStreet, g_usbText);
       if (verbose() || kind == 'D') {
@@ -10259,6 +10435,50 @@ void termsKeep() {
   close(fd);
   logT(is ? "CarPlayMenu: HUD: v2.9 this car has the HUD's terminal" : "CarPlayMenu: HUD: v2.9 this car has no terminal of a HUD");
 }
+// v3.0: what a CarPlay session that ended left on the terminals. anyUp: something of ours is on show (rghud.cpp keeps its marker while it
+// is); leftClear: every cell we draw in emptied and hidden, whatever was on show. Used by probe.cpp after mm-ipod's end, and by the next
+// session if it comes first (g_leftOver, before its own first picture).
+volatile bool g_leftOver;
+bool anyUp() {
+  return g_shown || g_onScreen || g_addrShown || g_songPanel || g_dayShown || g_usbOn || g_bgShown;
+}
+void leftClear() {
+  if (g_6wb) {
+    if (g_hostOf[1]) {  // the HUD bitmap's cells, its number's and the gear's
+      const u16 h[4] = {kBgA, kBgB, kXNum, kGearCell};
+      for (int k = 0; k < 4; k++) {
+        tHB(2, kSetVisibility, h[k], 0);
+        tHB(2, kRemoveAll, h[k], 0);
+      }
+    }
+    for (int sl = 0; sl < 2; sl++)
+      if (g_hostOf[sl])
+        g_laneShown[sl] = kLaneA;  // laneCellHide (drawClear) does both of the pair
+    g_rbShown = true;
+  } else if (miniHud())
+    g_mbShown = true;
+  g_visible = hBufA;  // drawClear leaves buffer B shown, as the BMW navigation does
+  drawClear();
+  waLeft();  // a 6WA's colour bitmap, its lanes and the stock bar
+}
+// true: the worker waits (1.5 s at most, for the BMW navigation's own drawing to be seen; it has priority, then nothing is cleared)
+bool leftStep() {
+  static u32 from;
+  if (!g_leftOver)
+    return false;
+  u32 now = nowMs() | 1u;
+  if (!from)
+    from = now;
+  bool nav = g_navMs && now - g_navMs < 5000;
+  if (!nav && now - from < 1500)
+    return true;
+  if (!nav)
+    leftClear();
+  logT(nav ? "CarPlayMenu: HUD: v3.0 left over from the last CarPlay session: the BMW navigation draws, nothing cleared"
+           : "CarPlayMenu: HUD: v3.0 left over from the last CarPlay session: cleared before our first picture");
+  g_leftOver = false;
+  return false;
+}
 void *worker(void *) {
   u32 lastLog = 0;
   bool probed = false;
@@ -10292,7 +10512,6 @@ void *worker(void *) {
       continue;
     }
     runCmds();
-    cpHomeStep();  // v2.4
     pxTestStep();  // v1.6
     barTestStep();  // v1.6.03
     barRangeStep();  // v1.6.07
@@ -10306,6 +10525,8 @@ void *worker(void *) {
       probed = true;
       initTerminal();
     }
+    if (leftStep())  // v3.0
+      continue;
     takeLearnt();  // the navigation's set-up, if it came since
     if (g_mirror && g_6wb && !g_mirrorAsked && g_box2Mode != 1 && g_box2Mode != 2) {  // 1.3.9: the copies' box from 82/02's size
       g_mirrorAsked = true;
@@ -10334,6 +10555,12 @@ void *worker(void *) {
     }
     if (g_measureDue && !g_shown && !(g_navMs && nowMs() - g_navMs < 5000))
       measureBox();
+    if (g_boxRetryAt && (int)(nowMs() - g_boxRetryAt) >= 0 && !held() && !(g_navMs && nowMs() - g_navMs < 5000)) {  // v3.0
+      g_boxRetryAt = 0;
+      measureBox();
+      if (g_boxAnswered)
+        redrawSoon();
+    }
     if (!g_nightOwn && !g_listenOnly && ++nightTick % 4 == 1) {  // v1.9: the menu listener's day / night until one of our own
       int fn = nightRead();
       if (fn >= 0 && fn != g_night && !g_nightOwn) {
@@ -10384,6 +10611,8 @@ void *worker(void *) {
     bootFixStep();  // v1.8.04
     hudBackStep();  // v1.9.15
     bgCheck();      // v1.9.16
+    gearStart();    // v3.0
+    gearCellStep();  // v3.0
     hudBarStep();   // v2.5
     bool nav = g_navMs && nowMs() - g_navMs < 5000;  // the BMW navigation uses the terminal: it has priority
     if (nav) {
@@ -10610,6 +10839,8 @@ void *worker(void *) {
     bool got = g_enabled && readGuide(g);
     if (got && g.active && g.road[0])
       langSeen(g.road);  // v2.0
+    if (got && g.active)
+      unitsSeen(g);  // v3.0
     if (got)
       composeStreet(g);  // 1.5.4: hud_next, hud_street_max, hud_street_ruler (issue #44)
     bool have = got && g.active;
@@ -10842,6 +11073,8 @@ void start() {
   int t;
   if (pthread_create(&t, 0, worker, 0) != 0 && g_log)
     logT("CarPlayMenu: HUD: worker thread failed");
+  if (pthread_create(&t, 0, cpHomeWatch, 0) != 0 && g_log)  // the media list's row "CarPlay Home" (cphome.h)
+    logT("CarPlayMenu: HUD: CarPlay Home thread failed");
 }
 // ---- 1.4.9 (ghackt issue #13: 2018 F30 320i, 6WB with a windscreen HUD, HUD-only 1.4.7, "BMW 6WB cluster + HUD": nothing on the
 // cluster or the HUD with either map app, guidance fine on the centre screen) ----------------------------------------------------------

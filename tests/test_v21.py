@@ -36,7 +36,7 @@ class UsbShow(unittest.TestCase):
 
     def show(self, r):
         p = Path(r, 'dev/shmem/carplaymenu-usb.show')
-        return p.read_text().strip() if p.exists() else None
+        return p.read_text().split('\n')[0] if p.exists() else None  # the second line: the run's number
 
     def test_copy_count_and_done(self):
         u = tusb.Usb('run_usb')
@@ -46,7 +46,7 @@ class UsbShow(unittest.TestCase):
             (r / 'dev/shmem/carplaymenu.log').write_text('y')
             # a cp that records the progress line at every copy
             rec = Path(b, 'seen')
-            Path(b, 'cp').write_text('#!/bin/sh\ncat %s/dev/shmem/carplaymenu-usb.show >> %s\nexec /bin/cp "$@"\n' % (r, rec))
+            Path(b, 'cp').write_text('#!/bin/sh\nhead -1 %s/dev/shmem/carplaymenu-usb.show >> %s\nexec /bin/cp "$@"\n' % (r, rec))
             os.chmod(Path(b, 'cp'), 0o755)
             res = u.run_usb(r, 'copy', path='%s:/usr/bin:/bin' % b)
             self.assertTrue(res.startswith('ok '), res)
@@ -87,7 +87,7 @@ class UsbShow(unittest.TestCase):
             # the installer's steps: the progress line after each (usb.sh looks every second)
             rec = r / 'seen'
             show = r / 'dev/shmem/carplaymenu-usb.show'
-            script = ''.join('echo "%s"; sleep 1.3; cat %s >> %s\n' % (m, show, rec) for m in steps)
+            script = ''.join('echo "%s"; sleep 1.3; head -1 %s >> %s\n' % (m, show, rec) for m in steps)
             f1 = folder('2.1', script)
             self.assertEqual(u.run_usb(r, 'update'), 'ok CPA_own_v2.1 installed: restarting the head unit')
             self.assertEqual(self.show(r), 'D INSTALL OK')
@@ -114,7 +114,7 @@ class UsbShow(unittest.TestCase):
         1; 10 or less shows whole), with the seconds and a 2-digit count where it has them"""
         s = (ROOT / 'plugin' / 'usb.sh').read_text()
         import re
-        texts = {(k, t) for k, t in re.findall(r'show "([RD]) ([A-Z ${}:/()+a-z_-]+?)"', s)} | {('R', 'INSTALL OK'), ('R', 'REBOOTING')}
+        texts = {(k, t) for k, t in re.findall(r'show(?:_fail)? "([RD]) ([A-Z ${}:/()+a-z_-]+?)"', s)} | {('R', 'INSTALL OK'), ('R', 'REBOOTING')}
 
         def width(t):
             return sum(0.65 if c.isupper() else 0.6 if c.isdigit() else 0.4 if c == ' ' else 0.55 if c.islower() else 1 for c in t)

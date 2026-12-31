@@ -40,6 +40,7 @@
 //                                                         (242 / 243 Song title on change, a checkbox, until v2.7)
 //       43 > Touchpad (v2.9, the turn-by-turn-only menu)  iDrive control's page and ids below, for iDrive 6 (pad::)
 //       The rows a car cannot use are hidden (showRows, v2.9)
+//       982 > Gear on the HUD (v3.0, on 731)             986-988 / 989-991: Off (no file), hud_gear, hud_gear_sm
 //       730 > HUD guidance picture (v2.4)                 734-736 / 737-739: (beta) Extended bitmap (the default, no file), Standard
 //                                                         bitmap (hud_bitmap_basic), Polygon (hud_polygon); v2.6: the page is
 //                                                         called "6WB cluster + HUD", and beside it
@@ -283,6 +284,8 @@ enum {
   OPT_DBG,  // v1.1: "CarPlay debug log" (debug_log) in HUD effects (v1.3: "Debug logs")
   OPT_TIME,     // v1.8.03: Setup > Time left before street name; v1.9.18: HUD: arrival time instead of time left (hud_eta)
   OPT_OFFNAVI,  // v1.8.03: Setup > Street name and drive time (off navi)
+  OPT_SHOWHUD,  // v3.0: the 6WB and 6WA pages > Show on the HUD / on the cluster
+  OPT_SHOWCLUS,
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -300,6 +303,9 @@ Option g_options[OPT_N] = {
   // v1.8.03: on unless the file is there; hud.h reads them every 5 s (in mm-ipod with the HUD-only menu)
   { "hud_eta", 230, 231, "HUD: arrival time instead of time left", false },  // v1.9.18 (hud_time_off before: its row reused)
   { "hud_offnavi_off", 234, 235, "Street name and drive time (off navi)", true, true },
+  // v3.0: hud.h reads them when it starts, as the car type
+  { "hud_side_off", 1015, 1016, "Show on the HUD", true, true },
+  { "cluster_side_off", 1021, 1022, "Show on the cluster", true, true },
   // (238 / 239 hud_compass_off "Compass (off navi)", v1.8.03-v2.7: now one of the three of kCmps)
   // (242 / 243 hud_song_off "Song title on change", v1.8.03-v2.7: now one of the three of kSongs)
   // (470 / 471 hud_polygon "HUD bitmap guidance", v1.9.16-v2.3: now one of the three of kHudPics)
@@ -376,8 +382,14 @@ struct HudPic {
 const HudPic kHudPics[3] = { { 734, 737, "none", "(beta) Extended bitmap" },
                              { 735, 738, "hud_bitmap_basic", "Standard bitmap" },
                              { 736, 739, "hud_polygon", "Polygon" } };
+// v3.0 "Gear on the HUD" (hud.h optRead g_optGear, every 5 s), one of three; no file: off
+const HudPic kGears[3] = { { 986, 989, "none", "Off" },
+                           { 987, 990, "hud_gear", "Gear and driving mode" },
+                           { 988, 991, "hud_gear_sm", "Gear, S/M and driving mode" } };
 // v2.6: the same for a 6WA's HUD (hud.h optRead g_optWa)
 const HudPic kWaPics[2] = { { 767, 769, "none", "(beta) Colour bitmap" }, { 775, 777, "hud_6wa_arrows", "Original arrows" } };
+// v3.0: Setup > HUD night colour (a 6WA's colour bitmap): white unless the switch file hud_night_orange
+const HudPic kNights[2] = { { 1032, 1033, "none", "White" }, { 1036, 1037, "hud_night_orange", "Orange" } };
 // v2.9 "Song title": what the street line shows for 5 s when the song changes (hud.h songStep, every 5 s), one of three; no file: the last
 const HudPic kSongs[3] = { { 906, 907, "hud_song_off", "Off" },
                            { 910, 911, "hud_song_title", "Title only" },
@@ -393,6 +405,15 @@ int cmpLevel() {
   }
   return 1;
 }
+int gearLevel() {
+  char p[128];
+  for (int k = 2; k > 0; k--) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kGears[k].word);
+    if (flagGet(p))
+      return k;
+  }
+  return 0;
+}
 int songLevel() {
   char p[128];
   for (int k = 0; k < 2; k++) {
@@ -405,6 +426,11 @@ int songLevel() {
 int waPicLevel() {
   char p[128];
   snprintf(p, sizeof p, "%s/%s", kCfgDir, kWaPics[1].word);
+  return flagGet(p) ? 1 : 0;
+}
+int nightLevel() {
+  char p[128];
+  snprintf(p, sizeof p, "%s/%s", kCfgDir, kNights[1].word);
   return flagGet(p) ? 1 : 0;
 }
 int hudPicLevel() {
@@ -1828,7 +1854,7 @@ const bool kHudOnly = true;
 const bool kHudOnly = false;
 #endif
 inline bool inHudMenu(int i) {
-  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI;  // v1.1: fill, blink and colour left
+  return i == OPT_HUD || i == OPT_DBG || i == OPT_TIME || i == OPT_OFFNAVI || i == OPT_SHOWHUD || i == OPT_SHOWCLUS;  // v1.1: fill, blink and colour left
 }
 
 // v2.9: the turn-by-turn-only menu's "Touchpad" on iDrive 6. Its HMI passes the controller's touchpad to Connectivity by itself, but where
@@ -2043,7 +2069,9 @@ void show(unsigned component, bool on) {
   g_free(parcel);
 }
 const unsigned kDisplay = 303, kOffNavi = 237, kCompass = 952, kSong = 902, kSepHud = 783, k6wb = 732, k6wa = 760, kPadRow = 71;  // Setup's
-const unsigned k6wbSep = 932, k6wbEta = 933, k6waSep = 934, k6waEta = 935;  // the arrival time on the two HUD pages
+// v3.0: Setup's rows under Display that only a HUD bitmap uses (arrival time, gear, night colour) and the first page's "CarPlay
+// directions in HUD", which a 6WB and a 6WA have as "Show on the HUD" / "on the cluster" on their pages
+const unsigned kEtaRow = 933, kGearRow = 983, kNightRow = 1028, kGuidanceRow = 24;
 const unsigned kPadTap = 73;
 // the word hud_terminals (hud.h termsKeep): '0' = this car has no terminal of a HUD
 bool noHudSeen() {
@@ -2078,11 +2106,12 @@ void showRows() {
     show(kPadRow, pad);
     show(kPadTap, car != kCarG);  // the press goes over MOST, which librghook-kombi.so has not
   }
-  bool e1 = hudPicLevel() != 2, e2 = waPicLevel() == 0;
-  show(k6wbSep, e1);
-  show(k6wbEta, e1);
-  show(k6waSep, e2);
-  show(k6waEta, e2);
+  bool bm6wb = wb && hudPicLevel() != 2, bm6wa = wa && waPicLevel() == 0;
+  show(kEtaRow, bm6wb || bm6wa);
+  show(kGearRow, bm6wb || bm6wa);
+  show(kNightRow, bm6wa);
+  // off: kept there, so that it can be switched on
+  show(kGuidanceRow, !((car == kCar6wb && wb) || car == kCar6wa) || !g_options[OPT_HUD].on);
   char b[160];
   snprintf(b, sizeof b, "CarPlayMenu: rows for %s: 6WB HUD %d, 6WA HUD %d, without a route %d, song %d, touchpad %d", kCars[car].label, wb, wa, off, song, pad);
   logLine(b);
@@ -2307,6 +2336,32 @@ bool setHudPic(int k) {  // v2.4
   showRows();  // v2.9
   return true;
 }
+bool setGear(int k) {  // v3.0
+  char p[128];
+  mkdir(kCfgDir, 0777);
+  for (int j = 1; j < 3; j++) {
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kGears[j].word);
+    flagSet(p, j == k);
+  }
+  for (int j = 0; j < 3; j++)
+    g_app->updateModel(kGears[j].model, j == k);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: Gear on the HUD -> %s (applies within 5 s)", kGears[k].label);
+  logLine(b);
+  return true;
+}
+bool setNight(int k) {  // v3.0
+  char p[128];
+  mkdir(kCfgDir, 0777);
+  snprintf(p, sizeof p, "%s/%s", kCfgDir, kNights[1].word);
+  flagSet(p, k == 1);
+  for (int j = 0; j < 2; j++)
+    g_app->updateModel(kNights[j].model, j == k);
+  char b[160];
+  snprintf(b, sizeof b, "CarPlayMenu: HUD night colour -> %s (applies within 5 s)", kNights[k].label);
+  logLine(b);
+  return true;
+}
 bool setWaPic(int k) {  // v2.6
   char p[128];
   mkdir(kCfgDir, 0777);
@@ -2372,6 +2427,21 @@ bool onWaPic0(void *, const bmw::Parcel &) {
 bool onWaPic1(void *, const bmw::Parcel &) {
   return setWaPic(1);
 }
+bool onNight0(void *, const bmw::Parcel &) {
+  return setNight(0);
+}
+bool onNight1(void *, const bmw::Parcel &) {
+  return setNight(1);
+}
+bool onGear0(void *, const bmw::Parcel &) {
+  return setGear(0);
+}
+bool onGear1(void *, const bmw::Parcel &) {
+  return setGear(1);
+}
+bool onGear2(void *, const bmw::Parcel &) {
+  return setGear(2);
+}
 bool onHudPic0(void *, const bmw::Parcel &) {
   return setHudPic(0);
 }
@@ -2419,6 +2489,12 @@ bool onTime(void *, const bmw::Parcel &) {  // v1.8.03
 }
 bool onOffNavi(void *, const bmw::Parcel &) {
   return toggle(OPT_OFFNAVI);
+}
+bool onShowHud(void *, const bmw::Parcel &) {  // v3.0
+  return toggle(OPT_SHOWHUD);
+}
+bool onShowClus(void *, const bmw::Parcel &) {
+  return toggle(OPT_SHOWCLUS);
 }
 bool onSensLow(void *, const bmw::Parcel &) {
   return setSens(0);
@@ -2695,7 +2771,7 @@ void *g_vtbl[2 + kVtblSlots];
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
   static const Stub stubs[] = { onFullscreen, onKnob, onPad,    onTap, onTwo, onZoom,   onHud,
-                                onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi };
+                                onFill,       onBlink, onHudDbg, onDbg, onTime, onOffNavi, onShowHud, onShowClus };
   // v1.9.06: one handler for every row of g_options (v1.9.05 added two rows and no handlers: they did nothing in the car)
   static_assert(sizeof stubs / sizeof stubs[0] == OPT_N, "a handler for every option row");
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
@@ -2756,6 +2832,20 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = pics[k];
     self->addHandler(kHudPics[k].action, d);
   }
+  static const Stub gears[3] = { onGear0, onGear1, onGear2 };  // v3.0: both menus
+  for (int k = 0; k < 3; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = gears[k];
+    self->addHandler(kGears[k].action, d);
+  }
+  static const Stub nights[2] = { onNight0, onNight1 };  // v3.0: both menus
+  for (int k = 0; k < 2; k++) {
+    bmw::ActionDelegate d;
+    d.object = self;
+    d.stub = nights[k];
+    self->addHandler(kNights[k].action, d);
+  }
   static const Stub waPics[2] = { onWaPic0, onWaPic1 };  // v2.6: both menus
   for (int k = 0; k < 2; k++) {
     bmw::ActionDelegate d;
@@ -2796,9 +2886,20 @@ bool appOnInit(bmw::PluginApp *self) {
   int ct = carLevel();
   for (int k = 0; k < kNCars; k++)
     self->updateModel(kCars[k].model, k == ct);
+  {  // v3.0: the menu has no "Standard bitmap" row any more (the picture falls back to it by itself): a car set to it goes to Bitmap
+    char p[128];
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, kHudPics[1].word);
+    flagSet(p, false);
+  }
+  int nl = nightLevel();
+  for (int k = 0; k < 2; k++)
+    self->updateModel(kNights[k].model, k == nl);
   int hp = hudPicLevel();
   for (int k = 0; k < 3; k++)
     self->updateModel(kHudPics[k].model, k == hp);
+  int gl = gearLevel();  // v3.0
+  for (int k = 0; k < 3; k++)
+    self->updateModel(kGears[k].model, k == gl);
   int wp = waPicLevel();
   for (int k = 0; k < 2; k++)
     self->updateModel(kWaPics[k].model, k == wp);

@@ -431,7 +431,7 @@ class WorkerV1803(unittest.TestCase):
             t = (ROOT / 'plugin' / x).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
             rows = [c.get('action') for c in app.find("hmiStates/hmiState[@id='159']/components")]
-            self.assertEqual(rows, ['120', '730', '758'] + ['43'] * ('-hud' in x) + [None, None, '900', '950', '234', None, '147'], x)
+            self.assertEqual(rows, ['120', '730', '758'] + ['43'] * ('-hud' in x) + [None, None, '900', '950', '234', '230', '982', '1029', None, '147'], x)
 
 
 NP_HARNESS = lanes.HARNESS.replace('    on_rg((u32)strtol(argv[i], 0, 16), b, n);', '''    u32 mid = (u32)strtol(argv[i], 0, 16);

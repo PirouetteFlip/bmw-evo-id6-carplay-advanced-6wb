@@ -15,11 +15,15 @@
 // all of these cells answer their sizes (waPoly); anywhere else (the cluster's display, no HUD) the original drawing.
 const u16 kWaFrame = 0x10, kWaA = 0x13, kWaB = 0x14;
 const int kWaW = 248, kWaH = 77, kWaY = 22;
+// v3.0: with the gear the picture reaches down to y 116, the gear right of the stock km/h (HUD x 191; km/h ends at 185). The rows added
+// are 0 where black (without bit 15), so that they do not cover the stock text (not seen in a car)
+const int kWaGearH = 94, kWaGearX = 33, kWaGearB = 92;
 const u32 kWaSeg = 438, kWaAskMs = 3000, kWaMisses = 4;  // a C05 call's share of the picture as on the MINI
 volatile u16 g_waW[2], g_waH[2];
 volatile bool g_waGot[2];
 u32 g_waAskAt, g_waMiss, g_waKey0;
 bool g_waHud;     // v2.7: 0x13 / 0x14 answer their size: the guidance goes to the HUD
+bool g_waKnown;   // v3.0: where the guidance goes is known (answered, or given up)
 bool g_waBarOff;  // the cluster's distance bar hidden by us
 bool g_waHidden;  // and its arrow's cells
 void waSized(u16 h, u16 w, u16 ht) {  // the DSI thread: an answer to the size question, 0 x 0 too
@@ -31,6 +35,28 @@ void waSized(u16 h, u16 w, u16 ht) {  // the DSI thread: an answer to the size q
 }
 bool waCar() {
   return g_car == kCar6wa && !g_6wb && !g_mirror;
+}
+// v3.0: "Show on the HUD / cluster" off. A 6WB's cluster is 82/00 (its HUD without "Show on the HUD": no copies, readInst). A 6WA's one
+// terminal draws on the HUD while g_waHud, else on the cluster
+bool sideOff(u8 inst) {
+  if (!g_optNoHud && !g_optNoClus)
+    return false;
+  if (g_6wb)
+    return inst == 0 && g_optNoClus;
+  return waCar() && inst == g_inst && (!g_waKnown || (g_waHud ? g_optNoHud : g_optNoClus));
+}
+bool bgBusy();
+void leftClear();
+// v3.0: before where the guidance goes is set anew: what a side that is off now would keep is cleared while we may still draw, and
+// a side that is on again gets everything once more
+void waSide(bool hud) {
+  bool was = g_waKnown && !(g_waHud ? g_optNoHud : g_optNoClus), is = !(hud ? g_optNoHud : g_optNoClus);
+  if (was && !is && !bgBusy())
+    leftClear();
+  g_waKnown = true;
+  g_waHud = hud;
+  if (!was && is && (g_optNoHud || g_optNoClus))
+    redrawSoon();
 }
 bool waLaneCells() {  // the lane cells answered 184 x 17
   int sl = slotOf(g_inst);
@@ -105,7 +131,19 @@ void waLeft() {
 bool waShown() {
   return g_bgWa && g_bgShown;
 }
+// v3.0 (issue #18, a 6WA's HUD, reported by sgh430): a visibility call during a speed camera warning takes the warning's camera
+// picture away. While it holds, ours is only emptied (once), the cells stay as they are; its end draws everything again
+bool g_waHeld;
+void waHold() {
+  if (!g_bgShown || g_waHeld)
+    return;
+  g_waHeld = true;
+  u8 d[2] = { (u8)(g_bgShown >> 8), (u8)g_bgShown };
+  tSend(g_inst, kRemoveAll, d, 2);
+  g_bgKey = 0;
+}
 void waHide() {
+  g_waHeld = false;
   if (g_bgShown) {
     tHB(g_inst, kSetVisibility, g_bgShown, 0);
     tHB(g_inst, kSetVisibility, kWaFrame, 0);
@@ -131,9 +169,16 @@ void waLanes(const Guide &g, int pal, int cx) {
     bgPut(bg::kLane[z][cell][0], x, y, bgC(pal, L.status >= 2 ? cRec : L.status == 1 ? cCan : cNot), lht, w);
   }
 }
+// the canvas, with the gear already in it when it shows
+void waCvBegin(int pal) {
+  bool gr = gearKey() != 0 && g_waH[0] >= kWaY + kWaGearH && g_waH[1] >= kWaY + kWaGearH;
+  cvSize((u32)kWaW, (u32)(gr ? kWaGearH : kWaH), 0, 0);
+  if (gr)
+    bgGear(kWaGearX, true, kWaGearB, pal, true);
+}
 void waRouteCv(const Guide &g, u32 stage, bool dep) {
   int pal = bgPalOf();
-  cvSize((u32)kWaW, (u32)kWaH, 0, 0);
+  waCvBegin(pal);
   const BgRgb &side = bgC(pal, cSide), &line = bgC(pal, cLine);
   char a[16], b[16], v[16] = { 0 };
   if (g.index == 0xfffeu) {  // the flag and the trip: its time over its distance (nothing when its start was not seen)
@@ -141,9 +186,9 @@ void waRouteCv(const Guide &g, u32 stage, bool dep) {
     if (!g_bgArrKnown)
       return;
     hmText(g_bgArrMin, a, sizeof a);
-    bgKm(g_bgArrM, b, sizeof b);
+    int un = bgKm(g_bgArrM, b, sizeof b);
     bgxVal(88, true, 32, a, -1, 36, 156, pal);
-    bgxVal(88, true, 71, b, 0, 36, 156, pal);
+    bgxVal(88, true, 71, b, un, 36, 156, pal);
     return;
   }
   bool lanes = g.nl != 0, bar = bgxHasBar(g, dep), many = g.nl > 6;
@@ -154,13 +199,13 @@ void waRouteCv(const Guide &g, u32 stage, bool dep) {
   if (lanes) {
     int x = many ? 66 : 74;
     bgTurn(g, g.type, g.angle, g.side, many ? 4 : 0, many ? 2 : 0, 3, route, side, right != 1);
-    bgxVal(x, true, bar ? 32 : 38, v, u, 38, many ? 112 : 104, pal);
+    bgxDist(x, true, bar ? 32 : 38, v, u, 38, many ? 112 : 104, pal);
     if (bar)
       bgxBar(x, 175, 38, 6, g, pal);
     bgRect(182, 5, 184, 45, line);
   } else {
     bgTurn(g, g.type, g.angle, g.side, 5, 0, 3, route, side, right != 1);
-    bgxVal(80, true, bar ? 43 : 50, v, u, 38, 98, pal);
+    bgxDist(80, true, bar ? 43 : 50, v, u, 38, 98, pal);
     if (bar)
       bgxBar(81, 175, 54, 6, g, pal);
     bgRect(182, 6, 184, 73, line);
@@ -185,14 +230,14 @@ void waRouteCv(const Guide &g, u32 stage, bool dep) {
 void waOffCv(bool trip, bool tape) {
   int pal = bgPalOf();
   bool lost;
-  cvSize((u32)kWaW, (u32)kWaH, 0, 0);
+  waCvBegin(pal);
   u32 hdg = bgHdg16(lost);
   if (trip) {
     char t[12], d[16];
     driveText(t, sizeof t);
-    bgKm(bgDriveM(), d, sizeof d);
+    int un = bgKm(bgDriveM(), d, sizeof d);
     bgxVal(tape ? 185 : 124, false, tape ? 21 : 33, t, -1, tape ? 24 : 30, 112, pal);
-    bgxVal(tape ? 185 : 124, false, tape ? 43 : 66, d, 0, tape ? 24 : 30, 112, pal);
+    bgxVal(tape ? 185 : 124, false, tape ? 43 : 66, d, un, tape ? 24 : 30, 112, pal);
   }
   if (!tape)
     return;
@@ -241,6 +286,9 @@ u32 waCode() {
     const u8 *s = g_cv + j * w * 4;
     for (u32 i = 0; i < w; i++)
       row[i] = waPix(s + (i ^ 1) * 4);
+    for (u32 i = 0; j >= (u32)kWaH && i < w; i++)  // v3.0: the gear's rows: black is not drawn at all
+      if (row[i] == 0x8000u)
+        row[i] = 0;
     for (u32 i = 0; i < w;) {
       u32 n = 1;
       while (i + n < w && n < 128 && row[i + n] == row[i])
@@ -270,7 +318,8 @@ u32 waCode() {
   return e.n;
 }
 // ---- sending ----
-int waUpload(u16 cell, u32 len) {  // 1 taken, else the failing call's result (bgCall)
+bool g_waPicOld;  // v3.0: a 6WA did not take a picture as type 1: the drawing's type, as up to v2.9
+int waUploadOnce(u16 cell, u32 len) {  // 1 taken, else the failing call's result (bgCall)
   u8 rm[2] = { (u8)(cell >> 8), (u8)cell };
   bgCall(kRemoveAll, rm, 2);
   u32 segs = 0;
@@ -289,6 +338,19 @@ int waUpload(u16 cell, u32 len) {  // 1 taken, else the failing call's result (b
       return r;
   }
   return 1;
+}
+// v3.0 (issue #18): pictures go as type 1; one not taken goes once more the old way, which stays if it is taken then
+int waUpload(u16 cell, u32 len) {
+  int r = waUploadOnce(cell, len);
+  if (r <= 0 && !g_waPicOld && g_tx != 1) {
+    g_waPicOld = true;
+    r = waUploadOnce(cell, len);
+    if (r > 0)
+      logf1("CarPlayMenu: HUD: v3.0 6WA bitmap: not taken as type 1: type %u from now on", g_tx);
+    else
+      g_waPicOld = false;  // neither way: not the type
+  }
+  return r;
 }
 // the picture into the cell not shown, then shown in place of the other one
 bool waSend(const char *what) {
@@ -313,7 +375,10 @@ bool waSend(const char *what) {
   g_bgFailRow = 0;
   g_bgRetryAt = 0;
   if (bgBusy()) {  // a camera warning or the BMW navigation came meanwhile: not shown, drawn again after it
-    waHide();
+    if (held())
+      waHold();
+    else
+      waHide();
     g_bgDirty = true;
     return false;
   }
@@ -330,6 +395,7 @@ bool waSend(const char *what) {
   tHB(g_inst, kSetVisibility, next, 1);
   tHB(g_inst, kSetVisibility, other, 0);
   g_bgShown = next;
+  g_waHeld = false;
   g_bgSentMs = nowMs() ? nowMs() : 1;
   g_bgPics++;
   if ((g_bgPics <= 40 || verbose()) && g_log) {
@@ -366,6 +432,7 @@ void waPolyTurn(bool onHud) {
 bool waCheck() {
   if (!waCar()) {
     g_waHud = false;
+    g_waKnown = false;
     if (g_bgWa)
       waOff("not a 6WA");
     return false;
@@ -374,7 +441,7 @@ bool waCheck() {
     tHB(g_inst, kSetVisibility, waBar(), 1);
     g_waBarOff = false;
   }
-  bool want = g_optWa && !g_bgGaveUp;
+  bool want = g_optWa && !g_bgGaveUp && !g_optNoHud;  // v3.0: the colour bitmap is for the HUD alone
   if (!want && g_bgWa)
     waOff(g_bgGaveUp ? "3 pictures in a row not taken" : "the original arrows chosen");
   u32 now = nowMs();
@@ -394,7 +461,7 @@ bool waCheck() {
       logT(m);
     }
     bool was = g_waHud;
-    g_waHud = fits;
+    waSide(fits);
     if (fits && want && !g_bgWa) {
       miniLaneHide();  // v2.7: the polygons' lanes
       g_bgShown = 0;
@@ -412,7 +479,7 @@ bool waCheck() {
     return true;
   if (g_waAskAt && !(g_waGot[0] && g_waGot[1]) && ++g_waMiss >= kWaMisses) {
     bool was = g_waHud;
-    g_waHud = false;
+    waSide(false);
     if (g_bgWa)
       waOff("the size question is not answered any more");
     else if (was)

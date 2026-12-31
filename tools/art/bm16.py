@@ -64,6 +64,10 @@ DIRS = ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')
 NEEDLE = ((0, -27), (-17, 22), (0, 13), (17, 22))   # v1.9.18: in the 60 px square, from its centre
 NEEDLE_N = 32
 NEEDLE_X = (66, 78, 54)               # v2.4: 16 directions (v2.6: 54 px for the 6WA's)
+GEAR = 'PRNDSM'                       # v3.0: the gear's letters, at the trip digits' size
+GEAR_PX = 26
+GEAR_SM_PX = 22                        # v3.0: beside a 6WA's km/h
+MODES = ('S', 'S+', 'E', 'C')  # v3.0 (SPT SPT+ ECO CMF): the driving mode in one letter: SPORT, SPORT+, ECO PRO, COMFORT
 
 
 def lane_cells():
@@ -291,8 +295,13 @@ def build():
     dirsx = [centred(P, dir_mask(d, fnt('ExtraBold', 29))) for d in ('N', 'E', 'S', 'W')]
     ptrx = pointer(P, 17, 10)
     ndlx = [needles(P, z, 16) for z in NEEDLE_X]
+    gear = [glyph(P, ch, fnt('ExtraBold', GEAR_PX)) for ch in GEAR]   # v3.0: after everything else
+    modes = [word(P, m, fnt('ExtraBold', GEAR_PX), 0) for m in MODES]
+    gear_sm = [glyph(P, ch, fnt('ExtraBold', GEAR_SM_PX)) for ch in GEAR]   # v3.0
+    modes_sm = [word(P, m, fnt('ExtraBold', GEAR_SM_PX), 0) for m in MODES]
     return dict(P=P, kinds=kinds, turn=turn, turn_tab=turn_tab, angles=angles, rb=rb, rbc=rbc, cells=cells, lanes=lanes,
-                nums=nums, units=units, dirs=dirs, ptr=ptr, ndl=ndl, dirsx=dirsx, ptrx=ptrx, ndlx=ndlx)
+                nums=nums, units=units, dirs=dirs, ptr=ptr, ndl=ndl, dirsx=dirsx, ptrx=ptrx, ndlx=ndlx,
+                gear=gear, modes=modes, gear_sm=gear_sm, modes_sm=modes_sm)
 
 
 def dir_mask(s, font):
@@ -359,6 +368,13 @@ def header(B):
     w.append('// v2.4: the extended layouts: N E S W at 29 px, the pointer 17 x 10, the heading arrow in 16 directions at %s px' % ' and '.join(map(str, NEEDLE_X)))
     w.append('const unsigned short kDirX[4] = {%s}, kPointerX = %d;' % (', '.join(map(str, B['dirsx'])), B['ptrx']))
     w.append('const unsigned short kNeedleX[3][16] = {%s};' % ', '.join('{' + ', '.join(map(str, n)) + '}' for n in B['ndlx']))
+    w.append('const unsigned short kGear[%d] = {%s};  // v3.0: %s at %d px, glyphs (the pen at the baseline)' % (
+        len(GEAR), ', '.join(map(str, B['gear'])), ' '.join(GEAR), GEAR_PX))
+    w.append('const unsigned short kMode[%d] = {%s};  // v3.0: %s at %d px, words by their left end at the baseline' % (
+        len(MODES), ', '.join(map(str, B['modes'])), ' '.join(MODES), GEAR_PX))
+    w.append('const unsigned short kGearSm[%d] = {%s};  // v3.0: the same at %d px (a 6WA)' % (
+        len(GEAR), ', '.join(map(str, B['gear_sm'])), GEAR_SM_PX))
+    w.append('const unsigned short kModeSm[%d] = {%s};' % (len(MODES), ', '.join(map(str, B['modes_sm']))))
     w += ['}  // namespace bg', '}  // namespace hud', '']
     return '\n'.join(w)
 

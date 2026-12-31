@@ -65,7 +65,7 @@ class V24Ext(B.HudV1916Guide):
         self.assertIn('v2.4 extended bitmap: 250 x 89 in cells 45 and 44, the distance\'s number in cell 39', out)
         s = self.screen(out)
         self.assertEqual([z[:5] for z in s.sizes], [(0x2d, -66, 0, 184, 89), (0x2c, 118, 0, 66, 89), (0x27, 74, 37, 108, 31)])
-        self.assertTrue(all(s.on.values()))
+        self.assertTrue(all(s.on[c] for c in (0x2c, 0x2d, 0x27)))  # (cell 40: test_hud_gear.py)
         im = s.picture()
         self.assertGreater(self.count(im, (0, 0, 62, 62), WHITE), 300)             # the arrow
         self.assertGreater(self.count(im, (74, 10, 182, 41), WHITE), 300)          # 300 m
@@ -235,7 +235,7 @@ class V24Ext(B.HudV1916Guide):
         self.assertEqual([(g[3], ' '.join(g[4:])) for g in got],
                          [('ccf', '01 6d 61 70 73 3a 00'), ('cd3', '00 00 01 00 00 00 00 00'), ('cd3', '00 00 00 00 00 00 00 00'),
                           ('cd3', '00 00 00 00 00 01 00 00'), ('cd3', '00 00 00 00 00 00 00 00')])   # v2.9: and the tilt to the left
-        self.assertIn('v2.9 CarPlay Home', out)
+        self.assertIn('v3.0 CarPlay Home', out)
         self.assertNotIn(' 24 70 ', self.run_g('cprun 1', route={}))                 # no 24/70: nothing sent
 
     def test_carplay_home_left_over_is_dropped(self):
@@ -248,7 +248,7 @@ class V24Ext(B.HudV1916Guide):
         self.assertEqual(re.search(r'kCpHomeFile = "([^"]+)"', s).group(1), re.search(r'#define HUD_CPHOME "([^"]+)"', h).group(1))
         for x in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             t = (ROOT / 'plugin' / x).read_text()
-            for k in ('action="734"', 'action="735"', 'action="736"', '<raAction id="702"', 'imageId="56002"'):
+            for k in ('action="734"', 'action="736"', '<raAction id="702"', 'imageId="56002"'):
                 self.assertIn(k, t, x)
 
 

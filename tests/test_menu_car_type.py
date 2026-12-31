@@ -79,10 +79,16 @@ class MenuCarType(unittest.TestCase):
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='20']/components")],
                          ['8', '161', None, '151', '155', None, '196', '207'])  # v1.5: Restart head unit in both menus, no Tests
         self.assertEqual([c.get('action') for c in hud.find("hmiStates/hmiState[@id='159']/components")],
-                         ['120', '730', '758', '43', None, None, '900', '950', '234', None, '147'])
+                         ['120', '730', '758', '43', None, None, '900', '950', '234', '230', '982', '1029', None, '147'])
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         self.assertNotIn('onRestartCarPlay', cpm)
         self.assertNotIn('kModelRestartCarPlay', cpm)
+
+    def test_the_entry_button_only_opens_the_page(self):
+        # v3.0: an action inside the entry button's combined action runs at every press of it
+        for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
+            inner = app_of(ROOT / 'plugin' / f).find("actions/combinedAction[@id='2']/actions")
+            self.assertEqual([c.get('id') for c in inner], ['3', '4'], f)
 
     def test_one_debug_log_row(self):
         # v1.9.09 (the owner, 2026-12-13): one "Debug log" row at the end of Setup for both logs (debug_log, and hud_debug follows
@@ -146,6 +152,7 @@ class MenuCarType(unittest.TestCase):
             pad = [('button', '43', '203')] if '-hud' in f else []  # v2.9: the full menu has it in iDrive control
             self.assertEqual(rows, [('button', '120', '205'), ('button', '730', '733'), ('button', '758', '761'), *pad, ('separator', None, None),
                                     ('label', None, '304'), ('button', '900', '903'), ('button', '950', '953'), ('checkbox', '234', '235'),
+                                    ('checkbox', '230', '231'), ('button', '982', '984'), ('button', '1029', '1030'),  # v3.0
                                     ('separator', None, None), ('checkbox', '147', '148')], f)
 
     def test_folder_buttons_have_arrows(self):  # v1.5.02: "> Name" on the button, the page's title without it

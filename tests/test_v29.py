@@ -66,8 +66,8 @@ const bool kHudOnly = true;
 #endif
 bool g_safe; void *g_build;
 const char *const kCfgDir = "d", *const kConn = "conn.ini", *const kPadMm = "d/touchpad_mm";
-struct Option { const char *f; unsigned action, model; }; enum { OPT_PAD, OPT_TAP };
-Option g_options[2] = {{"", 7, 18}, {"", 46, 47}};
+struct Option { const char *f; unsigned action, model; bool on; }; enum { OPT_PAD, OPT_TAP, OPT_HUD };
+Option g_options[3] = {{"", 7, 18, 0}, {"", 46, 47, 0}, {"", 5, 12, 1}};
 struct Level { unsigned action, model; u32 mm; const char *l; };
 const Level kSens[3] = {{52, 55, 100, ""}, {53, 56, 175, ""}, {54, 57, 250, ""}};
 void logLine(const char *s) { printf("%s\n", s); }
@@ -266,9 +266,17 @@ int main(int n, char **v) {
                     self.assertFalse([1 for a, b in zip(kinds, kinds[1:]) if a == b == 'separator' or (a, b) == ('label', 'separator')], (f, car, kinds))
 
     def test_arrival_time_with_a_bitmap_only(self):
-        for a, i, on in (('h0', 933, 1), ('h1', 933, 1), ('h2', 933, 0), ('w0', 935, 1), ('w1', 935, 0)):
-            got = self.shown('r', a)
-            self.assertEqual((got[i], got[i - 1]), (bool(on), bool(on)), a)
+        # v3.0: arrival time and gear need a bitmap on the car's HUD, the night colour a 6WA; 'c1' = 6WA, 'c2' = 6WB
+        for acts, shown in ((('c2', 'h0'), (1, 1, 0)), (('c2', 'h1'), (1, 1, 0)), (('c2', 'h2'), (0, 0, 0)),
+                            (('c1', 'w0'), (1, 1, 1)), (('c1', 'w1'), (0, 0, 0))):
+            got = self.shown('r', *acts)
+            self.assertEqual(tuple(got[i] for i in (933, 983, 1028)), tuple(map(bool, shown)), acts)
+
+    def test_guidance_row_of_a_6wb_without_a_hud(self):
+        # v3.0: the row goes only where the car's page, with "Show on the HUD / cluster", takes its place
+        self.assertFalse(self.shown('r', 'c2')[24])
+        self.put('hud_terminals', '0')
+        self.assertTrue(self.shown('r', 'c2')[24])
 
     def test_an_hmi_that_cannot_hide(self):
         out = self.go('n', 'r', 'c5', 'h2')
@@ -280,7 +288,7 @@ int main(int n, char **v) {
 
     def test_components_are_rows(self):
         ids = {int(x) for x in re.findall(r'= (\d+)', part(CPM, 'const unsigned kDisplay', 'const unsigned kPadTap = 73;'))}
-        self.assertEqual(len(ids), 13)
+        self.assertEqual(len(ids), 13)  # v3.0
         for f, gone in (('CarPlayMenu-hud.xml', set()), ('CarPlayMenu.xml', set()), ('CarPlayMenu-hud-tests.xml', set())):
             t = (ROOT / 'plugin' / f).read_text()
             app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
@@ -462,8 +470,8 @@ class Pages(unittest.TestCase):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
             self.assertEqual(self.rows(f, 901), [('radiobutton', a) for a in ('906', '910', '914')], f)
             self.assertEqual(self.rows(f, 951), [('radiobutton', a) for a in ('956', '960', '964')], f)
-            self.assertEqual(self.rows(f, 731)[-2:], [('separator', None), ('checkbox', '230')], f)
-            self.assertEqual(self.rows(f, 759)[-2:], [('separator', None), ('checkbox', '230')], f)
+            for page in (731, 759):  # v3.0
+                self.assertEqual(self.rows(f, page)[-3:], [('separator', None), ('checkbox', '1015'), ('checkbox', '1021')], f)
             ids = [e.get('id') for e in self.app(f).iter() if e.get('id') and e.tag != 'property']
             self.assertEqual(len(ids), len(set(ids)), f)
         self.assertEqual(self.rows('CarPlayMenu-hud.xml', 44), [('checkbox', '7'), ('checkbox', '46'), ('separator', None), ('label', None),

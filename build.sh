@@ -53,7 +53,7 @@ src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
 apps = ET.fromstring(text[text.index('<pluginApps'):]).findall('pluginApp')
 app, extra = apps[0], apps[1:]  # v2.4: the second one, CarPlay Home, stays as it is
-keep_states, keep_rows = {20, 121, 159, 731, 759, 901, 951, 44}, {8, 151, 155, 161, 196, 207}  # (v1.9.16-17: 481 HUD night colours); state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
+keep_states, keep_rows = {20, 121, 159, 731, 759, 901, 951, 985, 1027, 1043, 1044, 1045, 44}, {8, 151, 155, 161, 196, 207}  # (v1.9.16-17: 481 HUD night colours); state 20: "CarPlay directions in HUD" (8) (v1.5.03: no
                                                           # "Restart CarPlay", 144), v1.4: "Copy logs to USB" (151), "Install update from USB" (155),
                                                           # v1.5: "Setup >" (161; Car and HUD type, the HUD options and, v1.9.09, Debug log)
                                                           # v1.5: "Restart head unit" (196), v1.6: the version row (207, last)
@@ -117,12 +117,15 @@ head = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- CarPlay Advanced Settings,
         'from CarPlayMenu.xml.\n       20 CarPlay Advanced Settings: CarPlay directions in HUD, > Setup, (separator), Copy logs to USB,'
         '\n          Install update from USB, (separator), Restart head unit, Version'
         '\n      159   Setup: Car and HUD type >, 6WB cluster + HUD >, 6WA cluster + HUD >, Touchpad >, (separator), # Display, Song title >,'
-        '\n            Compass (off navi) >, Street name and drive time (off navi), (separator), Debug log (the rows a car cannot use are hidden)\n'
+        '\n            Compass (off navi) >, Street name and drive time (off navi),\n'
+        '            HUD: arrival time instead of time left, Gear on the HUD (beta) >, HUD night colour >, (separator), Debug log (the rows a car cannot use are hidden)\n'
         '      121     Car and HUD type: BMW 6WA, BMW 6WB, MINI, MINI + HUD, BMW G series (Ethernet cluster), Other (automatic)\n'
         '      951     Compass (off navi): Off, North, The car\'s heading\n'
         '      901     Song title: Off, Title only, Title - artist\n'
-        '      731     6WB cluster + HUD: (beta) Extended bitmap, Standard bitmap, Polygon, (separator), HUD: arrival time instead of time left\n'
-        '      759     6WA cluster + HUD: (beta) Colour bitmap, Original arrows, (separator), HUD: arrival time instead of time left\n'
+        '      731     6WB cluster + HUD: Bitmap, Polygon, (separator), Show on the HUD, Show on the cluster\n'
+        '      985     Gear on the HUD: Off, Gear and driving mode, Gear, S/M and driving mode\n'
+        '      759     6WA cluster + HUD: (beta) Colour bitmap, Original arrows, (separator), Show on the HUD, Show on the cluster\n'
+        '     1027     HUD night colour: White, Orange\n'
         '       44     Touchpad: Enable touchpad, Tap touchpad as click, (separator), # Sensitivity, Low, Medium, High\n'
         '       every row: a description on the right (previewModel -> raPreviewModel -> a page with one label; v1.9.09) -->\n')
 for x in extra:

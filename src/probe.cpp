@@ -131,23 +131,37 @@ void clearMost(const char *pid) {
     return;
   hud::g_log = logLine;
   hud::readCar();   // 1.5.3: the menu's car type first, so readInst makes the copies the sender made (MINI + HUD, 6WB + HUD)
+  hud::g_noSides = true;  // v3.0: whatever was drawn is cleared
   hud::readInst();  // the terminals and handles the sender drew with
   hud::readTx();    // and its transmission type (hud_tx, or the kept hud_tx_found; 1.5.2, issue #41)
-  hud::loadKept();
   char m[160];
-  bool ok = false;
+  const char *how = "clear FAILED (no MOST client)";
   if (hud::dsiOpen()) {
     for (int i = 0; i < 80 && !(hud::g_registered && hud::g_host); i++)
       usleep(100000);  // 8 s for the client and the registry
     if (hud::g_registered && hud::g_host) {
-      hud::drawClear();
-      hud::waLeft();  // v2.6: a 6WA's colour bitmap
-      usleep(1000000);  // the cluster's answers
-      ok = true;
-      unlink(RG_MOST_MARKER);
+      hud::initTerminal();  // v3.0: the kept handles and the layout: a 6WB's cells are not a 6WA's
+      // the BMW navigation drawing now has priority: waited until it is quiet for 2 s, 20 s at most
+      unsigned t0 = hud::nowMs();
+      bool quiet = false;
+      while (!quiet && hud::nowMs() - t0 < 20000) {
+        usleep(200000);
+        unsigned nav = hud::g_navMs, from = nav && nav - t0 < 0x80000000u ? nav : t0;
+        quiet = hud::nowMs() - from >= 2000;
+      }
+      if (!names(RG_MOST_MARKER, pid))
+        how = "a new session has the terminals: left to it";
+      else if (!quiet)
+        how = "the BMW navigation draws: nothing cleared";
+      else {
+        hud::leftClear();
+        usleep(1000000);  // the cluster's answers
+        how = "cleared";
+        unlink(RG_MOST_MARKER);
+      }
     }
   }
-  snprintf(m, sizeof m, "most: mm-ipod %s ended with an arrow shown: %s", pid, ok ? "cleared" : "clear FAILED (no MOST client)");
+  snprintf(m, sizeof m, "most: mm-ipod %s ended with our picture shown: %s", pid, how);
   logLine(m);
 #else
   (void)pid;

@@ -1404,7 +1404,7 @@ hud_probe() {
     say "HMI: ${hmi_build:-unknown}"
     say "Plugin: $(if [ -d "$PLUGIN" ]; then echo "installed$([ -f "$PLUGIN/hud_only" ] && echo ' (HUD-only menu: the drawing runs in mm-ipod, during a CarPlay connection)')"; else echo 'not installed'; fi)"
     for f in hud_guidance hud_debug hud_car hud_layout hud_inst hud_tx hud_tx_found hud_box hud_box_6wa hud_hide hud_text_handles \
-        hud_comma hud_colour_day hud_handles hud_handles_2 cluster; do
+        hud_comma hud_colour_day hud_handles hud_handles_2 hud_side_off cluster_side_off hud_night_orange hud_box_seen cluster; do
         if [ -f "$SETTINGS/$f" ]; then say "  switch $f: on$(v=; read -r v < "$SETTINGS/$f" 2>/dev/null; [ -n "$v" ] && echo " ($v)")"; else say "  switch $f: off"; fi
     done
     say "HmiMain3D PID(s): $(one_line "$(pids_of HmiMain3D)")"
@@ -1719,6 +1719,14 @@ validate_payload() (
     for item in $FILES; do
         [ ! -L "$PAYLOAD/$item" ] || die "Refusing a symbolic-link file: $PAYLOAD/$item"
     done
+    # v3.0: the sizes in the package's own list (files.sum, tools/release.py), where it is there: a copy cut short. usb.sh looks at the CRCs too
+    if [ -f "$PAYLOAD/files.sum" ]; then
+        while read -r sum_crc sum_size sum_file; do
+            case "$sum_file" in plugin/*) ;; *) continue ;; esac
+            sum_file=$PAYLOAD/${sum_file#plugin/}
+            [ -f "$sum_file" ] && [ "$(size_of "$sum_file")" = "$sum_size" ] || die "Not whole (not $sum_size bytes): $sum_file. Copy the folder to the stick again."
+        done < "$PAYLOAD/files.sum"
+    fi
     for item in $LIBS; do check_elf "$PAYLOAD/$item"; done
     check_zip "$PAYLOAD/CarPlayMenu_ALL_Texts.zip"
     check_zip "$PAYLOAD/CarPlayMenu_ALL_Images.zip"
@@ -2165,7 +2173,7 @@ WRAP
     kept=
     if [ -d "$SETTINGS" ]; then
         # v2.9: and the touchpad's (pad_*, touchpad_mm, and carplay-pad.ini: boot.sh links it before the plugin makes it anew)
-        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key \
+        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/owner.key "$SETTINGS"/cluster_side_off \
                  "$SETTINGS"/pad_* "$SETTINGS"/touchpad_mm "$SETTINGS"/carplay-pad.ini; do
             n=${f##*/}
             [ "$n" != hud_guidance ] || continue

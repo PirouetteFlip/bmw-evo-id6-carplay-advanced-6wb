@@ -90,6 +90,15 @@
       <raAction id="956"/>
       <raAction id="960"/>
       <raAction id="964"/>
+      <hmiAction id="982" target="985"/>
+      <raAction id="986"/>
+      <raAction id="987"/>
+      <raAction id="988"/>
+      <raAction id="1015"/>
+      <raAction id="1021"/>
+      <hmiAction id="1029" target="1027"/>
+      <raAction id="1032"/>
+      <raAction id="1036"/>
     </actions>
     <models>
       <imageIdModel id="478" imageId="56001"/>
@@ -163,7 +172,6 @@
       <raBoolModel id="738"/>
       <textIdModel id="741" textId="172"><synonyms/></textIdModel>
       <textIdModel id="752" textId="175"><synonyms/></textIdModel>
-      <raPreviewModel id="753" modelType="StatePreview" previewState="750"/>
       <raBoolModel id="739"/>
       <textIdModel id="742" textId="173"><synonyms/></textIdModel>
       <textIdModel id="756" textId="176"><synonyms/></textIdModel>
@@ -288,6 +296,38 @@
       <textIdModel id="966" textId="236"><synonyms/></textIdModel>
       <textIdModel id="980" textId="239"><synonyms/></textIdModel>
       <raPreviewModel id="981" modelType="StatePreview" previewState="978"/>
+    <textIdModel id="984" textId="250"><synonyms/></textIdModel>
+    <raBoolModel id="989"/>
+    <textIdModel id="992" textId="251"><synonyms/></textIdModel>
+    <raPreviewModel id="998" modelType="StatePreview" previewState="999"/>
+    <textIdModel id="1001" textId="254"><synonyms/></textIdModel>
+    <raBoolModel id="990"/>
+    <textIdModel id="993" textId="252"><synonyms/></textIdModel>
+    <raPreviewModel id="1002" modelType="StatePreview" previewState="1003"/>
+    <textIdModel id="1005" textId="255"><synonyms/></textIdModel>
+    <raBoolModel id="991"/>
+    <textIdModel id="994" textId="253"><synonyms/></textIdModel>
+    <raPreviewModel id="1006" modelType="StatePreview" previewState="1007"/>
+    <textIdModel id="1009" textId="256"><synonyms/></textIdModel>
+    <raPreviewModel id="1010" modelType="StatePreview" previewState="1011"/>
+    <textIdModel id="1013" textId="257"><synonyms/></textIdModel>
+    <textIdModel id="1014" textId="258"><synonyms/></textIdModel>
+      <raBoolModel id="1016"/>
+      <textIdModel id="1017" textId="500"><synonyms/></textIdModel>
+      <textIdModel id="1018" textId="501"><synonyms/></textIdModel>
+      <raBoolModel id="1022"/>
+      <textIdModel id="1023" textId="502"><synonyms/></textIdModel>
+      <textIdModel id="1024" textId="503"><synonyms/></textIdModel>
+      <textIdModel id="1030" textId="504"><synonyms/></textIdModel>
+      <textIdModel id="1031" textId="505"><synonyms/></textIdModel>
+      <textIdModel id="1049" textId="508"><synonyms/></textIdModel>
+      <raBoolModel id="1033"/>
+      <textIdModel id="1034" textId="506"><synonyms/></textIdModel>
+      <raBoolModel id="1037"/>
+      <textIdModel id="1038" textId="507"><synonyms/></textIdModel>
+      <raPreviewModel id="1040" modelType="StatePreview" previewState="1043"/>
+      <raPreviewModel id="1041" modelType="StatePreview" previewState="1044"/>
+      <raPreviewModel id="1042" modelType="StatePreview" previewState="1045"/>
     </models>
     <events/>
     <hmiStates>
@@ -352,6 +392,9 @@
           <button action="900" id="902" model="903" text="" previewModel="356"/>
           <button action="950" id="952" model="953" text="" previewModel="352"/>
           <checkbox action="234" id="237" model="235" text="" textModel="236" previewModel="348"/>
+          <checkbox action="230" id="933" model="231" text="" textModel="232" previewModel="344"/>
+          <button action="982" id="983" model="984" text="" previewModel="1010"/>
+          <button action="1029" id="1028" model="1030" text="" previewModel="1042"/>
           <separator id="302"/>
           <checkbox action="147" id="150" model="148" text="" textModel="149" previewModel="360"/>
         </components>
@@ -369,10 +412,10 @@
       <hmiState id="731" text="6WB cluster + HUD" textModel="472">
         <components>
           <radiobutton action="734" id="743" model="737" text="" textModel="740" previewModel="749"/>
-          <radiobutton action="735" id="744" model="738" text="" textModel="741" previewModel="753"/>
           <radiobutton action="736" id="745" model="739" text="" textModel="742" previewModel="757"/>
           <separator id="932"/>
-          <checkbox action="230" id="933" model="231" text="" textModel="232" previewModel="344"/>
+          <checkbox action="1015" id="1019" model="1016" text="" textModel="1017" previewModel="1040"/>
+          <checkbox action="1021" id="1025" model="1022" text="" textModel="1023" previewModel="1041"/>
         </components>
       </hmiState>
       <hmiState id="759" text="6WA cluster + HUD" textModel="762">
@@ -380,7 +423,8 @@
           <radiobutton action="767" id="768" model="769" text="" textModel="770" previewModel="771"/>
           <radiobutton action="775" id="776" model="777" text="" textModel="778" previewModel="779"/>
           <separator id="934"/>
-          <checkbox action="230" id="935" model="231" text="" textModel="232" previewModel="344"/>
+          <checkbox action="1015" id="1020" model="1016" text="" textModel="1017" previewModel="1040"/>
+          <checkbox action="1021" id="1026" model="1022" text="" textModel="1023" previewModel="1041"/>
         </components>
       </hmiState>
       <hmiState id="901" text="Song title" textModel="905">
@@ -549,11 +593,6 @@
           <label id="747" model="748" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
-      <hmiState id="750" text="" textModel="752">
-        <components>
-          <label id="751" model="752" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
-        </components>
-      </hmiState>
       <hmiState id="754" text="" textModel="756">
         <components>
           <label id="755" model="756" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
@@ -602,6 +641,54 @@
       <hmiState id="978" text="" textModel="980">
         <components>
           <label id="979" model="980" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="985" text="Gear on the HUD" textModel="1014">
+        <components>
+          <radiobutton action="986" id="995" model="989" text="" textModel="992" previewModel="998"/>
+          <radiobutton action="987" id="996" model="990" text="" textModel="993" previewModel="1002"/>
+          <radiobutton action="988" id="997" model="991" text="" textModel="994" previewModel="1006"/>
+        </components>
+      </hmiState>
+      <hmiState id="999" text="" textModel="1001">
+        <components>
+          <label id="1000" model="1001" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="1003" text="" textModel="1005">
+        <components>
+          <label id="1004" model="1005" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="1007" text="" textModel="1009">
+        <components>
+          <label id="1008" model="1009" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="1011" text="" textModel="1013">
+        <components>
+          <label id="1012" model="1013" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="1027" text="HUD night colour" textModel="1049">
+        <components>
+          <radiobutton action="1032" id="1035" model="1033" text="" textModel="1034" previewModel="1042"/>
+          <radiobutton action="1036" id="1039" model="1037" text="" textModel="1038" previewModel="1042"/>
+        </components>
+      </hmiState>
+      <hmiState id="1043" text="" textModel="1018">
+        <components>
+          <label id="1046" model="1018" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="1044" text="" textModel="1024">
+        <components>
+          <label id="1047" model="1024" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="1045" text="" textModel="1031">
+        <components>
+          <label id="1048" model="1031" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
     </hmiStates>

@@ -12,7 +12,7 @@
 //     library, the MOST connection) used to run on mm-ipod's iAP2 reader thread right after the iPhone authenticated, holding the
 //     link, and hud.h's threads inherited that thread's priority.
 //     "CarPlay directions in HUD" is on by being here: the mm-ipod wrapper preloads this library only while hud_guidance is set.
-//   * mm-ipod lives for one CarPlay session: while hud.h shows a picture, RG_MOST_MARKER holds our pid, and the watcher
+//   * mm-ipod lives for one CarPlay session: while anything of hud.h's is on show, RG_MOST_MARKER holds our pid, and the watcher
 //     (rg_watch_once, rghook.c) has libcpprobe.so clear the HUDTerminal if mm-ipod ended with it still up.
 extern "C" {
 char *getenv(const char *);
@@ -66,13 +66,20 @@ void *markThread(void *) {
     snprintf(b, sizeof b, "most: HUD threads at priority 10 (the iAP2 reader thread's was %d)", prio);
     rg_log_line(b);
   }
-  hud::enable(true);
-  char mine[16];
+  char mine[16], b[16] = { 0 };
   snprintf(mine, sizeof mine, "%d\n", getpid());
-  bool was = false;
+  // v3.0: the last session's marker still there (the phone came back before its watcher cleared it): ours now, so that watcher leaves
+  // the terminals alone, and hud.h clears what is left before it draws
+  bool was = rg_file_read(RG_MOST_MARKER, b, sizeof b) > 0 && !hud::sameS(b, mine);
+  if (was) {
+    hud::g_leftOver = true;
+    rg_file_write(RG_MOST_MARKER, mine);
+    rg_watch_once();
+  }
+  hud::enable(true);
   for (;;) {
     usleep(500000);
-    bool shown = hud::g_shown || hud::waShown();  // v2.6: a 6WA's colour bitmap without a route too
+    bool shown = hud::anyUp() || hud::g_leftOver;
     if (shown && !was) {
       rg_file_write(RG_MOST_MARKER, mine);
       rg_watch_once();

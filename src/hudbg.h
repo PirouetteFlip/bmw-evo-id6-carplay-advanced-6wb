@@ -125,6 +125,8 @@ const BgRgb kBgPal[2][cBgN] = {
     { 149, 39, 27 } },
 };
 int bgPalOf() {
+  if (g_bgWa && !g_optNightOrange)  // v3.0: a 6WA's HUD is white at night too
+    return 0;
   return g_night == 1 ? 1 : 0;
 }
 const BgRgb &bgC(int pal, int c) {
@@ -214,13 +216,15 @@ void bgTwoLines(int cx, const char *a, int ua, const char *b, int ub, int pal) {
   bgValueAt(102, 27, a, 0, ua, 0, bgC(pal, cValue), bgC(pal, cUnit));
   bgValueAt(102, 55, b, 0, ub, 0, bgC(pal, cValue), bgC(pal, cUnit));
 }
-// metres as km: "8.7" below 10 km, "123" from 10 km (v1.9.18: no tenths from 10 km)
-void bgKm(u32 m, char *o, u32 cap) {
-  u32 hm = div100(m), km = hm / 10u;
+// metres as km: "8.7" below 10 km, "123" from 10 km (v1.9.18: no tenths from 10 km); v3.0: in miles the same way (1 mile = 1609.344 m).
+// Returns the unit: 0 km, 1 mi
+int bgKm(u32 m, char *o, u32 cap) {
+  u32 hm = milesOn() ? (u32)(((unsigned long long)m * 26687689ull) >> 32) : div100(m), km = hm / 10u;
   if (km >= 10)
     snprintf(o, cap, "%u", km);
   else
     snprintf(o, cap, "%u.%u", km, hm - km * 10);
+  return milesOn() ? 1 : 0;
 }
 void bgRect(int x0, int y0, int x1, int y1, const BgRgb &c, u32 a = 255) {
   for (int y = y0; y <= y1; y++)
@@ -457,7 +461,7 @@ void bgRouteCv(const Guide &g, u32 stage, bool dep) {
     int u = bgSplit(ds, v, sizeof v);
     if (u < 0 || !v[0]) {  // no unit or a localised text: from the metres sent
       if (g.dist >= 1000)
-        bgKm(g.dist, v, sizeof v), u = 0;
+        u = bgKm(g.dist, v, sizeof v);
       else
         snprintf(v, sizeof v, "%u", g.dist), u = 2;
     }
@@ -472,8 +476,8 @@ void bgRouteCv(const Guide &g, u32 stage, bool dep) {
       return;
     char t[12], d[16];
     hmText(g_bgArrMin, t, sizeof t);
-    bgKm(g_bgArrM, d, sizeof d);
-    bgTwoLines(cx, t, -1, d, 0, pal);
+    int un = bgKm(g_bgArrM, d, sizeof d);
+    bgTwoLines(cx, t, -1, d, un, pal);
   } else if (exitNo) {  // the exit number, 36 px, centred on the divider
     char nb[4];
     snprintf(nb, sizeof nb, "%u", g.type - 27);
@@ -598,8 +602,8 @@ void bgOffCv(bool trip, bool tape) {
   if (trip) {
     char t[12], d[16];
     driveText(t, sizeof t);
-    bgKm(bgDriveM(), d, sizeof d);
-    bgTwoLines(139, t, -1, d, 0, pal);
+    int un = bgKm(bgDriveM(), d, sizeof d);
+    bgTwoLines(139, t, -1, d, un, pal);
   }
   if (trip && tape)
     bgRect(91, 6, 93, 53, bgC(pal, cLine));
@@ -609,6 +613,31 @@ void bgOffCv(bool trip, bool tape) {
 // v1.9.18: the arrival screen without a route any more (the cluster's flag over after kArriveFlagMs): the flag | the trip
 void bgArriveCv() {
   bgRouteCv(g_bgArrG, 0, false);
+}
+// v3.0: the gear, or for 5 s after a change the driving mode's word, at the trip digits' size: P R N, D / S / M with the gear;
+// white, R orange, S and M red. Its left end at x, or centred on x.
+const BgRgb kGearR = { 255, 150, 20 }, kGearSM = { 255, 45, 45 };
+const BgRgb kModeC[4] = { { 255, 45, 45 }, { 255, 45, 45 }, { 70, 170, 255 }, { 110, 220, 150 } };  // SPT SPT+ ECO CMF
+void bgGear(int x, bool left, int baseline, int pal, bool sm = false) {  // sm: v3.0, a 6WA's smaller one
+  int k = modeNow();
+  if (k >= 0) {
+    u32 p = sm ? bg::kModeSm[k] : bg::kMode[k];
+    bgPut(p, left ? x : x - (bgAdv(p) >> 1), baseline, kModeC[k]);
+    return;
+  }
+  int l;
+  u32 n;
+  if (!gearNow(l, n))
+    return;
+  const BgRgb &c = l == 1 ? kGearR : l == 4 || l == 5 ? kGearSM : bgC(pal, cValue);
+  u32 gl = sm ? bg::kGearSm[l] : bg::kGear[l];
+  int w = bgAdv(gl), dg = n ? bgGlyph(sm ? 1 : 10, (char)('0' + n)) : -1;  // digits of 26 px (22)
+  if (dg >= 0)
+    w += 1 + bgAdv((u32)dg);
+  int x0 = left ? x : x - (w >> 1);
+  bgPut(gl, x0, baseline, c);
+  if (dg >= 0)
+    bgPut((u32)dg, x0 + bgAdv(gl) + 1, baseline, c);
 }
 #include "hudbgx.h"  // v2.4: the extended layouts
 int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs = 1500);
@@ -628,7 +657,7 @@ int bgCall(u16 fkt, const u8 *d, u32 n, u32 waitMs) {
   volatile u32 *ack = pic ? &g_c05Ack : &g_bmAck, *err = pic ? &g_c05Err : &g_bmErr;
   u32 a0 = *ack, e0 = *err, t0 = nowMs();
   noteSent(fkt, d, n);
-  if (!send(host, kFBlock, g_bgWa ? g_inst : (u8)2, fkt, kOpStartResultAck, d, n, pic && !g_bgWa ? 1 : g_tx))
+  if (!send(host, kFBlock, g_bgWa ? g_inst : (u8)2, fkt, kOpStartResultAck, d, n, pic && !(g_bgWa && g_waPicOld) ? 1 : g_tx))
     return 0;
   while (nowMs() - t0 < waitMs) {
     if (*ack != a0)
@@ -667,9 +696,13 @@ void bgPolyOff() {
 // our cell hidden (a warning, the BMW navigation, no route and nothing to show); frame too: when the bitmap is turned off.
 // v1.9.18: hidden only, not emptied (RemoveAll): the BMW navigation's own camera picture may use cell 44/45 (a guess, the v1.9.14
 // plan); the next picture empties its cell before it goes in anyway (bgSend)
+void gearCellHide();  // v3.0, below
 void bgHide(bool frame) {
   if (g_bgWa) {
-    waHide();
+    if (held())  // v3.0
+      waHold();
+    else
+      waHide();
     return;
   }
   if (g_xHalves) {  // v2.4: the extended layout's two parts and its number
@@ -685,6 +718,7 @@ void bgHide(bool frame) {
     g_bgShown = 0;
   }
   if (frame) {
+    gearCellHide();  // v3.0
     tHB(2, kSetVisibility, kBgFrame, 0);
     g_bgFrameOk = false;
   }
@@ -807,6 +841,7 @@ void bgAskCells() {
   if (!host)
     return;
   g_bgCellW[0] = g_bgCellH[0] = g_bgCellW[1] = g_bgCellH[1] = g_bgCellW[2] = g_bgCellH[2] = 0;
+  g_gearCellW = g_gearCellH = 0;  // v3.0: asked again by gearCellStep
   for (u32 tx = 0; tx <= 4; tx += 4)
     for (u32 i = 0; i < 3; i++) {
       u16 c = i == 2 ? kXNum : (u16)(kBgA + i);  // v2.4: and cell 39, for the distance's number
@@ -946,7 +981,7 @@ bool bgxNum() {
   int ox = g_cvOx, oy = g_cvOy, bot = bgxNumBot(), y0 = bot - kXNumH;
   memcpy(keep, g_cv, sizeof keep);
   cvSize(kXNumW, kXNumH, kXNumX, y0);
-  bgxVal(kXNumX, true, g_xNum.y, g_xNum.s, g_xNum.unit, g_xNum.unit == 3 ? 36 : 42, 104, g_xNum.pal);
+  bgxDist(kXNumX, true, g_xNum.y, g_xNum.s, g_xNum.unit, g_xNum.unit == 3 ? 36 : 42, 104, g_xNum.pal);
   cvShrink();
   u32 len = cvCode(g_bgPic, sizeof g_bgPic), sum = bgSumOf(g_bgPic, len);
   g_cvW = w, g_cvH = h, g_cvOx = ox, g_cvOy = oy;
@@ -1373,6 +1408,8 @@ void bgRoute(const Guide &g) {
   }
   h = bgMix(h, g.nl);
   h = bgMix(h, bgxGreen(g, dep));  // v2.4: green from 150 m
+  u32 gk = g_bgExt || g_bgWa ? gearKey() : 0;  // v3.0 (the big cells)
+  h = bgMix(h, gk);
   u32 nk = 1, h0 = h;
   if (g_bgBig || g_bgExt || g_bgWa) {  // v2.3: the distance under the arrow (v2.4: beside it); its own key while its number goes apart
     char dn[9], du[8];
@@ -1400,7 +1437,7 @@ void bgRoute(const Guide &g) {
     return;  // v2.6: a 6WA: only the distance changed: at most a picture a second
   // a change of the far screen's numbers alone (time, remaining distance) waits 0.5 s after the last picture (v2.2; was 5 s)
   static u32 farKey;
-  u32 fk = bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep);
+  u32 fk = bgMix(bgMix(bgMix(bgMix(bgMix(g.type, (u32)g.angle), st), g.nl), dep), gk);  // v3.0: a new gear at once
   bool early = !g_bgDirty && st == 0 && !arrive && fk == farKey && g_bgSentMs && nowMs() - g_bgSentMs < 500;
   if (!big || early) {  // v2.4: only the distance's number changed (or the picture has to wait): the number alone
     if (nk != g_xNumKey && !arrive && g_xHalves && bgxNumApart() && !bgBusy()) {
@@ -1448,7 +1485,9 @@ void bgOffRoute(bool trip, bool tape) {
   }
   if (!bgWaiting() && !g_bmOn && calStep())  // v2.0: the day's picture, also without the position or compass options
     return;
-  if (!arr && !trip && !tape) {
+  u32 gk = g_bgExt || g_bgWa ? gearKey() : 0;  // v3.0 (the big cells)
+  static u32 sentGear;
+  if (!arr && !trip && !tape && !gk) {
     if (g_bgShown)
       bgHide(false);
     return;
@@ -1463,6 +1502,7 @@ void bgOffRoute(bool trip, bool tape) {
   } else {
     h = bgMix(h, 2);
     h = bgMix(h, trip), h = bgMix(h, tape), h = bgMix(h, lost), h = bgMix(h, (u32)bgPalOf());
+    h = bgMix(h, gk);
     if (tape && !lost)
       h = bgMix(h, hdg | (u32)g_optCmpHdg << 16);  // v2.0: the 16 steps (a degree before: nearly every second a new picture while driving)
     if (trip) {
@@ -1477,13 +1517,14 @@ void bgOffRoute(bool trip, bool tape) {
     h = 1;
   if (h == g_bgKey && !g_bgDirty)
     return;
-  if (!g_bgDirty && g_bgSentMs && nowMs() - g_bgSentMs < 900)  // at most a picture a second (the heading comes once a second)
+  if (!g_bgDirty && g_bgSentMs && nowMs() - g_bgSentMs < 900 && gk == sentGear)  // at most a picture a second (the heading comes once a second)
     return;
   if (arr)
     bgArriveCv();
   else
     bgOffCv(trip, tape);
   if (bgSend(arr ? "arrival: the trip's time and distance" : "no route: north, drive time, distance, compass")) {
+    sentGear = gk;
     g_bgKey = h;
     g_bgDirty = false;
   }
@@ -1534,6 +1575,79 @@ void bgCheck() {
                     : "CarPlayMenu: HUD: v1.9.16 bitmap guidance off: the HUD gets our polygons again");
   }
   redrawSoon();
+}
+// ---- v3.0: the gear on 184 x 89 cells: cell 40 (250 x 31, in frame 38 like cell 39), upper left, clear of the BMW's speed
+// limit, cruise and ACC signs. Its x, y count from (-66, -27) of cell 44's. It stays during a camera warning, and goes while the
+// BMW navigation draws. (286 x 115 cells: the gear is in the extended picture, hudbgx.h.)
+const u16 kGearCell = 0x28;
+const int kGearX = -224, kGearY = -27, kGearW = 96, kGearH = 31, kGearB = -5;
+const u32 kGearFails = 3;
+bool g_gearShown;
+u32 g_gearSentKey, g_gearFails;
+void gearCellHide() {
+  if (g_gearShown)
+    tHB(2, kSetVisibility, kGearCell, 0);
+  g_gearShown = false;
+}
+void gearCellStep() {
+  static u32 askAt;
+  u32 key = g_optGear && g_bgOn && !g_bgWa && !g_bgBig && !g_bgExt ? gearKey() : 0;  // v3.0: the standard bitmap alone
+  u32 nav = g_navMs;
+  if (!key || (nav && nowMs() - nav < 5000 && !held())) {
+    gearCellHide();
+    return;
+  }
+  if (g_gearRedo) {
+    g_gearRedo = false;
+    g_gearFails = 0;
+    gearCellHide();
+  }
+  if (g_gearFails >= kGearFails || bgWaiting() || g_bmOn)
+    return;
+  if (g_gearCellW != 250 || g_gearCellH != 31) {  // its size, asked like the other cells'
+    u16 host = g_hostOf[1];
+    if (host && (!askAt || nowMs() - askAt >= 10000)) {
+      askAt = nowMs() | 1u;
+      u8 a[3] = { (u8)(kGearCell >> 8), (u8)kGearCell, 1 };
+      for (u32 tx = 0; tx <= 4; tx += 4)
+        send(host, kFBlock, 2, 0xC04, kOpStartResultAck, a, 3, tx);
+    }
+    return;
+  }
+  int pal = bgPalOf();
+  u32 want = bgMix(bgMix(2166136261u, key), (u32)pal);
+  if (g_gearShown && want == g_gearSentKey)
+    return;
+  static u8 keep[kGearW * kGearH * 4];
+  u32 w = g_cvW, h = g_cvH;
+  int ox = g_cvOx, oy = g_cvOy;
+  memcpy(keep, g_cv, sizeof keep);
+  cvSize(kGearW, kGearH, kGearX, kGearY);
+  bgGear(kGearX, true, kGearB, pal);
+  cvShrink();
+  u32 len = cvCode(g_bgPic, sizeof g_bgPic);
+  g_cvW = w, g_cvH = h, g_cvOx = ox, g_cvOy = oy;
+  memcpy(g_cv, keep, sizeof keep);
+  int r = len ? bgUpload(kGearCell, len, g_gearShown ? 0 : 2, kGearX + kXNumDx, kGearY + kXNumDy) : -1;
+  if (r <= 0) {
+    gearCellHide();
+    if (++g_gearFails >= kGearFails && g_log)
+      logT("CarPlayMenu: HUD: v3.0: cell 40 did not take the gear: no gear on the HUD");
+    return;
+  }
+  g_gearFails = 0;
+  g_gearSentKey = want;
+  if (!g_bgFrameOk) {
+    bgText(0x29, "");
+    bgText(0x2a, "");
+    bgText(0x2b, "");
+    g_bgFrameOk = true;
+  }
+  if (!g_gearShown) {
+    tHB(2, kSetVisibility, kBgFrame, 1);
+    tHB(2, kSetVisibility, kGearCell, 1);
+    g_gearShown = true;
+  }
 }
 // the HUD's distance text without a route: empty while the bitmap shows the drive's time and distance (call()'s copies)
 bool bgNoDistText() {

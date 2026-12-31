@@ -14,7 +14,7 @@ GREEN, WHITE, GREY = (70, 230, 140), (250, 250, 250), (95, 95, 95)
 EIGHT = '0/1000/-90;0/1000/-90;0/1000/0;1/1000/0;1/1000/0;2/90/0,90;2/90/90;0/1000/90'
 A = '    else if (!strcmp(cmd, "dtext"))'
 M = '  bool silent = (g_model == 5'
-HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full) &&', 1).replace('static int g_model = 1;', 'static int g_model = 1, g_waOnHud = 1, g_waRefuse, g_waMute, g_waNoLanes;', 1).replace(M, r'''
+HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full) &&', 1).replace('static int g_model = 1;', 'static int g_model = 1, g_waOnHud = 1, g_waRefuse, g_waNoT1, g_waMute, g_waNoLanes;', 1).replace(M, r'''
   if (g_model == 8) {  // v2.6: a 6WA: one terminal, the size question with two bytes only, 0 x 0 while the guidance is not on the HUD
     if (fkt == 0xC04) {
       if (g_waMute) return;
@@ -31,7 +31,7 @@ HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full)
       inject(0, 0x82, inst, dst, g_self, fkt, 0xD, a, 6);
       return;
     }
-    if (fkt == 0xC05 && g_waRefuse) {
+    if (fkt == 0xC05 && (g_waRefuse || (g_waNoT1 && tx == 1))) {
       const unsigned char e[3] = { d[0], d[1], 0x0c };
       inject(0, 0x82, inst, dst, g_self, fkt, 9, e, 3);
       return;
@@ -46,6 +46,7 @@ HARNESS = B.HARNESS.replace('i < dn && i < 16 &&', 'i < dn && (i < 16 || g_full)
     }
     else if (!strcmp(cmd, "onhud")) g_waOnHud = (int)a;
     else if (!strcmp(cmd, "refuse")) g_waRefuse = (int)a;
+    else if (!strcmp(cmd, "not1")) g_waNoT1 = 1;
     else if (!strcmp(cmd, "mute")) g_waMute = (int)a;
     else if (!strcmp(cmd, "nolanes")) g_waNoLanes = 1;
     else if (!strcmp(cmd, "newlanes")) {  // other lanes in the route file
@@ -88,7 +89,7 @@ def rle16(b):
                 p += 2 * n
         assert len(row) == w, 'a run over a row\'s end'
         out += [row[i ^ 1] for i in range(w)]
-    assert 0 <= len(b) - p < 4 and len(b) % 4 == 0 and all(v & 0x8000 for v in out)
+    assert 0 <= len(b) - p < 4 and len(b) % 4 == 0 and all(v & 0x8000 or (v == 0 and i >= 77 * w) for i, v in enumerate(out))  # v3.0: the gear's rows are clear
     im = Image.new('RGB', (w, h))
     im.putdata([((v >> 10 & 31) << 3, (v >> 5 & 31) << 3, (v & 31) << 3) for v in out])
     return im
@@ -108,11 +109,13 @@ class V26Wa(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_w(self, cmds, route=None, car='6wa', reg='101 0', model=8):
+    def run_w(self, cmds, route=None, car='6wa', reg='101 0', model=8, files=()):
         Path('/dev/shmem/carplaymenu-odo').unlink(missing_ok=True)
         for f in self.dir.glob('hud_*'):
             f.unlink()
         (self.dir / 'hud_car').write_text(car)
+        for f in files:  # there before the terminals are chosen
+            (self.dir / f).write_text('1')
         d = dict(ms=2, dist=300, type=2, lanes='0/1000/-90;1/1000/0;2/90/0,90')
         d.update(route or {})
         (self.dir / 'routeguidance').write_text(B.ROUTE % d)
@@ -216,6 +219,29 @@ class V26Wa(unittest.TestCase):
         self.assertTrue(self.calls(out, '21d'))
         self.assertFalse([c for c in self.calls(out, '204', 0x13) if c[2] == '01'])
 
+    def test_a_hud_that_refuses_type_1(self):
+        out = self.run_w('not1\ncheck\nbgroute')
+        self.assertIn('v3.0 6WA bitmap: not taken as type 1', out)
+        self.assertEqual(len(self.pics(out)) >= 1, True)
+        self.assertTrue([c for c in self.calls(out, '204', 0x13) + self.calls(out, '204', 0x14) if c[2] == '01'])
+
+    def test_show_on_the_hud_off_draws_nothing(self):
+        out = self.run_w('man\ncheck\nman\nbgroute', files=['hud_side_off'])
+        self.assertFalse(self.pics(out))
+        self.assertFalse(self.calls(out, '21d'))
+        self.assertFalse([c for c in self.calls(out, '204') if c[2] == '01'])
+
+    def test_show_on_the_hud_off_with_the_guidance_on_the_cluster(self):
+        out = self.run_w('onhud 0\ncheck\nman', files=['hud_side_off'])
+        self.assertTrue(self.calls(out, '21d'))
+
+    def test_show_on_the_hud_off_and_the_hud_switched_on_on_the_road(self):
+        out = self.run_w('onhud 0\ncheck\nman\nonhud 1\nadds 4\ncheck\nman', files=['hud_side_off'])
+        before, after = out.split('the guidance goes to the HUD', 1)
+        self.assertTrue(self.calls(before, '21d'))  # drawn while the guidance was on the cluster
+        self.assertEqual(self.calls(after, '204', 0x13)[-1][2], '00')  # cleared as it left
+        self.assertFalse(self.calls(after, '21d'))  # and nothing drawn on the HUD
+
     def test_the_menus_choice(self):
         out = self.run_w('touch hud_6wa_arrows\ncheck\nman')
         self.assertIn('WA 0', out)
@@ -232,8 +258,8 @@ class V26Wa(unittest.TestCase):
     def test_camera_warning(self):
         out = self.run_w('check\nbgroute\nhold 1\ncheck\nheld 1\nheld 1')
         self.assertIn('WAIT 1', out)
-        self.assertEqual(self.calls(out, '204', 0x13)[-1][2], '00')
-        self.assertEqual(self.calls(out, '204', 0x10)[-1][2], '00')
+        self.assertEqual(self.calls(out, '204', 0x13)[-1][2], '01')  # v3.0: no visibility call in a warning, the cell emptied
+        self.assertEqual(self.calls(out, '204', 0x10)[-1][2], '01')
         self.assertEqual(self.calls(out, '204', 0x16)[-1][2], '01')              # the bar is the warning's
         out = self.run_w('check\nbgroute\nhold 1\ncheck\nheld 1\nhold 0\ncheck\nbgroute')
         self.assertEqual(len(self.pics(out)), 2)

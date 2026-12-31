@@ -22,6 +22,27 @@ Base: ghackt / st1ng **nbtevo-carplay-advanced 1.5.0**, with up to **1.5.6** in 
 
 The maker's test car: BMW F33 LCI, iDrive 6, 6WB cluster + windscreen HUD, Korea, Naver Map. Other cars are fixed from what their owners report.
 
+## v3.0 (2026-12-31)
+
+A tidier menu, the gear on the HUD, and fixes for 6WA cars. This release is published before it has been tried in the maker's car. Please report anything odd in the [issues](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues). If it gives you trouble, v2.9 is fine to keep.
+
+- **The gear can be shown on the HUD. (beta)** P R N D and the gear number to the right of the stock speed (R in orange); after a change of the driving mode, one letter (S, S+, C, E) for 5 s. Off at first. While it shows, the compass and the lanes make room for it. It is on the 6WA HUD too (not yet checked in a 6WA car).
+- **S and M can be chosen too.** For these the head unit asks the car through its diagnosis channel (read only). Another program that reads car values the same way, such as a boost gauge, may then not show them. S and M are confirmed on one car only (F33 LCI, 8-speed automatic).
+- **"Arrival time", "Gear on the HUD" and "HUD night colour" (6WA) are in Setup under "Display".**
+- **The HUD night colour of a 6WA can be chosen.** White at first, as BMW draws it, or orange.
+- **On 6WA and 6WB the HUD and the cluster can be switched off separately** on the car type's page. ([issue #24](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/24))
+- **"Extended bitmap" is now "Bitmap".** The separate small bitmap is gone from the menu; a HUD that does not take the large picture still gets the small one by itself.
+- **Clipped arrows on the 6WA HUD are fixed.** ([issue #25](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/25), [#27](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/27))
+- **The 6WA HUD's colour picture is sent in a new way so that it changes faster,** and it keeps out of the way of the speed-camera picture during a warning. ([issue #18](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb/issues/18))
+- **No pictures stay on the HUD or cluster after CarPlay disconnects.**
+- **The guidance is drawn again when the cluster comes back after disappearing.**
+- **The distance beside the arrow no longer moves around.**
+- **CarPlay Home opens sooner.**
+- **USB update waits for the stick and does not install half-copied files.**
+- **Street names in a script the car cannot show (such as Cyrillic) give English texts; mile guidance shows miles.**
+
+Not checked in a 6WA car: the gear, the night colour, the clipped-arrow fix, the faster picture, the warning handling, the separate HUD / cluster switches. Idea for the gear: Wide View by 서울ll뭐햅 (used with permission; no code taken). The 6WA picture transfer follows results shared by sgh430. Thank you.
+
 ## v2.9 (2026-12-26)
 
 The controller's touchpad works in CarPlay, CarPlay Home opens more surely, and Setup is easier to read. The guidance screens are v2.7's.

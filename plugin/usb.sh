@@ -50,7 +50,11 @@ result() { echo "$*" > $RES; log "$*"; }
 # v2.1 (the owner, 2026-12-18): the progress for the cluster's and the HUD's street line (hud.h usbStep): "R <text>" while it runs
 # (hud.h adds the seconds), "D <text>" when done; short English capitals (the cluster shows about 17 whole)
 SHOW=/dev/shmem/carplaymenu-usb.show
-show() { { echo "$*" > $SHOW; } 2>/dev/null; }
+# v3.0: a second line, this run's number: the same words after another press are shown again (hud.h usbStep)
+show() { { echo "$*
+$$" > $SHOW; } 2>/dev/null; }
+# a run over at once (nothing found): its "R" line for a second first, so a press is seen even when the words stay the same
+show_fail() { sleep 1; show "$*"; }
 show_end() {  # at the exit: a progress line still running becomes "<what> FAIL" after a failed result, else "<what> END"
   case "$(cat $SHOW 2>/dev/null)" in
     R*) case "$(cat $RES 2>/dev/null)" in fail*) show "D $1 FAIL" ;; *) show "D $1 END" ;; esac ;;
@@ -123,6 +127,25 @@ usb_dirs() {  # the mounted sticks: /mnt/umass... (one folder per partition)
   for d in /mnt/umass*; do
     [ -d "$d" ] && echo "$d"
   done
+}
+# v3.0 (a car: the install pressed again and again, always "no files": the head unit had not taken the stick yet): waits until a
+# stick is there, USB_STICK_S at most, and says so on the street line; 1 when none came
+wait_stick() {
+  [ -n "$(usb_dirs)" ] && return 0
+  log "$ACT: no USB stick (/mnt/umass*) yet: waiting ${USB_STICK_S:-20} s at most; /dev: $(echo /dev/umass*) /mnt: $(echo /mnt/*)"
+  w=0
+  while [ $w -lt ${USB_STICK_S:-20} ]; do
+    show "R WAIT USB"
+    sleep 1
+    w=$((w + 1))
+    if [ -n "$(usb_dirs)" ]; then
+      sleep 1  # its other partitions
+      log "$ACT: a stick after $w s: $(echo $(usb_dirs))"
+      return 0
+    fi
+  done
+  log "$ACT: no stick in $w s; /dev: $(echo /dev/umass*) /mnt: $(echo /mnt/*)"
+  return 1
 }
 stamp() {
   s=$(date +%m%d_%H%M 2>/dev/null)
@@ -212,6 +235,7 @@ copy_logs() {
   n=0
   same=0
   grown=0
+  wait_stick
   show "R COPY"
   # v1.5.02: and the kept ones (this boot's and the four before); rghook.log: five CarPlay sessions (names: log_name)
   LOGS="/var/iap/rghook.log /var/iap/rghook.log.1 /var/iap/rghook.log.2 /var/iap/rghook.log.3 /var/iap/rghook.log.4 \
@@ -286,10 +310,10 @@ copy_logs() {
     [ "$same" -gt 0 ] && { show "D COPY OK"; result "ok 0 files to $u, all $same already there"; return 0; }
   done
   if [ -n "$(usb_dirs)" ]; then
-    show "D COPY FAIL WRITE"
+    show_fail "D COPY FAIL WRITE"
     result "fail no log copied (the stick cannot be written?)"
   else
-    show "D COPY FAIL NO USB"
+    show_fail "D COPY FAIL NO USB"
     result "fail no USB stick (/mnt/umass*)"
   fi
   return 1
@@ -308,9 +332,47 @@ vkey() {  # CPA_own_v1.4.2 -> 1004002 (the version's three numbers, for comparin
   echo $(( ${a:-0} * 1000000 + ${b:-0} * 1000 + ${c:-0} ))
 }
 
+same_lib() {  # the menu library in use is the one in $1's plugin folder (one of them missing: taken as the same, as before)
+  a=$1/plugin/libCarPlayMenu-hud.so b=$PLUGIN/libCarPlayMenu.so
+  [ -f "$a" ] && [ -f "$b" ] || return 0
+  diff "$a" "$b" > /dev/null 2>&1
+}
+# v3.0: the folder $1 against its plugin/files.sum (tools/release.py: "<CRC> <bytes> <file>" of every file, as cksum writes them): a copy
+# to the stick cut short leaves a file short or empty, and only a library's first bytes were looked at before. Without cksum the sizes
+# alone. A folder without the list (made before v3.0) is taken as it is. The first wrong file in $bad
+check_files() {
+  bad=
+  if [ ! -f "$1/plugin/files.sum" ]; then
+    grep -q 'files.sum' "$1/VERSION.txt" 2>/dev/null || return 0
+    bad=plugin/files.sum
+    return 1
+  fi
+  ck=
+  command -v cksum > /dev/null 2>&1 && ck=1
+  nf=0
+  while read -r crc size f; do
+    [ -n "$f" ] || continue
+    nf=$((nf + 1))
+    if [ ! -f "$1/$f" ] || [ "$(fsize "$1/$f")" != "$size" ]; then
+      bad="$f ($(fsize "$1/$f" 2>/dev/null) bytes, not $size)"
+      return 1
+    fi
+    if [ -n "$ck" ]; then
+      got=$(cksum < "$1/$f" 2>/dev/null)
+      got=${got%% *}
+      [ "$got" = "$crc" ] || { bad="$f (its contents)"; return 1; }
+    fi
+  done < "$1/plugin/files.sum"
+  [ $nf -gt 0 ] || { bad=plugin/files.sum; return 1; }
+  log "update: $nf files checked (size${ck:+ and CRC})"
+  return 0
+}
+
 update() {
   show "R INSTALL"
   [ -f $PLUGIN/hud_only ] || { show "D INSTALL FAIL"; result "fail not a HUD-only install: the full plugin is installed from a computer"; return 1; }
+  wait_stick || { show_fail "D INSTALL NO USB"; result "fail no USB stick (/mnt/umass*)"; return 1; }
+  show "R INSTALL"
   best= bestk=-1
   for u in $(usb_dirs); do
     for d in "$u"/CPA_own_v* "$u"/CPA_own_v*/CPA_own_v*; do
@@ -320,7 +382,7 @@ update() {
       if [ "$k" -gt "$bestk" ]; then best=$d; bestk=$k; fi
     done
   done
-  [ -n "$best" ] || { show "D INSTALL NO FILES"; result "fail no CPA_own_v... folder with plugin/, VERSION.txt and carplay-advanced.sh on the stick"; return 1; }
+  [ -n "$best" ] || { log "update: on the stick: $(for u in $(usb_dirs); do echo "$u"/CPA*; done)"; show_fail "D INSTALL NO FILES"; result "fail no CPA_own_v... folder with plugin/, VERSION.txt and carplay-advanced.sh on the stick"; return 1; }
   name=${best##*/}
   # v1.5: an installer lock left by a run that died (its pid gone) is removed, as by hand over SSH; a live run is left alone
   IL=/var/opt/carplay-advanced.lock
@@ -332,15 +394,22 @@ update() {
     fi
     rm -rf $IL && log "update: the installer's stale lock removed (pid ${ip:-none}, not running)"
   fi
-  # v2.1 (the owner, 2026-12-19): the version installed now is not installed again; a higher or a lower one is
-  if [ "$(cat $DEST/installed 2>/dev/null)" = "$name" ]; then
-    show "D SAME VERSION"
+  # v2.1: the version installed now is not installed again; a higher or a lower one is. v3.0: only while the menu
+  # library in use is that folder's too (another version installed from a computer meanwhile left the name behind)
+  if [ "$(cat $DEST/installed 2>/dev/null)" = "$name" ] && same_lib "$best"; then
+    show_fail "D SAME VERSION"
     result "ok $name is installed already: nothing installed"
     return 0
   fi
   mkdir -p $DEST || { result "fail cannot make $DEST"; return 1; }
   rm -rf "$DEST/$name"
   cp -r "$best" "$DEST/" || { result "fail cannot copy $best to $DEST"; return 1; }
+  if ! check_files "$DEST/$name"; then  # v3.0: the copy on the disk, so what the stick gave and the way here both
+    rm -rf "$DEST/$name"
+    show_fail "D INSTALL BAD FILE"
+    result "fail $name is not whole on the stick: $bad: nothing installed; copy the folder to the stick again"
+    return 1
+  fi
   log "update: installing $name"
   rm -f $ULOG.kept
   echo "=== $(date 2>/dev/null) $name from $best ($WHO)" > $ULOG

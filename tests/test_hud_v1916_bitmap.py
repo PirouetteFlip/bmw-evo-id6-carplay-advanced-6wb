@@ -132,6 +132,7 @@ static void sWrite(void *, const void *pv, unsigned n) {
       if (h == 0x1f || h == 0x20) w = inst ? 120 : 221, ht = inst ? 72 : 158;
       if (inst && (h == 0x2c || h == 0x2d)) w = g_bigCells == 1 ? 286 : g_bigCells == 2 ? 120 : 184, ht = g_bigCells == 1 ? 115 : g_bigCells == 2 ? 72 : 89;
       if (inst && h == 0x27) w = g_bigCells == 1 ? 286 : g_noNum == 2 ? 200 : 250, ht = g_bigCells == 1 ? 42 : 31;  // v2.4
+      if (inst && h == 0x28) w = 250, ht = 31;  // v3.0
       if (h == 0x23 || h == 0x24) w = inst ? 184 : 283, ht = inst ? 17 : 40;
       if (!inst && (h == 0x18 || h == 0x19)) w = 305, ht = 44;
       const unsigned char a[7] = { d[0], d[1], 1, (unsigned char)(w >> 8), (unsigned char)w, (unsigned char)(ht >> 8), (unsigned char)ht };

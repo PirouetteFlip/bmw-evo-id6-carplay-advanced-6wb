@@ -8,7 +8,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools' / 'art'))
 import bm_test  # noqa: E402
 
-ORIGIN = {0x2c: (0, 0), 0x2d: (0, 0), 0x27: (-66, -27)}
+ORIGIN = {0x2c: (0, 0), 0x2d: (0, 0), 0x27: (-66, -27), 0x28: (-66, -27)}
 
 
 class Screen:
@@ -48,7 +48,7 @@ class Screen:
     def picture(self):
         x0, y0, w, h = self.box
         o = Image.new('RGBA', (w, h))
-        for c in (0x2d, 0x2c, 0x27):
+        for c in (0x2d, 0x2c, 0x27, 0x28):
             if self.on[c]:
                 cx, cy = ORIGIN[c]
                 a = 200 + x0 - cx, 100 + y0 - cy
